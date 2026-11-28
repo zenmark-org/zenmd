@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { beforeEach, expect, test } from "vitest";
 import { INSPECTOR_CLOSE, INSPECTOR_STATE, INSPECTOR_TOGGLE } from "../inspector/events";
+import { SEARCH_AVAILABLE, SEARCH_OPEN } from "../nav/search";
 import { icon } from "./icons";
 import { createLayout, navSideRow, setNavSide, SIDEBAR_DEFAULT, SIDEBAR_MAX, SIDEBAR_MIN, storedNavSide, WIDTH_KEY } from "./layout";
 
@@ -258,8 +259,8 @@ test("the header reads logo, title, Reload, ×; Reload is a ghost icon button th
   let reloaded = 0;
   const l = createLayout({ onReload: () => { reloaded++; } });
   const kids = Array.from(head(l).children);
-  expect(kids.map((k) => k.className.split(" ")[0])).toEqual(["zen-sidebar-logo-slot", "zen-sidebar-title", "ghost", "ghost"]);
-  const [reload, close] = kids.slice(2) as HTMLButtonElement[];
+  expect(kids.map((k) => k.className.split(" ")[0])).toEqual(["zen-sidebar-logo-slot", "zen-sidebar-title", "ghost", "ghost", "ghost"]);
+  const [, reload, close] = kids.slice(2) as HTMLButtonElement[]; // the search button comes first
   expect(reload.getAttribute("aria-label")).toBe("Reload page");
   expect(reload.title).toBe("Reload Page ⌘R");
   expect(reload.querySelector("svg.zen-icon")).not.toBeNull();
@@ -503,5 +504,39 @@ test("the top bar's buttons use the footer's icon set and the same size", () => 
   const l = createLayout();
   expect(inspectorBtn(l).querySelector("svg")!.getAttribute("stroke-width")).toBeNull(); // the paths carry the stroke
   expect(inspectorBtn(l).querySelector("path, rect")!.getAttribute("stroke-width")).toBe("1.5");
+  l.destroy();
+});
+
+test("search button: before Reload, the same header style, shown only when the nav says a folder is open", () => {
+  const l = createLayout();
+  const btn = head(l).querySelector<HTMLButtonElement>(".zen-sidebar-search")!;
+  expect(btn).not.toBeNull();
+  expect(btn.nextElementSibling!.getAttribute("aria-label")).toBe("Reload page");
+  expect(btn.classList.contains("zen-sidebar-btn")).toBe(true);
+  expect(btn.classList.contains("ghost")).toBe(true);
+  expect(btn.getAttribute("aria-label")).toBe("Search in folder");
+  expect(btn.title).toBe("Search in Folder ⇧⌘F");
+  expect(btn.querySelector("svg.zen-icon")).not.toBeNull();
+  expect(btn.hidden).toBe(true); // until the nav reports a folder
+  document.dispatchEvent(new CustomEvent(SEARCH_AVAILABLE, { detail: true }));
+  expect(btn.hidden).toBe(false);
+  document.dispatchEvent(new CustomEvent(SEARCH_AVAILABLE, { detail: false }));
+  expect(btn.hidden).toBe(true);
+  l.destroy();
+});
+
+test("search button: a click asks the nav for the view, and brings the sidebar back if it was closed", () => {
+  const l = createLayout();
+  const btn = head(l).querySelector<HTMLButtonElement>(".zen-sidebar-search")!;
+  let asked = 0;
+  const on = () => asked++;
+  document.addEventListener(SEARCH_OPEN, on);
+  btn.click();
+  expect(asked).toBe(1);
+  l.toggleSidebar();
+  expect(l.sidebarVisible()).toBe(false);
+  document.dispatchEvent(new CustomEvent(SEARCH_OPEN)); // the menu's ⇧⌘F sends the same event
+  expect(l.sidebarVisible()).toBe(true);
+  document.removeEventListener(SEARCH_OPEN, on);
   l.destroy();
 });
