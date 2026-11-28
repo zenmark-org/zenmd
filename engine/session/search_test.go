@@ -328,9 +328,9 @@ func TestSearchPageRenamed(t *testing.T) {
 
 func removeFile(dir, rel string) error { return os.Remove(filepath.Join(dir, filepath.FromSlash(rel))) }
 
-func BenchmarkSearch5000(b *testing.B) {
+func BenchmarkSearch2000(b *testing.B) {
 	files := map[string]string{}
-	for i := 0; i < 5000; i++ {
+	for i := 0; i < 2000; i++ {
 		files[fmt.Sprintf("d%02d/p%04d.md", i%50, i)] = "# Page\n\nsome text with the word needle in it\nand more text\n"
 	}
 	dir := sessiontest.Tree(b, files)
