@@ -2,6 +2,7 @@
 // width and visibility; knows nothing about what is mounted in the slots.
 import { INSPECTOR_CLOSE, INSPECTOR_STATE, INSPECTOR_TOGGLE, inspectorLabel, type InspectorState } from "../inspector/events";
 import "../nav/panel.css";
+import { SEARCH_AVAILABLE, SEARCH_OPEN } from "../nav/search";
 import { button, el, iconButton, logo } from "./dom";
 import { icon } from "./icons";
 import type { Slots } from "./types";
@@ -200,7 +201,16 @@ export function createLayout(handlers: LayoutHandlers = {}): Layout {
   const reload = button("Reload page", () => handlers.onReload?.(), { className: "ghost zen-sidebar-btn", text: "", title: "Reload Page ⌘R" });
   reload.append(icon(doc, "reload"));
   const close = button("Close folder", () => handlers.onClose?.(), { className: "ghost zen-sidebar-btn zen-sidebar-close", text: "×", title: "Close Folder ⇧⌘W" });
-  head.append(logoSlot, title, reload, close);
+  // Search in Folder (ui/folder-search): asks the nav for its search view, which the Edit menu's ⇧⌘F does too. The nav
+  // says whether a folder (not one file) is open and the api searches; until it does the button is hidden.
+  const searchBtn = button("Search in folder", () => doc.dispatchEvent(new CustomEvent(SEARCH_OPEN)), { className: "ghost zen-sidebar-btn zen-sidebar-search", text: "", title: "Search in Folder ⇧⌘F" });
+  searchBtn.append(icon(doc, "search"));
+  searchBtn.hidden = true;
+  const onSearchAvailable = (e: Event) => { searchBtn.hidden = (e as CustomEvent<boolean>).detail !== true; };
+  const onSearchOpen = () => { if (!visible) layout.toggleSidebar(); }; // the view is in the sidebar: it has to be showing
+  doc.addEventListener(SEARCH_AVAILABLE, onSearchAvailable);
+  doc.addEventListener(SEARCH_OPEN, onSearchOpen);
+  head.append(logoSlot, title, searchBtn, reload, close);
   const showMark = () => logoSlot.replaceChildren(logo("zen-sidebar-mark"));
   showMark();
 
@@ -352,6 +362,8 @@ export function createLayout(handlers: LayoutHandlers = {}): Layout {
     },
     destroy() {
       doc.removeEventListener(INSPECTOR_STATE, onInspector);
+      doc.removeEventListener(SEARCH_AVAILABLE, onSearchAvailable);
+      doc.removeEventListener(SEARCH_OPEN, onSearchOpen);
       window.removeEventListener("mousemove", onMove);
       window.removeEventListener("mouseup", onUp);
     },

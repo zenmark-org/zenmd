@@ -195,3 +195,22 @@
 .zen-nav-files { flex: 1; min-height: 0; overflow: auto; padding: var(--space-2); font-family: var(--font-ui); position: relative; }
 .zen-nav-files[hidden], .zen-nav-tree[hidden], .zen-nav-switch[hidden] { display: none; }
 .zen-nav-omitted { padding-left: calc(var(--space-2) + 18px); }
+
+/* ui/folder-search: the search view is a third state of the sidebar. The field is the sidebar's, the toggles are the
+   Settings segment control (nothing of its own but pressed buttons), the results are the tree's rows. */
+.zen-sidebar-btn[hidden] { display: none; }
+.zen-nav-search { flex: 1; min-height: 0; display: flex; flex-direction: column; padding: var(--space-2) var(--space-3); gap: var(--space-2); font-family: var(--font-ui); }
+.zen-nav-search[hidden] { display: none; }
+.zen-nav-search-field { flex: none; width: 100%; box-sizing: border-box; padding: var(--space-1) var(--space-2); font: inherit; color: var(--fg); background: var(--bg); border: 1px solid var(--rule); border-radius: var(--radius); }
+.zen-nav-search-field:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
+.zen-nav-search-toggles { flex: none; display: flex; width: 100%; }
+.zen-nav-search-toggles .zen-settings-segment-option { flex: none; font-size: 12px; }
+.zen-nav-search-toggles .zen-settings-segment-option:last-child { flex: 1; }
+.zen-nav-search-toggles .zen-settings-segment-option[aria-pressed="true"] { background: var(--btn-primary-bg); color: var(--btn-primary-fg); }
+.zen-nav-search-count { flex: none; margin: 0; font-size: 12px; color: var(--fg-muted); }
+.zen-nav-search-count:empty { display: none; }
+.zen-nav-search-results { flex: 0 1 auto; min-height: 0; overflow: auto; position: relative; }
+.zen-nav-search-note { padding: var(--space-1) 0; }
+.zen-nav-search-note[hidden] { display: none; }
+.zen-nav-search-results mark { background: none; color: inherit; font-weight: 700; }
+.zen-nav-search-results [role=treeitem][data-kind="page"] > .zen-nav-row .zen-nav-label { white-space: nowrap; }

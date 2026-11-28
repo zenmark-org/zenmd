@@ -20,6 +20,7 @@ var serviceMethods = []string{
 	"CopyPageTemplate", "OpenPageTemplate", "PageTemplates", "RevealPageTemplates", "UpdateTemplate",
 	"OpenEnclosingFolder", // app/single-file
 	"FileTree",            // ui/files-view
+	"Search",              // ui/folder-search
 }
 
 func TestServiceMethodsUnchanged(t *testing.T) {

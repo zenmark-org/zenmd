@@ -215,10 +215,12 @@ test("rows and counts: a group per page with its count, a row per match, the lin
   const first = rowOf(matchRows()[0]).querySelector(".zen-nav-label")!;
   expect(first.textContent).toBe("the needle here");
   expect(first.querySelector("mark")!.textContent).toBe("needle");
-  const second = rowOf(matchRows()[2]).querySelector(".zen-nav-label")!; // the same line, the second match
+  const second = rowOf(matchRows()[1]).querySelector(".zen-nav-label")!; // a line with the match at its start
   expect(second.querySelector("mark")!.textContent).toBe("needle");
   expect(second.textContent).toBe("needle again, needle");
-  expect(second.firstElementChild!.nextSibling!.textContent).toBe(" again, ");
+  expect(second.querySelector("mark")!.nextSibling!.textContent).toBe(" again, needle");
+  const third = rowOf(matchRows()[2]).querySelector(".zen-nav-label")!; // the same line, the second match
+  expect(third.querySelector("mark")!.previousSibling!.textContent).toBe("needle again, ");
   expect(count().textContent).toBe("4 matches in 2 pages");
   expect(count().getAttribute("aria-live")).toBe("polite");
 });
