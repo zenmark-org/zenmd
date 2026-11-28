@@ -129,7 +129,7 @@ func TestLines(t *testing.T) {
 	}{
 		{0, 1, 1, "one"},
 		{2, 1, 3, "one"},
-		{strings.Index(text, "two"), 2, 1, "two é three"}, // CRLF: no \r in the line
+		{strings.Index(text, "two"), 2, 1, "two é three"},   // CRLF: no \r in the line
 		{strings.Index(text, "three"), 2, 7, "two é three"}, // columns count characters, not bytes
 		{strings.Index(text, "four"), 3, 1, "four"},
 		{strings.Index(text, "six"), 5, 1, "six"},
