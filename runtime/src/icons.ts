@@ -2,7 +2,7 @@
 // exported site (static.ts) draws its sidebar button from it. A 24x24 viewBox drawn at 16px, stroke currentColor,
 // width 1.5, no fill, round caps and joins. Built with DOM APIs, never innerHTML.
 
-export type IconName = "cog" | "export" | "search" | "pencil" | "panel" | "printer" | "sidebar" | "reload" | "expand";
+export type IconName = "cog" | "export" | "search" | "pencil" | "panel" | "printer" | "sidebar" | "reload" | "expand" | "text-smaller" | "text-larger";
 
 const SVG = "http://www.w3.org/2000/svg";
 
@@ -49,6 +49,16 @@ const SHAPES: Record<IconName, Shape[]> = {
   expand: [
     { tag: "path", d: "M14 4h6v6M20 4l-7 7" },
     { tag: "path", d: "M10 20H4v-6M4 20l7-7" },
+  ],
+  // a letter A with a minus beside it (smaller text)
+  "text-smaller": [
+    { tag: "path", d: "M3 19l5-13 5 13M5 14.5h6" },
+    { tag: "path", d: "M15 9h6.5" },
+  ],
+  // a letter A with a plus beside it (larger text)
+  "text-larger": [
+    { tag: "path", d: "M3 19l5-13 5 13M5 14.5h6" },
+    { tag: "path", d: "M15 9h6.5M18.25 5.75v6.5" },
   ],
   // a printer: the paper going in at the top, the body, and the printed sheet coming out
   printer: [

@@ -6,6 +6,7 @@ import { createFakeApi, ZENMARK_BUILD } from "../../../../apps/zenmark/frontend/
 import type { Page } from "../host";
 import { pageFeature } from "./index";
 import { setup, tick, type Env } from "./helpers.test-util";
+import { setAccessibility, storedAccessibility } from "../shell/a11y";
 
 let env: Env;
 let unmount: (() => void) | undefined;
@@ -498,4 +499,35 @@ test("installs the table view on the article and destroys it on unmount (plugins
   expect(src).toMatch(/installDiagramView\(article\)/); // plugins/diagrams
   expect(src).toMatch(/figures\.destroy\(\)/);
   expect(src).toMatch(/hasAttribute\("data-zen-ui"\)/); // Find skips the Expand button
+});
+
+test("A− and A+ after Find step the reading text size by 2 px, within 14–28, and Settings reads the same value", async () => {
+  localStorage.clear();
+  document.documentElement.style.removeProperty("--zen-text-size");
+  env.ctx.store.set({ path: "README.md" });
+  mount();
+  await tick();
+  const actions = env.slots.actions;
+  const smaller = btn(actions, "Smaller text"), larger = btn(actions, "Larger text");
+  expect(smaller).toBeDefined();
+  expect(larger).toBeDefined();
+  const order = Array.from(actions.querySelectorAll("button")).map((b) => b.getAttribute("aria-label"));
+  expect(order.indexOf("Smaller text")).toBe(order.indexOf("Find") + 1);
+  expect(order.indexOf("Larger text")).toBe(order.indexOf("Find") + 2);
+  larger.click();
+  expect(storedAccessibility().textSize).toBe(19);
+  expect(document.documentElement.style.getPropertyValue("--zen-text-size")).toBe("19px");
+  smaller.click();
+  smaller.click();
+  expect(storedAccessibility().textSize).toBe(15);
+  smaller.click();
+  expect(storedAccessibility().textSize).toBe(14);
+  expect(smaller.disabled).toBe(true);
+  for (let i = 0; i < 10; i++) larger.click();
+  expect(storedAccessibility().textSize).toBe(28);
+  expect(larger.disabled).toBe(true);
+  expect(smaller.disabled).toBe(false);
+  unmount!(); unmount = undefined;
+  expect(btn(actions, "Larger text")).toBeUndefined();
+  setAccessibility({ textSize: 17 });
 });

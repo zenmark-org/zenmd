@@ -951,15 +951,15 @@ test("top bar: Find, Edit, Print, Inspector in that order as icons with names an
   await boot(buildWith(ALL), shipped).start();
   await tick();
   await tick();
-  expect(topButtons().map((b) => b.getAttribute("aria-label"))).toEqual(["Find", "Edit", "Print", "Inspector"]);
-  expect(topButtons().map((b) => b.title)).toEqual(["Find (⌘F)", "Edit (⌘E)", "Print (⌘P)", "Inspector (⌥⌘I)"]);
+  expect(topButtons().map((b) => b.getAttribute("aria-label"))).toEqual(["Find", "Smaller text", "Larger text", "Edit", "Print", "Inspector"]);
+  expect(topButtons().map((b) => b.title)).toEqual(["Find (⌘F)", "Smaller text", "Larger text", "Edit (⌘E)", "Print (⌘P)", "Inspector (⌥⌘I)"]);
   for (const b of topButtons()) {
     expect(b.querySelector("svg")).not.toBeNull();
     expect(b.textContent).toBe("");
   }
   expect(Array.from(root.querySelectorAll(".zen-sidebar-foot button")).map((b) => b.getAttribute("aria-label"))).toEqual(["Settings", "Export"]);
   // the buttons turn on with their view: Find with its bar (also by key), the Inspector with its panel
-  const [find, , , inspector] = topButtons();
+  const [find, , , , , inspector] = topButtons();
   expect(find.getAttribute("aria-pressed")).toBe("false");
   find.click();
   expect(document.querySelector(".zen-find")).not.toBeNull();
@@ -971,10 +971,10 @@ test("top bar: Find, Edit, Print, Inspector in that order as icons with names an
 });
 
 test.each([
-  ["find", ["Edit", "Print", "Inspector"]],
-  ["editor", ["Find", "Print", "Inspector"]],
-  ["print", ["Find", "Edit", "Inspector"]],
-  ["inspector", ["Find", "Edit", "Print"]],
+  ["find", ["Smaller text", "Larger text", "Edit", "Print", "Inspector"]],
+  ["editor", ["Find", "Smaller text", "Larger text", "Print", "Inspector"]],
+  ["print", ["Find", "Smaller text", "Larger text", "Edit", "Inspector"]],
+  ["inspector", ["Find", "Smaller text", "Larger text", "Edit", "Print"]],
 ])("top bar: a build without %s has no such button", async (feature, left) => {
   const { features: shipped } = await import("./features");
   await boot(buildWith(ALL.filter((f) => f !== feature)), shipped).start();
@@ -983,12 +983,12 @@ test.each([
   expect(topButtons().map((b) => b.getAttribute("aria-label"))).toEqual(left);
 });
 
-test("top bar: a build with none of the four has no action buttons", async () => {
+test("top bar: a build with none of the four keeps only A− and A+ (the reader's)", async () => {
   const { features: shipped } = await import("./features");
   await boot(buildWith(ALL.filter((f) => !["find", "editor", "print", "inspector"].includes(f))), shipped).start();
   await tick();
   await tick();
-  expect(root.querySelectorAll(".zen-top-actions button")).toHaveLength(0);
+  expect(topButtons().map((b) => b.getAttribute("aria-label"))).toEqual(["Smaller text", "Larger text"]);
 });
 
 // Intro screen (zenmark-org/zenmd#23)

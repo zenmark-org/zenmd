@@ -11,7 +11,7 @@ import { installTableView } from "@zenmd/runtime/tableview/tableview";
 import { installDiagramView } from "@zenmd/runtime/diagramview/diagramview";
 import { PRINT_PAGE } from "@zenmd/runtime/print/page";
 import { button, el, iconButton } from "../shell/dom";
-import { reducedMotion as a11yReducedMotion } from "../shell/a11y";
+import { reducedMotion as a11yReducedMotion, setAccessibility, storedAccessibility, TEXT_SIZE_MAX, TEXT_SIZE_MIN } from "../shell/a11y";
 import type { Ctx, Feature } from "../shell/types";
 import { loadAssets } from "./assets";
 import { handleLinkClick } from "./links";
@@ -253,6 +253,26 @@ export const pageFeature: Feature = {
     findButton.setAttribute("aria-pressed", "false");
     const offFindState = find.onChange((open) => findButton.setAttribute("aria-pressed", String(open)));
     if (findOn) slots.actions.prepend(findButton);
+    // A− and A+ step the reading text size (Settings › Accessibility › Text size) by 2 px, right after Find.
+    const TEXT_STEP = 2;
+    const syncText = () => {
+      const s = storedAccessibility().textSize;
+      textSmaller.disabled = s <= TEXT_SIZE_MIN;
+      textLarger.disabled = s >= TEXT_SIZE_MAX;
+    };
+    const stepText = (dir: 1 | -1) => {
+      setAccessibility({ textSize: Math.min(TEXT_SIZE_MAX, Math.max(TEXT_SIZE_MIN, storedAccessibility().textSize + dir * TEXT_STEP)) }, doc);
+      syncText();
+    };
+    const textSmaller = iconButton("text-smaller", "Smaller text", "Smaller text", () => stepText(-1));
+    const textLarger = iconButton("text-larger", "Larger text", "Larger text", () => stepText(1));
+    syncText();
+    if (findOn) findButton.after(textSmaller, textLarger);
+    else slots.actions.prepend(textSmaller, textLarger);
+    // Another window or Settings may change the size: keep the buttons' limits right.
+    const onTextStorage = (e: StorageEvent) => { if (!e.key || e.key.endsWith("textSize")) syncText(); };
+    doc.defaultView?.addEventListener("storage", onTextStorage);
+    doc.addEventListener("visibilitychange", syncText);
     const offFind = bindFind(doc, ctx.api, find, { active: () => hasFeature(ctx.api, "find") && ctx.store.get().mode === "read" && shownPath !== null });
     function render(page: Page): void {
       plugins.unmountAll();
@@ -434,6 +454,10 @@ export const pageFeature: Feature = {
       offFindState();
       find.destroy();
       findButton.remove();
+      textSmaller.remove();
+      textLarger.remove();
+      doc.defaultView?.removeEventListener("storage", onTextStorage);
+      doc.removeEventListener("visibilitychange", syncText);
       stopProgress();
       plugins.destroy();
       anchorListeners.clear();

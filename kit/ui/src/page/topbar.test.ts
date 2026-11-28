@@ -30,8 +30,8 @@ afterEach(() => { unmount?.(); unmount = undefined; vi.restoreAllMocks(); });
 test("Find, Edit then Print: icons with the name as aria-label, the tooltip as title, no visible text", async () => {
   env = build();
   await mount();
-  expect(names()).toEqual(["Find", "Edit", "Print"]);
-  expect(buttons().map((b) => b.title)).toEqual(["Find (⌘F)", "Edit (⌘E)", "Print (⌘P)"]);
+  expect(names()).toEqual(["Find", "Smaller text", "Larger text", "Edit", "Print"]);
+  expect(buttons().map((b) => b.title)).toEqual(["Find (⌘F)", "Smaller text", "Larger text", "Edit (⌘E)", "Print (⌘P)"]);
   for (const b of buttons()) {
     expect(b.textContent).toBe("");
     expect(b.querySelector("svg")).not.toBeNull();
@@ -39,22 +39,22 @@ test("Find, Edit then Print: icons with the name as aria-label, the tooltip as t
   }
 });
 
-test("each button is missing without its feature, and none is left with neither", async () => {
+test("each button is missing without its feature; A− and A+ stay, as they belong to the reader", async () => {
   env = build(["find", "print"]);
   await mount();
-  expect(names()).toEqual(["Edit"]);
+  expect(names()).toEqual(["Smaller text", "Larger text", "Edit"]);
   unmount!(); unmount = undefined;
   env = build(["editor", "print"]);
   await mount();
-  expect(names()).toEqual(["Find"]);
+  expect(names()).toEqual(["Find", "Smaller text", "Larger text"]);
   unmount!(); unmount = undefined;
   env = build(["find", "editor"]);
   await mount();
-  expect(names()).toEqual(["Print"]);
+  expect(names()).toEqual(["Smaller text", "Larger text", "Print"]);
   unmount!(); unmount = undefined;
   env = build(["editor", "find", "print"]);
   await mount();
-  expect(names()).toEqual([]);
+  expect(names()).toEqual(["Smaller text", "Larger text"]); // A− and A+ are the reader's, in every build
 });
 
 test("Find toggles the bar, and its aria-pressed follows the bar, however it opens or closes", async () => {
@@ -82,7 +82,7 @@ test("Find toggles the bar, and its aria-pressed follows the bar, however it ope
 test("Edit opens the page in the editor, as ⌘E does", async () => {
   env = build();
   await mount();
-  buttons()[1].click();
+  buttons().find((b) => b.getAttribute("aria-label") === "Edit")!.click();
   expect(env.api.callsTo("openEditor")).toEqual([["README.md"]]);
 });
 

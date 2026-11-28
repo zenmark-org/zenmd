@@ -42,6 +42,8 @@ in the sidebar footer.
    - docs/wiki/UI.md: update the top bar sketch and the sidebar paragraph;
    - the demo pages that name these buttons say "the pencil in the top bar", "the magnifying glass", and "the Inspector button in the top bar".
 
+Later addition: A− and A+ (text size) sit right after Find, in every build with the reader. They step Settings › Accessibility › Text size by 2 px within 14–28 px and are disabled at either end.
+
 ## Architecture
 
 - **`icons.ts`:** `icon(doc, name)` returns an SVG for `cog`, `export`, `search`, `pencil` and `panel`. The paths are made with DOM APIs, never innerHTML.

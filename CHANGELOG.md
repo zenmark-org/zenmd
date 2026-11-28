@@ -7,6 +7,7 @@ follows [Semantic Versioning](https://semver.org) (see docs/wiki/VERSIONING.md).
 ## [Unreleased]
 
 ### Added
+- A− and A+ buttons in the top bar, right after Find, make the reading text smaller or larger (2 px a click, 14–28 px), the same setting as Settings › Accessibility › Text size.
 - A figure's picture (`figure`, `{image}`) opens over the whole window on a click, as a page image does, also inside a grid card or a tab; a figure that links somewhere still follows the link.
 
 ### Fixed
