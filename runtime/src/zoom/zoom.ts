@@ -20,9 +20,16 @@ export interface ImageZoom {
 const isImg = (n: unknown): n is HTMLImageElement => !!n && (n as Element).nodeType === 1 && (n as Element).tagName === "IMG";
 
 /** The image a click on target should zoom, or null when the click is not for zoom. */
+/** Plugins whose images open in the zoom like the page's own (plugins/figure). */
+export const ZOOMABLE_PLUGINS: ReadonlySet<string> = new Set(["figure"]);
+
 export function zoomableImage(target: EventTarget | null, root: HTMLElement): HTMLImageElement | null {
   if (!isImg(target) || !root.contains(target)) return null;
-  if (target.closest("a[href], button, [data-zen-plugin], [data-zen-nozoom]")) return null;
+  if (target.closest("a[href], button, [data-zen-nozoom]")) return null;
+  // A plugin's image is usually part of a control, so it is left alone, except the figure plugin's (figure and
+  // {image}), whose images are page images with a frame and a caption, wherever the figure sits (a grid card, a tab).
+  const plugin = target.closest("[data-zen-plugin]");
+  if (plugin && !ZOOMABLE_PLUGINS.has(plugin.getAttribute("data-zen-plugin") ?? "")) return null;
   const w = target.naturalWidth, h = target.naturalHeight;
   if (!target.complete || !w || !h) return null;
   if (w <= SMALL && h <= SMALL) return null;

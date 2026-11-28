@@ -59,6 +59,26 @@ test.each([
   expect(zoom.isOpen).toBe(false);
 });
 
+test("an image of the figure plugin (figure and {image}) opens like a page image", () => {
+  const img = image('<div data-zen-plugin="figure" data-zen-name="figure"><div class="zen-block zf"><div class="zen-block-body"><figure><img src="part.jpg" alt="A part"><figcaption>A part</figcaption></figure></div></div></div>');
+  click(img);
+  expect(zoom.isOpen).toBe(true);
+  expect(shown().alt).toBe("A part");
+});
+
+test("a figure in a grid card opens too (the cards plugin around it)", () => {
+  click(image('<div data-zen-plugin="cards" data-zen-name="grid"><div class="zen-grid"><div class="zen-grid-row"><div data-zen-plugin="cards" data-zen-name="grid-item"><div class="zen-grid-item"><div data-zen-plugin="figure"><figure><img src="part.jpg" alt="A part"></figure></div></div></div></div></div></div>'));
+  expect(zoom.isOpen).toBe(true);
+});
+
+test.each([
+  ["a figure that links somewhere", '<div data-zen-plugin="figure"><figure><a href="big.png"><img src="a.png"></a></figure></div>'],
+  ["a figure marked nozoom", '<div data-zen-plugin="figure"><figure><img src="a.png" data-zen-nozoom></figure></div>'],
+])("an image in %s is still not zoomed", (_name, html) => {
+  click(image(html));
+  expect(zoom.isOpen).toBe(false);
+});
+
 test("broken, unloaded and small images are not zoomed", () => {
   click(image('<img src="broken.png">', 0, 0));
   expect(zoom.isOpen).toBe(false);

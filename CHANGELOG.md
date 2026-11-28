@@ -6,6 +6,9 @@ follows [Semantic Versioning](https://semver.org) (see docs/wiki/VERSIONING.md).
 
 ## [Unreleased]
 
+### Added
+- A figure's picture (`figure`, `{image}`) opens over the whole window on a click, as a page image does, also inside a grid card or a tab; a figure that links somewhere still follows the link.
+
 ### Fixed
 - A page moved with `nav.parent` takes the place of the new parent's link to it in the sidebar, instead of the place where another page's link first reached it.
 - Figures and other single blocks in a grid row (`:::grid` / `grid-item`) stretch to the row's height, so the frames of a row line up whatever the length of their captions.

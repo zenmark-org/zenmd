@@ -13,7 +13,8 @@ in the app and in built websites alike.
 - A click on an image in the page (`.zen-page img`) opens it in a zoom view over
   the whole window, fitted to the window (never enlarged past 100% by the fit).
 - Not zoomable, the click does what it did before: an image inside a link, a
-  button or a plugin's output (`[data-zen-plugin]`), one marked
+  button or a plugin's output (`[data-zen-plugin]`) other than the figure
+  plugin's (`figure` and `{image}`, wherever they sit), one marked
   `data-zen-nozoom`, an image that has not loaded or is broken, and small images
   (both sides 48 px or less: icons, badges). Clicks with ⌘, ⌃, ⇧ or ⌥, other
   buttons, and clicks a handler already took (`defaultPrevented`) are ignored.
@@ -52,7 +53,7 @@ export function installImageZoom(root: HTMLElement): ImageZoom;
 `runtime/src/zoom/zoom.test.ts` (happy-dom; natural sizes are stubbed):
 
 1. a click on a page image opens the view with a copy of the image, fitted;
-2. images in links, buttons, plugins, `data-zen-nozoom`, broken and small ones do not open it; modifier clicks do not;
+2. images in links, buttons, plugins other than `figure`, `data-zen-nozoom`, broken and small ones do not open it; modifier clicks do not;
 3. click toggles fit ↔ 100% for a large image and fit ↔ 2× for a small one;
 4. `+`, `-`, `0`, `1` and ⌃-wheel change the scale within the limits; the bar shows it;
 5. Esc, ✕ and a click outside close it and restore focus; `destroy()` closes and stops listening;

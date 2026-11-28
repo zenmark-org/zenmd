@@ -2,7 +2,9 @@
 
 A picture with a caption and an optional legend, numbered per page as
 Figure 1, Figure 2. An image is the picture alone. The file is found the way a
-page image is, relative to the page's folder. On by default.
+page image is, relative to the page's folder. A click on the picture opens it
+over the whole window, as a page image does, unless the figure links somewhere.
+On by default.
 
 ## Names
 
