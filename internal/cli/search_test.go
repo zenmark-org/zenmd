@@ -32,7 +32,7 @@ func TestSearchText(t *testing.T) {
 	}
 	for _, want := range []string{
 		"guides/install.md:3:9: Run the Installer, then install again.\n",
-		"guides/install.md:3:30: Run the Installer, then install again.\n",
+		"guides/install.md:3:25: Run the Installer, then install again.\n",
 		"README.md:3:2: [Install](guides/install.md)\n",
 	} {
 		if !strings.Contains(out, want) {
@@ -45,11 +45,11 @@ func TestSearchText(t *testing.T) {
 	}
 	// the options
 	_, out, _ = runSearchCmd(dir, "Install", "--case")
-	if !strings.Contains(out, "2 matches in 2 pages") {
+	if !strings.Contains(out, "3 matches in 2 pages") {
 		t.Errorf("--case:\n%s", out)
 	}
 	_, out, _ = runSearchCmd(dir, "install", "--word")
-	if !strings.Contains(out, "install.md:3:30") || strings.Contains(out, "Installer, then install again.\n") && strings.Contains(out, "3:9:") {
+	if !strings.Contains(out, "install.md:3:25") || strings.Contains(out, "install.md:3:9:") || !strings.Contains(out, "4 matches in 2 pages") {
 		t.Errorf("--word:\n%s", out)
 	}
 	_, out, _ = runSearchCmd(dir, "home")

@@ -40,7 +40,7 @@ func TestMatchCase(t *testing.T) {
 	if len(got) != 1 || got[0] != "Go" {
 		t.Errorf("got %q", got)
 	}
-	if got := spans("É é", "é", Options{Case: true}); len(got) != 1 {
+	if got := spans("É é", Match("É é", "é", Options{Case: true})); len(got) != 1 {
 		t.Errorf("case on: only the lower-case é, got %q", got)
 	}
 }
@@ -148,8 +148,8 @@ func TestLines(t *testing.T) {
 
 func TestCutLine(t *testing.T) {
 	// short lines stay whole, offsets in UTF-16 units
-	text, from, to := CutLine("a é 😀 needle", 7, 13, 200)
-	if text != "a é 😀 needle" || from != 7+1 || to != from+6 {
+	text, from, to := CutLine("a é 😀 needle", 10, 16, 200)
+	if text != "a é 😀 needle" || from != 7 || to != 13 {
 		t.Errorf("short: %q %d %d", text, from, to) // 😀 is two UTF-16 units
 	}
 	long := strings.Repeat("x", 500)
