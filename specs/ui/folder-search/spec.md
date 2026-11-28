@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | specified |
+| Status | done |
 | Target version | 0.9.0 (MINOR: a new command and a new sidebar view) |
 | Branch | `feature/ui-folder-search` |
 | Wave | 67 |

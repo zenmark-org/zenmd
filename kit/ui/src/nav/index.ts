@@ -7,6 +7,7 @@ import { renderBreadcrumb } from "./breadcrumb";
 import { menuEntries, type EntryEnv } from "./entries";
 import { decorateFiles, folderChain, imageSrc, toNavNodes, type FileTree } from "./files";
 import { confirmDialog, openMenu, type MenuHandle } from "./menu";
+import { createSearchView, SEARCH_AVAILABLE, SEARCH_OPEN, type SearchOptions, type SearchResult } from "./search";
 import { findNode, movedOrder, siblingGroup } from "./siblings";
 import { focusPath, renderTree } from "./tree";
 import { loadView, renderViewSwitch, saveView, type NavView } from "./viewswitch";
@@ -65,7 +66,20 @@ export const navFeature: Feature = {
     status.hidden = true;
     const crumbHost = el("nav", "zen-nav-crumbs");
     crumbHost.setAttribute("aria-label", "Breadcrumb");
-    slots.nav.append(switchHost, filesHost, treeHost, status);
+    // The search view (ui/folder-search): a third state of the sidebar, shown in place of the Pages and Files views.
+    // ctx.api and ctx.findOnPage are read through these types until the kit's host.ts and shell/types.ts have them.
+    const searchApi = ctx.api as typeof ctx.api & { search?(query: string, o: SearchOptions): Promise<SearchResult> };
+    const findOnPage = (ctx as typeof ctx & { findOnPage?(query: string, nth: number, o: { case: boolean; word: boolean }): void }).findOnPage;
+    const searchView = createSearchView({
+      search: (q, o) => searchApi.search!(q, o),
+      open: (path, query, match, o) => {
+        if (ctx.store.get().path !== path) ctx.navigate(path);
+        findOnPage?.(query, match.nth, o);
+      },
+      fail: (err) => fail(err),
+      close: () => closeSearch(true),
+    });
+    slots.nav.append(switchHost, filesHost, searchView.el, treeHost, status);
     slots.breadcrumb.append(crumbHost);
 
     let root: string | null = null;
@@ -168,11 +182,12 @@ export const navFeature: Feature = {
 
     const showViews = () => {
       const w = ctx.store.get().workspace;
+      const searching = searchView.shown();
       const switchable = !!w && !w.single && !!api.fileTree;
-      switchHost.hidden = !switchable;
+      switchHost.hidden = !switchable || searching;
       const files = switchable && view === "files";
-      filesHost.hidden = !files;
-      treeHost.hidden = files;
+      filesHost.hidden = !files || searching;
+      treeHost.hidden = files || searching;
     };
     const filesShown = () => !filesHost.hidden;
 
@@ -242,6 +257,44 @@ export const navFeature: Feature = {
         },
       );
     };
+    // Search: what to bring back when the view closes (the tree that was shown, its scroll and its focused row).
+    const searchAvailable = () => {
+      const w = ctx.store.get().workspace;
+      return !!w && !w.single && !!searchApi.search;
+    };
+    let announced: boolean | null = null;
+    const announceSearch = () => {
+      const on = searchAvailable();
+      if (on === announced) return;
+      announced = on;
+      doc.dispatchEvent(new CustomEvent(SEARCH_AVAILABLE, { detail: on }));
+    };
+    let beforeSearch: { host: HTMLElement; scroll: number; path: string } | null = null;
+    const openSearch = () => {
+      const w = ctx.store.get().workspace;
+      if (!w || !searchAvailable()) return;
+      if (!searchView.shown()) {
+        const host = filesShown() ? filesTree : treeHost;
+        const focused = doc.activeElement?.closest<HTMLElement>("[role=treeitem]");
+        beforeSearch = { host: filesShown() ? filesHost : treeHost, scroll: (filesShown() ? filesHost : treeHost).scrollTop, path: focused && host.contains(focused) ? focused.dataset.path ?? "" : "" };
+        menu?.close();
+      }
+      searchView.show(w.root);
+      showViews();
+    };
+    /** Hides the view; with restore, the tree that was shown comes back with its scroll and its focus. */
+    const closeSearch = (restore: boolean) => {
+      if (!searchView.shown()) return;
+      searchView.hide();
+      showViews();
+      const back = beforeSearch;
+      beforeSearch = null;
+      if (!restore || !back) return;
+      back.host.scrollTop = back.scroll;
+      if (back.path) focusPath(back.host === filesHost ? filesTree : back.host, back.path);
+    };
+    doc.addEventListener(SEARCH_OPEN, openSearch);
+
     const pick = (v: NavView) => {
       view = v;
       if (root) saveView(root, v);
@@ -290,6 +343,12 @@ export const navFeature: Feature = {
           filesTree.replaceChildren();
           setNote("");
           switcher.sync();
+          closeSearch(false); // another folder: its own search
+        }
+        if (s.workspace !== last.workspace) {
+          announceSearch();
+          if (!searchAvailable()) closeSearch(false);
+          else if (searchView.shown()) searchView.refresh(); // the folder changed: search again
         }
         if (s.workspace !== last.workspace) loadGlossaries();
         drawTree();
@@ -310,6 +369,9 @@ export const navFeature: Feature = {
 
     return () => {
       off();
+      doc.removeEventListener(SEARCH_OPEN, openSearch);
+      searchView.destroy();
+      if (announced) doc.dispatchEvent(new CustomEvent(SEARCH_AVAILABLE, { detail: false }));
       ro?.disconnect();
       menu?.close();
       clearTimeout(statusTimer);
