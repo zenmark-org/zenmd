@@ -316,7 +316,16 @@ func TestDemoPageRenders(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	p, err := newRenderer(t).Render("plugins/steps.md", md)
+	// over the demo folder, so the SVG file of the last block is found
+	ws, err := workspace.Open("../../../examples/demo")
+	if err != nil {
+		t.Fatal(err)
+	}
+	reg := plugins.NewRegistry()
+	if err := reg.Register(New()); err != nil {
+		t.Fatal(err)
+	}
+	p, err := render.New(reg, nil, ws).Render("plugins/steps.md", md)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -325,6 +334,9 @@ func TestDemoPageRenders(t *testing.T) {
 	}
 	if strings.Count(p.HTML, "zen-steps-list") != 1 {
 		t.Errorf("want the live block rendered once (the syntax examples are code):\n%s", p.HTML)
+	}
+	if strings.Count(p.HTML, "zen-steps-src") != 1 || !strings.Contains(p.HTML, `board-groups.svg"`) {
+		t.Errorf("want the SVG block rendered once with its image:\n%s", p.HTML)
 	}
 }
 
@@ -388,10 +400,12 @@ func TestSrcPaths(t *testing.T) {
 		{"docs/b.md", "../hw/wiring.svg"},
 	} {
 		p := srcPage(t, r, c.page, ":::steps{src="+c.src+"}\n:::\n")
-		has(t, p.HTML, `<img `, `wiring.svg"`)
+		has(t, p.HTML, `<img `)
 		if c.src == "local.svg" {
+			has(t, p.HTML, `docs/local.svg"`)
 			hasNot(t, p.HTML, "wiring.svg")
-			has(t, p.HTML, "local.svg")
+		} else {
+			has(t, p.HTML, `hw/wiring.svg"`)
 		}
 		hasNot(t, p.HTML, "zf-missing", "zen-plugin-error")
 		if len(p.Warnings) != 0 {
@@ -412,7 +426,7 @@ func TestSrcNotSvg(t *testing.T) {
 	r := srcFolder(t)
 	p := srcPage(t, r, "a.md", ":::steps{src=docs/pic.png}\n:::\n")
 	has(t, p.HTML, "zf-missing", "Image not found")
-	hasNot(t, p.HTML, "<img", "data-zen-steps-src")
+	hasNot(t, p.HTML, "<img", "zen-steps-src")
 	if len(p.Warnings) == 0 {
 		t.Error("want a warning")
 	}
@@ -435,7 +449,7 @@ func TestSrcMissing(t *testing.T) {
 	r := srcFolder(t)
 	p := srcPage(t, r, "a.md", ":::steps{src=hw/none.svg}\n- a: First\n:::\n")
 	has(t, p.HTML, "zf-missing", "Image not found: hw/none.svg")
-	hasNot(t, p.HTML, "<img", "data-zen-steps-src")
+	hasNot(t, p.HTML, "<img", "zen-steps-src")
 	found := false
 	for _, w := range p.Warnings {
 		if strings.Contains(w, "image not found") {
@@ -451,11 +465,11 @@ func TestSrcMarkup(t *testing.T) {
 	r := srcFolder(t)
 	// no list: only the image, marked
 	p := srcPage(t, r, "a.md", ":::steps{src=hw/wiring.svg}\n:::\n")
-	has(t, p.HTML, `class="zen-block zen-steps" data-zen-steps-src`, `class="zen-steps-figure"`, `<img `)
+	has(t, p.HTML, `class="zen-block zen-steps zen-steps-src"`, `class="zen-steps-figure"`, `<img `)
 	hasNot(t, p.HTML, "<ol", "zen-steps-plain")
 	// a list: the numbered list first, then the image
 	p = srcPage(t, r, "a.md", ":::steps{src=hw/wiring.svg}\n- a, b*: First **bold**\n- c: Second\n:::\n")
-	has(t, p.HTML, `data-zen-steps-src`, `<ol class="zen-steps-list">`, "<li><code>a, b*</code>", "<strong>bold</strong>", "<li><code>c</code>", `<img `)
+	has(t, p.HTML, `zen-steps-src`, `<ol class="zen-steps-list">`, "<li><code>a, b*</code>", "<strong>bold</strong>", "<li><code>c</code>", `<img `)
 	if i, j := strings.Index(p.HTML, "zen-steps-list"), strings.Index(p.HTML, "<img "); i < 0 || j < i {
 		t.Errorf("the list comes before the image: %s", p.HTML)
 	}

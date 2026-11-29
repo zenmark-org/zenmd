@@ -651,7 +651,7 @@ function srcPage2(opts: { items?: string[][]; url?: string } = {}) {
   wrapper.setAttribute("data-zen-plugin", "steps");
   wrapper.setAttribute("data-zen-name", "steps");
   const list = opts.items ? listHtml(opts.items) : "";
-  wrapper.innerHTML = `<div class="zen-block zen-steps" data-zen-steps-src>${list}<div class="zen-steps-figure"><img src="${opts.url ?? "/_ws/hw/wiring.svg"}" alt=""></div></div>`;
+  wrapper.innerHTML = `<div class="zen-block zen-steps zen-steps-src">${list}<div class="zen-steps-figure"><img src="${opts.url ?? "/_ws/hw/wiring.svg"}" alt=""></div></div>`;
   document.body.append(wrapper);
   return wrapper;
 }
@@ -664,6 +664,8 @@ function stubFetch(body: string | (() => Promise<any>), type = "image/svg+xml") 
   vi.stubGlobal("fetch", f);
   return f;
 }
+
+const grp = (w: HTMLElement, sel: string) => w.querySelector(sel)!.parentElement as unknown as SVGElement; // the step group of a part
 
 describe("a file", () => {
   afterEach(() => vi.unstubAllGlobals());
@@ -691,8 +693,8 @@ describe("a file", () => {
     expect(btn(w, "Play")).not.toBeNull();
     expect(vi.getTimerCount()).toBe(0);
     expect(w.querySelector<SVGElement>("#u1")!.style.display).not.toBe("none");
-    expect(w.querySelector<SVGElement>("#w1")!.style.display).toBe("none");
-    expect(w.querySelector<SVGElement>("#r1")!.style.display).toBe("none");
+    expect(grp(w, "#w1").style.display).toBe("none");
+    expect(grp(w, "#r1").style.display).toBe("none");
     expect(w.querySelector<SVGElement>("#board")!.style.display).not.toBe("none");
   });
 
@@ -702,8 +704,8 @@ describe("a file", () => {
     await mount(w);
     click(btn(w, "Next step"));
     expect(labelOf(w).textContent).toContain("Step 2 of 3 · The wires");
-    expect(w.querySelector<SVGElement>("#w1")!.style.display).not.toBe("none");
-    expect(w.querySelector<SVGElement>("#r1")!.style.display).toBe("none");
+    expect(grp(w, "#w1").style.display).not.toBe("none");
+    expect(grp(w, "#r1").style.display).toBe("none");
     click(btn(w, "Last step"));
     expect(labelOf(w).textContent).toContain("Step 3 of 3 · Step 3");
   });
@@ -784,8 +786,8 @@ describe("a file", () => {
     click(btn(a, "Next step"));
     expect(labelOf(a).textContent).toContain("Step 2 of 3");
     expect(labelOf(b).textContent).toContain("Step 1 of 3");
-    expect(a.querySelector<SVGElement>("#w1")!.style.display).not.toBe("none");
-    expect(b.querySelector<SVGElement>("#w1")!.style.display).toBe("none");
+    expect(grp(a, "#w1").style.display).not.toBe("none");
+    expect(grp(b, "#w1").style.display).toBe("none");
   });
 
   test("clean-up puts the image back or at least removes the controls, and a re-render keeps the step", async () => {

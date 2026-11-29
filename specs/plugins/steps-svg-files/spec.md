@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | specified |
+| Status | done |
 | Target version | 0.9.0 (MINOR: new options on a built-in) |
 | Branch | `feature/plugins-steps-svg-files` |
 | Wave | 69 |
@@ -106,17 +106,17 @@ block needs no list:
   - emits:
 
     ```html
-    <div class="zen-block zen-steps" data-zen-steps-src>
+    <div class="zen-block zen-steps zen-steps-src">
       <ol class="zen-steps-list">…</ol>     <!-- only with a list -->
       <div class="zen-steps-figure"><img src="…" alt="…"></div>
     </div>
     ```
 
-    `data-zen-steps-src` is a marker with no value; it needs an Allow rule on
-    `div`. A missing file is found with `ctx.ReadFile` (behaviour 4) before
+    The marker is the class `zen-steps-src` (as built: the sanitiser forbids
+    `data-zen-*` attributes in an Allow rule, so a data attribute cannot be used). A missing file is found with `ctx.ReadFile` (behaviour 4) before
     rendering.
 - **JS** (`steps.js`): when `.zen-steps-figure` holds an `<img>` and the
-  wrapper has the marker, `mount`:
+  block has the marker class, `mount`:
   1. fetches `img.currentSrc || img.src`;
   2. cleans the SVG (`svgclean.js`);
   3. replaces the image with the SVG;
