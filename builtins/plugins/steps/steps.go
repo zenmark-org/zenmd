@@ -23,7 +23,7 @@ import (
 	"github.com/zenmark-org/zenmd/engine/plugins"
 )
 
-//go:embed assets/steps.css assets/steps.js
+//go:embed assets/steps.css assets/steps.js assets/svgclean.js
 var assets embed.FS
 
 // MaxSteps is the number of steps of one block; the rest are dropped with a warning.
@@ -32,11 +32,13 @@ const MaxSteps = 200
 const maxNames = 200 // part names in one step
 
 // knownOptions are the options the block reads (the dialect adds title and arg itself).
-var knownOptions = map[string]bool{"start": true, "play": true, "speed": true, "title": true, "arg": true, "id": true, "class": true}
+var knownOptions = map[string]bool{"src": true, "start": true, "play": true, "speed": true, "title": true, "arg": true, "id": true, "class": true}
 
 var (
 	itemRE   = regexp.MustCompile(`^ {0,3}(?:[-*+]|\d{1,9}[.)])[ \t]+(.*)$`)
 	nameRE   = regexp.MustCompile(`^[^\s,:<>"'` + "`" + `]{1,100}$`)
+	imgRE    = regexp.MustCompile(`<img [^>]*>`)
+	pathRE   = regexp.MustCompile(`^\S+$`)
 	pWrapRE  = regexp.MustCompile(`(?s)^\s*<p>(.*)</p>\s*$`)
 	classRE  = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_-]{0,63}$`)
 	speedSet = map[string]bool{"slow": true, "normal": true, "fast": true}
@@ -62,7 +64,7 @@ func (plugin) Manifest() plugins.Manifest {
 		Default:     false,
 		Blocks:      []string{"steps"},
 		Help: plugins.Help{
-			Summary: "Steps show how something is built, one part at a time. List the steps (part names, a colon, a caption), then add a figure whose parts have ids, such as a Lini drawing. The reader steps with the buttons, the slider or the arrow keys, and new parts draw or fade in. A name matches a part exactly, or `prefix*` matches all that start with it; parts in no step are always shown. Options: start (a number or last), play, speed (slow, normal, fast). Print shows the finished figure and the list.",
+			Summary: "Steps show how something is built, one part at a time. List the steps (part names, a colon, a caption), then add a figure whose parts have ids, such as a Lini drawing, or give src=file.svg to step through an SVG file's own step groups. The reader steps with the buttons, slider or arrow keys. A name matches a part exactly, or `prefix*` matches all that start with it. Options: src, start (a number or last), play, speed (slow, normal, fast). Print shows the finished figure and the list.",
 			Snippets: []plugins.Snippet{
 				{Title: "A figure in steps", Markdown: ":::steps\n- board: The board\n- u1, r*: The chip and its resistors\n- w*: The wires\n\n```lini\n{ layout: drawing; }\n|sketch#board| { draw: move(0, 0) line(60, 0) line(0, 40) line(-60, 0) line(0, -40); fill: none; }\n|sketch#u1| { draw: move(10, 10) line(15, 0) line(0, 10) line(-15, 0) line(0, -10); }\n|sketch#r1| { draw: move(35, 10) line(10, 0) line(0, 4) line(-10, 0) line(0, -4); }\n|sketch#w1| { draw: move(25, 20) line(25, 0); fill: none; }\n```\n:::\n"},
 				{Title: "Start at the end, and play", Markdown: ":::steps{start=last play speed=slow}\n- a: First part\n- b: Second part\n\n```lini\n|box#a| \"A\"\n|box#b| \"B\"\n```\n:::\n"},
@@ -91,6 +93,12 @@ func (plugin) Entry() plugins.Assets {
 // not an item (blank lines between items are fine). ok is false without a
 // step or without a figure.
 func ParseSteps(body string) (steps []Step, rest string, ok bool) {
+	steps, rest = parseList(body)
+	return steps, rest, len(steps) > 0 && strings.TrimSpace(rest) != ""
+}
+
+// parseList is ParseSteps without the check for a figure after the list.
+func parseList(body string) (steps []Step, rest string) {
 	lines := strings.Split(strings.ReplaceAll(body, "\r\n", "\n"), "\n")
 	i := 0
 	for i < len(lines) && strings.TrimSpace(lines[i]) == "" {
@@ -116,7 +124,7 @@ func ParseSteps(body string) (steps []Step, rest string, ok bool) {
 		i++
 	}
 	rest = strings.Join(lines[i:], "\n")
-	return steps, rest, len(steps) > 0 && strings.TrimSpace(rest) != ""
+	return steps, rest
 }
 
 func parseItem(text string) Step {
@@ -190,6 +198,10 @@ func (plugin) RenderBlock(ctx plugins.Context, b plugins.Block) (string, error) 
 		return ctx.Markdown(src)
 	}
 
+	if src := fileSrc(b.Attrs); src != "" {
+		return renderFile(ctx, b, classes, src, warn, markdown)
+	}
+
 	steps, rest, ok := ParseSteps(b.Body)
 	if !ok {
 		warn("needs a list of steps and then a figure")
@@ -205,7 +217,23 @@ func (plugin) RenderBlock(ctx plugins.Context, b plugins.Block) (string, error) 
 	}
 
 	var sb strings.Builder
-	sb.WriteString(`<div class="` + classes + `"><ol class="zen-steps-list">`)
+	sb.WriteString(`<div class="` + classes + `">`)
+	if err := writeList(&sb, steps, markdown); err != nil {
+		return "", err
+	}
+	sb.WriteString(`<div class="zen-steps-figure">`)
+	fig, err := markdown(rest)
+	if err != nil {
+		return "", err
+	}
+	sb.WriteString(fig)
+	sb.WriteString(`</div></div>`)
+	return sb.String(), nil
+}
+
+// writeList writes the numbered list of steps.
+func writeList(sb *strings.Builder, steps []Step, markdown func(string) (string, error)) error {
+	sb.WriteString(`<ol class="zen-steps-list">`)
 	for _, s := range steps {
 		sb.WriteString("<li>")
 		if len(s.IDs) > 0 {
@@ -217,7 +245,7 @@ func (plugin) RenderBlock(ctx plugins.Context, b plugins.Block) (string, error) 
 			}
 			c, err := markdown(s.Caption)
 			if err != nil {
-				return "", err
+				return err
 			}
 			if m := pWrapRE.FindStringSubmatch(c); m != nil && !strings.Contains(m[1], "<p>") {
 				c = m[1]
@@ -226,12 +254,86 @@ func (plugin) RenderBlock(ctx plugins.Context, b plugins.Block) (string, error) 
 		}
 		sb.WriteString("</li>")
 	}
-	sb.WriteString(`</ol><div class="zen-steps-figure">`)
-	fig, err := markdown(rest)
-	if err != nil {
-		return "", err
+	sb.WriteString(`</ol>`)
+	return nil
+}
+
+// fileSrc is the SVG file a block names: its src option, or the MyST argument when that reads as a path.
+func fileSrc(attrs map[string]string) string {
+	if v := strings.TrimSpace(attrs["src"]); v != "" {
+		return v
 	}
-	sb.WriteString(fig)
-	sb.WriteString(`</div></div>`)
+	if v := strings.TrimSpace(attrs["arg"]); pathRE.MatchString(v) && strings.ContainsAny(v, "./") {
+		return v
+	}
+	return ""
+}
+
+// renderFile writes a block over an SVG file of the folder: the optional list, then the image the page
+// would show for ![](src), so the path resolves as the figure plugin's does and a built site copies the
+// file. assets/steps.js swaps the image for the cleaned SVG and builds the controls.
+func renderFile(ctx plugins.Context, b plugins.Block, classes, src string, warn func(string), markdown func(string) (string, error)) (string, error) {
+	steps, rest := parseList(b.Body)
+	if strings.TrimSpace(rest) != "" {
+		warn("with src the block holds only the list of steps; the rest was ignored")
+	}
+	if len(steps) > MaxSteps {
+		steps = steps[:MaxSteps]
+		warn("only the first " + strconv.Itoa(MaxSteps) + " steps are shown; the rest were dropped")
+	}
+	var sb strings.Builder
+	img := ""
+	if strings.HasSuffix(strings.ToLower(src), ".svg") && fileExists(ctx, src) {
+		img = fileImage(ctx, src)
+	}
+	if img == "" {
+		warn("image not found: " + clip(src, 100))
+		sb.WriteString(`<div class="` + classes + ` zen-steps-plain">`)
+		if len(steps) > 0 {
+			if err := writeList(&sb, steps, markdown); err != nil {
+				return "", err
+			}
+		}
+		sb.WriteString(`<div class="zen-block-status zf-missing">Image not found: ` + html.EscapeString(clip(src, 200)) + `</div></div>`)
+		return sb.String(), nil
+	}
+	sb.WriteString(`<div class="` + classes + ` zen-steps-src">`)
+	if len(steps) > 0 {
+		if err := writeList(&sb, steps, markdown); err != nil {
+			return "", err
+		}
+	}
+	sb.WriteString(`<div class="zen-steps-figure">` + img + `</div></div>`)
 	return sb.String(), nil
+}
+
+// fileExists is false when the folder has no readable file at src. A file over 1 MB counts as there:
+// ReadFile only refuses to read it, and the browser fetches it itself.
+func fileExists(ctx plugins.Context, src string) bool {
+	if ctx.ReadFile == nil {
+		return true
+	}
+	_, err := ctx.ReadFile(src)
+	return err == nil || strings.Contains(err.Error(), "larger than 1 MB")
+}
+
+// fileImage renders ![](src) with the page's markdown and returns its <img>; "" when the page would
+// show no picture for it (a path outside the folder, a scheme other than https, a path with a < or >).
+func fileImage(ctx plugins.Context, src string) string {
+	if ctx.Markdown == nil || src == "" || len(src) > 2000 || strings.ContainsAny(src, "<>\n\r\x00") {
+		return ""
+	}
+	dest := strings.NewReplacer(`\`, `\\`, `&`, `\&`).Replace(src)
+	out, err := ctx.Markdown("![](<" + dest + ">)")
+	if err != nil {
+		return ""
+	}
+	return imgRE.FindString(out)
+}
+
+func clip(s string, n int) string {
+	if r := []rune(s); len(r) > n {
+		return string(r[:n]) + "…"
+	}
+	return s
 }

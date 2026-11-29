@@ -37,6 +37,31 @@ Zoom and Expand work on the figure as on any other; the steps carry on in the
 expanded view. Print shows the finished figure followed by the numbered list, so
 a printed guide reads in order.
 
+## From an SVG file
+
+A `steps` block can step through an SVG file of the folder instead. The file's
+own step groups are the steps: each is a `<g class="step">` with a `<title>`
+that is its caption. The block needs no list, starts paused at the first step,
+and has the same controls. Use presentation attributes in the file (`fill`,
+`stroke`), because a `<style>` element in it is removed, and a script, an `on*`
+attribute or a link that leaves the file never reaches the page.
+
+:::steps{src=figures/board-groups.svg}
+:::
+
+Without the script (print, a feed, a portable site opened from disk) the file
+shows as an ordinary image. The block is written like this; the path is relative
+to the page, or starts with `/` from the folder's root, and only `.svg` files
+work:
+
+````markdown
+:::steps{src=figures/board-groups.svg}
+:::
+````
+
+With a list in the block, its names match the ids in the file, as they do in a
+Lini drawing, and the file needs no step groups.
+
 ## Syntax
 
 ````markdown

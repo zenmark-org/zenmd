@@ -60,10 +60,51 @@ The MyST form, with the same body:
 - A block without steps or without a figure shows its content as written, with
   a warning. More than 200 steps: the rest are dropped, with a warning.
 
+## From an SVG file
+
+`src` steps through an SVG file of the folder instead of a figure drawn in the
+page. It is written as the figure plugin's `src` is: relative to the page, or
+starting with `/` from the folder's root, and only `.svg` files. The block's
+body is then only the optional list of steps; no figure follows it.
+
+````markdown
+:::steps{src=hardware/perfboard/wiring.svg}
+:::
+````
+
+MyST writes it as ` ```{steps} hardware/perfboard/wiring.svg `.
+
+- **Steps from the file.** With no list, the steps are the file's step groups
+  in document order: each `<g>` with the class `step` (or a `data-step`
+  attribute). Its caption is its first child `<title>`, else its `aria-label`,
+  else "Step N".
+- **A list still works.** With a list, its names match the ids and `data-id`s in
+  the file, as for an inline figure.
+- **No groups and no list:** the file shows whole, with one note in the browser
+  console, and there are no controls.
+- **A missing file**, a file that is not `.svg`, or a file over 5 MB shows the
+  figure plugin's "Image not found" box (a file over 5 MB is simply left as an
+  image).
+- The block starts paused at step 1 and has the same controls, keys, slider and
+  print rule. `play` stays an opt-in.
+- Before the script runs (no scripts, print, a feed) the file shows as an
+  ordinary image, with the numbered list when there is one. The same happens
+  when the file cannot be fetched, as in a portable site opened from disk
+  (`file://`).
+
+The file is cleaned before it joins the page: scripts, `foreignObject`, frames,
+`on*` attributes and links that leave the file are removed, and so are
+`<style>` elements, because CSS inside an inline SVG would style the whole
+page. Write the file with presentation attributes (`fill`, `stroke`); a `style`
+attribute on an element is kept. An `<image>` may keep a `data:image/png`,
+`jpeg`, `gif` or `webp` link. Files of up to 5 MB, 50,000 elements and 500 step
+groups are loaded; beyond that the file stays an image.
+
 ## Options
 
 | Option | Meaning |
 |---|---|
+| `src` | An SVG file of the folder to step through (see above). |
 | `start` | The step shown first: a number (default 1), or `last` for the finished figure. |
 | `play` | Plays through on its own once the block is on the screen. |
 | `speed` | `slow`, `normal` (default) or `fast`: the pace of play and of each step. |

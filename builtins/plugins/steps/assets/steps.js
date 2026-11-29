@@ -4,6 +4,8 @@
 // svg), hides the parts of later steps and builds the controls. Part names are compared as attribute
 // values and never become selectors. Text is set with textContent; the caption's nodes (already sanitised
 // by the page pipeline) are cloned, never parsed again. Animations are the Web Animations API.
+import { cleanSvgText } from "./svgclean.js";
+
 const MAX_NAMES = 200; // part names read from one step
 const MAX_NAME_LENGTH = 100;
 const BUDGET = 2000; // ms: the longest a step takes to appear
@@ -11,6 +13,8 @@ const SPEEDS = { slow: 1.5, normal: 1, fast: 0.6 };
 const SHAPES = new Set(["path", "line", "polyline", "polygon"]);
 const remembered = new Map(); // "<page>#<n>" -> the step shown, so a re-render keeps it
 const REMEMBER_MAX = 200;
+const MAX_FILE_BYTES = 5 * 1024 * 1024; // an SVG file bigger than this stays an image
+const MAX_GROUPS = 500; // step groups of one file
 
 const factor = (speed) => SPEEDS[speed] ?? 1;
 
@@ -69,6 +73,33 @@ export function plan(steps, root) {
     missing.push(lost);
   }
   return { parts, missing };
+}
+
+const isStepGroup = (el) =>
+  el.hasAttribute("data-step") || (el.getAttribute("class") || "").split(/\s+/).includes("step");
+
+/**
+ * The step groups of an SVG, in document order: a <g> with the class `step` or a data-step attribute (one
+ * inside another step group is part of it). The caption is its first child <title>, else its aria-label,
+ * else "Step N". Returns [{ el, caption }].
+ */
+export function stepGroups(svg) {
+  const out = [];
+  const seen = new Set();
+  for (const el of svg.querySelectorAll("g")) {
+    if (!isStepGroup(el)) continue;
+    let nested = false;
+    for (let p = el.parentElement; p && p !== svg; p = p.parentElement) if (seen.has(p)) { nested = true; break; }
+    if (nested) continue;
+    seen.add(el);
+    let caption = "";
+    for (const c of el.children) {
+      if (c.localName === "title") { caption = (c.textContent || "").replace(/\s+/g, " ").trim(); break; }
+    }
+    if (!caption) caption = (el.getAttribute("aria-label") || "").replace(/\s+/g, " ").trim();
+    out.push({ el, caption: caption || `Step ${out.length + 1}` });
+  }
+  return out;
 }
 
 /** { dur, stagger } for a step of n parts: one part takes about 0.8 s and a step never more than 2 s. */
@@ -267,11 +298,11 @@ function remember(key, i) {
   if (remembered.size > REMEMBER_MAX) remembered.delete(remembered.keys().next().value);
 }
 
-function build(frame, fig, ol, ctx, wrapper) {
+function build(frame, fig, ol, ctx, wrapper, groups) {
   const doc = frame.ownerDocument;
-  const list = readList(ol);
+  const list = ol ? readList(ol) : groups.map((g) => ({ ids: [], nodes: [doc.createTextNode(g.caption)] }));
   if (list.length === 0) return null;
-  const { parts, missing } = plan(list, fig);
+  const { parts, missing } = ol ? plan(list, fig) : { parts: groups.map((g) => [g.el]), missing: [] };
   missing.forEach((names, i) => {
     for (const n of names) console.warn(`steps: step ${i + 1} names "${n}", which is not in the figure`);
   });
@@ -429,11 +460,66 @@ function build(frame, fig, ol, ctx, wrapper) {
   };
 }
 
+/** Fetches the image's SVG (same origin, at most 5 MB) and returns the cleaned svg, or throws. */
+async function loadSvg(img, doc) {
+  const url = img.currentSrc || img.src;
+  const base = doc.baseURI || (doc.location && doc.location.href) || "http://localhost/";
+  const target = new URL(url, base);
+  const here = doc.location ? doc.location.origin : "";
+  if (target.origin !== here) throw new Error("the file is not on this page's origin");
+  const res = await fetch(target.href, { credentials: "same-origin" });
+  if (!res || !res.ok) throw new Error(`the file could not be loaded (${res ? res.status : "no answer"})`);
+  const len = Number.parseInt(res.headers && res.headers.get("content-length"), 10);
+  if (Number.isFinite(len) && len > MAX_FILE_BYTES) throw new Error("the file is larger than 5 MB");
+  const text = await res.text();
+  if (text.length > MAX_FILE_BYTES) throw new Error("the file is larger than 5 MB");
+  return cleanSvgText(text, doc); // parses as SVG whatever the type said, and throws when it is not
+}
+
+/** A block over an SVG file: load it in place of the image, then step through its groups or the list. */
+async function mountFile(wrapper, ctx, frame, fig, ol) {
+  const doc = frame.ownerDocument;
+  const img = fig.querySelector("img");
+  if (!img) return () => {};
+  let off = null;
+  let dead = false;
+  try {
+    const root = await loadSvg(img, doc);
+    if (dead) return () => {};
+    const groups = ol ? [] : stepGroups(root);
+    if (groups.length > MAX_GROUPS) throw new Error(`the file has more than ${MAX_GROUPS} step groups`);
+    const holder = doc.createElement("div");
+    holder.className = "zen-steps-svg";
+    holder.setAttribute("role", "img");
+    const title = root.querySelector("title");
+    holder.setAttribute("aria-label", img.getAttribute("alt") || (title && title.textContent.trim()) || "Figure");
+    holder.setAttribute("data-zen-zoomable", "");
+    holder.append(doc.importNode(root, true));
+    const svg = holder.firstElementChild;
+    const live = ol ? [] : stepGroups(svg);
+    if (!ol && live.length === 0) {
+      console.warn('steps: the file has no step groups (<g class="step">); add some, or a list');
+      img.replaceWith(holder);
+      return () => {};
+    }
+    img.replaceWith(holder);
+    off = build(frame, fig, ol, ctx, wrapper, live);
+  } catch (err) {
+    console.warn(`steps: ${err && err.message ? err.message : err}`);
+  }
+  return () => {
+    dead = true;
+    if (off) off();
+    off = null;
+  };
+}
+
 export default {
   async mount(wrapper, ctx) {
     const frame = wrapper.querySelector(".zen-steps");
     const ol = frame && frame.querySelector(":scope > .zen-steps-list");
     const fig = frame && frame.querySelector(":scope > .zen-steps-figure");
+    if (frame && fig && frame.classList.contains("zen-steps-src")) return mountFile(wrapper, ctx, frame, fig, ol);
     if (!frame || !ol || !fig) return () => {};
     let off = null;
     let observer = null;
