@@ -15,6 +15,7 @@ import (
 	"github.com/zenmark-org/zenmd/engine/dialects"
 	"github.com/zenmark-org/zenmd/engine/plugins"
 	"github.com/zenmark-org/zenmd/engine/render"
+	"github.com/zenmark-org/zenmd/engine/workspace"
 )
 
 // The plugin is off by default, so a page turns it on.
@@ -324,5 +325,165 @@ func TestDemoPageRenders(t *testing.T) {
 	}
 	if strings.Count(p.HTML, "zen-steps-list") != 1 {
 		t.Errorf("want the live block rendered once (the syntax examples are code):\n%s", p.HTML)
+	}
+}
+
+// ---- src: a figure from an SVG file of the folder (plugins/steps-svg-files) ----
+
+const wiringSVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><g class="step"><title>One</title><rect width="5" height="5"/></g></svg>`
+
+// srcFolder makes a folder with SVG files and returns a renderer for it, the MyST dialect on.
+func srcFolder(t *testing.T) *render.Renderer {
+	t.Helper()
+	dir := t.TempDir()
+	for f, body := range map[string]string{
+		"hw/wiring.svg":  wiringSVG,
+		"docs/local.svg": wiringSVG,
+		"docs/pic.png":   "x",
+		"big.svg":        strings.Repeat("<!-- x -->", 150000) + wiringSVG, // over 1 MB: ReadFile refuses it, the browser can still fetch it
+	} {
+		p := filepath.Join(dir, f)
+		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(p, []byte(body), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.WriteFile(filepath.Join(dir, ".zenmd.yml"), []byte("markdown:\n  dialects: [myst]\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	ws, err := workspace.Open(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	reg := plugins.NewRegistry()
+	if err := reg.Register(New()); err != nil {
+		t.Fatal(err)
+	}
+	dr, err := dialects.NewRegistry(myst.New())
+	if err != nil {
+		t.Fatal(err)
+	}
+	return render.New(reg, config.Load("", dir), ws).WithDialects(dr)
+}
+
+func srcPage(t *testing.T, r *render.Renderer, path, src string) render.Page {
+	t.Helper()
+	p, err := r.Render(path, []byte(on+src))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return p
+}
+
+func TestSrcPaths(t *testing.T) {
+	r := srcFolder(t)
+	// relative to the page, and from the folder's root
+	for _, c := range []struct{ page, src string }{
+		{"a.md", "hw/wiring.svg"},
+		{"a.md", "/hw/wiring.svg"},
+		{"docs/b.md", "local.svg"},
+		{"docs/b.md", "/hw/wiring.svg"},
+		{"docs/b.md", "../hw/wiring.svg"},
+	} {
+		p := srcPage(t, r, c.page, ":::steps{src="+c.src+"}\n:::\n")
+		has(t, p.HTML, `<img `, `wiring.svg"`)
+		if c.src == "local.svg" {
+			hasNot(t, p.HTML, "wiring.svg")
+			has(t, p.HTML, "local.svg")
+		}
+		hasNot(t, p.HTML, "zf-missing", "zen-plugin-error")
+		if len(p.Warnings) != 0 {
+			t.Errorf("%s %s: warnings %v", c.page, c.src, p.Warnings)
+		}
+	}
+	// a path out of the folder is not an image of the page
+	p := srcPage(t, r, "a.md", ":::steps{src=../../etc/x.svg}\n:::\n")
+	has(t, p.HTML, "zf-missing")
+	hasNot(t, p.HTML, "<img")
+	// a file over 1 MB is still shown (the browser fetches it itself)
+	p = srcPage(t, r, "a.md", ":::steps{src=big.svg}\n:::\n")
+	has(t, p.HTML, `<img `, "big.svg")
+	hasNot(t, p.HTML, "zf-missing")
+}
+
+func TestSrcNotSvg(t *testing.T) {
+	r := srcFolder(t)
+	p := srcPage(t, r, "a.md", ":::steps{src=docs/pic.png}\n:::\n")
+	has(t, p.HTML, "zf-missing", "Image not found")
+	hasNot(t, p.HTML, "<img", "data-zen-steps-src")
+	if len(p.Warnings) == 0 {
+		t.Error("want a warning")
+	}
+}
+
+func TestSrcMyst(t *testing.T) {
+	r := srcFolder(t)
+	want := bare(srcPage(t, r, "a.md", ":::steps{src=hw/wiring.svg}\n:::\n").HTML)
+	got := bare(srcPage(t, r, "a.md", "```{steps} hw/wiring.svg\n```\n").HTML)
+	if got != want {
+		t.Errorf("myst form differs:\n got %s\nwant %s", got, want)
+	}
+	got = bare(srcPage(t, r, "a.md", "::::{steps} hw/wiring.svg\n::::\n").HTML)
+	if got != want {
+		t.Errorf("myst container form differs:\n got %s\nwant %s", got, want)
+	}
+}
+
+func TestSrcMissing(t *testing.T) {
+	r := srcFolder(t)
+	p := srcPage(t, r, "a.md", ":::steps{src=hw/none.svg}\n- a: First\n:::\n")
+	has(t, p.HTML, "zf-missing", "Image not found: hw/none.svg")
+	hasNot(t, p.HTML, "<img", "data-zen-steps-src")
+	found := false
+	for _, w := range p.Warnings {
+		if strings.Contains(w, "image not found") {
+			found = true
+		}
+	}
+	if !found {
+		t.Errorf("want an image-not-found warning, got %v", p.Warnings)
+	}
+}
+
+func TestSrcMarkup(t *testing.T) {
+	r := srcFolder(t)
+	// no list: only the image, marked
+	p := srcPage(t, r, "a.md", ":::steps{src=hw/wiring.svg}\n:::\n")
+	has(t, p.HTML, `class="zen-block zen-steps" data-zen-steps-src`, `class="zen-steps-figure"`, `<img `)
+	hasNot(t, p.HTML, "<ol", "zen-steps-plain")
+	// a list: the numbered list first, then the image
+	p = srcPage(t, r, "a.md", ":::steps{src=hw/wiring.svg}\n- a, b*: First **bold**\n- c: Second\n:::\n")
+	has(t, p.HTML, `data-zen-steps-src`, `<ol class="zen-steps-list">`, "<li><code>a, b*</code>", "<strong>bold</strong>", "<li><code>c</code>", `<img `)
+	if i, j := strings.Index(p.HTML, "zen-steps-list"), strings.Index(p.HTML, "<img "); i < 0 || j < i {
+		t.Errorf("the list comes before the image: %s", p.HTML)
+	}
+	hasNot(t, p.HTML, "<script")
+	if len(p.Warnings) != 0 {
+		t.Errorf("warnings %v", p.Warnings)
+	}
+}
+
+// The demo's SVG has step groups, each with a title, and the demo page uses it.
+func TestDemoSvgSteps(t *testing.T) {
+	svg, err := os.ReadFile("../../../examples/demo/plugins/figures/board-groups.svg")
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := string(svg)
+	if strings.Contains(s, "<style") || strings.Contains(s, "<script") {
+		t.Error("the demo SVG uses presentation attributes only")
+	}
+	groups := regexp.MustCompile(`(?s)<g class="step"[^>]*>\s*<title>[^<]+</title>`).FindAllString(s, -1)
+	if len(groups) < 3 || len(groups) > 5 {
+		t.Errorf("want 3 to 5 step groups with a title, got %d", len(groups))
+	}
+	md, err := os.ReadFile("../../../examples/demo/plugins/steps.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(md), ":::steps{src=figures/board-groups.svg}") {
+		t.Error("the demo page has no SVG block")
 	}
 }

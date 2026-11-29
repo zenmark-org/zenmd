@@ -6,7 +6,7 @@ import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 // @ts-ignore plain JS module
-import steps, { createState, matchParts, plan, show, timing } from "./steps.js";
+import steps, { createState, matchParts, plan, show, stepGroups, timing } from "./steps.js";
 import { installDiagramView } from "../../../../runtime/src/diagramview/diagramview";
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -609,5 +609,241 @@ describe("steps.css", () => {
   test("tokens only, and no motion that ignores the preference", () => {
     expect(css).not.toMatch(/#[0-9a-fA-F]{3,8}\b|rgba?\(|hsla?\(/);
     expect(css).not.toMatch(/animation:|transition:/);
+  });
+});
+
+// ---- src: steps through an SVG file of the folder (plugins/steps-svg-files) ----
+
+const NS = `xmlns="http://www.w3.org/2000/svg"`;
+const FILE =
+  `<svg ${NS} viewBox="0 0 100 100">` +
+  `<rect id="board" width="100" height="100" fill="white" stroke="black"/>` +
+  `<g class="step"><title>The chip</title><rect id="u1" width="10" height="10" fill="white" stroke="black"/></g>` +
+  `<g data-step="" aria-label="The wires"><path id="w1" d="M0 0 L10 0" fill="none" stroke="black"/></g>` +
+  `<g class="step"><rect id="r1" width="5" height="5"/></g>` +
+  `</svg>`;
+
+function svgDoc(text: string) {
+  return new DOMParser().parseFromString(text, "image/svg+xml").documentElement as unknown as SVGSVGElement;
+}
+
+describe("stepGroups", () => {
+  test("g.step and g[data-step], in order, with the title, aria-label or Step N as the caption", () => {
+    const g = stepGroups(svgDoc(FILE));
+    expect(g.map((x: any) => x.caption)).toEqual(["The chip", "The wires", "Step 3"]);
+    expect(g[0].el.localName).toBe("g");
+  });
+  test("the first child title only, not a deeper one", () => {
+    const g = stepGroups(svgDoc(`<svg ${NS}><g class="step"><g><title>deep</title></g></g><g class="step"><title>  Own  </title></g></svg>`));
+    expect(g.map((x: any) => x.caption)).toEqual(["Step 1", "Own"]);
+  });
+  test("none without groups", () => {
+    expect(stepGroups(svgDoc(`<svg ${NS}><g/></svg>`))).toEqual([]);
+  });
+  test("a group inside a step group is not a step of its own", () => {
+    const g = stepGroups(svgDoc(`<svg ${NS}><g class="step"><title>A</title><g class="step"><title>B</title></g></g></svg>`));
+    expect(g.map((x: any) => x.caption)).toEqual(["A"]);
+  });
+});
+
+function srcPage2(opts: { items?: string[][]; url?: string } = {}) {
+  const wrapper = document.createElement("div");
+  wrapper.setAttribute("data-zen-plugin", "steps");
+  wrapper.setAttribute("data-zen-name", "steps");
+  const list = opts.items ? listHtml(opts.items) : "";
+  wrapper.innerHTML = `<div class="zen-block zen-steps" data-zen-steps-src>${list}<div class="zen-steps-figure"><img src="${opts.url ?? "/_ws/hw/wiring.svg"}" alt=""></div></div>`;
+  document.body.append(wrapper);
+  return wrapper;
+}
+
+function stubFetch(body: string | (() => Promise<any>), type = "image/svg+xml") {
+  const f = vi.fn(async (_url: string, _init?: any) => {
+    if (typeof body !== "string") return body();
+    return { ok: true, status: 200, headers: { get: (k: string) => (k.toLowerCase() === "content-type" ? type : null) }, text: async () => body };
+  });
+  vi.stubGlobal("fetch", f);
+  return f;
+}
+
+describe("a file", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  test("loads the file: the image's URL is fetched, cleaned and replaced; the controls mount", async () => {
+    const f = stubFetch(FILE.replace("<rect id=\"board\"", "<script>x()</script><rect onclick=\"y()\" id=\"board\""));
+    const w = srcPage2();
+    await mount(w);
+    expect(f).toHaveBeenCalledTimes(1);
+    expect(String(f.mock.calls[0][0])).toContain("/_ws/hw/wiring.svg");
+    expect(w.querySelector(".zen-steps-figure img")).toBeNull();
+    const svg = w.querySelector(".zen-steps-figure svg")!;
+    expect(svg).not.toBeNull();
+    expect(svg.querySelector("script")).toBeNull();
+    expect(svg.querySelector("#board")!.getAttribute("onclick")).toBeNull();
+    expect(w.querySelector(".zen-steps-controls")).not.toBeNull();
+    expect(labelOf(w).textContent).toContain("Step 1 of 3 · The chip");
+  });
+
+  test("starts paused at step 1, and play stays opt-in", async () => {
+    vi.useFakeTimers();
+    stubFetch(FILE);
+    const w = srcPage2();
+    await mount(w);
+    expect(btn(w, "Play")).not.toBeNull();
+    expect(vi.getTimerCount()).toBe(0);
+    expect(w.querySelector<SVGElement>("#u1")!.style.display).not.toBe("none");
+    expect(w.querySelector<SVGElement>("#w1")!.style.display).toBe("none");
+    expect(w.querySelector<SVGElement>("#r1")!.style.display).toBe("none");
+    expect(w.querySelector<SVGElement>("#board")!.style.display).not.toBe("none");
+  });
+
+  test("steps from the groups: next shows the next group, captions follow", async () => {
+    stubFetch(FILE);
+    const w = srcPage2();
+    await mount(w);
+    click(btn(w, "Next step"));
+    expect(labelOf(w).textContent).toContain("Step 2 of 3 · The wires");
+    expect(w.querySelector<SVGElement>("#w1")!.style.display).not.toBe("none");
+    expect(w.querySelector<SVGElement>("#r1")!.style.display).toBe("none");
+    click(btn(w, "Last step"));
+    expect(labelOf(w).textContent).toContain("Step 3 of 3 · Step 3");
+  });
+
+  test("list over a file: names match the file's ids and data-ids", async () => {
+    stubFetch(FILE);
+    const w = srcPage2({ items: [["board", "The board"], ["u1", "The chip"], ["w1, r1", "The rest"]] });
+    await mount(w);
+    expect(labelOf(w).textContent).toContain("Step 1 of 3 · The board");
+    expect(w.querySelector<SVGElement>("#u1")!.style.display).toBe("none");
+    click(btn(w, "Next step"));
+    expect(w.querySelector<SVGElement>("#u1")!.style.display).not.toBe("none");
+    expect(w.querySelector<SVGElement>("#w1")!.style.display).toBe("none");
+  });
+
+  test("no groups and no list: the file shows whole with one warning, no controls", async () => {
+    stubFetch(`<svg ${NS}><rect id="a"/></svg>`);
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const w = srcPage2();
+    await mount(w);
+    expect(warn).toHaveBeenCalledTimes(1);
+    expect(String(warn.mock.calls[0][0])).toContain("no step groups");
+    expect(w.querySelector(".zen-steps-controls")).toBeNull();
+    expect(w.querySelector(".zen-steps-figure svg")).not.toBeNull();
+    expect(w.querySelector("#a")!.hasAttribute("data-zen-step-hidden")).toBe(false);
+  });
+
+  test("a failed fetch keeps the image and writes one console line", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    stubFetch(async () => { throw new TypeError("network"); });
+    const w = srcPage2();
+    await mount(w);
+    expect(w.querySelector(".zen-steps-figure img")).not.toBeNull();
+    expect(w.querySelector(".zen-steps-figure svg")).toBeNull();
+    expect(w.querySelector(".zen-steps-controls")).toBeNull();
+    expect(warn).toHaveBeenCalledTimes(1);
+  });
+
+  test("a bad status, a wrong type and a parse error keep the image", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    stubFetch(async () => ({ ok: false, status: 404, headers: { get: () => null }, text: async () => "" }));
+    let w = srcPage2();
+    await mount(w);
+    expect(w.querySelector("img")).not.toBeNull();
+    stubFetch("<svg><g></svg>");
+    w = srcPage2();
+    await mount(w);
+    expect(w.querySelector("img")).not.toBeNull();
+    stubFetch("<html>nope</html>", "text/html");
+    w = srcPage2();
+    await mount(w);
+    expect(w.querySelector("img")).not.toBeNull();
+    expect(warn).toHaveBeenCalledTimes(3);
+  });
+
+  test("an image of another origin is not fetched", async () => {
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    const f = stubFetch(FILE);
+    const w = srcPage2({ url: "https://other.example/x.svg" });
+    await mount(w);
+    expect(f).not.toHaveBeenCalled();
+    expect(w.querySelector("img")).not.toBeNull();
+  });
+
+  test("an SVG with no viewBox works", async () => {
+    stubFetch(`<svg ${NS}><g class="step"><title>A</title><rect id="a"/></g><g class="step"><title>B</title><rect id="b"/></g></svg>`);
+    const w = srcPage2();
+    await mount(w);
+    expect(labelOf(w).textContent).toContain("Step 1 of 2 · A");
+  });
+
+  test("two blocks showing the same file step on their own", async () => {
+    stubFetch(FILE);
+    const a = srcPage2();
+    const b = srcPage2();
+    await mount(a);
+    await mount(b);
+    click(btn(a, "Next step"));
+    expect(labelOf(a).textContent).toContain("Step 2 of 3");
+    expect(labelOf(b).textContent).toContain("Step 1 of 3");
+    expect(a.querySelector<SVGElement>("#w1")!.style.display).not.toBe("none");
+    expect(b.querySelector<SVGElement>("#w1")!.style.display).toBe("none");
+  });
+
+  test("clean-up puts the image back or at least removes the controls, and a re-render keeps the step", async () => {
+    stubFetch(FILE);
+    const ctx = ctxFor();
+    const a = srcPage2();
+    const off = await steps.mount(a, ctx);
+    await tick();
+    click(btn(a, "Next step"));
+    off();
+    expect(a.querySelector(".zen-steps-controls")).toBeNull();
+    a.remove();
+    const b = srcPage2();
+    await steps.mount(b, ctx);
+    await tick();
+    expect(labelOf(b).textContent).toContain("Step 2 of 3");
+  });
+
+  test("a file changed on disk is loaded again on the next render", async () => {
+    const f = stubFetch(FILE);
+    const a = srcPage2();
+    const off = await steps.mount(a, ctxFor());
+    await tick();
+    off();
+    a.remove();
+    const b = srcPage2();
+    await steps.mount(b, ctxFor());
+    await tick();
+    expect(f).toHaveBeenCalledTimes(2);
+  });
+
+  test("limits: over 5 MB, over 50,000 elements and over 500 groups keep the image", async () => {
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    stubFetch(`<svg ${NS}><!--${"x".repeat(5 * 1024 * 1024)}--><g class="step"/></svg>`);
+    let w = srcPage2();
+    await mount(w);
+    expect(w.querySelector("img")).not.toBeNull();
+    expect(w.querySelector(".zen-steps-controls")).toBeNull();
+
+    stubFetch(`<svg ${NS}>${"<g/>".repeat(50001)}<g class="step"/></svg>`);
+    w = srcPage2();
+    await mount(w);
+    expect(w.querySelector("img")).not.toBeNull();
+
+    stubFetch(`<svg ${NS}>${"<g class=\"step\"/>".repeat(501)}</svg>`);
+    w = srcPage2();
+    await mount(w);
+    expect(w.querySelector(".zen-steps-controls")).toBeNull();
+    expect(w.querySelector("img")).not.toBeNull();
+  });
+
+  test("a 600 KB file with an embedded PNG and about 1,500 elements loads", async () => {
+    const png = "data:image/png;base64," + "A".repeat(500_000);
+    const many = Array.from({ length: 1500 }, (_, i) => `<rect id="p${i}" width="1" height="1"/>`).join("");
+    stubFetch(`<svg ${NS}><image href="${png}" width="5" height="5"/><g class="step"><title>A</title>${many}</g><g class="step"><title>B</title></g></svg>`);
+    const w = srcPage2();
+    await mount(w);
+    expect(w.querySelector(".zen-steps-controls")).not.toBeNull();
+    expect(w.querySelector("image")!.getAttribute("href")).toBe(png);
   });
 });
