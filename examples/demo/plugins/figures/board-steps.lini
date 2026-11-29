@@ -1,0 +1,24 @@
+// A small perfboard, drawn part by part for the steps plugin: every part has an id
+// (board, st1.., u1, r1, r2, c1, d1, w1..) that a step names.
+{ layout: drawing; }
+
+|sketch#board| { draw: move(0, 0) line(84, 0) line(0, 52) line(-84, 0) line(0, -52); fill: none; }
+
+// copper strips under the parts
+|sketch#st1| { draw: move(6, 10) line(72, 0); fill: none; stroke-width: 1; }
+|sketch#st2| { draw: move(6, 20) line(72, 0); fill: none; stroke-width: 1; }
+|sketch#st3| { draw: move(6, 30) line(72, 0); fill: none; stroke-width: 1; }
+|sketch#st4| { draw: move(6, 40) line(72, 0); fill: none; stroke-width: 1; }
+
+// the chip, two resistors, a capacitor and an LED
+|sketch#u1| { draw: move(10, 14) line(20, 0) line(0, 12) line(-20, 0) line(0, -12); }
+|sketch#r1| { draw: move(40, 8) line(14, 0) line(0, 5) line(-14, 0) line(0, -5); }
+|sketch#r2| { draw: move(40, 28) line(14, 0) line(0, 5) line(-14, 0) line(0, -5); }
+|sketch#c1| { draw: move(60, 20) line(8, 0) line(0, 12) line(-8, 0) line(0, -12); }
+|sketch#d1| { draw: move(66, 36) line(8, 0) line(0, 8) line(-8, 0) line(0, -8); }
+
+// the wires
+|sketch#w1| { draw: move(30, 18) line(10, 0) line(0, -7); fill: none; }
+|sketch#w2| { draw: move(30, 24) line(10, 0) line(0, 6); fill: none; }
+|sketch#w3| { draw: move(54, 10) line(12, 0) line(0, 10); fill: none; }
+|sketch#w4| { draw: move(54, 30) line(16, 0) line(0, 6); fill: none; }

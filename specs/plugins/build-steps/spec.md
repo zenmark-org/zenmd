@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | specified |
+| Status | done |
 | Target version | 0.9.0 (MINOR: a new built-in plugin) |
 | Branch | `feature/plugins-build-steps` |
 | Wave | 68 |
