@@ -191,6 +191,9 @@ Usage:
   zenmd check [folder]  check every page against its page template and its
                         layout's structure; one line per problem,
                         <page>:<line>: <severity>: <message>; exits 1 on errors
+  zenmd search <text> [folder] [--case] [--word] [--hidden] [--json]
+                        find text in every page of the folder, one line per
+                        match, <page>:<line>:<col>: <line>; exits 1 on none
   zenmd tree [folder] [--files] [--json]
                         print the Pages tree (titles, paths in parentheses),
                         or with --files the folder as it is on disk, with
@@ -297,6 +300,8 @@ func Run(args []string, cwd string, stdout, stderr io.Writer, launch Launcher, b
 			return runTemplates(args[i+1:], cwd, stdout, stderr, initer)
 		case flags && first && arg == "check":
 			return runCheck(args[i+1:], cwd, stdout, stderr)
+		case flags && first && arg == "search":
+			return runSearch(args[i+1:], cwd, stdout, stderr)
 		case flags && first && arg == "tree":
 			return runTree(args[i+1:], cwd, stdout, stderr)
 		case flags && first && arg == "glossary":

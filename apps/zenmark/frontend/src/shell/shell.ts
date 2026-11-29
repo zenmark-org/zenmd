@@ -4,7 +4,7 @@
 // editor under a small header.
 import type { Api, NavNode, Workspace } from "../api";
 import {
-  applyAppTheme, button, closeWindowKey, createHistory, createInspector, fileName, INSPECTOR_CONSOLE, createLayout, createOpening, createStore, developerEnabled, el, followDeveloper, hasFeature, isSingle, mountPreview, mountSingleSidebar, reloadKey, shellAction, windowTitle,
+  applyAppTheme, button, closeWindowKey, createHistory, createInspector, fileName, FIND_ON_PAGE, INSPECTOR_CONSOLE, createLayout, createOpening, createStore, developerEnabled, el, followDeveloper, hasFeature, isSingle, mountPreview, mountSingleSidebar, reloadKey, shellAction, windowTitle,
   type Ctx, type Feature, type Inspector, type Layout, type Store,
 } from "@zenmd/kit";
 import { navSideRow } from "@zenmd/kit/shell/layout";
@@ -159,6 +159,9 @@ export function createShell(root: HTMLElement, { api, features, search, random =
     get newPage() { return hasFeature(api, "editor") ? (folder: string) => showNewPage(folder) : undefined; },
     get newTerm() { return hasFeature(api, "editor") ? (folder: string) => showNewTerm(folder) : undefined; },
     zoomImage,
+    // Folder search opens a match in the page's Find bar (ui/folder-search); the page acts once it shows that page.
+    findOnPage: (query: string, nth: number, o: { case: boolean; word: boolean }) =>
+      document.dispatchEvent(new CustomEvent(FIND_ON_PAGE, { detail: { query, nth, matchCase: o.case } })),
   };
 
   // The sidebar's Files view opens an image of the folder in the image view over the window (ui/files-view).

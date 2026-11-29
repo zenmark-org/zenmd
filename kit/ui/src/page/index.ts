@@ -20,6 +20,8 @@ export { handleLinkClick };
 
 /** Test seam: replaces import() for plugin scripts (happy-dom cannot fetch modules). */
 export const pageHooks: { importModule?: (url: string) => Promise<unknown> } = {};
+/** Folder search asks the page to show a match in its Find bar: detail { query, nth, matchCase } (ui/folder-search). */
+export const FIND_ON_PAGE = "zen-find-on-page";
 
 const PROGRESS_DELAY = 150;
 
@@ -283,7 +285,22 @@ export const pageFeature: Feature = {
       showNewTermButtons(article, editable && !!ctx.newTerm);
       void plugins.mountAll(article, page.assets);
       find.refresh();
+      if (pendingFind && page.path === ctx.store.get().path) showPendingFind();
     }
+    // Folder search: a match opens in the Find bar once the page asked for is the one on screen.
+    let pendingFind: { query: string; nth: number; matchCase: boolean } | null = null;
+    const showPendingFind = () => {
+      const f = pendingFind;
+      pendingFind = null;
+      if (f) find.reveal(f.query, f.nth, { matchCase: f.matchCase });
+    };
+    const onFindOnPage = (e: Event) => {
+      const d = (e as CustomEvent<{ query?: string; nth?: number; matchCase?: boolean }>).detail;
+      if (!d || typeof d.query !== "string") return;
+      pendingFind = { query: d.query, nth: Number(d.nth) || 0, matchCase: !!d.matchCase };
+      if (shownPath !== null && shownPath === ctx.store.get().path && rendered.path === shownPath) showPendingFind();
+    };
+    doc.addEventListener(FIND_ON_PAGE, onFindOnPage);
 
     let seq = 0;
     let shownPath: string | null = null;
@@ -452,6 +469,7 @@ export const pageFeature: Feature = {
       figures.destroy();
       offFind();
       offFindState();
+      doc.removeEventListener(FIND_ON_PAGE, onFindOnPage);
       find.destroy();
       findButton.remove();
       textSmaller.remove();

@@ -84,6 +84,7 @@ func TestMenuSpecProduction(t *testing.T) {
 		"  Find… [CmdOrCtrl+F]",
 		"  Find Next [CmdOrCtrl+G]",
 		"  Find Previous [CmdOrCtrl+Shift+G]",
+		"Search in Folder… [CmdOrCtrl+Shift+F]",
 		"# View",
 		"Actual Size [CmdOrCtrl+0]",
 		"Zoom In [CmdOrCtrl+Plus]",
@@ -384,7 +385,7 @@ func TestMenuPerFeature(t *testing.T) {
 		gone    []string // rows (prefix) that must not be there without the feature
 	}{
 		{"reader", nil}, // nothing of its own in the menu bar
-		{"nav", nil},
+		{"nav", []string{"Search in Folder…"}},
 		{"find", []string{"> Find", "  Find…", "  Find Next", "  Find Previous"}},
 		{"editor", []string{"New Page…"}},
 		{"inspector", nil},

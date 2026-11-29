@@ -7,8 +7,12 @@ follows [Semantic Versioning](https://semver.org) (see docs/wiki/VERSIONING.md).
 ## [Unreleased]
 
 ### Added
+- Search in the folder: a magnifying glass in the sidebar header (⇧⌘F, Edit › Search in Folder…) finds text in every page, with results grouped by page; a result opens the page at the match in its Find bar. `zenmd search` prints the same results (ui/folder-search).
 - A− and A+ buttons in the top bar, right after Find, make the reading text smaller or larger (2 px a click, 14–28 px), the same setting as Settings › Accessibility › Text size.
 - A figure's picture (`figure`, `{image}`) opens over the whole window on a click, as a page image does, also inside a grid card or a tab; a figure that links somewhere still follows the link.
+
+### Changed
+- Find in page ignores accents as well as case, as folder search does: `cafe` finds `Café`; Match case still ignores accents.
 
 ### Fixed
 - A page moved with `nav.parent` takes the place of the new parent's link to it in the sidebar, instead of the place where another page's link first reached it.

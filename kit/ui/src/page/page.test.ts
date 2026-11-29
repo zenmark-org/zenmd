@@ -4,7 +4,7 @@ import { resolve } from "node:path";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { createFakeApi, ZENMARK_BUILD } from "../../../../apps/zenmark/frontend/src/api/fake";
 import type { Page } from "../host";
-import { pageFeature } from "./index";
+import { FIND_ON_PAGE, pageFeature } from "./index";
 import { setup, tick, type Env } from "./helpers.test-util";
 import { setAccessibility, storedAccessibility } from "../shell/a11y";
 
@@ -530,4 +530,22 @@ test("A− and A+ after Find step the reading text size by 2 px, within 14–28,
   unmount!(); unmount = undefined;
   expect(btn(actions, "Larger text")).toBeUndefined();
   setAccessibility({ textSize: 17 });
+});
+
+test("folder search: a match opens in the Find bar now, or once the page asked for has rendered (ui/folder-search)", async () => {
+  const ask = (query: string, nth: number) => document.dispatchEvent(new CustomEvent(FIND_ON_PAGE, { detail: { query, nth, matchCase: false } }));
+  const bar = () => document.querySelector<HTMLElement>(".zen-find");
+  env.ctx.store.set({ path: "README.md" });
+  mount();
+  await tick();
+  ask("sample", 0); // the page on screen: at once
+  expect(bar()).not.toBeNull();
+  expect(bar()!.querySelector("input")!.value).toBe("sample");
+  bar()!.querySelector<HTMLButtonElement>('[aria-label="Close"]')?.click();
+  env.ctx.store.set({ path: "b.md" }); // a page still loading: waits for its render
+  ask("bee", 0);
+  await tick();
+  await tick();
+  expect(bar()).not.toBeNull();
+  expect(bar()!.querySelector("input")!.value).toBe("bee");
 });

@@ -44,7 +44,8 @@
 .zen-settings-segment-option { border: 0; border-radius: 0; background: var(--bg); color: var(--fg); font: inherit; padding: 4px var(--space-3); cursor: pointer; }
 .zen-settings-segment-option + .zen-settings-segment-option { border-left: 1px solid var(--rule); }
 .zen-settings-segment-option:hover { background: var(--btn-bg); }
-.zen-settings-segment-option[aria-checked="true"] { background: var(--btn-primary-bg); color: var(--btn-primary-fg); }
+/* aria-checked: a radio of the group; aria-pressed: a toggle in the same control (folder search's Aa, ab, Hidden pages). */
+.zen-settings-segment-option[aria-checked="true"], .zen-settings-segment-option[aria-pressed="true"] { background: var(--btn-primary-bg); color: var(--btn-primary-fg); }
 .zen-settings-segment-option:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
 .zen-stepper { display: inline-flex; align-items: center; gap: var(--space-2); }
 .zen-stepper-value { min-width: 5ch; padding: 4px var(--space-2); text-align: center; font-variant-numeric: tabular-nums; border: 1px solid var(--rule); border-radius: var(--radius); }

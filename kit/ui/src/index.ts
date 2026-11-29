@@ -4,7 +4,7 @@
 // (kit/ui/test/boundary.test.ts); an app gives it a KitHost.
 export { hasAddon, hasFeature } from "./host";
 export type {
-  AddonInfo, Alert, BuildInfo, Crumb, DialectInfo, Draft, FileNode, FileTree, KitHost, LayoutSource, LintResult, LogEntry, LogLevel, NavNode, NewTermResult, OpenProgress, Page, PageInfo, PageLayoutRef, PluginStreamEvent, Workspace,
+  AddonInfo, Alert, BuildInfo, Crumb, DialectInfo, Draft, FileNode, FileTree, KitHost, SearchMatch, SearchOptions, SearchPage, SearchResult, LayoutSource, LintResult, LogEntry, LogLevel, NavNode, NewTermResult, OpenProgress, Page, PageInfo, PageLayoutRef, PluginStreamEvent, Workspace,
 } from "./host";
 export { button, el, iconButton, logo } from "./shell/dom";
 export { icon, type IconName } from "./shell/icons";
@@ -23,9 +23,11 @@ export { FOLDER_ONLY_TIP, fileName, isSingle, mountSingleSidebar, outlineOf, win
 export { applyTheme, followTheme, setTheme, storedTheme, THEME_KEY, type Theme } from "./shell/theme";
 export { FEATURE_IDS, type AppState, type Ctx, type Feature, type FeatureId, type Slots, type Store } from "./shell/types";
 export { navFeature } from "./nav";
+export { SEARCH_OPEN } from "./nav/search";
+export { FIND_ON_PAGE } from "./page";
 export { handleLinkClick, mountPage, pageFeature, pageHooks } from "./page";
 export { editorFeature, CONFIG_PREFIX, isConfigPath } from "./editor";
 export { mountPreview, type PreviewApi, type PreviewOptions } from "./print/preview";
 export { clearMarks, flash, issueList, markText, renderPanel, type LintPanel } from "./lint";
-export { bindFind, createFind, domFinder, findInText, textareaFinder, type Find, type FindApi, type FindEvents, type Finder } from "./find";
+export { bindFind, createFind, domFinder, findInText, findSpans, textareaFinder, type Find, type FindApi, type FindEvents, type Finder } from "./find";
 export { createInspector, INSPECTOR_CONSOLE, inspectorKey, pageStats, type Inspector, type InspectorOptions, type InspectorPanel, type PageStats } from "./inspector";

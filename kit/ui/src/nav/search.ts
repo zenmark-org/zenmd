@@ -9,12 +9,8 @@ export const SEARCH_OPEN = "zen-search-open";
 /** The nav feature says on the document, with a boolean detail, whether search is there (a folder is open and the api searches); the header's button follows. */
 export const SEARCH_AVAILABLE = "zen-search-available";
 
-// Declared here until the kit's host.ts has them (Integration: kit/ui/src/host.ts `search?` and its types).
-export type SearchOptions = { case: boolean; word: boolean; hidden: boolean };
-/** A match on a page: its line and column in the file, the line (cut), the match within it (UTF-16 units) and its occurrence number on the page. */
-export type SearchMatch = { line: number; col: number; text: string; from: number; to: number; nth: number };
-export type SearchPage = { path: string; title: string; hidden?: boolean; matches: SearchMatch[] };
-export type SearchResult = { pages: SearchPage[]; total: number; truncated: boolean; skipped: number };
+import type { SearchMatch, SearchOptions, SearchResult } from "../host";
+export type { SearchMatch, SearchOptions, SearchPage, SearchResult } from "../host";
 
 const DEBOUNCE_MS = 200;
 const SEARCHING_MS = 300;

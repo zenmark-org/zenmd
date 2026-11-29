@@ -3,7 +3,7 @@ package app
 import "testing"
 
 func TestFolderOnlyLabels(t *testing.T) {
-	for _, l := range []string{labelNewPage, labelCloseFolder, labelExport, labelExportWebsite, labelPrintPage, labelExportPDF, labelFind, labelFindNext, labelFindPrevious} {
+	for _, l := range []string{labelNewPage, labelCloseFolder, labelExport, labelExportWebsite, labelPrintPage, labelExportPDF, labelFind, labelFindNext, labelFindPrevious, labelSearchFolder} {
 		if !folderOnly(l) {
 			t.Errorf("%q should need an open folder", l)
 		}
@@ -79,5 +79,12 @@ func TestExportFolderOnly(t *testing.T) {
 	}
 	if folderOnly("Build Website…") || folderOnly("Print Site…") {
 		t.Error("the old labels are gone")
+	}
+}
+
+// Search in Folder needs a real folder: it is greyed out on the home screen and while one file is open alone.
+func TestSearchFolderNeedsAFolder(t *testing.T) {
+	if !folderOnly(labelSearchFolder) || !realFolderOnly(labelSearchFolder) {
+		t.Fatalf("%q should need a real folder", labelSearchFolder)
 	}
 }

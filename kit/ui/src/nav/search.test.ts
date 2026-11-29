@@ -36,7 +36,8 @@ let findOnPage: ReturnType<typeof vi.fn>;
 let navigate: ReturnType<typeof vi.fn>;
 
 function mount(o: { workspace?: Workspace; withSearch?: boolean; path?: string } = {}) {
-  const api = Object.assign(createFakeApi(), o.withSearch === false ? {} : { search });
+  const api = Object.assign(createFakeApi(), { search });
+  if (o.withSearch === false) delete (api as { search?: unknown }).search; // an app without folder search (the fake has one)
   store = createStore({ workspace: o.workspace ?? ws(), path: o.path ?? "README.md" });
   navigate = vi.fn((path: string) => store.set({ path }));
   findOnPage = vi.fn();

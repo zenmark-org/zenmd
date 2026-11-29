@@ -12,15 +12,43 @@ export const HIGHLIGHT_CURRENT = "zen-find-current";
 /** Stops a runaway query ("e" in a book) from building a million ranges. */
 export const MAX_MATCHES = 5000;
 
-const escapeRegExp = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+/**
+ * Folds text the way folder search does (engine/search): accents dropped (é, e + a combining accent and e all
+ * match), and the case too unless matchCase. at[k] is where folded character k starts in the original text, and
+ * at[folded.length] is the text's length, so a match's end maps back exactly however long the original was.
+ */
+const MARKS = new RegExp("\\p{M}", "gu"); // combining marks: the accents NFD splits off
 
-/** Start offsets of every non-overlapping, literal occurrence of query in text. */
-export function findInText(text: string, query: string, matchCase: boolean): number[] {
-  if (!query) return [];
-  const re = new RegExp(escapeRegExp(query), matchCase ? "gu" : "giu");
-  const out: number[] = [];
-  for (let m = re.exec(text); m && out.length < MAX_MATCHES; m = re.exec(text)) out.push(m.index);
+function fold(text: string, matchCase: boolean): { s: string; at: number[] } {
+  let s = "";
+  const at: number[] = [];
+  let i = 0;
+  for (const ch of text) {
+    let f = ch.normalize("NFD").replace(MARKS, "");
+    if (!matchCase) f = f.toLowerCase();
+    for (let k = 0; k < f.length; k++) at.push(i);
+    s += f;
+    i += ch.length;
+  }
+  at.push(text.length);
+  return { s, at };
+}
+
+/** [start, end) of every non-overlapping, literal occurrence of query in text, ignoring accents (and case unless matchCase). */
+export function findSpans(text: string, query: string, matchCase: boolean): Array<[number, number]> {
+  const q = fold(query, matchCase).s;
+  if (!q) return [];
+  const t = fold(text, matchCase);
+  const out: Array<[number, number]> = [];
+  for (let k = t.s.indexOf(q); k >= 0 && out.length < MAX_MATCHES; k = t.s.indexOf(q, k + q.length)) {
+    out.push([t.at[k], t.at[k + q.length]]);
+  }
   return out;
+}
+
+/** Start offsets of every non-overlapping, literal occurrence of query in text (findSpans, starts only). */
+export function findInText(text: string, query: string, matchCase: boolean): number[] {
+  return findSpans(text, query, matchCase).map(([s]) => s);
 }
 
 /** What the bar needs of a searchable thing: the reader's DOM or the editor's textarea. */
@@ -114,9 +142,8 @@ function rangesIn(root: Element, query: string, matchCase: boolean, skip?: (e: E
   for (const g of textGroups(root, skip)) {
     if (out.length >= MAX_MATCHES) break;
     const text = g.nodes.map((n) => n.data).join("");
-    for (const start of findInText(text, query, matchCase)) {
+    for (const [start, end] of findSpans(text, query, matchCase)) {
       if (out.length >= MAX_MATCHES) break;
-      const end = start + query.length;
       const r = doc.createRange();
       let at = 0;
       let started = false;
@@ -204,19 +231,17 @@ export function domFinder(root: () => HTMLElement | null, opts: DomFinderOptions
 // ---- a textarea ----
 /** A Finder for the text of a textarea (the editor): the current match is selected in it. */
 export function textareaFinder(ta: HTMLTextAreaElement): Finder {
-  let at: number[] = [];
-  let len = 0;
+  let at: Array<[number, number]> = [];
   return {
     find(query, matchCase) {
-      at = findInText(ta.value, query, matchCase);
-      len = query.length;
+      at = findSpans(ta.value, query, matchCase);
       return at.length;
     },
     show(i, o) {
       if (o?.quiet || at[i] === undefined) return;
       const doc = ta.ownerDocument;
       const before = doc.activeElement as HTMLElement | null;
-      ta.setSelectionRange(at[i], at[i] + len);
+      ta.setSelectionRange(at[i][0], at[i][1]);
       // A blurred textarea shows no selection and does not scroll to it: focus it for a moment, then give
       // the focus back (the search field keeps what the user is typing).
       if (before !== ta) {
@@ -239,6 +264,11 @@ export type Find = {
   close(): void;
   /** Opens the bar, or closes it when it is open (the top bar's Find button). */
   toggle(): void;
+  /**
+   * Shows the bar with query and the match-case setting, and makes match nth current (the last one when there are
+   * fewer). The focus stays where it is: folder search opens a match and keeps its results under the keys.
+   */
+  reveal(query: string, nth: number, opts?: { matchCase?: boolean }): void;
   /** Tells whenever the bar opens or closes (not when nothing changes), for the Find button's aria-pressed. Returns the way to stop. */
   onChange(fn: (open: boolean) => void): () => void;
   /** Next / previous match, wrapping around. With the bar closed they open it. */
@@ -380,6 +410,26 @@ export function createFind(o: FindOptions): Find {
     toggle() {
       if (bar) api.close();
       else api.open();
+    },
+    reveal(q, nth, ro) {
+      const opened = !bar;
+      if (!bar) {
+        const active = doc.activeElement as HTMLElement | null;
+        previous = active && active !== doc.body ? active : null;
+        build();
+      }
+      matchCase = !!ro?.matchCase;
+      caseBtn.setAttribute("aria-pressed", String(matchCase));
+      query = q;
+      input.value = q;
+      total = query ? finder.find(query, matchCase) : 0;
+      if (total === 0) {
+        index = -1;
+        paintCount();
+      } else {
+        go(Math.max(0, Math.min(nth, total - 1)));
+      }
+      if (opened) changed(true);
     },
     onChange(fn) {
       listeners.add(fn);

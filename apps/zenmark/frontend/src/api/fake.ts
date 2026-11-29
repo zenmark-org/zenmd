@@ -1,7 +1,7 @@
 // In-memory Api for development in a browser and for tests: a three-page
 // sample workspace, emit() to simulate Go events, and a record of every call.
-import { FEATURE_IDS, type LogEntry } from "@zenmd/kit";
-import type { AddonInfo, Api, FileNode, FileTree, BuildInfo, BuildProgress, Crumb, DialectInfo, Draft, SiteTemplate, PageTemplate, TemplateUpdate, LayoutInfo, LintResult, NavNode, OpenProgress, Page, PdfExported, PdfOptions, PluginInfo, PluginStreamEvent, Startup, Workspace } from "./index";
+import { FEATURE_IDS, findSpans, type LogEntry } from "@zenmd/kit";
+import type { AddonInfo, Api, FileNode, FileTree, SearchOptions, SearchPage, SearchResult, BuildInfo, BuildProgress, Crumb, DialectInfo, Draft, SiteTemplate, PageTemplate, TemplateUpdate, LayoutInfo, LintResult, NavNode, OpenProgress, Page, PdfExported, PdfOptions, PluginInfo, PluginStreamEvent, Startup, Workspace } from "./index";
 
 type Method = "startup" | "appReady" | "pickFolder" | "cancelOpen" | "closeFolder" | "openEnclosingFolder" | "reload"
   | "siteTemplates" | "pickSiteFolder" | "createSite" | "revealTemplates" | "templatesDir"
@@ -9,9 +9,9 @@ type Method = "startup" | "appReady" | "pickFolder" | "cancelOpen" | "closeFolde
   | "buildOptions" | "buildWebsite" | "cancelBuild" | "saveBuildDefaults" | "pickBuildFolder" | "openBuiltSite" | "revealBuiltSite"
   | "printPage" | "printSite" | "printWindow" | "exportPdf" | "revealExport" | "printReady" | "printFailed" | "pdfDefaults" | "savePdfDefaults" | "pickPdfFile" | "runPdfExport" | "previewPdf" | "openExport" | "pdfExportFailed" | "page" | "source" | "preview" | "save" | "openExternal" | "openEditor" | "lint" | "pageInfo" | "revealInFinder" | "openConfig" | "createPage" | "suggestPageName" | "newTerm" | "glossaryFolders"
   | "plugins" | "pluginTrust" | "pluginStorageGet" | "pluginStorageSet" | "pluginInvoke" | "pluginStream" | "pluginCancel" | "pluginStorageKeys"
-  | "reorderNav" | "setNavHidden" | "fileTree" | "dialects" | "setDialect" | "dialectHint" | "dismissDialectHint"
+  | "reorderNav" | "setNavHidden" | "fileTree" | "search" | "dialects" | "setDialect" | "dialectHint" | "dismissDialectHint"
   | "logs" | "layouts" | "layoutTrust" | "layoutStorageGet" | "layoutStorageSet" | "layoutStorageKeys";
-type Events = { "workspace:changed": Workspace; "page:changed": { path: string; dependent?: boolean }; "workspace:opened": Startup; "page:draft": Draft; "plugin:stream": PluginStreamEvent; "plugins:changed": undefined; "layouts:changed": undefined; "menu:new-page": undefined; "menu:settings": undefined; "menu:close-folder": undefined; "workspace:opening": OpenProgress; "menu:new-site": undefined; "menu:build-website": undefined; "build:progress": BuildProgress; "pdf:export": PdfExported; "menu:print-page": undefined; "menu:find": undefined; "menu:find-next": undefined; "menu:find-previous": undefined; "menu:zoom-in": undefined; "menu:zoom-out": undefined; "menu:zoom-reset": undefined };
+type Events = { "workspace:changed": Workspace; "page:changed": { path: string; dependent?: boolean }; "workspace:opened": Startup; "page:draft": Draft; "plugin:stream": PluginStreamEvent; "plugins:changed": undefined; "layouts:changed": undefined; "menu:new-page": undefined; "menu:settings": undefined; "menu:close-folder": undefined; "workspace:opening": OpenProgress; "menu:new-site": undefined; "menu:build-website": undefined; "build:progress": BuildProgress; "pdf:export": PdfExported; "menu:print-page": undefined; "menu:find": undefined; "menu:find-next": undefined; "menu:find-previous": undefined; "menu:zoom-in": undefined; "menu:zoom-out": undefined; "menu:zoom-reset": undefined; "menu:search-folder": undefined };
 
 /** A plugin as tests write it: the help and what it adds default to nothing. */
 export type PluginSeed = Omit<PluginInfo, "help" | "blocks" | "inlines" | "layouts" | "options"> & Partial<Pick<PluginInfo, "help" | "blocks" | "inlines" | "layouts" | "options">>;
@@ -264,6 +264,7 @@ export function createFakeApi(options: FakeOptions = {}): FakeApi {
     "menu:zoom-in": new Set(),
     "menu:zoom-out": new Set(),
     "menu:zoom-reset": new Set(),
+    "menu:search-folder": new Set(),
   };
   const logListeners = new Set<(e: LogEntry[]) => void>();
   const t0 = Date.now() - 60_000;
@@ -467,6 +468,7 @@ export function createFakeApi(options: FakeOptions = {}): FakeApi {
     }),
     revealInFinder: (path) => call("revealInFinder", [path], () => undefined),
     fileTree: () => call("fileTree", [], () => fakeFileTree(Object.keys(sources), tree)),
+    search: (query, o) => call("search", [query, o], () => fakeSearch(sources, query, o)),
     draft(path, content) {
       api.broadcasts.push({ event: "editor:draft", payload: { path, content } });
     },
@@ -569,4 +571,26 @@ function fakeFileTree(pages: string[], tree: NavNode[]): FileTree {
     return l;
   };
   return { nodes: order(root), omitted: 0 };
+}
+
+/** Folder search over the fake folder's sources (ui/folder-search): the same folding as Find, per line. */
+function fakeSearch(sources: Record<string, string>, query: string, o: SearchOptions): SearchResult {
+  const pages: SearchPage[] = [];
+  let total = 0;
+  if (!query.trim()) return { pages, total, truncated: false, skipped: 0 };
+  for (const path of Object.keys(sources).sort()) {
+    const matches: SearchPage["matches"] = [];
+    let nth = 0;
+    sources[path].split("\n").forEach((line, i) => {
+      for (const [from, to] of findSpans(line, query, o.case)) {
+        matches.push({ line: i + 1, col: from + 1, text: line, from, to, nth: nth++ });
+      }
+    });
+    if (matches.length) {
+      const h1 = /^# (.+)$/m.exec(sources[path]);
+      pages.push({ path, title: h1 ? h1[1] : path, matches });
+      total += matches.length;
+    }
+  }
+  return { pages, total, truncated: false, skipped: 0 };
 }

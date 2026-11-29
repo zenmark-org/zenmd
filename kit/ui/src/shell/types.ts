@@ -21,6 +21,8 @@ export type Ctx = {
   newTerm?(folder: string): void;
   /** Shows an image of the open folder over the window in the image view (ui/image-zoom); the Files view opens images with it. */
   zoomImage?(src: string, alt: string): void;
+  /** Shows the page's Find bar with query, at its nth match, once the page on screen is the one asked for (ui/folder-search). */
+  findOnPage?(query: string, nth: number, o: { case: boolean; word: boolean }): void;
 };
 /** The features an app can have (kit/assembly's catalog, in its order). `reader`, `nav` and `editor` are mounted as features; the others are gated where they act. */
 export const FEATURE_IDS = ["reader", "nav", "find", "editor", "inspector", "print", "export", "newsite", "developer"] as const;

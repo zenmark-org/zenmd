@@ -7,7 +7,7 @@ import { renderBreadcrumb } from "./breadcrumb";
 import { menuEntries, type EntryEnv } from "./entries";
 import { decorateFiles, folderChain, imageSrc, toNavNodes, type FileTree } from "./files";
 import { confirmDialog, openMenu, type MenuHandle } from "./menu";
-import { createSearchView, SEARCH_AVAILABLE, SEARCH_OPEN, type SearchOptions, type SearchResult } from "./search";
+import { createSearchView, SEARCH_AVAILABLE, SEARCH_OPEN } from "./search";
 import { findNode, movedOrder, siblingGroup } from "./siblings";
 import { focusPath, renderTree } from "./tree";
 import { loadView, renderViewSwitch, saveView, type NavView } from "./viewswitch";
@@ -67,9 +67,8 @@ export const navFeature: Feature = {
     const crumbHost = el("nav", "zen-nav-crumbs");
     crumbHost.setAttribute("aria-label", "Breadcrumb");
     // The search view (ui/folder-search): a third state of the sidebar, shown in place of the Pages and Files views.
-    // ctx.api and ctx.findOnPage are read through these types until the kit's host.ts and shell/types.ts have them.
-    const searchApi = ctx.api as typeof ctx.api & { search?(query: string, o: SearchOptions): Promise<SearchResult> };
-    const findOnPage = (ctx as typeof ctx & { findOnPage?(query: string, nth: number, o: { case: boolean; word: boolean }): void }).findOnPage;
+    const searchApi = ctx.api;
+    const findOnPage = (query: string, nth: number, o: { case: boolean; word: boolean }) => ctx.findOnPage?.(query, nth, o);
     const searchView = createSearchView({
       search: (q, o) => searchApi.search!(q, o),
       open: (path, query, match, o) => {

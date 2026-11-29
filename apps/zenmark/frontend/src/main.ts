@@ -4,7 +4,7 @@ import "@zenmd/kit/styles/shell.css";
 import { getApi } from "./api";
 import { features } from "./shell/features";
 import { createShell } from "./shell/shell";
-import { followTheme, installConsoleCapture } from "@zenmd/kit";
+import { followTheme, installConsoleCapture, SEARCH_OPEN } from "@zenmd/kit";
 import { followAccessibility, stepZoom } from "@zenmd/kit/shell/a11y";
 import { zoomKey } from "@zenmd/kit/shell/keys";
 import { Events, Window } from "@wailsio/runtime";
@@ -43,6 +43,8 @@ void getApi().then(
     for (const [event, dir] of [["menu:zoom-in", 1], ["menu:zoom-out", -1], ["menu:zoom-reset", 0]] as const) {
       api.on(event, () => { if (document.hasFocus()) zoom(dir, "menu"); });
     }
+    // Edit › Search in Folder… (⇧⌘F): the sidebar's search view (ui/folder-search), in the window in front.
+    api.on("menu:search-folder", () => { if (document.hasFocus()) document.dispatchEvent(new CustomEvent(SEARCH_OPEN)); });
     return createShell(document.getElementById("app")!, { api, features }).start();
   },
   (err) => {

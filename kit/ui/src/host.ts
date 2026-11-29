@@ -6,6 +6,11 @@ import type { PluginStreamEvent, RuntimeHost } from "@zenmd/runtime";
 export type NavNode = { title: string; path: string; kind: "page" | "group" | "file"; children: NavNode[] }; // "file": an image of the Files view
 /** One row of the sidebar's Files view (ui/files-view): a folder (path ends in "/"), a page or an image as it is on disk. */
 export type FileNode = { name: string; title: string; path: string; kind: "folder" | "page" | "image"; nav?: "tree" | "other" | "hidden"; children?: FileNode[] };
+/** Folder search (ui/folder-search): the options, a match (its line and column in the file, the cut line, the match within it in UTF-16 units, its occurrence number on the page), a page's matches, and the whole result. */
+export type SearchOptions = { case: boolean; word: boolean; hidden: boolean };
+export type SearchMatch = { line: number; col: number; text: string; from: number; to: number; nth: number };
+export type SearchPage = { path: string; title: string; hidden?: boolean; matches: SearchMatch[] };
+export type SearchResult = { pages: SearchPage[]; total: number; truncated: boolean; skipped: number };
 /** The Files view: the listing, and how many files were left out past the cap. */
 export type FileTree = { nodes: FileNode[]; omitted: number };
 export type Workspace = {
@@ -142,6 +147,8 @@ export interface KitHost extends RuntimeHost {
   setNavHidden?(path: string, hidden: boolean): Promise<void>;
   /** The open folder as it is on disk, with the Pages tree's mark on each page (ui/files-view); without it there is no Files view. */
   fileTree?(): Promise<FileTree>;
+  /** Finds text in every page of the open folder (ui/folder-search); without it there is no search view. */
+  search?(query: string, o: SearchOptions): Promise<SearchResult>;
   revealInFinder?(path: string): Promise<void>;
   /**
    * Glossaries (the glossary layout): the folders that have a glossary index ("" is the top level), and

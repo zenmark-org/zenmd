@@ -13,9 +13,11 @@ const EventSettings = "menu:settings"
 // The View menu's zoom items (ui/accessibility) send these to every window; the one in front steps the
 // zoom (Window.SetZoom) and saves it, so the menu, the keys and Settings share one code path.
 const (
-	EventZoomIn    = "menu:zoom-in"
-	EventZoomOut   = "menu:zoom-out"
-	EventZoomReset = "menu:zoom-reset"
+	EventZoomIn = "menu:zoom-in"
+	// EventSearchFolder is Edit > Search in Folder… (Shift+Cmd+F): the sidebar shows its search view (ui/folder-search).
+	EventSearchFolder = "menu:search-folder"
+	EventZoomOut      = "menu:zoom-out"
+	EventZoomReset    = "menu:zoom-reset"
 	// EventZoomChanged is what a window tells Go after it zoomed: the new factor, a number. It greys
 	// Zoom In at 200% and Zoom Out at 75%.
 	EventZoomChanged = "app:zoom"
@@ -85,6 +87,7 @@ const (
 	labelFind          = "Find…"
 	labelFindNext      = "Find Next"
 	labelFindPrevious  = "Find Previous"
+	labelSearchFolder  = "Search in Folder…"
 	labelNewPage       = "New Page…"
 	labelOpen          = "Open…"
 	labelOpenEnclosing = "Open Enclosing Folder"
@@ -153,6 +156,7 @@ func menuSpecFor(dev bool, features []string) []menuItem {
 			{Label: labelFindNext, Accel: "CmdOrCtrl+G"},
 			{Label: labelFindPrevious, Accel: "CmdOrCtrl+Shift+G"},
 		}}),
+		when(has("nav"), menuItem{Label: labelSearchFolder, Accel: "CmdOrCtrl+Shift+F", Event: EventSearchFolder}),
 	)
 	// View: the zoom of the whole window, in every build (Settings › Accessibility has the same steps).
 	view := []menuItem{

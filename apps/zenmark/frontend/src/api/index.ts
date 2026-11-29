@@ -1,6 +1,6 @@
 // The typed client for the Go services. Types and the Api interface mirror
 // docs/wiki/PLAN.md "Service API" exactly; UI features import only from here.
-import type { FileTree, NewTermResult, AddonInfo, Alert, BuildInfo, DialectInfo, Draft, KitHost, LayoutSource, LintResult, OpenProgress, Page, PageInfo, PluginStreamEvent, Workspace as KitWorkspace } from "@zenmd/kit";
+import type { FileTree, SearchOptions, SearchResult, NewTermResult, AddonInfo, Alert, BuildInfo, DialectInfo, Draft, KitHost, LayoutSource, LintResult, OpenProgress, Page, PageInfo, PluginStreamEvent, Workspace as KitWorkspace } from "@zenmd/kit";
 import { createFakeApi, sampleWorkspace, type FakeOptions } from "./fake";
 import { inApp, wailsReady } from "./detect";
 
@@ -85,7 +85,7 @@ export type BuildProgress = { done: number; total: number };
 export type PageLayout = string;
 
 /** The data types the kit declares (kit/ui/src/host.ts); the app's api speaks them. */
-export type { AddonInfo, Alert, BuildInfo, Crumb, DialectInfo, Draft, FileNode, FileTree, LayoutSource, LintResult, NavNode, OpenProgress, Page, PageInfo, PageLayoutRef, PluginStreamEvent } from "@zenmd/kit";
+export type { AddonInfo, Alert, BuildInfo, Crumb, DialectInfo, Draft, FileNode, FileTree, SearchMatch, SearchOptions, SearchPage, SearchResult, LayoutSource, LintResult, NavNode, OpenProgress, Page, PageInfo, PageLayoutRef, PluginStreamEvent } from "@zenmd/kit";
 /** The open folder; `title` and `logo` are what the sidebar header shows (ui/nav-panel). */
 export type Workspace = KitWorkspace & {
   /** The home page's first heading, else the folder's name. */
@@ -182,6 +182,8 @@ export interface Api extends KitHost {
   revealInFinder(path: string): Promise<void>;
   /** The open folder as it is on disk, with each page's place in the Pages tree (ui/files-view). */
   fileTree(): Promise<FileTree>;
+  /** Finds text in every page of the open folder (ui/folder-search). */
+  search(query: string, o: SearchOptions): Promise<SearchResult>;
   page(path: string): Promise<Page>;
   source(path: string): Promise<string>;
   preview(path: string, content: string): Promise<Page>; // render unsaved text
@@ -253,7 +255,7 @@ export interface Api extends KitHost {
   /** Edit › Find… (⌘F), Find Next (⌘G), Find Previous (⇧⌘G): sent to every window, the one in front acts (ui/find). */
   on(event: "menu:find" | "menu:find-next" | "menu:find-previous", fn: () => void): () => void;
   /** View › Actual Size, Zoom In, Zoom Out (⌘0, ⌘+, ⌘−): sent to every window, the one in front steps the zoom (ui/accessibility). */
-  on(event: "menu:zoom-in" | "menu:zoom-out" | "menu:zoom-reset", fn: () => void): () => void;
+  on(event: "menu:zoom-in" | "menu:zoom-out" | "menu:zoom-reset" | "menu:search-folder", fn: () => void): () => void;
 }
 
 /**

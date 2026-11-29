@@ -99,7 +99,11 @@ Spacing scale 4/8/12/16/24/32/48. Radius 6px. No shadows except the modal.
   name, a page's title as the row's tooltip), with a
   muted "other" or "hidden" badge on pages the Pages view puts under Other pages
   or hides; images open in the image view, and there is no Move or drag
-  (ui/files-view).
+  (ui/files-view). A magnifying glass in the header (⇧⌘F, Edit › Search in
+  Folder…) turns the sidebar into a search view: a field, Aa / ab / Hidden pages
+  toggles and the results grouped by page in the tree's rows; a result opens its
+  page at the match in the Find bar, and Esc brings the tree back
+  (ui/folder-search).
 - **One-file sidebar.** When one markdown file is open alone (`Workspace.single`, specs/app/single-file), the sidebar has no tree: it shows the page's outline in the tree's rows ("No headings" when empty) and a quiet Open Enclosing Folder button (`.zen-sidebar-btn`, ⇧⌘O). New Page, New from Blueprint, Export › Website and This folder's settings are greyed with the tip "Open a folder to use this".
 - **Breadcrumb.** `Page.breadcrumb`, each crumb is a link, last one is plain
   text. Collapses the middle to `…` when it does not fit.

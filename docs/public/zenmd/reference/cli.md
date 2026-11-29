@@ -20,6 +20,7 @@ Every `zenmd` command and what it does. `zenmd help` prints the same.
 | `zenmd templates update <id>` | Bring a built-in page template to its newer version. |
 | `zenmd templates --dir` | Print the templates folder (`blueprints/`, `pages/`). |
 | `zenmd check [folder]` | Check every page against its page template and its layout's structure, as Problems › Structure does. [Details below](#zenmd-check). |
+| `zenmd search <text> [folder]` | Find text in every page of the folder, one line per match. [Details below](#zenmd-search). |
 | `zenmd tree [folder]` | Print the sidebar's Pages tree, or with `--files` the folder as it is on disk. [Details below](#zenmd-tree). |
 | `zenmd glossary add "<Term>"` | Add a term from the term template. `--folder`, `--definition`, `--open`. |
 | `zenmd glossary list [folder]` | List the terms A to Z with their definitions. |
@@ -60,6 +61,27 @@ blog/hello.md:1: error: date is required by the post layout
 ```
 
 It exits with 1 when any problem is an error, 0 otherwise, and 2 when the command line is wrong (an unknown `--template` is one). There is no `check:` key in `.zenmd.yml` yet; the options are flags only.
+
+## zenmd search
+
+```sh
+zenmd search <text> [folder] [--case] [--word] [--hidden] [--json]
+```
+
+It finds `<text>` in every page of the folder and prints one line per match,
+`<page>:<line>:<col>: <the line>`, then a count such as `14 matches in 5 pages`.
+The text is matched as it is written, never as a pattern, ignoring case and
+accents (`cafe` finds `Café`):
+
+- `--case` matches case; accents are still ignored.
+- `--word` matches whole words only.
+- `--hidden` also searches pages hidden from the sidebar (`nav.hidden`).
+- `--json` prints the result as JSON.
+
+At most 500 matches are printed, 50 per page; the last line says when more were
+left out. Frontmatter is not searched, and pages over 1 MB are skipped. It exits
+with 0 when something was found, 1 when nothing was, and 2 when the command line
+is wrong. The app's search (⇧⌘F) gives the same results.
 
 ## zenmd tree
 

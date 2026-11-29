@@ -1,11 +1,40 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
-  MAX_MATCHES, bindFind, createFind, domFinder, findInText, textareaFinder,
+  MAX_MATCHES, bindFind, createFind, domFinder, findInText, findSpans, textareaFinder,
   type Find, type FindEvents, type HighlightSupport,
 } from "./index";
 
 // ---- pure search ----
+describe("findSpans: accents and case folded, as folder search does (ui/folder-search)", () => {
+  it("accents are ignored both ways, with the real length of each match", () => {
+    expect(findSpans("Un café, un cafe", "cafe", false)).toEqual([[3, 7], [12, 16]]);
+    expect(findSpans("Un café, un cafe", "café", false)).toEqual([[3, 7], [12, 16]]);
+    // é written as e + a combining accent is two characters in the text
+    expect(findSpans("cafe\u0301 bar", "cafe", false)).toEqual([[0, 5]]);
+    expect(findSpans("Diátaxis DIATAXIS", "diataxis", false)).toEqual([[0, 8], [9, 17]]);
+  });
+  it("match case keeps case but still ignores accents", () => {
+    expect(findSpans("Café café", "cafe", true)).toEqual([[5, 9]]);
+  });
+  it("literal, non-overlapping, empty finds nothing", () => {
+    expect(findSpans("a.b( axb(", "a.b(", false)).toEqual([[0, 4]]);
+    expect(findSpans("aaaa", "aa", false)).toEqual([[0, 2], [2, 4]]);
+    expect(findSpans("abc", "", false)).toEqual([]);
+  });
+});
+
+it("the page and the editor select the whole accented match", () => {
+  document.body.innerHTML = '<article><p>Un cafe\u0301 noir</p></article>';
+  const ta = document.createElement("textarea");
+  ta.value = "Un cafe\u0301 noir";
+  document.body.append(ta);
+  const f = textareaFinder(ta);
+  expect(f.find("cafe", false)).toBe(1);
+  f.show(0);
+  expect([ta.selectionStart, ta.selectionEnd]).toEqual([3, 8]);
+});
+
 describe("findInText", () => {
   it("is case-insensitive by default and exact with match case", () => {
     expect(findInText("Foo foo FOO", "foo", false)).toEqual([0, 4, 8]);
@@ -418,5 +447,28 @@ describe("toggle and onChange", () => {
     f.open();
     expect(seen).toEqual([true, false]);
     f.destroy();
+  });
+});
+
+describe("reveal (folder search opens a match, ui/folder-search)", () => {
+  it("opens the bar with the query and case, selects the nth match, and leaves the focus where it was", () => {
+    document.body.replaceChildren();
+    const host = document.body.appendChild(document.createElement("div"));
+    const ta = document.body.appendChild(document.createElement("textarea"));
+    ta.value = "café, Cafe, cafe, CAFE";
+    const results = document.body.appendChild(document.createElement("button"));
+    results.focus();
+    const find = createFind({ doc: document, host, finder: textareaFinder(ta) });
+    find.reveal("cafe", 2, { matchCase: false });
+    expect(find.isOpen).toBe(true);
+    expect(find.query).toBe("cafe");
+    expect(host.querySelector("[aria-live]")!.textContent).toBe("3 of 4");
+    expect([ta.selectionStart, ta.selectionEnd]).toEqual([12, 16]);
+    expect(document.activeElement).toBe(results);
+    find.reveal("cafe", 9, { matchCase: true }); // café and cafe (accents still ignored); fewer than nth: the last one
+    expect(host.querySelector("[aria-live]")!.textContent).toBe("2 of 2");
+    expect(host.querySelector('[aria-label="Match case"]')!.getAttribute("aria-pressed")).toBe("true");
+    find.destroy();
+    document.body.replaceChildren();
   });
 });
