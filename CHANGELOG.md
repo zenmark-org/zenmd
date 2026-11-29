@@ -7,6 +7,7 @@ follows [Semantic Versioning](https://semver.org) (see docs/wiki/VERSIONING.md).
 ## [Unreleased]
 
 ### Added
+- `steps` can step through an SVG file of the folder: `:::steps{src=board.svg}` uses the file's own step groups (`<g class="step">` with a `<title>`) or a list, starts paused with the same controls, and cleans the file before it joins the page (plugins/steps-svg-files).
 - A `steps` built-in shows how something is built, one part at a time: a `:::steps` block lists steps (part names and a caption) around a figure such as a Lini drawing, and the reader steps through them with controls while each step's parts animate in; print shows the finished figure and the list. Off by default: `plugins: { steps: {} }` (plugins/build-steps).
 - Search in the folder: a magnifying glass in the sidebar header (⇧⌘F, Edit › Search in Folder…) finds text in every page, with results grouped by page; a result opens the page at the match in its Find bar. `zenmd search` prints the same results (ui/folder-search).
 - A− and A+ buttons in the top bar, right after Find, make the reading text smaller or larger (2 px a click, 14–28 px), the same setting as Settings › Accessibility › Text size.
