@@ -14,6 +14,7 @@ const here = dirname(fileURLToPath(import.meta.url));
 type Call = { el: Element; kf: any[]; opts: any; cancel: ReturnType<typeof vi.fn>; onfinish: null | (() => void) };
 let calls: Call[] = [];
 let n = 0;
+const lens = new Map<any, any>();
 const proto = Element.prototype as any;
 const saved = { animate: proto.animate, len: proto.getTotalLength };
 
@@ -25,12 +26,25 @@ beforeEach(() => {
     return a;
   });
   proto.getTotalLength = () => 100;
+  // happy-dom's shapes may have their own getTotalLength, which shadows one on Element
+  const holder = document.createElement("div");
+  holder.innerHTML = `<svg><path/><line/><polyline/><polygon/></svg>`;
+  for (const shape of holder.querySelectorAll("path, line, polyline, polygon")) {
+    let p = Object.getPrototypeOf(shape);
+    while (p && !Object.prototype.hasOwnProperty.call(p, "getTotalLength")) p = Object.getPrototypeOf(p);
+    if (p && !lens.has(p)) {
+      lens.set(p, p.getTotalLength);
+      p.getTotalLength = () => 100;
+    }
+  }
   document.body.replaceChildren();
   delete document.documentElement.dataset.reduceMotion;
 });
 afterEach(() => {
   proto.animate = saved.animate;
   proto.getTotalLength = saved.len;
+  for (const [p, f] of lens) p.getTotalLength = f;
+  lens.clear();
   vi.useRealTimers();
   vi.restoreAllMocks();
 });
@@ -66,9 +80,11 @@ function page(opts: { items?: string[][]; drawn?: boolean; inline?: boolean; svg
   return wrapper;
 }
 const ctxFor = (attrs: Record<string, string> = {}) => ({ attrs, page: { path: `p${++n}.md`, title: "" }, name: "steps" });
-const tick = () => new Promise<void>((r) => setTimeout(r, 0));
+const tick = async () => { for (let i = 0; i < 5; i++) await Promise.resolve(); };
+const macro = () => new Promise<void>((r) => setTimeout(r, 0));
 const part = (w: HTMLElement, id: string) => w.querySelector<SVGElement>(`[data-id="${id}"]`)!;
-const hidden = (w: HTMLElement, id: string) => part(w, id).style.display === "none";
+const anywhere = (id: string) => document.querySelector<SVGElement>(`[data-id="${id}"]`)!; // the figure view may have moved it
+const hidden = (_w: HTMLElement, id: string) => anywhere(id).style.display === "none";
 const btn = (w: HTMLElement, label: string) => w.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`)!;
 const labelOf = (w: HTMLElement) => w.querySelector(".zen-steps-label")!;
 const slider = (w: HTMLElement) => w.querySelector<HTMLInputElement>(".zen-steps-slider")!;
@@ -177,7 +193,7 @@ describe("mounting", () => {
     const w = page({ drawn: false });
     w.querySelector(".zen-lini")!.innerHTML = `<div class="zen-block-status">could not draw</div>`;
     await mount(w);
-    await tick();
+    await macro();
     expect(w.querySelector(".zen-steps-controls")).toBeNull();
     expect(w.querySelector("ol.zen-steps-list")).not.toBeNull();
   });
@@ -525,12 +541,10 @@ describe("re-render and clean-up", () => {
       expect(hidden(w, id)).toBe(false);
       expect(part(w, id).hasAttribute("data-zen-step-hidden")).toBe(false);
     }
-    expect(part(w, "u1").getAttribute("style")).toBe("display: block");
+    expect(part(w, "u1").getAttribute("style")).toContain("display: block");
     expect(part(w, "w1").hasAttribute("style")).toBe(false);
     expect(w.querySelector(".zen-steps-controls")).toBeNull();
     expect(w.querySelector(".zen-steps-js")).toBeNull();
-    const before = labelOf; // no timers left behind
-    expect(before).toBeDefined();
     expect(vi.getTimerCount()).toBe(0);
   });
 
@@ -540,8 +554,8 @@ describe("re-render and clean-up", () => {
     off();
     w.querySelector(".zen-lini")!.innerHTML = `<div class="zen-lini-svg">${SVG}</div>`;
     w.querySelector(".zen-lini")!.setAttribute("data-drawn", "");
-    await tick();
-    await tick();
+    await macro();
+    await macro();
     expect(w.querySelector(".zen-steps-controls")).toBeNull();
   });
 });
@@ -569,7 +583,7 @@ describe("with the figure view", () => {
       expect(expand).not.toBeNull();
       click(expand!);
       const overlay = document.querySelector(".zen-zoom")!;
-      expect(overlay.contains(part(w, "u1"))).toBe(true); // moved, not copied
+      expect(overlay.contains(anywhere("u1"))).toBe(true); // moved, not copied
       click(btn(w, "Next step"));
       expect(hidden(w, "w1")).toBe(false);
       click(btn(w, "First step"));

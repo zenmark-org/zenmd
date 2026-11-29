@@ -232,7 +232,11 @@ func TestHelpSnippets(t *testing.T) {
 		t.Fatalf("help %+v", h)
 	}
 	for _, s := range h.Snippets {
-		p := renderPage(t, newRenderer(t), s.Markdown)
+		r := newRenderer(t)
+		if strings.Contains(s.Markdown, "{steps}") {
+			r = mystRenderer(t)
+		}
+		p := renderPage(t, r, s.Markdown)
 		if !strings.Contains(p.HTML, "zen-steps-list") || len(p.Warnings) != 0 {
 			t.Errorf("%s: %s %v", s.Title, p.HTML, p.Warnings)
 		}
@@ -303,4 +307,22 @@ func matches(name string, ids []string) bool {
 		}
 	}
 	return false
+}
+
+// The demo page renders its block with no warnings.
+func TestDemoPageRenders(t *testing.T) {
+	md, err := os.ReadFile("../../../examples/demo/plugins/steps.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	p, err := newRenderer(t).Render("plugins/steps.md", md)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(p.Warnings) != 0 || strings.Contains(p.HTML, "zen-plugin-error") {
+		t.Errorf("warnings %v: %s", p.Warnings, p.HTML)
+	}
+	if strings.Count(p.HTML, "zen-steps-list") != 1 {
+		t.Errorf("want the live block rendered once (the syntax examples are code):\n%s", p.HTML)
+	}
 }
