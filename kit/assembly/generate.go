@@ -28,6 +28,7 @@ var pluginPackages = map[string]string{
 	"cards":     "builtins/plugins/cards",
 	"xref":      "builtins/plugins/xref",
 	"lini":      "builtins/plugins/lini",
+	"steps":     "builtins/plugins/steps",
 	"text":      "builtins/plugins/text",
 	"quote":     "builtins/plugins/quote",
 	"aside":     "builtins/plugins/aside",
