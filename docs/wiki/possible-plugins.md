@@ -52,6 +52,19 @@ names the parts of the system it would use:
 | **git** | history of a page, diff against the last commit, "last edited by" in the header | Go (calls `git`) |
 | **ai summary** | "Summarize" or "Explain this block", calling the Claude API with your own key; opt-in per folder | stream, user-only options |
 
+## Electronics
+
+For the Electronics app (docs/wiki/ENGINE.md, The apps), all usable in Zenmark first. Each shares `steps` (one part at a time, paused, with controls) and the figure view (zoom and pan).
+
+| Plugin | What it does | Uses |
+|---|---|---|
+| **schematic** | a schematic from a KiCad file or a Lini `schematic` file: nets highlighted on hover, a part's pins and value on click | Go (reads the file, or the `kicad` add-on), script |
+| **pcb** | a board seen from either side, with layers (copper top/bottom, silkscreen, drill, parts) as toggles, and a flip control | Go, script (layer toggles, `steps`) |
+| **breadboard** | a breadboard or perfboard layout from a parts-and-holes table (like the radio's `make_perfboard.py`): front, back, strips coloured by net, the build as steps | Go (layout to SVG), script |
+| **bom** | the parts list from a file, each row linked to the part in the drawings; status and cost columns | Go (CSV/YAML), script |
+| **pinout** | a module's pins as a labelled diagram, from a table; hovering a pin lights its net in the schematic | Go, script |
+| **measure** | a test log table (expected vs measured, pass/fail) that marks the parts in the drawings | Go, script |
+
 ## Suggested order
 
 1. **search** and **backlinks**: most useful for any folder; zen already has most of the data.

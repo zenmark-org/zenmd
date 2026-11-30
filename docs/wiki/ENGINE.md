@@ -7,7 +7,8 @@ Zenmark becomes two layers:
 ```
 zenmd                    the engine: format, rendering, plugins, layouts, build, print, templates, CLI
  ├─ Zenmark (app)         reading, editing and publishing folders (today's app)
- └─ <language app>       lessons, speech, flashcards (later)
+ ├─ Electronics (app)    hardware project folders: schematics, PCBs, breadboards, wiring (later)
+ ├─ Language (app)       lessons, speech, flashcards (later)
  └─ …                    more apps, all "built on zenmd"
 ```
 
@@ -17,13 +18,29 @@ dialogs, the close handshake, the editor, the sidebar, settings). An app is
 then its main, its menu and its own features.
 
 ```
-apps/      Zenmark, <language app>, …          what makes each product itself
+apps/      Zenmark, Electronics, Language, …  what makes each product itself
 kit/       desktop (Go, Wails) + ui (TS)       shared desktop shell
 engine/    + runtime/ + builtins/ + cmd/zenmd  zenmd: no windows, no Wails
 ```
 
 Imports only point down: apps → kit → engine. The engine never imports the
 kit or an app, and the kit never imports an app; tests enforce both.
+
+## The apps
+
+Each app is one `apps/<app>/` with its own `app-assembly.yml`: the same engine
+and kit, its own features, add-ons, plugins and look (docs/wiki/BUILD.md).
+
+| App | For | What makes it itself | Status |
+|---|---|---|---|
+| **Zenmark** | any markdown folder | reading, editing, publishing | building (roadmap #9) |
+| **Electronics** | hardware project folders (firmware, wiring, enclosure), like the e-ink radio | rich electronics widgets: schematics, PCBs and breadboards with layers you turn on and off, step-by-step build animations, parts lists linked to the drawings, pin maps; the electronics add-on (docs/wiki/ADDONS.md) and plugins (docs/wiki/possible-plugins.md) | idea |
+| **Language** | language-learning folders | lessons, speech, dictation, flashcards; the voice and language add-ons | idea |
+
+Both come after the Zenmark roadmap. They grow out of Zenmark's plugins:
+`steps`, `lini` and `figure` already step through and zoom the radio's
+wiring, and the `course` layout and `quiz` plugin already teach. An app starts when its plugins
+are proven in Zenmark, as a new assembly rather than a fork.
 
 ## Goals
 

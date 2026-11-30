@@ -2,8 +2,8 @@
 
 An **add-on** is an optional capability that an app includes only when it is
 built with it: usually a helper program, the Go code that drives it, and the UI
-it adds. Each app built on the kit (Zenmark today; HashDoc, HashTalk, HashStudy
-and HashDish later) lists its add-ons in `apps/<app>/app-assembly.yml`, next to
+it adds. Each app built on the kit (Zenmark today; the Electronics and Language apps,
+HashDoc, HashTalk, HashStudy and HashDish later, docs/wiki/ENGINE.md) lists its add-ons in `apps/<app>/app-assembly.yml`, next to
 its built-in plugins, layouts, blueprints and theme (specs/kit/assembly):
 
 ```yaml
@@ -82,6 +82,16 @@ first add-on that needs a hook adds it, in its own spec.
 | **Grammar** (`languagetool`) | Grammar and style checks beyond Vale, in many languages, through the same marks and Linting tab | a LanguageTool server helper (Java runtime) or its HTTP API; the linter hook from kit/addons |
 | **Dictionaries** | Extra spelling languages for Vale (Hunspell dictionaries) | depends on `vale`; dictionary files as helpers |
 | **Translate** | Translate a page or selection into a sibling file (`page.fr.md`) | a local model or a provider; writes into the workspace |
+
+### Electronics
+
+For the Electronics app (docs/wiki/ENGINE.md, The apps); its widgets are plugins (docs/wiki/possible-plugins.md, Electronics).
+
+| Idea | What it does | Needs |
+|---|---|---|
+| **KiCad** (`kicad`) | Reads `.kicad_sch` and `.kicad_pcb` from the folder and renders them as layered SVG for the schematic and PCB plugins; runs ERC/DRC into the Problems console | `kicad-cli` as a helper, or a Go reader for the S-expression files |
+| **Serial monitor** (`serial`) | A panel tab with the board's serial log, and a Flash button for the folder's firmware | USB serial access (entitlement); a panel tab; esptool or the platform's flasher as a helper |
+| **Simulation** | Runs a circuit (SPICE) or firmware (Wokwi) and shows the result in the page | ngspice helper, or the Wokwi CLI and a token in the Keychain |
 
 ### Import and export
 
