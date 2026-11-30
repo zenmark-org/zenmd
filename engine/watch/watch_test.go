@@ -130,7 +130,7 @@ func TestEvents(t *testing.T) {
 
 	r.settle()
 	r.reset()
-	write(t, filepath.Join(root, "notes.txt"), "x")
+	write(t, filepath.Join(root, "notes.bin"), "x")
 	write(t, filepath.Join(root, ".git", "x.md"), "x")
 	write(t, filepath.Join(root, "node_modules", "x.md"), "x")
 	write(t, filepath.Join(root, "vendor", "x.md"), "x")
@@ -244,6 +244,36 @@ func TestExportsIgnored(t *testing.T) {
 	r.settle()
 	for _, e := range r.all() {
 		if e.Path != "sub/exports/e.md" {
+			t.Errorf("unexpected event %+v", e)
+		}
+	}
+}
+
+// Files that pages read through plugins (diagrams, tables, included code) are watched.
+func TestReadFilesWatched(t *testing.T) {
+	root := t.TempDir()
+	write(t, filepath.Join(root, "a.md"), "a")
+	_, r := start(t, root)
+	for _, f := range []string{"d/x.lini", "d/y.mmd", "t.csv", "t.tsv", "c.json", "c.yml", "c.yaml", "n.txt", "m.go", "s.PY"} {
+		write(t, filepath.Join(root, f), "x")
+		r.waitFor(t, Event{f, "created"})
+	}
+	if relevant("exports/x.csv") != true { // the path filter is the walker's; relevant looks at the extension
+		t.Error("relevant is extension-based")
+	}
+	if relevant("a.bin") || relevant("a.pdf") {
+		t.Error("unrelated files are relevant")
+	}
+	r.settle()
+	r.reset()
+	write(t, filepath.Join(root, ".git", "x.csv"), "x")
+	write(t, filepath.Join(root, "node_modules", "x.json"), "x")
+	write(t, filepath.Join(root, "exports", "html", "x.csv"), "x")
+	write(t, filepath.Join(root, "a.md"), "a2")
+	r.waitFor(t, Event{"a.md", "changed"})
+	r.settle()
+	for _, e := range r.all() {
+		if e.Path != "a.md" {
 			t.Errorf("unexpected event %+v", e)
 		}
 	}

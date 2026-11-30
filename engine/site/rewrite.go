@@ -311,6 +311,12 @@ func (r *rewriter) workspaceURL(v string) (string, bool) {
 	suffix := ""
 	if i := strings.IndexAny(rest, "?#"); i >= 0 {
 		rest, suffix = rest[:i], rest[i:]
+		if suffix[0] == '?' { // the version query of the app: a built site has none
+			suffix = ""
+			if _, frag, ok := strings.Cut(v, "#"); ok {
+				suffix = "#" + frag
+			}
+		}
 	}
 	p, err := url.PathUnescape(rest)
 	if err != nil {

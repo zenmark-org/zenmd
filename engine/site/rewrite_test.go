@@ -96,3 +96,16 @@ func TestRewriteWorkspaceURLs(t *testing.T) {
 		t.Errorf("warnings %v", r.warns)
 	}
 }
+
+func TestRewriteWorkspaceURLsStripVersion(t *testing.T) {
+	r, copied := rw("")
+	got := r.html(`<img src="/_ws/img/a.png?v=k3x" alt="a"><a href="/_ws/docs/f.svg?v=z9#x">f</a><img src="/_ws/img/my%20pic.png?v=1">`)
+	contains(t, "html", got, `src="../img/a.png"`, `href="f.svg#x"`, `src="../img/my%20pic.png"`)
+	lacks(t, "html", got, "?v=", "/_ws/")
+	if strings.Join(*copied, ",") != "img/a.png,docs/f.svg,img/my pic.png" {
+		t.Errorf("copied %v", *copied)
+	}
+	if len(r.warns) != 0 {
+		t.Errorf("warnings %v", r.warns)
+	}
+}

@@ -333,9 +333,22 @@ func relevant(rel string) bool {
 	if rel == config.WorkspaceFile || rel == config.LegacyWorkspaceFile {
 		return true
 	}
-	switch strings.ToLower(filepath.Ext(rel)) {
+	ext := strings.ToLower(filepath.Ext(rel))
+	switch ext {
 	case ".md", ".markdown", ".png", ".jpg", ".jpeg", ".gif", ".webp", ".svg", ".avif":
 		return true
 	}
-	return false
+	return readExts[ext]
 }
+
+// readExts are the files plugins read through ctx.ReadFile: diagrams (lini,
+// mermaid), tables (csv, tsv), data (json, yaml, txt) and the code files include shows.
+var readExts = func() map[string]bool {
+	m := map[string]bool{}
+	for _, e := range strings.Fields(`.lini .mmd .mermaid .csv .tsv .json .yml .yaml .txt .toml .ini .xml .html .htm .css
+		.go .py .js .mjs .ts .tsx .jsx .sh .bash .zsh .sql .rs .c .h .cpp .cc .hpp .java .kt .rb .php .swift .cs .lua .r
+		.tex .diff .patch`) {
+		m[e] = true
+	}
+	return m
+}()

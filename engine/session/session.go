@@ -579,13 +579,21 @@ func (s *Session) logoLocked() string {
 		}
 		return ""
 	}
+	version := ""
+	if fi, err := f.Stat(); err == nil {
+		version = workspace.VersionOf(fi)
+	}
 	f.Close()
 	s.logoWarned = ""
 	segs := strings.Split(p, "/")
 	for i, seg := range segs {
 		segs[i] = url.PathEscape(seg)
 	}
-	return "/_ws/" + strings.Join(segs, "/")
+	u := "/_ws/" + strings.Join(segs, "/")
+	if version != "" {
+		u += "?v=" + url.QueryEscape(version)
+	}
+	return u
 }
 
 // Workspace is the open folder with its sidebar tree; nil when none is open.

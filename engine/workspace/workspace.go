@@ -14,6 +14,7 @@ import (
 	"path"
 	"path/filepath"
 	"sort"
+	"strconv"
 	"strings"
 	"sync"
 
@@ -75,10 +76,22 @@ const (
 
 // Link is the result of ResolveLink. For internal, asset and broken links
 // Path is workspace-relative; for external links it is the original href.
+//
+// Version is set for asset links: a short string that changes when the file does.
 type Link struct {
 	Path, Anchor string
 	Kind         LinkKind
+	Version      string
 }
+
+// versionOf is the version of a file from its modification time and size.
+func versionOf(fi os.FileInfo) string {
+	return strconv.FormatUint(uint64(fi.ModTime().UnixNano())^uint64(fi.Size()), 36)
+}
+
+// VersionOf is the version a /_ws/ URL carries for the file fi: it changes when the
+// file's modification time or size does.
+func VersionOf(fi os.FileInfo) string { return versionOf(fi) }
 
 // Workspace is an opened folder.
 type Workspace struct {
@@ -521,7 +534,7 @@ func (w *Workspace) ResolveLink(from, href string) Link {
 			return Link{Path: rel, Anchor: anchor, Kind: kindInternal}
 		}
 		if isAsset(rel) && isAsset(abs) {
-			return Link{Path: rel, Anchor: anchor, Kind: kindAsset}
+			return Link{Path: rel, Anchor: anchor, Kind: kindAsset, Version: versionOf(fi)}
 		}
 	case err != nil && rel != "" && !isMarkdown(rel):
 		for _, ext := range []string{".md", ".markdown"} {

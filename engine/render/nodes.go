@@ -80,7 +80,7 @@ func (n *nodeRenderer) openLink(w util.BufWriter, href, title string) {
 				attr("data-anchor", l.Anchor)
 			}
 		case "asset":
-			attr("href", wsURL(l.Path))
+			attr("href", wsURL(l.Path, l.Version))
 		case "external":
 			if safeExternal(href) {
 				attr("href", href)
@@ -129,7 +129,7 @@ func (n *nodeRenderer) image(w util.BufWriter, src []byte, node ast.Node, enteri
 	dest := string(img.Destination)
 	srcURL := ""
 	if l := n.r.resolve(n.st.path, dest); l.Kind == "asset" {
-		srcURL = wsURL(l.Path)
+		srcURL = wsURL(l.Path, l.Version)
 	} else if u, err := url.Parse(dest); err == nil && strings.EqualFold(u.Scheme, "https") && u.Host != "" {
 		srcURL = dest
 	}
@@ -168,11 +168,17 @@ func safeExternal(href string) bool {
 	return false
 }
 
-// wsURL is the URL the app serves workspace file p at.
-func wsURL(p string) string {
+// wsURL is the URL the app serves workspace file p at. version (the file's
+// modification stamp, "" when unknown) goes in the query, so a changed file has
+// a new URL and is loaded again; the server ignores the query.
+func wsURL(p, version string) string {
 	parts := strings.Split(p, "/")
 	for i, s := range parts {
 		parts[i] = url.PathEscape(s)
 	}
-	return "/_ws/" + strings.Join(parts, "/")
+	u := "/_ws/" + strings.Join(parts, "/")
+	if version != "" {
+		u += "?v=" + url.QueryEscape(version)
+	}
+	return u
 }

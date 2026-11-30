@@ -166,7 +166,7 @@ func TestShowcaseFolder(t *testing.T) {
 		}
 	}
 	idx, _ := z.Page("layouts/index.md")
-	if strings.Count(idx.HTML, `class="zl-card"`) != 9 || !strings.Contains(idx.HTML, `class="zl-hero-cover" src="/_ws/images/zen-mark.svg"`) {
+	if strings.Count(idx.HTML, `class="zl-card"`) != 9 || !strings.Contains(idx.HTML, `class="zl-hero-cover" src="/_ws/images/zen-mark.svg?v=`) {
 		t.Errorf("layouts index cards or cover: %s", idx.HTML)
 	}
 	memo, _ := z.Page("layouts/memo.md")
