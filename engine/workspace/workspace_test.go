@@ -668,10 +668,4 @@ func TestResolveLinkVersion(t *testing.T) {
 	if n := w.ResolveLink("README.md", "n.md"); n.Version != "" {
 		t.Fatalf("a page has no version: %+v", n)
 	}
-	if v := w.FileVersion("a.png"); v == "" || v != w.ResolveLink("README.md", "a.png").Version {
-		t.Fatalf("FileVersion %q", v)
-	}
-	if v := w.FileVersion("missing.png"); v != "" {
-		t.Fatalf("missing file version %q", v)
-	}
 }

@@ -93,19 +93,6 @@ func versionOf(fi os.FileInfo) string {
 // file's modification time or size does.
 func VersionOf(fi os.FileInfo) string { return versionOf(fi) }
 
-// FileVersion is the version of the workspace file rel, "" when it cannot be read.
-func (w *Workspace) FileVersion(rel string) string {
-	abs, err := w.Resolve(rel)
-	if err != nil {
-		return ""
-	}
-	fi, err := os.Stat(abs)
-	if err != nil || !fi.Mode().IsRegular() {
-		return ""
-	}
-	return versionOf(fi)
-}
-
 // Workspace is an opened folder.
 type Workspace struct {
 	root                 string
