@@ -33,12 +33,19 @@ func TestWorkspaceLogo(t *testing.T) {
 				}
 			}
 			z, _, _, _ := newTestZen(t, dir, "", "")
-			if got := z.Workspace().Logo; got != c.want {
+			got := z.Workspace().Logo
+			if base, _, ok := strings.Cut(got, "?v="); ok && base != "" {
+				if strings.Contains(got[len(base):], "/") {
+					t.Fatalf("version %q", got)
+				}
+				got = base // the stamp changes with the file: TestLogoURLChangesWithFile
+			}
+			if got != c.want {
 				t.Fatalf("Logo = %q, want %q", got, c.want)
 			}
 			if c.want != "" {
 				rec := httptest.NewRecorder()
-				z.Handler().ServeHTTP(rec, httptest.NewRequest("GET", c.want, nil))
+				z.Handler().ServeHTTP(rec, httptest.NewRequest("GET", z.Workspace().Logo, nil))
 				if rec.Code != 200 || rec.Header().Get("Content-Security-Policy") != "sandbox" {
 					t.Fatalf("serve: %d %v", rec.Code, rec.Header())
 				}

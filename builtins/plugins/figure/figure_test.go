@@ -54,8 +54,12 @@ func page(t *testing.T, r *render.Renderer, path, src string) render.Page {
 	if err != nil {
 		t.Fatal(err)
 	}
+	p.HTML = versionQuery.ReplaceAllString(p.HTML, "") // the folder's files carry a ?v= stamp
 	return p
 }
+
+// versionQuery is the ?v= stamp of a /_ws/ URL, which changes with the file.
+var versionQuery = regexp.MustCompile(`\?v=[0-9a-z]+`)
 
 func contains(t *testing.T, s string, want ...string) {
 	t.Helper()

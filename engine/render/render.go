@@ -423,7 +423,7 @@ func (r *Renderer) applyLayout(st *state, pagePath, title string, meta map[strin
 		},
 		Image: func(v string) (string, bool) {
 			if lk := r.resolve(pagePath, v); lk.Kind == "asset" {
-				return wsURL(lk.Path), true
+				return wsURL(lk.Path, lk.Version), true
 			}
 			if u, err := url.Parse(v); err == nil && strings.EqualFold(u.Scheme, "https") && u.Host != "" {
 				return v, true

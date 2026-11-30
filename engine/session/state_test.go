@@ -28,7 +28,7 @@ func TestPageLifecycle(t *testing.T) {
 		t.Fatalf("nil collections would be null in JSON: %+v", p)
 	}
 	g, _ := z.Page("docs/guide.md")
-	if !strings.Contains(g.HTML, `src="/_ws/img/a.png"`) {
+	if !strings.Contains(g.HTML, `src="/_ws/img/a.png?v=`) {
 		t.Fatalf("image: %s", g.HTML)
 	}
 

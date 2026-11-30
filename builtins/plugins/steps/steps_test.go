@@ -335,7 +335,7 @@ func TestDemoPageRenders(t *testing.T) {
 	if strings.Count(p.HTML, "zen-steps-list") != 1 {
 		t.Errorf("want the live block rendered once (the syntax examples are code):\n%s", p.HTML)
 	}
-	if strings.Count(p.HTML, "zen-steps-src") != 1 || !strings.Contains(p.HTML, `board-groups.svg"`) {
+	if strings.Count(p.HTML, "zen-steps-src") != 1 || !strings.Contains(p.HTML, `board-groups.svg?v=`) {
 		t.Errorf("want the SVG block rendered once with its image:\n%s", p.HTML)
 	}
 }
@@ -402,10 +402,10 @@ func TestSrcPaths(t *testing.T) {
 		p := srcPage(t, r, c.page, ":::steps{src="+c.src+"}\n:::\n")
 		has(t, p.HTML, `<img `)
 		if c.src == "local.svg" {
-			has(t, p.HTML, `docs/local.svg"`)
+			has(t, p.HTML, `docs/local.svg?v=`)
 			hasNot(t, p.HTML, "wiring.svg")
 		} else {
-			has(t, p.HTML, `hw/wiring.svg"`)
+			has(t, p.HTML, `hw/wiring.svg?v=`)
 		}
 		hasNot(t, p.HTML, "zf-missing", "zen-plugin-error")
 		if len(p.Warnings) != 0 {
