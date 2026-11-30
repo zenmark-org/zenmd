@@ -17,6 +17,7 @@ follows [Semantic Versioning](https://semver.org) (see docs/wiki/VERSIONING.md).
 - Find in page ignores accents as well as case, as folder search does: `cafe` finds `Café`; Match case still ignores accents.
 
 ### Fixed
+- A changed image or logo now shows at once on the open page, and editing a file a page reads (a diagram file, a CSV table, an included file) draws the page again; before, the app had to be reopened (#57).
 - A page moved with `nav.parent` takes the place of the new parent's link to it in the sidebar, instead of the place where another page's link first reached it.
 - Figures and other single blocks in a grid row (`:::grid` / `grid-item`) stretch to the row's height, so the frames of a row line up whatever the length of their captions.
 
