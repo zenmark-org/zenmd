@@ -8,6 +8,7 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+	"time"
 )
 
 // fixture creates files (path -> content) below a fresh temp dir and opens it.
@@ -638,5 +639,34 @@ func TestResolveLinkFolderPageIndexMd(t *testing.T) {
 	}
 	if got := w.ResolveLink("a/b.md", "../e"); got.Kind != "broken" {
 		t.Errorf("folder with no home: %+v", got)
+	}
+}
+
+func TestResolveLinkVersion(t *testing.T) {
+	w, root := fixture(t, map[string]string{"README.md": "", "a.png": "one", "b.png": "two", "n.md": ""})
+	a1 := w.ResolveLink("README.md", "a.png")
+	if a1.Kind != "asset" || a1.Version == "" {
+		t.Fatalf("asset link %+v", a1)
+	}
+	if again := w.ResolveLink("README.md", "a.png"); again.Version != a1.Version {
+		t.Fatalf("unchanged file: %q -> %q", a1.Version, again.Version)
+	}
+	f := filepath.Join(root, "a.png")
+	if err := os.WriteFile(f, []byte("changed!"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	later := time.Now().Add(time.Hour)
+	os.Chtimes(f, later, later)
+	if a2 := w.ResolveLink("README.md", "a.png"); a2.Version == a1.Version {
+		t.Fatalf("changed file kept version %q", a2.Version)
+	}
+	if n := w.ResolveLink("README.md", "n.md"); n.Version != "" {
+		t.Fatalf("a page has no version: %+v", n)
+	}
+	if v := w.FileVersion("a.png"); v == "" || v != w.ResolveLink("README.md", "a.png").Version {
+		t.Fatalf("FileVersion %q", v)
+	}
+	if v := w.FileVersion("missing.png"); v != "" {
+		t.Fatalf("missing file version %q", v)
 	}
 }

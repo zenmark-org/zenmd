@@ -421,3 +421,14 @@ func TestHTMLHelper(t *testing.T) {
 	contains(t, got, `<h1 id="hi">Hi</h1>`)
 	lacks(t, got, "<script")
 }
+
+func TestImageVersionedURL(t *testing.T) {
+	res := fakeResolver{
+		"a.png":  {Path: "docs/a b.png", Kind: "asset", Version: "k3x"},
+		"b.png":  {Path: "docs/b.png", Kind: "asset"},
+		"f.lini": {Path: "docs/f.svg", Kind: "asset", Version: "z9"},
+	}
+	r := New(plugins.NewRegistry(), config.Default(), res)
+	p := render(t, r, "![a](a.png) ![b](b.png) [f](f.lini)")
+	contains(t, p.HTML, `src="/_ws/docs/a%20b.png?v=k3x"`, `src="/_ws/docs/b.png"`, `href="/_ws/docs/f.svg?v=z9"`)
+}
