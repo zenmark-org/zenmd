@@ -26,7 +26,17 @@
 .course-progress-fill { height: 100%; background: var(--fg); }
 .course-body { display: flex; gap: var(--space-6); flex: 1; min-height: 0; }
 
-.course-steps { flex: none; width: 14em; font: 14px/1.4 var(--font-ui); }
+/* The steps stay in view while the step scrolls; a list taller than the window scrolls on its own. */
+.course-steps {
+  flex: none;
+  width: 14em;
+  font: 14px/1.4 var(--font-ui);
+  position: sticky;
+  top: calc(var(--zen-sticky-top, 0px) + var(--space-4)); /* below a built site's sticky bar */
+  align-self: flex-start;
+  max-height: calc(100vh - var(--zen-sticky-top, 0px) - 2 * var(--space-4));
+  overflow-y: auto;
+}
 .course-steps ol { margin: 0; padding: 0; list-style: none; counter-reset: step; }
 .course-steps li { counter-increment: step; }
 /* A step: the mark (the number, or the tick) in a fixed first column, the title in the second, so a wrapped title lines up under the title. */
@@ -66,13 +76,15 @@ li[data-state="locked"] .course-step-link { opacity: 0.5; cursor: default; }
 .course-nav {
   display: flex;
   justify-content: space-between;
-  padding-top: var(--space-4);
+  /* room above the rule and below the buttons, so they never sit on the window's edge */
+  margin-top: var(--space-6);
+  padding: var(--space-5) 0 var(--space-6);
   border-top: 1px solid var(--rule);
 }
 
 @media (max-width: 640px) {
   .course-body { flex-direction: column; }
-  .course-steps { width: auto; }
+  .course-steps { width: auto; position: static; max-height: none; overflow: visible; }
 }
 @media print {
   .course-steps, .course-nav, .course-meta { display: none; }

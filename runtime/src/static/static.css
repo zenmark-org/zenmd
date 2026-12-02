@@ -6,7 +6,9 @@
 @import "../css/top-bar.css";
 
 /* The site scrolls as a document (the app's panes scroll themselves). */
-html { height: auto; scroll-padding-top: 44px; /* anchors land below the fixed bar */ }
+/* --zen-sticky-top: the height of the sticky top bar, so anchors and a layout's sticky parts (the course's
+   steps) land below it; the app's panes scroll under their bar and leave it 0. */
+html { --zen-sticky-top: 44px; height: auto; scroll-padding-top: var(--zen-sticky-top); }
 body.zen-site { height: auto; overflow: auto; font: 13px/1.4 var(--font-ui); }
 
 .zen-skip {
