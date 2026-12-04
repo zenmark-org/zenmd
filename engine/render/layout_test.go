@@ -2,6 +2,7 @@ package render
 
 import (
 	"os"
+	"regexp"
 	"strings"
 	"testing"
 	"testing/fstest"
@@ -48,7 +49,8 @@ func TestLayoutWrapperAndAssets(t *testing.T) {
 		!strings.HasSuffix(strings.TrimSpace(pg.HTML), "</div>") || strings.Count(pg.HTML, "<h1") != 2 {
 		t.Errorf("wrapper: %s", pg.HTML)
 	}
-	if strings.Join(pg.Assets.CSS, ",") != "/_layouts/deck/d.css?v=9.9" || strings.Join(pg.Assets.JS, ",") != "/_layouts/deck/d.js?v=9.9" {
+	if !regexp.MustCompile(`^/_layouts/deck/d\.css\?v=[0-9a-f]{12}$`).MatchString(strings.Join(pg.Assets.CSS, ",")) ||
+		!regexp.MustCompile(`^/_layouts/deck/d\.js\?v=[0-9a-f]{12}$`).MatchString(strings.Join(pg.Assets.JS, ",")) {
 		t.Errorf("assets %+v", pg.Assets)
 	}
 }

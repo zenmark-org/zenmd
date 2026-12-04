@@ -33,7 +33,7 @@ func TestHTMLHookAssetsOnlyWhenChanged(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		got := len(page.Assets.CSS) == 1 && page.Assets.CSS[0] == "/_plugins/rw/rw.css"
+		got := len(page.Assets.CSS) == 1 && strings.HasPrefix(page.Assets.CSS[0], "/_plugins/rw/rw.css")
 		if got != touch {
 			t.Errorf("touch=%v: assets %v", touch, page.Assets)
 		}

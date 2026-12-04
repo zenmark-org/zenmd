@@ -88,7 +88,7 @@ func TestRenderBlockFencedAndContainer(t *testing.T) {
 		if !strings.Contains(p.HTML, "zen-lini") || !strings.Contains(p.HTML, "|box#a|") {
 			t.Errorf("not rendered: %s", p.HTML)
 		}
-		if strings.Join(p.Assets.JS, ",") != "/_plugins/lini/lini.js" || strings.Join(p.Assets.CSS, ",") != "/_plugins/lini/lini.css" {
+		if noVer(p.Assets.JS) != "/_plugins/lini/lini.js" || noVer(p.Assets.CSS) != "/_plugins/lini/lini.css" {
 			t.Errorf("assets %+v", p.Assets)
 		}
 	}
@@ -436,4 +436,14 @@ func TestStressPageCompiles(t *testing.T) {
 	if got.N < 5 || got.Parts < 55 {
 		t.Errorf("compiled %d figures, the largest has %d parts; want at least 5 and 55", got.N, got.Parts)
 	}
+}
+
+// noVer joins asset URLs without their ?v= content hash (the hash itself is
+// tested in engine/layouts and engine/plugins).
+func noVer(urls []string) string {
+	out := make([]string, len(urls))
+	for i, u := range urls {
+		out[i], _, _ = strings.Cut(u, "?v=")
+	}
+	return strings.Join(out, ",")
 }

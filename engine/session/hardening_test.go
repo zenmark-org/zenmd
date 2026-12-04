@@ -65,15 +65,15 @@ func TestPluginsChangedEventAndVersionedAssets(t *testing.T) {
 	if !hasEvent(ev, EventPluginsChanged) {
 		t.Error("no plugins:changed after blocking")
 	}
-	// Built-ins: the app version.
+	// Built-ins: a hash of their files.
 	z2, _, _ := openWith(t, tree(t, map[string]string{"README.md": "# A\n\n```go\nx := 1\n```\n"}), t.TempDir(), true)
 	pg, err = z2.Page("README.md")
 	if err != nil || len(pg.Assets.JS) == 0 {
 		t.Fatalf("builtin page: %+v %v", pg.Assets, err)
 	}
 	for _, u := range append(pg.Assets.JS, pg.Assets.CSS...) {
-		if !strings.HasSuffix(u, "?v="+"dev") {
-			t.Errorf("built-in asset %q lacks ?v=%s", u, "dev")
+		if !versioned([]string{u}, 12) {
+			t.Errorf("built-in asset %q lacks a 12 digit ?v=", u)
 		}
 	}
 	// The query is ignored when serving.

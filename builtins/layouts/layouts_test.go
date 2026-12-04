@@ -73,7 +73,7 @@ func TestSlidesWrapper(t *testing.T) {
 			t.Errorf("missing %q in %s", w, p.HTML)
 		}
 	}
-	if strings.Join(p.Assets.JS, ",") != "/_layouts/slides/slides.js?v=0.0-test" || strings.Join(p.Assets.CSS, ",") != "/_layouts/slides/slides.css?v=0.0-test" {
+	if noVer(p.Assets.JS) != "/_layouts/slides/slides.js" || noVer(p.Assets.CSS) != "/_layouts/slides/slides.css" {
 		t.Errorf("assets %+v", p.Assets)
 	}
 }
@@ -88,7 +88,7 @@ func TestCourseWrapper(t *testing.T) {
 			t.Errorf("missing %q in %s", w, p.HTML)
 		}
 	}
-	if strings.Join(p.Assets.JS, ",") != "/_layouts/course/course.js?v=0.0-test" || strings.Join(p.Assets.CSS, ",") != "/_layouts/course/course.css?v=0.0-test" {
+	if noVer(p.Assets.JS) != "/_layouts/course/course.js" || noVer(p.Assets.CSS) != "/_layouts/course/course.css" {
 		t.Errorf("assets %+v", p.Assets)
 	}
 }
@@ -159,7 +159,7 @@ func TestDocs(t *testing.T) {
 	if strings.Contains(p.HTML, `href="#deep"`) {
 		t.Error("h4 in the docs rail (h2 and h3 only)")
 	}
-	if strings.Join(p.Assets.CSS, ",") != "/_layouts/docs/docs.css?v=0.0-test" {
+	if noVer(p.Assets.CSS) != "/_layouts/docs/docs.css" {
 		t.Errorf("assets %+v", p.Assets)
 	}
 	p = page(t, nil, "---\nlayout: { name: docs, toc: false, edit: false }\n---\n# T\n\n## One\n")
@@ -291,7 +291,7 @@ func TestTerm(t *testing.T) {
 	if len(p.Warnings) != 1 || !strings.Contains(p.Warnings[0], `see: "gone.md"`) {
 		t.Errorf("warnings %v", p.Warnings)
 	}
-	if strings.Join(p.Assets.CSS, ",") != "/_layouts/term/term.css?v=0.0-test" {
+	if noVer(p.Assets.CSS) != "/_layouts/term/term.css" {
 		t.Errorf("assets %+v", p.Assets)
 	}
 	// A bare term: no abbreviation, no aliases, no see also, and the first term has no previous link.
@@ -330,7 +330,7 @@ func TestGlossary(t *testing.T) {
 	if a, f, s := strings.Index(p.HTML, "g/api.md"), strings.Index(p.HTML, "g/fm.md"), strings.Index(p.HTML, "g/slug.md"); !(a < f && f < s) {
 		t.Errorf("order %d %d %d", a, f, s)
 	}
-	if strings.Join(p.Assets.JS, ",") != "/_layouts/glossary/glossary.js?v=0.0-test" || strings.Join(p.Assets.CSS, ",") != "/_layouts/glossary/glossary.css?v=0.0-test" {
+	if noVer(p.Assets.JS) != "/_layouts/glossary/glossary.js" || noVer(p.Assets.CSS) != "/_layouts/glossary/glossary.css" {
 		t.Errorf("assets %+v", p.Assets)
 	}
 	if len(p.Warnings) != 0 {
@@ -397,4 +397,14 @@ func TestTroubleshooting(t *testing.T) {
 			t.Errorf("no fields, no %s:\n%s", no, p.HTML)
 		}
 	}
+}
+
+// noVer joins asset URLs without their ?v= content hash (the hash itself is
+// tested in engine/layouts and engine/plugins).
+func noVer(urls []string) string {
+	out := make([]string, len(urls))
+	for i, u := range urls {
+		out[i], _, _ = strings.Cut(u, "?v=")
+	}
+	return strings.Join(out, ",")
 }

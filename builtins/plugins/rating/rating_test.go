@@ -71,7 +71,7 @@ func TestDefaults(t *testing.T) {
 	if n := strings.Count(p.HTML, `class="zr-star"`); n != 5 {
 		t.Errorf("%d radios, want 5", n)
 	}
-	if strings.Join(p.Assets.JS, ",") != "/_plugins/rating/rating.js" {
+	if !strings.HasPrefix(strings.Join(p.Assets.JS, ","), "/_plugins/rating/rating.js?v=") {
 		t.Errorf("assets %+v", p.Assets)
 	}
 	if len(p.Warnings) != 0 {
