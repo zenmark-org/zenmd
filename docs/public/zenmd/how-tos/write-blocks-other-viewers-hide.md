@@ -32,5 +32,5 @@ Write a plugin block as an HTML comment, so Zenmark draws it and GitHub, VS Code
 
 ## Troubleshooting
 
-- **The comment stays hidden in Zenmark:** check the dialect is on in `.zenmd.yml`, there is a space after `<!--`, and the name is a block (`zenmd plugins` lists them).
+- **The comment stays hidden in Zenmark:** check the dialect is on in `.zenmd.yml`, there is a space after `<!--`, and the name is a block.
 - **"a block must end with --> on its own line":** move the closing `-->` to its own line.
