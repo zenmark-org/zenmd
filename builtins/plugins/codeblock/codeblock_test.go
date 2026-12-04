@@ -288,3 +288,53 @@ func TestSandboxCodeIsColoured(t *testing.T) {
 		}
 	}
 }
+
+const markedPre = `<div data-zen-plugin="include"><pre data-zen-highlight><code class="language-go">package main
+
+// hi
+func main() { s := &quot;&lt;x&gt;&quot; }
+</code></pre></div>`
+
+// A plugin that marks its <pre> with data-zen-highlight gets colours inside
+// its own wrapper: same classes, no codeblock wrapper or buttons, text intact.
+func TestPluginMarkedPreIsColoured(t *testing.T) {
+	out := run(t, markedPre, false)
+	if !strings.Contains(out, `<pre class="chroma"><code class="language-go">`) || !strings.Contains(out, `<span class="kn">package</span>`) {
+		t.Fatalf("marked pre not coloured:\n%s", out)
+	}
+	if strings.Contains(out, "zen-codeblock") || strings.Contains(out, "data-zen-highlight") {
+		t.Errorf("no codeblock wrapper and no marker expected:\n%s", out)
+	}
+	m := regexp.MustCompile(`(?s)<code[^>]*>(.*?)</code>`).FindStringSubmatch(out)
+	if got := html.UnescapeString(regexp.MustCompile(`<[^>]*>`).ReplaceAllString(m[1], "")); got != "package main\n\n// hi\nfunc main() { s := \"<x>\" }\n" {
+		t.Errorf("text changed: %q", got)
+	}
+}
+
+// Numbered lines of the include plugin keep their gutter and are coloured per line.
+func TestPluginMarkedPreNumbered(t *testing.T) {
+	in := `<div data-zen-plugin="include"><pre data-zen-highlight><code class="language-go">` +
+		`<span class="zen-include-line"><span class="zen-include-n" aria-hidden="true">1</span>package main</span>` + "\n" +
+		`<span class="zen-include-line"><span class="zen-include-n" aria-hidden="true">2</span>func f() {}</span>` + "\n" +
+		`</code></pre></div>`
+	out := run(t, in, false)
+	for _, w := range []string{`<span class="zen-include-n" aria-hidden="true">1</span><span class="kn">package</span>`, `<span class="zen-include-n" aria-hidden="true">2</span><span class="kd">func</span>`} {
+		if !strings.Contains(out, w) {
+			t.Errorf("missing %q in\n%s", w, out)
+		}
+	}
+}
+
+// An unmarked pre inside a plugin stays alone; an unknown language only loses the marker.
+func TestPluginUnmarkedPreUntouched(t *testing.T) {
+	in := `<div data-zen-plugin="x"><pre><code class="language-go">package main
+</code></pre></div>`
+	if out := run(t, in, false); out != in {
+		t.Errorf("changed:\n%s", out)
+	}
+	out := run(t, `<div data-zen-plugin="x"><pre data-zen-highlight><code class="language-nosuch">a &lt; b
+</code></pre></div>`, false)
+	if strings.Contains(out, "data-zen-highlight") || !strings.Contains(out, "a &lt; b") {
+		t.Errorf("unknown language:\n%s", out)
+	}
+}

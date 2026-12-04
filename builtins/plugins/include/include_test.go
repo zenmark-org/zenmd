@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/zenmark-org/zenmd/builtins/dialects/myst"
+	"github.com/zenmark-org/zenmd/builtins/plugins/codeblock"
 	"github.com/zenmark-org/zenmd/engine/config"
 	"github.com/zenmark-org/zenmd/engine/dialects"
 	"github.com/zenmark-org/zenmd/engine/plugins"
@@ -338,5 +339,30 @@ func TestSelfInclusion(t *testing.T) {
 	contains(t, p.HTML, "Ping.", "Pong.")
 	if len(p.Warnings) == 0 {
 		t.Error("a ring of includes must warn")
+	}
+}
+
+// With the codeblock plugin, literalinclude code is coloured like a fenced block (#53).
+func TestLiteralIncludeColours(t *testing.T) {
+	_, dir := folder(t)
+	ws, err := workspace.Open(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	reg := plugins.NewRegistry()
+	for _, p := range []plugins.Plugin{New(), codeblock.New()} {
+		if err := reg.Register(p); err != nil {
+			t.Fatal(err)
+		}
+	}
+	dr, err := dialects.NewRegistry(myst.New())
+	if err != nil {
+		t.Fatal(err)
+	}
+	r := render.New(reg, config.Load("", dir), ws).WithDialects(dr)
+	for _, src := range []string{"```{literalinclude} code/hello.go\n```\n", "```{literalinclude} code/hello.go\n:linenos:\n```\n"} {
+		h := page(t, r, "page.md", src).HTML
+		contains(t, h, `class="kn">package</span>`, `data-zen-plugin="include"`, "&lt;hi&gt;")
+		lacks(t, h, "data-zen-highlight", "zen-codeblock")
 	}
 }
