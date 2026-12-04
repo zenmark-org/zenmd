@@ -27,8 +27,8 @@ reference docs and the demo group them by category, so a reader looking for
    |---|---|---|
    | `text` | Text and notes | callout, aside, quote, text |
    | `layout` | Layout | tabs, dropdown, cards |
-   | `figures` | Figures and data | figure, table, math, diagram, lini |
-   | `code` | Code | codeblock, sandbox |
+   | `figures` | Figures and data | figure, table, math, diagram, lini, steps |
+   | `code` | Code | codeblock, sandbox, openapi |
    | `links` | Links and reuse | include, xref, terms |
    | `interactive` | Interactive | check, quiz, rating |
    | `other` | Other | (external plugins that name none) |
