@@ -318,3 +318,126 @@ func TestNewBlueprint(t *testing.T) {
 		t.Errorf("unknown --from: %v", err)
 	}
 }
+
+// A section with `when: <ask key>` is made only when that boolean ask is true.
+const whenManifest = `id: docs
+name: Docs
+version: 1.0.0
+ask:
+  title: { label: Site title, default: "{{folder}}" }
+  api:   { label: "Add an API reference", type: boolean, default: false }
+layout: docs
+home:
+  title: "{{title}}"
+  template: overview
+sections:
+  - id: how-tos
+    title: How-tos
+    folder: how-tos
+    template: how-to
+  - id: api
+    title: API
+    folder: api
+    template: tutorial
+    when: api
+    index: { layout: landing, tagline: "Every endpoint" }
+    pages:
+      - { file: reference.md, title: Reference }
+  - id: about
+    title: About us
+    file: about.md
+    when: api
+templates: [overview, tutorial, how-to]
+`
+
+func buildWhen(t *testing.T, vals map[string]string) (string, error) {
+	t.Helper()
+	fixedDate(t)
+	tp := tmpl(t, t.TempDir(), "docs", whenManifest, map[string]string{"api/openapi.yaml": "openapi: 3.0.0\n", "api/extra/notes.txt": "n", "README-keep.txt": "k"})
+	tp.PageSource = pageTemplates()
+	target := filepath.Join(t.TempDir(), "My Docs")
+	v := map[string]string{"title": "My Docs"}
+	for k, x := range vals {
+		v[k] = x
+	}
+	_, err := Create(tp, target, v)
+	return target, err
+}
+
+func TestSectionWhen(t *testing.T) {
+	for name, vals := range map[string]map[string]string{"absent": nil, "false": {"api": "false"}, "no": {"api": "no"}, "empty": {"api": ""}} {
+		target, err := buildWhen(t, vals)
+		if err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+		got := strings.Join(walk(t, target), "\n")
+		for _, bad := range []string{"api/", "about.md"} {
+			if strings.Contains(got, bad) {
+				t.Errorf("%s: %s written:\n%s", name, bad, got)
+			}
+		}
+		for _, want := range []string{"how-tos/index.md", "README-keep.txt"} {
+			if !strings.Contains(got, want) {
+				t.Errorf("%s: %s missing:\n%s", name, want, got)
+			}
+		}
+		home := read(t, target, "index.md")
+		if strings.Contains(home, "API") || strings.Contains(home, "about.md") {
+			t.Errorf("%s: home links the section:\n%s", name, home)
+		}
+		if strings.Contains(read(t, target, ".zenmd.yml"), "api/") {
+			t.Errorf("%s: a path rule for the section", name)
+		}
+	}
+	for name, v := range map[string]string{"true": "true", "yes": "yes", "True": "True", "on": "on", "1": "1"} {
+		target, err := buildWhen(t, map[string]string{"api": v})
+		if err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+		got := strings.Join(walk(t, target), "\n")
+		for _, want := range []string{"api/index.md", "api/reference.md", "api/openapi.yaml", "api/extra/notes.txt", "about.md", "how-tos/index.md"} {
+			if !strings.Contains("\n"+got+"\n", "\n"+want+"\n") {
+				t.Errorf("%s: %s missing:\n%s", name, want, got)
+			}
+		}
+		if home := read(t, target, "index.md"); !strings.Contains(home, "[API](api/index.md)") {
+			t.Errorf("%s: home lacks the link:\n%s", name, home)
+		}
+		if !strings.Contains(read(t, target, ".zenmd.yml"), `"api/**": tutorial`) {
+			t.Errorf("%s: no path rule", name)
+		}
+	}
+	// a boolean ask takes true or false only
+	if _, err := buildWhen(t, map[string]string{"api": "maybe"}); err == nil || !strings.Contains(err.Error(), "api") {
+		t.Errorf("api=maybe: %v", err)
+	}
+}
+
+func TestBooleanAsk(t *testing.T) {
+	m, err := ParseManifest([]byte(whenManifest))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var api *Ask
+	for i := range m.Ask {
+		if m.Ask[i].Key == "api" {
+			api = &m.Ask[i]
+		}
+	}
+	if api == nil || api.Type != "boolean" || api.Default != "false" || api.Label != "Add an API reference" {
+		t.Errorf("api ask: %+v", api)
+	}
+	if m.Sections[1].When != "api" || m.Sections[0].When != "" {
+		t.Errorf("when: %+v", m.Sections)
+	}
+	for name, src := range map[string]string{
+		"unknown type":     "id: a\nname: A\nask:\n  x: { type: banana }\n",
+		"when unknown":     "id: a\nname: A\nsections:\n  - { id: s, title: S, folder: s, when: nope }\n",
+		"when not boolean": "id: a\nname: A\nask:\n  x: { label: X }\nsections:\n  - { id: s, title: S, folder: s, when: x }\n",
+		"bad default":      "id: a\nname: A\nask:\n  x: { type: boolean, default: maybe }\n",
+	} {
+		if _, err := ParseManifest([]byte(src)); err == nil {
+			t.Errorf("%s: no error", name)
+		}
+	}
+}

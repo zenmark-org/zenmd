@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/zenmark-org/zenmd/engine/structure"
 	"gopkg.in/yaml.v3"
 )
 
@@ -73,5 +74,42 @@ func TestReleaseNotesTemplate(t *testing.T) {
 	}
 	if !strings.Contains(src, "\nversion: 1.1.0\n") {
 		t.Errorf("release-notes version must be bumped to 1.1.0 (installed copies get the update):\n%s", src)
+	}
+}
+
+// The api-reference page template: a title, a paragraph and one openapi block, which the structure check asks for.
+func TestAPIReferenceTemplate(t *testing.T) {
+	data, err := fs.ReadFile(FS, "api-reference.yml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	src := string(data)
+	for _, w := range []string{"id: api-reference", "layout: docs", "title: { required: true }", ":::openapi{file=/api/openapi.yaml}", "block:", "name: openapi", "severity: warning"} {
+		if !strings.Contains(src, w) {
+			t.Errorf("api-reference lacks %q", w)
+		}
+	}
+	found := false
+	for _, id := range IDs {
+		found = found || id == "api-reference"
+	}
+	if !found {
+		t.Error("api-reference is not in IDs")
+	}
+	tpl, err := structure.Parse("api-reference", data)
+	if err != nil {
+		t.Fatalf("structure: %v", err)
+	}
+	var sk struct{ Skeleton string }
+	_ = yaml.Unmarshal(data, &sk)
+	page := strings.ReplaceAll(sk.Skeleton, "{{title}}", "Pets API")
+	if ps := structure.Check(structure.Analyse([]byte(page)), tpl, nil); len(ps) != 0 {
+		t.Errorf("the skeleton does not pass its own check: %+v", ps)
+	}
+	// without the block it warns
+	noBlock := "# Pets API\n\nWhat this API is for.\n"
+	ps := structure.Check(structure.Analyse([]byte(noBlock)), tpl, nil)
+	if len(ps) != 1 || ps[0].Severity != "warning" || !strings.Contains(ps[0].Message, "openapi") {
+		t.Errorf("a missing block: %+v", ps)
 	}
 }

@@ -1,0 +1,14 @@
+{
+	"openapi": "3.1.0",
+	"info": {"title": "JSON Pets", "version": "2.0.0"},
+	"paths": {
+		"/pets": {
+			"get": {
+				"tags": ["pets"],
+				"summary": "List pets (JSON)",
+				"operationId": "listPetsJSON",
+				"responses": {"200": {"description": "ok", "content": {"application/json": {"schema": {"type": "array", "items": {"type": ["string", "null"]}}}}}}
+			}
+		}
+	}
+}
