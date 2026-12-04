@@ -39,7 +39,7 @@ func TestPackageLayout(t *testing.T) {
 	}
 	internal := []string{"internal/atomicfile", "internal/cli"}
 	apps := []string{"apps/zenmark", "apps/zenmark/cliset"}
-	kit := []string{"kit/addons", "kit/addons/cmd/check", "kit/assembly", "kit/assembly/cmd/gen", "kit/desktop"}
+	kit := []string{"kit/addons", "kit/addons/cmd/check", "kit/assembly", "kit/assembly/cmd/gen", "kit/desktop", "kit/desktop/installcli"}
 	got := func(patterns ...string) []string {
 		var out []string
 		for _, p := range goList(t, patterns...) {
