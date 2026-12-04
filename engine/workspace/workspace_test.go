@@ -449,7 +449,7 @@ func TestAsset(t *testing.T) {
 		}
 	}
 
-	for _, rel := range []string{"a.md", "secret.txt", "page.html", "data.json", "noext", "p.png.txt", "img"} {
+	for _, rel := range []string{"a.md", "page.html", "noext", "p.png.exe", "img"} {
 		f, err := w.Asset(rel)
 		if !errors.Is(err, ErrNotAsset) {
 			t.Errorf("Asset(%q) = %v, want ErrNotAsset", rel, err)

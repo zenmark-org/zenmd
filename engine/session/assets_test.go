@@ -49,13 +49,10 @@ func TestAssetMiddleware(t *testing.T) {
 	if r.Code != 200 || r.Header().Get("Content-Type") != "image/svg+xml" || r.Header().Get("Content-Security-Policy") != "sandbox" || r.Header().Get("X-Content-Type-Options") != "nosniff" {
 		t.Fatalf("svg: %d %v", r.Code, r.Header())
 	}
-	for _, bad := range []string{"/_ws/../go.mod", "/_ws/%2e%2e/%2e%2e/etc/passwd", "/_ws/README.md", "/_ws/notes/secret.txt", "/_ws/img/missing.png", "/_ws/", "/_ws//etc/hosts.png", "/_plugins/demo/../x", "/_plugins/nope/demo.js", "/_plugins/demo/missing.js", "/_plugins/demo/"} {
+	for _, bad := range []string{"/_ws/../go.mod", "/_ws/%2e%2e/%2e%2e/etc/passwd", "/_ws/README.md", "/_ws/img/missing.png", "/_ws/", "/_ws//etc/hosts.png", "/_plugins/demo/../x", "/_plugins/nope/demo.js", "/_plugins/demo/missing.js", "/_plugins/demo/"} {
 		if r := get(bad); r.Code == 200 {
 			t.Fatalf("%s served: %s", bad, r.Body.String())
 		}
-	}
-	if r := get("/_ws/notes/secret.txt"); strings.Contains(r.Body.String(), "nope") || strings.Contains(r.Body.String(), dir) {
-		t.Fatalf("leak: %s", r.Body.String())
 	}
 	r = get("/_plugins/demo/demo.js")
 	if r.Code != 200 || r.Body.String() != "console.log(1)" || !strings.Contains(r.Header().Get("Content-Type"), "javascript") || r.Header().Get("X-Content-Type-Options") != "nosniff" {
@@ -138,5 +135,67 @@ func TestExternalPluginAssets(t *testing.T) {
 	defer zb.close()
 	if r := get(zb, "/_plugins/demo/demo.js"); r.Code != 200 {
 		t.Errorf("built-in asset: %d", r.Code)
+	}
+}
+
+func TestWorkspaceDownloads(t *testing.T) {
+	dir := tree(t, map[string]string{
+		"README.md":          "# Home\n",
+		"files/Report 1.pdf": "%PDF-1.4",
+		"files/ü \"q\".csv":  "a,b\n",
+		"files/data.json":    `{"a":1}`,
+		"files/tool.exe":     "MZ",
+		"files/run.sh":       "#!/bin/sh\n",
+		"files/page.html":    "<script>alert(1)</script>",
+		"files/x.js":         "alert(1)",
+		"files/x.xml":        "<a/>",
+		"files/x.wasm":       "\x00asm",
+		"files/x.dmg":        "dmg",
+		".git/config.zip":    "git",
+		"exports/a.zip":      "export",
+		"img/a.png":          "\x89PNG\r\n\x1a\n",
+	})
+	z, err := newZen(zenOptions{Registry: plugins.NewRegistry(), Dir: dir, Events: &sink{}, Dialogs: &fakeDialogs{}, Open: func(string) error { return nil }})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer z.close()
+	h := z.Handler()
+	get := func(path string) *httptest.ResponseRecorder {
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, httptest.NewRequest("GET", path, nil))
+		return rec
+	}
+
+	r := get("/_ws/files/Report%201.pdf?v=abc")
+	if r.Code != 200 || r.Body.String() != "%PDF-1.4" {
+		t.Fatalf("pdf: %d %q", r.Code, r.Body.String())
+	}
+	hd := r.Header()
+	if hd.Get("X-Content-Type-Options") != "nosniff" || hd.Get("Content-Security-Policy") != "sandbox" || hd.Get("Cache-Control") != "no-cache" {
+		t.Errorf("headers %v", hd)
+	}
+	if cd := hd.Get("Content-Disposition"); cd != `attachment; filename="Report 1.pdf"; filename*=UTF-8''Report%201.pdf` {
+		t.Errorf("Content-Disposition = %q", cd)
+	}
+	r = get("/_ws/files/%C3%BC%20%22q%22.csv")
+	if r.Code != 200 {
+		t.Fatalf("csv: %d", r.Code)
+	}
+	if cd := r.Header().Get("Content-Disposition"); cd != `attachment; filename="_ _q_.csv"; filename*=UTF-8''%C3%BC%20%22q%22.csv` {
+		t.Errorf("Content-Disposition = %q", cd)
+	}
+	if r = get("/_ws/files/data.json"); r.Code != 200 || !strings.HasPrefix(r.Header().Get("Content-Disposition"), "attachment;") || strings.Contains(r.Header().Get("Content-Type"), "html") {
+		t.Errorf("json: %d %v", r.Code, r.Header())
+	}
+	// images stay inline
+	if r = get("/_ws/img/a.png"); r.Code != 200 || r.Header().Get("Content-Disposition") != "" {
+		t.Errorf("png: %d %v", r.Code, r.Header())
+	}
+	for _, bad := range []string{"/_ws/files/tool.exe", "/_ws/files/run.sh", "/_ws/files/page.html", "/_ws/files/x.js", "/_ws/files/x.xml", "/_ws/files/x.wasm", "/_ws/files/x.dmg",
+		"/_ws/.git/config.zip", "/_ws/exports/a.zip", "/_ws/files/../../go.mod", "/_ws/%2e%2e/%2e%2e/etc/hosts.txt"} {
+		if r := get(bad); r.Code == 200 {
+			t.Errorf("%s served: %q", bad, r.Body.String())
+		}
 	}
 }
