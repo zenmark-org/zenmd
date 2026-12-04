@@ -312,8 +312,8 @@ func TestAssetsOnlyWhenUsed(t *testing.T) {
 		t.Errorf("assets on a plain page: %+v", p.Assets)
 	}
 	p = mystPage(t, mystEq)
-	if strings.Join(p.Assets.JS, ",") != "/_plugins/math/math.js" ||
-		strings.Join(p.Assets.CSS, ",") != "/_plugins/math/katex.min.css,/_plugins/math/math.css" {
+	if noVer(p.Assets.JS) != "/_plugins/math/math.js" ||
+		noVer(p.Assets.CSS) != "/_plugins/math/katex.min.css,/_plugins/math/math.css" {
 		t.Errorf("assets %+v", p.Assets)
 	}
 }
@@ -389,4 +389,14 @@ func TestMathJS(t *testing.T) {
 	if err != nil {
 		t.Fatalf("node --test failed: %v\n%s", err, out)
 	}
+}
+
+// noVer joins asset URLs without their ?v= content hash (the hash itself is
+// tested in engine/layouts and engine/plugins).
+func noVer(urls []string) string {
+	out := make([]string, len(urls))
+	for i, u := range urls {
+		out[i], _, _ = strings.Cut(u, "?v=")
+	}
+	return strings.Join(out, ",")
 }

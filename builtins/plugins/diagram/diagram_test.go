@@ -103,7 +103,7 @@ func TestAssetsOnlyWhenUsed(t *testing.T) {
 		t.Errorf("assets on plain page: %+v", p.Assets)
 	}
 	p, _ = r.Render("a.md", []byte("```mermaid\ngraph TD\n```\n"))
-	if strings.Join(p.Assets.JS, ",") != "/_plugins/diagram/diagram.js" || strings.Join(p.Assets.CSS, ",") != "/_plugins/diagram/diagram.css" {
+	if noVer(p.Assets.JS) != "/_plugins/diagram/diagram.js" || noVer(p.Assets.CSS) != "/_plugins/diagram/diagram.css" {
 		t.Errorf("assets %+v", p.Assets)
 	}
 }
@@ -136,4 +136,14 @@ func TestDiagramJS(t *testing.T) {
 	if err != nil {
 		t.Fatalf("node --test failed: %v\n%s", err, out)
 	}
+}
+
+// noVer joins asset URLs without their ?v= content hash (the hash itself is
+// tested in engine/layouts and engine/plugins).
+func noVer(urls []string) string {
+	out := make([]string, len(urls))
+	for i, u := range urls {
+		out[i], _, _ = strings.Cut(u, "?v=")
+	}
+	return strings.Join(out, ",")
 }

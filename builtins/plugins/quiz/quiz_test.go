@@ -91,7 +91,7 @@ func TestRenderDoesNotLeakTheKey(t *testing.T) {
 			t.Errorf("missing %q in\n%s", want, p.HTML)
 		}
 	}
-	if strings.Join(p.Assets.JS, ",") != "/_plugins/quiz/quiz.js" {
+	if !strings.HasPrefix(strings.Join(p.Assets.JS, ","), "/_plugins/quiz/quiz.js?v=") {
 		t.Errorf("assets %+v", p.Assets)
 	}
 }

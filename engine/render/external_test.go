@@ -147,7 +147,7 @@ func TestDefaultContent(t *testing.T) {
 		t.Errorf("warnings: %v", pg.Warnings)
 	}
 	// Default content counts as use: the plugin's assets load.
-	if strings.Join(pg.Assets.JS, ",") != "/_plugins/own/o.js" || strings.Join(pg.Assets.CSS, ",") != "/_plugins/own/o.css" {
+	if !strings.HasPrefix(strings.Join(pg.Assets.JS, ","), "/_plugins/own/o.js?v=") || !strings.HasPrefix(strings.Join(pg.Assets.CSS, ","), "/_plugins/own/o.css?v=") {
 		t.Errorf("assets: %+v", pg.Assets)
 	}
 	// The outer card is balanced: its closing tag comes after the nested blocks.
