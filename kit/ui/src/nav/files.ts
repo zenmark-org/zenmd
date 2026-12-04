@@ -12,18 +12,20 @@ export const MARK_TIPS: Record<string, string> = {
 
 /** The listing as tree rows: folders are groups (their path ends in "/"), pages pages, images "file" rows. Every
  *  row shows its file name, as on disk; titles holds each page's title (its heading), for the tooltip and Copy Link. */
-export function toNavNodes(t: FileTree): { tree: NavNode[]; badges: Record<string, string>; titles: Record<string, string>; marks: Record<string, string> } {
+export function toNavNodes(t: FileTree): { tree: NavNode[]; badges: Record<string, string>; titles: Record<string, string>; marks: Record<string, string>; versions: Record<string, string> } {
   const badges: Record<string, string> = {};
   const titles: Record<string, string> = {};
   const marks: Record<string, string> = {};
+  const versions: Record<string, string> = {};
   const conv = (nodes: FileNode[]): NavNode[] => nodes.map((n) => {
     const kind: NavNode["kind"] = n.kind === "folder" ? "group" : n.kind === "image" ? "file" : "page";
     titles[n.path] = n.kind === "page" ? n.title || n.name : n.name;
+    if (n.kind === "image" && n.version) versions[n.path] = n.version;
     if (n.nav) marks[n.path] = n.nav;
     if (n.nav === "other" || n.nav === "hidden") badges[n.path] = n.nav;
     return { title: n.name, path: n.path, kind, children: conv(n.children ?? []) };
   });
-  return { tree: conv(t.nodes), badges, titles, marks };
+  return { tree: conv(t.nodes), badges, titles, marks, versions };
 }
 
 /** The folders above a path, outermost first: "a/b/c.md" gives ["a/", "a/b/"]. */
@@ -32,9 +34,10 @@ export function folderChain(path: string): string[] {
   return parts.map((_, i) => parts.slice(0, i + 1).join("/") + "/");
 }
 
-/** Where an image of the folder is served: only listed paths go in, each segment encoded. */
-export function imageSrc(path: string): string {
-  return "/_ws/" + path.split("/").map(encodeURIComponent).join("/");
+/** Where an image of the folder is served: only listed paths go in, each segment encoded. The file's version
+ *  (from the listing) goes in as ?v=, so a changed image is a new URL and an unchanged one stays cached. */
+export function imageSrc(path: string, version = ""): string {
+  return "/_ws/" + path.split("/").map(encodeURIComponent).join("/") + (version ? "?v=" + encodeURIComponent(version) : "");
 }
 
 /**

@@ -148,3 +148,29 @@ func TestFileTreeSingle(t *testing.T) {
 		t.Errorf("got %+v, %v", ft, err)
 	}
 }
+
+// The Files view's images carry the file's version, so a changed image gets a new preview URL.
+func TestFileTreeImageVersion(t *testing.T) {
+	dir := tree(t, filesDocs)
+	z, _, _, _ := newTestZen(t, dir, "", "")
+	get := func(p string) string {
+		ft, err := z.FileTree()
+		if err != nil {
+			t.Fatal(err)
+		}
+		return nodeAt(ft.Nodes, p).Version
+	}
+	v1 := get("img/a.png")
+	if v1 == "" || get("a.md") != "" || get("img/") != "" {
+		t.Fatalf("image %q, page %q, folder %q", v1, get("a.md"), get("img/"))
+	}
+	if get("img/b.png") != get("img/b.png") {
+		t.Error("an unchanged image changed version")
+	}
+	if err := os.WriteFile(filepath.Join(dir, "img/a.png"), []byte("a new picture"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if v2 := get("img/a.png"); v2 == "" || v2 == v1 {
+		t.Errorf("version after change %q, before %q", v2, v1)
+	}
+}

@@ -319,3 +319,42 @@ func TestFileTreeSingle(t *testing.T) {
 		t.Errorf("got %+v", es)
 	}
 }
+
+// An image carries the version its /_ws/ URL carries (the same stamp as VersionOf); it changes when the file
+// does. A page and a folder carry none.
+func TestFileTreeImageVersion(t *testing.T) {
+	w, dir := fixture(t, map[string]string{"a.md": "# A\n", "img/p.png": "one"})
+	find := func() map[string]string {
+		es, _, err := w.FileTree(context.Background())
+		if err != nil {
+			t.Fatal(err)
+		}
+		out := map[string]string{}
+		var walk func([]FileEntry)
+		walk = func(l []FileEntry) {
+			for _, e := range l {
+				out[e.Path] = e.Version
+				walk(e.Children)
+			}
+		}
+		walk(es)
+		return out
+	}
+	v1 := find()
+	fi, err := os.Stat(filepath.Join(dir, "img/p.png"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if v1["img/p.png"] == "" || v1["img/p.png"] != VersionOf(fi) {
+		t.Errorf("image version %q, want %q", v1["img/p.png"], VersionOf(fi))
+	}
+	if v1["a.md"] != "" || v1["img/"] != "" {
+		t.Errorf("page %q, folder %q: want no version", v1["a.md"], v1["img/"])
+	}
+	if err := os.WriteFile(filepath.Join(dir, "img/p.png"), []byte("changed!"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if v2 := find(); v2["img/p.png"] == v1["img/p.png"] {
+		t.Errorf("version did not change: %q", v2["img/p.png"])
+	}
+}

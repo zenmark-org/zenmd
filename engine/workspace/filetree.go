@@ -5,6 +5,7 @@ import (
 	"io/fs"
 	"os"
 	"path"
+	"path/filepath"
 	"sort"
 	"strings"
 )
@@ -16,9 +17,10 @@ var MaxFileTreeEntries = 5000
 // FileEntry is one folder, markdown page or image of the Files listing. Folder paths end in "/", so a folder
 // never clashes with a page of the same name (guides/ and guides.md).
 type FileEntry struct {
-	Name     string      `json:"name"` // "intro.md", "guides"
-	Path     string      `json:"path"` // "guides/intro.md"; folders end in "/"
-	Kind     string      `json:"kind"` // "folder" | "page" | "image"
+	Name     string      `json:"name"`              // "intro.md", "guides"
+	Path     string      `json:"path"`              // "guides/intro.md"; folders end in "/"
+	Kind     string      `json:"kind"`              // "folder" | "page" | "image"
+	Version  string      `json:"version,omitempty"` // images only: VersionOf the file, for its preview URL
 	Children []FileEntry `json:"children,omitempty"`
 }
 
@@ -91,7 +93,13 @@ func (w *Workspace) FileTree(ctx context.Context) (entries []FileEntry, omitted 
 				if !isMarkdown(name) {
 					kind = "image"
 				}
-				files = append(files, FileEntry{Name: name, Path: rel, Kind: kind})
+				e := FileEntry{Name: name, Path: rel, Kind: kind}
+				if kind == "image" {
+					if fi, err := os.Stat(filepath.Join(abs, name)); err == nil { // follows a symlink, as /_ws/ does
+						e.Version = versionOf(fi)
+					}
+				}
+				files = append(files, e)
 			}
 		}
 		sortEntries(folders)

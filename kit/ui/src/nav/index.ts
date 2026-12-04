@@ -93,6 +93,7 @@ export const navFeature: Feature = {
     let filesExpanded: Set<string> | null = null;
     let filesSeq = 0;
     let filesMarks: Record<string, string> = {};
+    let filesVersions: Record<string, string> = {}; // each image's version, for its preview URL
     let filesTitles: Record<string, string> = {}; // the pages' titles: the Files rows show file names
     let filesNav: NavNode[] = [];
     let filesImages = new Set<string>();
@@ -176,7 +177,7 @@ export const navFeature: Feature = {
     /** Opens an image of the Files view in the image view over the window; the row has the focus, so Esc gives it back. */
     const openImage = (path: string) => {
       focusPath(filesTree, path);
-      ctx.zoomImage?.(imageSrc(path), path.slice(path.lastIndexOf("/") + 1));
+      ctx.zoomImage?.(imageSrc(path, filesVersions[path]), path.slice(path.lastIndexOf("/") + 1));
     };
 
     const showViews = () => {
@@ -202,7 +203,8 @@ export const navFeature: Feature = {
         setNote(filesLoading ? "Loading files…" : "");
         return;
       }
-      const { tree, badges, marks, titles } = toNavNodes(filesData);
+      const { tree, badges, marks, titles, versions } = toNavNodes(filesData);
+      filesVersions = versions;
       filesNav = tree;
       filesMarks = marks;
       filesTitles = titles;

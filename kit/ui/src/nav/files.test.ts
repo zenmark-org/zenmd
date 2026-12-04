@@ -58,6 +58,21 @@ test("image src is /_ws/ and encoded", () => {
   expect(imageSrc("a/b?.png")).toBe("/_ws/a/b%3F.png");
 });
 
+test("image src carries the version as ?v=, only when there is one", () => {
+  expect(imageSrc("a b.png", "k3x")).toBe("/_ws/a%20b.png?v=k3x");
+  expect(imageSrc("a.png", "")).toBe("/_ws/a.png");
+  expect(imageSrc("a.png", "a&b")).toBe("/_ws/a.png?v=a%26b");
+});
+
+test("toNavNodes: versions holds each image's version", () => {
+  const { versions } = toNavNodes({ omitted: 0, nodes: [
+    { name: "p.png", title: "p.png", path: "p.png", kind: "image", version: "v1" },
+    { name: "q.png", title: "q.png", path: "q.png", kind: "image" },
+    { name: "a.md", title: "A", path: "a.md", kind: "page", nav: "tree" },
+  ] });
+  expect(versions).toEqual({ "p.png": "v1" });
+});
+
 let host: HTMLElement;
 beforeEach(() => { document.body.replaceChildren(); host = document.createElement("div"); document.body.append(host); });
 
