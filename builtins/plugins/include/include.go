@@ -240,7 +240,12 @@ func literal(b plugins.Block, s selected, real, idAttr string, userClass []strin
 	if lang != "" {
 		open = `<code class="language-` + html.EscapeString(lang) + `">`
 	}
-	sb.WriteString(`<div class="zen-block-body"><pre>` + open + code.String() + "</code></pre></div></div>")
+	// data-zen-highlight asks the codeblock plugin to colour this code inside the include wrapper.
+	pre := "<pre>"
+	if lang != "" {
+		pre = "<pre data-zen-highlight>"
+	}
+	sb.WriteString(`<div class="zen-block-body">` + pre + open + code.String() + "</code></pre></div></div>")
 	return sb.String()
 }
 

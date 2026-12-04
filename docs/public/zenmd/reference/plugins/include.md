@@ -44,7 +44,7 @@ The frontmatter of an included markdown file is not shown.
 
 Any other option, such as `emphasize-lines`, is ignored, and the page has a
 warning that names it. Line numbers are left out of a block longer than 5000
-lines. An included code block is not coloured by language.
+lines. An included code block is coloured by its language when the `codeblock` plugin is on. With line numbers each line is coloured on its own, so a comment or string that spans lines may be coloured less exactly.
 
 ## Example
 

@@ -83,7 +83,7 @@ func (plugin) HTML(ctx plugins.Context, in string) (string, error) {
 	if err != nil {
 		return in, err
 	}
-	return colourSandbox(out), nil
+	return colourMarked(colourSandbox(out)), nil
 }
 
 // sandboxRE matches the code of a sandbox block, which names its language in
@@ -114,6 +114,55 @@ func colourSandbox(in string) string {
 			return m
 		}
 		return `<pre class="zen-sandbox-code chroma language-` + lang + `">` + out + `</pre>`
+	})
+}
+
+// markedRE matches a <pre> that a plugin marked with data-zen-highlight to be
+// coloured inside its own wrapper (the include plugin's literalinclude).
+var markedRE = regexp.MustCompile(`(?s)<pre data-zen-highlight><code(?: class="language-([A-Za-z0-9_+#-]{1,30})")?>(.*?)</code></pre>`)
+
+// lineRE matches one numbered line of the include plugin: its gutter, then the text.
+var lineRE = regexp.MustCompile(`(?m)^(<span class="zen-include-line"><span class="zen-include-n" aria-hidden="true">\d+</span>)([^\n]*)</span>$`)
+
+// colourMarked colours the code of plugin-marked <pre> blocks in place (same
+// chroma classes, no wrapper, no buttons) and removes the marker. Numbered
+// lines are coloured one by one and keep their gutter. A block stays as it
+// was, minus the marker, when chroma does not know the language, the code is
+// over 2 MB, or colouring would change its text.
+func colourMarked(in string) string {
+	if !strings.Contains(in, "<pre data-zen-highlight>") {
+		return in
+	}
+	return markedRE.ReplaceAllStringFunc(in, func(m string) string {
+		g := markedRE.FindStringSubmatch(m)
+		lang, body := g[1], g[2]
+		plain := `<pre><code` + m[len(`<pre data-zen-highlight><code`):len(m)-len(body)-len(closing)] + body + closing
+		lexer := lexers.Get(lang)
+		if lang == "" || lexer == nil || len(body) > maxBlock {
+			return plain
+		}
+		ok := true
+		colour := func(code string) string {
+			out, err := formatWith(lexer, code, false, bare{})
+			if err != nil || html.UnescapeString(tagStrip.ReplaceAllString(out, "")) != code {
+				ok = false
+			}
+			return out
+		}
+		var out string
+		if strings.Contains(body, `<span class="zen-include-line">`) {
+			out = lineRE.ReplaceAllStringFunc(body, func(l string) string {
+				p := lineRE.FindStringSubmatch(l)
+				c := strings.TrimSuffix(strings.TrimPrefix(colour(html.UnescapeString(p[2])), `<span class="line"><span class="cl">`), "</span></span>")
+				return p[1] + c + "</span>"
+			})
+		} else {
+			out = colour(html.UnescapeString(body))
+		}
+		if !ok {
+			return plain
+		}
+		return `<pre class="chroma"><code class="language-` + lang + `">` + out + closing
 	})
 }
 
