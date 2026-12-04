@@ -83,3 +83,33 @@ func TestBrokenLinksConfigOff(t *testing.T) {
 		t.Errorf("check.links: false must turn it off, got %q", got)
 	}
 }
+
+// A replacement (inline roles, containers) changes the length of the body the parser
+// sees: that must never move the line off the file or panic.
+func growRenderers(t *testing.T) map[string]*Renderer {
+	o := owner{xm("own", []string{"card"}, []string{"kbd"}, nil)}
+	return map[string]*Renderer{
+		"plain": New(newReg(t, o), nil, fakeLinks{}),
+		"myst":  New(newReg(t, o), folderCfg(t, mystOn), fakeLinks{}).WithDialects(mystReg(t)),
+	}
+}
+
+func TestBrokenLinksSurviveBodyGrowth(t *testing.T) {
+	src := "[gone](missing.md) " + strings.Repeat(":kbd[A] {sub}`x` ", 200) + "\n"
+	for name, r := range growRenderers(t) {
+		got := brokenWarnings(t, r, src)
+		if len(got) != 1 || !strings.HasSuffix(got[0], "(line 1)") {
+			t.Errorf("%s: got %q", name, got)
+		}
+	}
+}
+
+func TestBrokenLinksAfterContainerAndRoles(t *testing.T) {
+	src := "# T\n\n:::card\nline\nline\nline\n:::\n\n:kbd[A] and :kbd[B] " + strings.Repeat(":kbd[C] ", 50) + "\n\n[gone](missing.md)\n"
+	for name, r := range growRenderers(t) {
+		got := brokenWarnings(t, r, src)
+		if len(got) != 1 || !strings.HasSuffix(got[0], "(line 11)") {
+			t.Errorf("%s: got %q", name, got)
+		}
+	}
+}
