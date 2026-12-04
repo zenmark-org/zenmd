@@ -14,6 +14,7 @@ package lini
 
 import (
 	"bytes"
+	"container/list"
 	"context"
 	"crypto/sha256"
 	"encoding/json"
@@ -67,7 +68,7 @@ func resetFound() {
 	foundBy = map[string]found{}
 	foundMu.Unlock()
 	cacheMu.Lock()
-	cache = map[string]*entry{}
+	cache, order, cacheSz = map[string]*list.Element{}, list.New(), 0
 	cacheMu.Unlock()
 }
 
@@ -162,7 +163,7 @@ func (c *capped) Write(p []byte) (int, error) {
 func run(ctx context.Context, path, src string, args ...string) (stdout, stderr []byte, err error) {
 	dir, err := os.MkdirTemp("", "zen-lini-")
 	if err != nil {
-		return nil, nil, err
+		return nil, nil, transient(err)
 	}
 	defer os.RemoveAll(dir)
 	ctx, cancel := context.WithTimeout(ctx, timeout)
@@ -176,38 +177,102 @@ func run(ctx context.Context, path, src string, args ...string) (stdout, stderr 
 	cmd.WaitDelay = time.Second
 	err = cmd.Run()
 	if out.hit {
-		return nil, nil, errors.New("lini: the figure is too large (output over 4 MB)")
+		return nil, nil, transient(errors.New("lini: the figure is too large (output over 4 MB)"))
 	}
-	if ctx.Err() == context.DeadlineExceeded {
-		return nil, nil, fmt.Errorf("lini: timed out after %v", timeout)
+	if ctx.Err() != nil {
+		return nil, nil, transient(fmt.Errorf("lini: timed out after %v", timeout))
+	}
+	if err != nil {
+		var ee *exec.ExitError
+		if !errors.As(err, &ee) { // the tool did not run to completion
+			err = transient(err)
+		}
 	}
 	return out.buf.Bytes(), errb.buf.Bytes(), err
+}
+
+// transientError is a failure that says nothing about the figure (a timeout,
+// a failed start, the output cap): it is never cached.
+type transientError struct{ err error }
+
+func (e transientError) Error() string { return e.err.Error() }
+func (e transientError) Unwrap() error { return e.err }
+
+func transient(err error) error { return transientError{err} }
+
+func isTransient(err error) bool {
+	var t transientError
+	return errors.As(err, &t)
 }
 
 // ---- results, cached by the source and the options
 
 type entry struct {
-	once  sync.Once
+	key   string
+	done  chan struct{} // closed when the result is in
 	svg   []byte
 	diags []plugin.Diagnostic
 	err   error
 }
 
+// The cache keeps at most maxEntries results and maxBytes of SVG, dropping the
+// least recently used first (variables for the tests).
 var (
-	cacheMu sync.Mutex
-	cache   = map[string]*entry{}
+	maxEntries = 256
+	maxBytes   = 64 << 20
 )
 
+var (
+	cacheMu sync.Mutex
+	cache   = map[string]*list.Element{} // key -> element of order, whose value is *entry
+	order   = list.New()                 // front = most recently used
+	cacheSz int
+)
+
+func (e *entry) size() int { return len(e.svg) } // the bytes that matter; the entry count bounds the rest
+
+func dropLocked(el *list.Element) {
+	e := el.Value.(*entry)
+	order.Remove(el)
+	delete(cache, e.key)
+	cacheSz -= e.size()
+}
+
+// cached runs f once per key, for all callers at the same time. f runs under
+// no caller's context. Only a result of the tool having run to its end is
+// kept, a success or a real compile error; anything else (a timeout, a failed
+// start) is dropped so the next render tries again.
 func cached(kind, theme, src string, f func(*entry)) *entry {
 	k := fmt.Sprintf("%x", sha256.Sum256([]byte(kind+"\x00"+theme+"\x00"+src)))
 	cacheMu.Lock()
-	e := cache[k]
-	if e == nil {
-		e = &entry{}
-		cache[k] = e
+	if el, ok := cache[k]; ok {
+		order.MoveToFront(el)
+		e := el.Value.(*entry)
+		cacheMu.Unlock()
+		<-e.done
+		return e
+	}
+	e := &entry{key: k, done: make(chan struct{})}
+	cache[k] = order.PushFront(e)
+	cacheMu.Unlock()
+	f(e)
+	cacheMu.Lock()
+	if el, ok := cache[k]; ok && el.Value.(*entry) == e {
+		if isTransient(e.err) {
+			dropLocked(el)
+		} else {
+			cacheSz += e.size()
+			for order.Len() > 1 && (order.Len() > maxEntries || cacheSz > maxBytes) {
+				last := order.Back()
+				if last.Value.(*entry) == e {
+					break
+				}
+				dropLocked(last)
+			}
+		}
 	}
 	cacheMu.Unlock()
-	e.once.Do(func() { f(e) })
+	close(e.done)
 	return e
 }
 
@@ -239,11 +304,14 @@ func Check(ctx context.Context, src string) ([]plugin.Diagnostic, error) {
 	}
 	src = strings.ReplaceAll(src, "\r\n", "\n")
 	e := cached("check", "", src, func(e *entry) {
-		out, _, rerr := run(ctx, p, src, "-", "--check", "--json")
+		out, _, rerr := run(context.Background(), p, src, "-", "--check", "--json")
 		var r report
 		if len(bytes.TrimSpace(out)) == 0 || json.Unmarshal(out, &r) != nil {
 			if rerr == nil {
 				rerr = errors.New("lini: no diagnostics in the output")
+			}
+			if !isTransient(rerr) && !errors.As(rerr, new(*exec.ExitError)) {
+				rerr = transient(rerr)
 			}
 			e.err = rerr
 			return
@@ -271,7 +339,7 @@ func Static(ctx context.Context, src string, o plugin.StaticOptions) ([]byte, []
 		args = append(args, "--theme", o.Theme)
 	}
 	e := cached("svg", o.Theme, src, func(e *entry) {
-		out, errb, rerr := run(ctx, p, src, args...)
+		out, errb, rerr := run(context.Background(), p, src, args...)
 		if rerr == nil && !bytes.Contains(out, []byte("<svg")) {
 			rerr = errors.New("lini printed no SVG")
 		}

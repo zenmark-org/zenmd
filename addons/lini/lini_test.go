@@ -365,17 +365,29 @@ func TestCacheBounded(t *testing.T) {
 func TestCacheBoundedBytes(t *testing.T) {
 	f := counting(t)
 	ob := maxBytes
-	maxBytes = 3 * len(okSVG) // room for three SVGs
+	maxBytes = 3*len(okSVG) + 10 // room for three SVGs
 	t.Cleanup(func() { maxBytes = ob })
 	ctx := context.Background()
 	for i := 0; i < 5; i++ {
 		Static(ctx, fmt.Sprintf("fig %d", i), plugin.StaticOptions{})
 	}
-	n := len(lines(t, f))
+	svgRuns := func() int {
+		n := 0
+		for _, l := range lines(t, f) {
+			if strings.HasPrefix(l, "svg") {
+				n++
+			}
+		}
+		return n
+	}
+	n := svgRuns()
 	Static(ctx, "fig 4", plugin.StaticOptions{})
+	if got := svgRuns(); got != n {
+		t.Errorf("a recent figure compiled again (%d -> %d)", n, got)
+	}
 	Static(ctx, "fig 0", plugin.StaticOptions{})
-	if got := len(lines(t, f)); got != n+1 {
-		t.Errorf("runs %d -> %d, want exactly the old figure again", n, got)
+	if got := svgRuns(); got != n+1 {
+		t.Errorf("an old figure did not compile again (%d -> %d)", n, got)
 	}
 }
 
