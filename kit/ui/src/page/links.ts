@@ -25,6 +25,14 @@ export function handleLinkClick(e: MouseEvent, ctx: Ctx): void {
   }
   const kind = a.getAttribute("data-zen-link");
   const href = a.getAttribute("href") ?? "";
+  // A download link (a file of the folder, served by /_ws/): the app shows the file in Finder, it never navigates.
+  if (a.hasAttribute("download") && href.startsWith("/_ws/")) {
+    const path = workspacePath(href);
+    if (path !== null && typeof ctx.api.revealInFinder === "function") {
+      void ctx.api.revealInFinder(path).catch((err) => console.error(`zen: could not reveal ${path}`, err));
+    }
+    return;
+  }
   if (kind === "broken") return;
   if (kind === "internal") {
     ctx.navigate(a.getAttribute("data-path") ?? "", a.getAttribute("data-anchor") ?? "");
@@ -35,4 +43,17 @@ export function handleLinkClick(e: MouseEvent, ctx: Ctx): void {
     return;
   }
   if (href.startsWith("#") && href.length > 1) ctx.navigate(ctx.store.get().path, decodeURIComponent(href.slice(1)));
+}
+
+/** The workspace path of a "/_ws/<path>?v=…" URL, or null when it is not a clean path inside the folder. */
+function workspacePath(href: string): string | null {
+  const rest = href.slice("/_ws/".length).split(/[?#]/, 1)[0];
+  if (rest === "") return null;
+  try {
+    const parts = rest.split("/").map(decodeURIComponent);
+    if (parts.some((p) => p === "" || p === "." || p === ".." || p.includes("\\"))) return null;
+    return parts.join("/");
+  } catch {
+    return null; // a bad escape
+  }
 }
