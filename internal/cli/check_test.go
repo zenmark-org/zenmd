@@ -179,3 +179,37 @@ func TestCheckInUsage(t *testing.T) {
 		t.Error("the help text does not describe zenmd check")
 	}
 }
+
+func TestCheckBrokenLinks(t *testing.T) {
+	home(t)
+	dir := glossaryDir(t, map[string]string{"index.md": "# Home\n\n[gone](missing.md) and ![x](nope.png)\n"})
+	r := run(t, dir, nil, "check")
+	if r.code != 0 {
+		t.Fatalf("a broken link is a warning, exit 0, got %d: %q %q", r.code, r.stdout, r.stderr)
+	}
+	for _, w := range []string{"index.md:3: warning: broken link: missing.md", "index.md:3: warning: broken image: nope.png"} {
+		if !strings.Contains(r.stdout, w) {
+			t.Errorf("want %q in:\n%s", w, r.stdout)
+		}
+	}
+	if strings.Contains(r.stderr, "0 warnings") {
+		t.Errorf("summary = %q", r.stderr)
+	}
+	off := run(t, dir, nil, "check", "--no-links")
+	if strings.Contains(off.stdout, "broken") || !strings.Contains(off.stderr, "0 warnings") {
+		t.Errorf("--no-links: %q %q", off.stdout, off.stderr)
+	}
+	j := run(t, dir, nil, "check", "--format", "json")
+	if !strings.Contains(j.stdout, `"rule": "broken-link"`) {
+		t.Errorf("json: %s", j.stdout)
+	}
+}
+
+func TestCheckLinksConfigKeyOff(t *testing.T) {
+	home(t)
+	dir := glossaryDir(t, map[string]string{"index.md": "# Home\n\n[gone](missing.md)\n", ".zenmd.yml": "check:\n  links: false\n"})
+	r := run(t, dir, nil, "check")
+	if strings.Contains(r.stdout, "broken") {
+		t.Errorf("check.links: false: %q", r.stdout)
+	}
+}

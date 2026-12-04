@@ -6,6 +6,7 @@ import (
 	"io/fs"
 	"path/filepath"
 	"sort"
+	"strconv"
 	"strings"
 
 	"github.com/zenmark-org/zenmd/engine/config"
@@ -117,6 +118,7 @@ func (e structEnv) check(path string, src []byte) []StructureProblem {
 type CheckOptions struct {
 	Dir      string // the folder
 	Template string // check every page against this page template ("" for each page's own)
+	NoLinks  bool   // do not report links and images whose target is missing (--no-links)
 }
 
 // PageCheck is the problems of one page: its structure and the notes its render gave.
@@ -185,6 +187,12 @@ func CheckFolder(env SiteEnv, o CheckOptions) (CheckReport, error) {
 		} else {
 			problems = append(problems, page.Structure...)
 			for _, w := range page.Warnings {
+				if msg, line, ok := brokenLinkWarning(w); ok {
+					if !o.NoLinks {
+						problems = append(problems, StructureProblem{Rule: "broken-link", Message: msg, Fix: "Fix the target, or add the file", Severity: structure.SevWarning, Line: line})
+					}
+					continue
+				}
 				sev := structure.SevWarning
 				if strings.HasSuffix(w, "and it says the same") {
 					sev = structure.SevSuggestion
@@ -197,6 +205,22 @@ func CheckFolder(env SiteEnv, o CheckOptions) (CheckReport, error) {
 		}
 	}
 	return rep, nil
+}
+
+// brokenLinkWarning reads the warning the renderer gives for a link or image whose
+// target is missing ("broken link: x.md is not in this folder (line 3)"): the
+// message without the line, and the line (1 when it has none).
+func brokenLinkWarning(w string) (msg string, line int, ok bool) {
+	if !strings.HasPrefix(w, "broken link: ") && !strings.HasPrefix(w, "broken image: ") {
+		return "", 0, false
+	}
+	line = 1
+	if i := strings.LastIndex(w, " (line "); i > 0 && strings.HasSuffix(w, ")") {
+		if n, err := strconv.Atoi(w[i+len(" (line ") : len(w)-1]); err == nil && n > 0 {
+			return w[:i], n, true
+		}
+	}
+	return w, line, true
 }
 
 // warningFix is the Fix line of the render warnings the checker knows (the Inspector's warningFix has the same).
