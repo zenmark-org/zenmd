@@ -98,9 +98,11 @@ func altOf(svg []byte) string {
 }
 
 // staticImage is the finished figure: an image, never inline SVG (the page
-// sanitiser forbids <style>, which every Lini SVG needs).
+// sanitiser forbids <style>, which every Lini SVG needs). It has no data-drawn
+// mark, which the sanitiser would drop; the page CSS leaves .zen-lini-static
+// without the placeholder.
 func staticImage(svg []byte) string {
-	return `<div class="zen-lini zen-lini-static" data-drawn><img src="data:image/svg+xml;base64,` +
+	return `<div class="zen-lini zen-lini-static"><img src="data:image/svg+xml;base64,` +
 		base64.StdEncoding.EncodeToString(svg) + `" alt="` + html.EscapeString(altOf(svg)) + `"></div>`
 }
 

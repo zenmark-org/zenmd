@@ -53,7 +53,7 @@ func TestStaticImage(t *testing.T) {
 	if err != nil || len(warns) != 0 {
 		t.Fatal(err, warns)
 	}
-	m := regexp.MustCompile(`^<div class="zen-lini zen-lini-static" data-drawn><img src="data:image/svg\+xml;base64,([A-Za-z0-9+/=]+)" alt="([^"]*)"></div>$`).FindStringSubmatch(out)
+	m := regexp.MustCompile(`^<div class="zen-lini zen-lini-static"><img src="data:image/svg\+xml;base64,([A-Za-z0-9+/=]+)" alt="([^"]*)"></div>$`).FindStringSubmatch(out)
 	if m == nil {
 		t.Fatalf("output %s", out)
 	}

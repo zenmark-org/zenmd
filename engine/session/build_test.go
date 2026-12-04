@@ -813,3 +813,21 @@ func TestLiniPrint(t *testing.T) {
 		}
 	}
 }
+
+// The built page has the static figure exactly as the sanitiser leaves it: no attribute but the class on the
+// wrapper (the page CSS does the rest), and the image with its source and alt.
+func TestBuiltStaticFigureMarkup(t *testing.T) {
+	fakeLini(t)
+	r := runBuild(t, liniTree(t, nil), t.TempDir(), SiteOptions{Hosted: true})
+	if r.err != nil {
+		t.Fatal(r.err)
+	}
+	home := r.read(t, "README.html")
+	re := regexp.MustCompile(`<div class="zen-lini zen-lini-static"><img src="data:image/svg\+xml;base64,[A-Za-z0-9+/=]+" alt="Flow"></div>`)
+	if !re.MatchString(home) {
+		t.Errorf("the static figure is not the plain markup:\n%s", home)
+	}
+	if strings.Contains(home, "data-drawn") {
+		t.Error("data-drawn is left on the page")
+	}
+}
