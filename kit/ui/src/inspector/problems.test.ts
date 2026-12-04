@@ -4,7 +4,7 @@ import type { AddonInfo, Page } from "../host";
 import { alert } from "../lint/test-util";
 import { INSPECTOR_MARK, type ProblemTarget } from "./events";
 import { createInspector, type Inspector } from "./index";
-import { warningProblems } from "./problems";
+import { offChecksNote, visibleProblems, warningProblems, type Problem } from "./problems";
 
 const VALE: AddonInfo = { id: "vale", name: "Vale linting", summary: "Spelling and style checks." };
 const page = (): Page => ({
@@ -448,4 +448,28 @@ test("structure: text is text, never markup, and a refresh keeps the selection",
 test("structure: a malformed row from the Go side is dropped, not shown", () => {
   const i = structured([{ rule: 3 }, null as never, ROW]);
   expect(rows(i)).toHaveLength(1);
+});
+
+// ---- ui/check-settings: a check that is off is not listed, and Problems says so
+
+const row = (kind: Problem["kind"]): Problem => ({ kind, severity: "warning", label: kind, message: kind, where: "", rule: kind });
+const ALL_ROWS = (["link", "image", "spelling", "warning", "structure"] as const).map(row);
+
+test("kinds that are off are not listed", () => {
+  expect(visibleProblems(ALL_ROWS, undefined).map((p) => p.kind)).toEqual(["link", "image", "spelling", "warning", "structure"]);
+  const on = [{ id: "spelling", on: true }, { id: "links", on: true }];
+  expect(visibleProblems(ALL_ROWS, on)).toHaveLength(5);
+  expect(visibleProblems(ALL_ROWS, [{ id: "spelling", on: false }]).map((p) => p.kind)).toEqual(["link", "image", "warning", "structure"]);
+  expect(visibleProblems(ALL_ROWS, [{ id: "structure", on: false }, { id: "links", on: false }]).map((p) => p.kind)).toEqual(["spelling", "warning"]);
+  // lini's warnings are page warnings: the engine does not send them when it is off, so they are not filtered here
+  expect(visibleProblems(ALL_ROWS, [{ id: "lini", on: false }])).toHaveLength(5);
+});
+
+test("says which checks are off", () => {
+  expect(offChecksNote(undefined)).toBe("");
+  expect(offChecksNote([{ id: "spelling", on: true }])).toBe("");
+  expect(offChecksNote([{ id: "spelling", on: false }])).toBe("Spelling is off (Settings › Checks)");
+  expect(offChecksNote([{ id: "spelling", on: false }, { id: "structure", on: false }, { id: "links", on: true }])).toBe("Spelling and Page structure are off (Settings › Checks)");
+  expect(offChecksNote([{ id: "spelling", on: false }, { id: "structure", on: false }, { id: "links", on: false }])).toBe("Spelling, Page structure and Links and images are off (Settings › Checks)");
+  expect(offChecksNote([{ id: "nope", on: false }])).toBe("");
 });
