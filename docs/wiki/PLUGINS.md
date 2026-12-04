@@ -83,6 +83,8 @@ type Context struct {
     Markdown  func(src string) (string, error) // renders markdown through the page's own pipeline (nested plugins, at most 8 levels deep); nil without a page pipeline
     PageTitle func(path string) (title string, ok bool) // the title of a page of the folder; nil without a folder
     ReadFile  func(path string) ([]byte, error) // a text file of the open folder; "/x" from its root, "x" from the page's folder; nil without a folder
+    Output    string            // what the page is for: "site" (zenmd export site), "print" (print and PDF), "" (the app's reading view, zenmd check)
+    Export    map[string]string // the export options of this render, by key without "export." ("lini": "static", "scheme": "dark"); nil when Output is ""
 }
 
 type Block  struct{ Name, Body string; Attrs map[string]string; Fenced bool }
@@ -117,6 +119,17 @@ is relative to the page being rendered, as a link is, and may leave out `.md`. `
 when the page is not in the folder, including when the path would leave it. It is set for block
 and inline hooks while a page renders and is nil when there is no folder; a plugin that uses it
 falls back to the file name. It reads the page's source without running any plugin.
+
+`Context.Output` says what the page is rendered for, and `Context.Export` carries the export
+options that apply (`export.lini` as `"lini"`, the site's colours as `"scheme"`). Both are set
+for block and inline hooks, `Output` is `""` and `Export` nil in the app's reading view, and
+`Export` is a fresh copy for every call, so a plugin cannot change what the next page sees.
+A site or print render runs on a headless session of its own, never on the app's reading
+session. A plugin that drew a block ready for export (a figure as an image) can implement
+`plugins.ScriptFree(html) bool` to say that the page needs none of its scripts for that
+block: when every use of the plugin on a page says so, the page lists the plugin's styles
+only, and a site where no page lists its script copies none of its other files (the Lini
+compiler) (plugins/lini-export-wiring).
 
 `Context.ReadFile` reads a text file of the open folder for a block that names one (a diagram
 from `diagrams/flow.mmd`). A path that starts with `/` is from the folder's root; any other is

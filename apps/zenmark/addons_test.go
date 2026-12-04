@@ -85,3 +85,16 @@ func TestBuildInfoPageTemplates(t *testing.T) {
 		t.Errorf("page templates = %v, want %v", b.PageTemplates, pagetemplates.IDs)
 	}
 }
+
+// An add-on's Status is asked when the list is made (at startup), and kept out of the JSON when there is none.
+func TestAddonInfosOfStatus(t *testing.T) {
+	list := []addons.Addon{
+		{ID: "lini", Name: "Lini figures", Summary: "s", Status: func() string { return "lini 1.1.1 at /usr/bin/lini" }},
+		{ID: "vale", Name: "Vale", Summary: "s"},
+		{ID: "odd", Name: "Odd", Summary: "s", Status: func() string { return "  line one\nline two  " }},
+	}
+	got := addonInfosOf(list)
+	if len(got) != 3 || got[0].Status != "lini 1.1.1 at /usr/bin/lini" || got[1].Status != "" || got[2].Status != "line one line two" {
+		t.Errorf("addonInfosOf = %+v", got)
+	}
+}

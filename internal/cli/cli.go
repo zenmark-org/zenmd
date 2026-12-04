@@ -97,12 +97,26 @@ func VerboseVersion() string {
 	}
 	return out + "app: " + b.App + "\n" +
 		"features: " + list(b.Features) + "\n" +
-		"add-ons: " + list(addonIDs) + "\n" +
+		"add-ons: " + list(addonIDs) + "\n" + addonStatuses() +
 		"plugins: " + list(b.Plugins) + "\n" +
 		"layouts: " + list(b.Layouts) + "\n" +
 		"templates: " + list(b.Templates) + "\n" +
 		"dialects: " + list(b.Dialects) + "\n" +
 		"theme: " + b.Theme + "\n"
+}
+
+// addonStatuses is one line under the add-ons line for each add-on that has a status, such as which tool it will run.
+func addonStatuses() string {
+	var sb strings.Builder
+	for _, a := range addonList() {
+		if a.Status == nil {
+			continue
+		}
+		if s := strings.Join(strings.Fields(a.Status()), " "); s != "" {
+			sb.WriteString("  " + a.ID + ": " + s + "\n")
+		}
+	}
+	return sb.String()
 }
 
 // Launch describes what the GUI opens.
@@ -130,6 +144,8 @@ type Build struct {
 	NoPrint  bool // --no-print: no print.html
 	// Scheme is --scheme: "auto", "light" or "dark"; "" leaves it to export.theme.scheme (auto without it).
 	Scheme string
+	// Lini is --lini: "auto", "static" or "browser"; "" leaves it to export.lini (auto without it).
+	Lini string
 }
 
 // Builder builds a static website. It writes the summary to stdout and one
@@ -377,7 +393,7 @@ func runBuild(args []string, cwd string, stdout, stderr io.Writer, build Builder
 	b := Build{
 		Portable: f.on["--portable"], Hosted: f.off["--portable"],
 		Drafts: f.on["--drafts"], NoDrafts: f.off["--drafts"],
-		Clean: f.on["--clean"], NoPrint: f.off["--print"], Scheme: f.val["--scheme"],
+		Clean: f.on["--clean"], NoPrint: f.off["--print"], Scheme: f.val["--scheme"], Lini: f.val["--lini"],
 	}
 	b.Dir = cwd
 	if len(f.paths) == 1 {
@@ -410,6 +426,9 @@ func runBuild(args []string, cwd string, stdout, stderr io.Writer, build Builder
 		}
 		if f.on["--scheme"] {
 			keys = append(keys, config.StrKey("theme.scheme", f.val["--scheme"]))
+		}
+		if f.on["--lini"] {
+			keys = append(keys, config.StrKey("lini", f.val["--lini"]))
 		}
 		if done, err := saveDefaults(stdout, b.Dir, keys, f.on[flagDryRun]); err != nil {
 			return fail(stderr, err)

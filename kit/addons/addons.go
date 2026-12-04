@@ -17,7 +17,14 @@ import (
 )
 
 // Addon says what an add-on is, for people: Settings › Add-ons lists these.
-type Addon struct{ ID, Name, Summary string }
+type Addon struct {
+	ID, Name, Summary string
+	// Status is optional: one line about the add-on as it is now, such as which
+	// tool it will run. Settings › Add-ons shows it under the summary and
+	// `zenmd version --verbose` under the add-ons line. It is asked each time,
+	// never by Register or List.
+	Status func() string
+}
 
 var idRE = regexp.MustCompile(`^[a-z][a-z0-9-]{0,31}$`)
 

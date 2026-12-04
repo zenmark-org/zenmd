@@ -1,6 +1,7 @@
 package addons
 
 import (
+	"fmt"
 	"strings"
 	"testing"
 )
@@ -80,5 +81,26 @@ func TestValidID(t *testing.T) {
 		if ValidID(id) != want {
 			t.Errorf("ValidID(%q) = %v", id, !want)
 		}
+	}
+}
+
+// An add-on may say something about itself at the time it is asked (Settings › Add-ons, version --verbose).
+func TestStatus(t *testing.T) {
+	reset(t)
+	n := 0
+	Register(Addon{ID: "lini", Name: "Lini", Summary: "s", Status: func() string { n++; return fmt.Sprintf("lini 1.1.1 at /bin/lini (%d)", n) }})
+	Register(Addon{ID: "vale", Name: "Vale", Summary: "s"}) // Status is optional
+	got := List()
+	if got[0].Status == nil || got[1].Status != nil {
+		t.Fatalf("Status kept wrongly: %+v", got)
+	}
+	if n != 0 {
+		t.Fatal("Register or List ran Status")
+	}
+	if s := got[0].Status(); s != "lini 1.1.1 at /bin/lini (1)" {
+		t.Errorf("Status() = %q", s)
+	}
+	if s := List()[0].Status(); s != "lini 1.1.1 at /bin/lini (2)" {
+		t.Errorf("the status is asked each time: %q", s)
 	}
 }

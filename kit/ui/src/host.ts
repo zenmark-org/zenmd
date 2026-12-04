@@ -65,7 +65,13 @@ export type Draft = { path: string; content: string | null };
 export type { PluginStreamEvent };
 
 /** An add-on the app was built with (kit/addons): shown in Settings › Add-ons; the UI of an add-on is gated on its id. */
-export type AddonInfo = { id: string; name: string; summary: string };
+export type AddonInfo = {
+  id: string;
+  name: string;
+  summary: string;
+  /** One line about the add-on as it is now (kit/addons Addon.Status), such as which tool it will run; shown muted under the summary. */
+  status?: string;
+};
 
 /** What an app is built from (kit/assembly): shown in Settings › This build; `theme` becomes `data-app-theme` on the root element. */
 export type BuildInfo = { app: string; features: string[]; addons: AddonInfo[]; plugins: string[]; layouts: string[]; templates: string[]; pageTemplates?: string[]; dialects: string[]; theme: string;

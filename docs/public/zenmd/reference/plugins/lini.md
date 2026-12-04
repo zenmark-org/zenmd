@@ -67,12 +67,22 @@ export site` draws each figure itself and writes it as an SVG image:
 - the tool is found at `$ZEN_LINI`, then a helper bundled in the app, then on
   `PATH`.
 
-`--lini auto|static|browser` (config key `export.lini`) chooses: `auto`, the
-default, makes images when the tool is there; `static` makes images and fails
-the export when it cannot; `browser` always draws in the reader's browser. A
-figure the tool cannot compile keeps its source, and the export prints Lini's
-message.
+`--lini auto|static|browser` (config key `export.lini`, and Settings › Export ›
+Website, where the choice is shown only in a build with the add-on) chooses:
+`auto`, the default, makes images when the tool is there and draws in the
+reader's browser when it is not, with no warning; `static` makes images and
+fails the export, after printing the warnings, when the tool is missing (`the
+lini tool was not found`) or a figure does not compile; `browser` always draws
+in the reader's browser. A figure the tool cannot compile keeps its source in
+`auto`, and the export prints Lini's message.
+
+A site whose figures are all images loads no Lini script and does not carry the
+compiler. A page with one figure left to the browser loads it, and the images on
+that page stay as they are. Print and PDF use images only with `static`.
 
 With the add-on, `zenmd check` and Problems also list Lini's errors and
-warnings with their line numbers, for example `lini: 11:18: expected '{'
-(P001)`. The app itself keeps drawing in the browser, with zoom and pan.
+warnings with their line numbers in the figure, for example `plugin "lini":
+11:18: expected '{' (P001)`. Settings › Add-ons shows which tool will run, such
+as `lini 1.1.1 at /usr/local/bin/lini`, and `zenmd version --verbose` shows the
+same. The App Store build never includes the add-on. The app itself keeps
+drawing in the browser, with zoom and pan.

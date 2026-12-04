@@ -438,3 +438,39 @@ esac
 		t.Errorf("an invalid figure ran %d times", n)
 	}
 }
+
+// The add-on tells Settings and `zenmd version --verbose` which tool will run.
+func TestStatusLine(t *testing.T) {
+	var status func() string
+	for _, a := range addons.List() {
+		if a.ID == "lini" {
+			status = a.Status
+		}
+	}
+	if status == nil {
+		t.Fatal("the lini add-on has no Status")
+	}
+	dir := fake(t, "echo 'lini 1.1.1'\n")
+	t.Setenv("PATH", t.TempDir())
+	want := "lini 1.1.1 at " + filepath.Join(dir, "lini")
+	if got := status(); got != want {
+		t.Errorf("found: %q, want %q", got, want)
+	}
+	// Another major version is no tool.
+	fake(t, "echo 'lini 2.0.0'\n")
+	t.Setenv("PATH", t.TempDir())
+	if got := status(); got != "lini not found: install it with cargo install lini" {
+		t.Errorf("2.x: %q", got)
+	}
+	// Not there at all.
+	t.Setenv("ZEN_LINI", "")
+	t.Setenv("PATH", t.TempDir())
+	resetFound()
+	if got := status(); got != "lini not found: install it with cargo install lini" {
+		t.Errorf("missing: %q", got)
+	}
+	// One line, no markup.
+	if strings.ContainsAny(status(), "\n`") {
+		t.Errorf("status has a line break or a backtick: %q", status())
+	}
+}

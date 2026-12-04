@@ -334,3 +334,67 @@ test("Theme: the folder's scheme is shown, and the radios are locked while build
   expect(radios.every((r) => r.disabled)).toBe(true);
   f.finish(RESULT);
 });
+
+// The Lini figures row (plugins/lini-export-wiring): the table's `lini` option as a radio group of the shared form
+// pieces, only in a build that has the lini add-on.
+const BUILD_BASE = { app: "x", features: ["editor"], plugins: [], layouts: [], templates: [], dialects: [], theme: "default" };
+const withLini = { ...BUILD_BASE, addons: [{ id: "lini", name: "Lini figures", summary: "s" }] };
+
+test("lini choice with the add-on", async () => {
+  const { f, d, btn } = await open({ build: withLini });
+  const group = d.el.querySelector<HTMLElement>("[data-field=lini]")!;
+  expect(group.getAttribute("role")).toBe("radiogroup");
+  const label = document.getElementById(group.getAttribute("aria-labelledby")!)!;
+  expect(label.textContent).toBe("Lini figures");
+  const radios = Array.from(group.querySelectorAll<HTMLInputElement>("input[type=radio]"));
+  expect(radios.map((r) => [r.value, r.checked])).toEqual([["auto", true], ["static", false], ["browser", false]]);
+  expect(Array.from(group.querySelectorAll(".zen-buildsite-choice-name")).map((n) => n.textContent)).toEqual(["Automatic", "As images", "In the browser"]);
+  // The same pieces as the other radio groups.
+  expect(group.className).toBe(d.el.querySelector("[data-field=scheme]")!.className);
+  // After the Theme row, in the form's order.
+  const fields = Array.from(d.el.querySelectorAll<HTMLElement>("[data-field]")).map((e) => e.dataset.field);
+  expect(fields.indexOf("lini")).toBe(fields.indexOf("scheme") + 1);
+  // It is built with, and saved.
+  radios[1].click();
+  btn("Export").click();
+  await settle();
+  expect(f.to("buildWebsite")[0].args[0]).toMatchObject({ lini: "static" });
+  f.finish(RESULT);
+  await settle();
+  btn("Build Again").click();
+  btn("Save as folder defaults").click();
+  await settle();
+  expect(f.to("saveBuildDefaults")[0].args).toEqual([expect.objectContaining({ lini: "static" }), false]);
+});
+
+test("lini choice: filled from the folder's options, keyboard reachable, locked while building", async () => {
+  const { f, d, btn } = await open({ build: withLini, buildOptions: () => Promise.resolve({ ...OPTIONS, lini: "browser" }) });
+  await settle();
+  const radios = Array.from(d.el.querySelectorAll<HTMLInputElement>("[data-field=lini] input[type=radio]"));
+  expect(radios.map((r) => r.checked)).toEqual([false, false, true]);
+  expect(radios.every((r) => r.tabIndex >= 0 && !r.hidden)).toBe(true);
+  btn("Export").click();
+  await settle();
+  expect(radios.every((r) => r.disabled)).toBe(true);
+  f.finish(RESULT);
+});
+
+test("no lini choice without it", async () => {
+  for (const build of [undefined, { ...BUILD_BASE, addons: [] }, { ...BUILD_BASE, addons: [{ id: "vale", name: "Vale linting", summary: "s" }] }]) {
+    document.body.replaceChildren();
+    const { f, d, btn } = await open({ build });
+    expect(d.el.querySelector("[data-field=lini]")).toBeNull();
+    expect(d.el.textContent).not.toContain("Lini figures");
+    btn("Export").click();
+    await settle();
+    // The form sends no lini value at all.
+    expect("lini" in (f.to("buildWebsite")[0].args[0] as object)).toBe(false);
+    f.finish(RESULT);
+    await settle();
+    btn("Build Again").click();
+    btn("Save as folder defaults")?.click();
+    await settle();
+    const saved = f.to("saveBuildDefaults")[0];
+    if (saved) expect("lini" in (saved.args[0] as object)).toBe(false);
+  }
+});

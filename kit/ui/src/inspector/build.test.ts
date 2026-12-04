@@ -150,3 +150,21 @@ test("the Build tab's columns have their own split under zen.panel.cols.build", 
   sep.dispatchEvent(new KeyboardEvent("keydown", { key: "Home", bubbles: true, cancelable: true }));
   expect(localStorage.getItem("zen.panel.cols.build")).toBe("25");
 });
+
+// An add-on may carry a status line (kit/addons Status): shown muted under its summary, as text only.
+test("an add-on's status line is shown under its summary, as text, and only when there is one", () => {
+  const addons = [
+    { id: "lini", name: "Lini figures", summary: "Draws figures.", status: "lini 1.1.1 at /usr/bin/lini <b>x</b>" },
+    { id: "vale", name: "Vale linting", summary: "Spelling." },
+  ];
+  setDeveloperEnabled(true);
+  const i = make({ ...host(["inspector", "developer"], { addons }), addons } as unknown as KitHost);
+  item(i, "addons").click();
+  const lini = right(i).querySelector<HTMLElement>('[data-addon="lini"]')!;
+  const status = lini.querySelector<HTMLElement>(".zen-addon-status")!;
+  expect(status.textContent).toBe("lini 1.1.1 at /usr/bin/lini <b>x</b>");
+  expect(status.querySelector("b")).toBeNull();
+  // After the summary, in the same card.
+  expect(Array.from(lini.children).map((c) => c.className)).toEqual(["zen-addon-name", "zen-addon-summary", "zen-addon-status"]);
+  expect(right(i).querySelector('[data-addon="vale"] .zen-addon-status')).toBeNull();
+});

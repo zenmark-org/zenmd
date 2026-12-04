@@ -15,7 +15,9 @@ beforeEach(() => document.body.replaceChildren());
 
 /** A form that never hears from its api: it shows its own defaults. */
 async function siteForm() {
-  const api = { buildOptions: () => new Promise<BuildOptions>(() => {}), on: () => () => {} } as unknown as BuildApi;
+  // A build with the lini add-on shows every option of the table (the lini row is only there with it).
+  const build = { app: "x", features: ["editor"], addons: [{ id: "lini", name: "Lini figures", summary: "s" }], plugins: [], layouts: [], templates: [], dialects: [], theme: "default" };
+  const api = { build, buildOptions: () => new Promise<BuildOptions>(() => {}), on: () => () => {} } as unknown as BuildApi;
   const d = createBuildForm({ api, doc: document, root: () => ROOT, onOpenPage: vi.fn() });
   document.body.append(d.el);
   void d.refresh();
@@ -81,5 +83,6 @@ test("the table is well-formed: a flag, a help line, and a key that names its ma
   }
   // The scheme is the website's, and --open's two defaults are recorded.
   expect(site.find((e) => e.key === "export.theme.scheme")?.default).toBe("auto");
+  expect(site.find((e) => e.key === "export.lini")?.default).toBe("auto");
   expect(pdf.find((e) => e.flag === "--open")?.default).toEqual({ cli: false, app: true });
 });

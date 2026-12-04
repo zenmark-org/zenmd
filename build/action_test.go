@@ -545,6 +545,7 @@ func TestRunScript(t *testing.T) {
 var leftOut = map[string]string{
 	"--save-defaults": "writes the folder's .zenmd.yml; not for CI",
 	"--dry-run":       "goes with --save-defaults",
+	"--lini":          "needs the lini add-on and the lini tool, which a CI runner does not have",
 }
 
 // The site flag each input drives.

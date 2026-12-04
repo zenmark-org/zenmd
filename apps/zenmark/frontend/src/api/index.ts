@@ -79,7 +79,10 @@ export type PdfRun = PdfOptions & { section: boolean };
 export type PdfExported = { path?: string; error?: string };
 /** The website's colours: auto follows the reader's system, light is black on white, dark is white on black (export.theme.scheme). */
 export type Scheme = "auto" | "light" | "dark";
-export type BuildOptions = { out: string; portable: boolean; drafts: boolean; clean: boolean; print: boolean; scheme: Scheme };
+/** How Lini figures are drawn in an export: auto makes images when the add-on and tool are there, static needs them, browser always draws in the browser (export.lini). */
+export type LiniMode = "auto" | "static" | "browser";
+/** lini is only there in a build with the lini add-on. */
+export type BuildOptions = { out: string; portable: boolean; drafts: boolean; clean: boolean; print: boolean; scheme: Scheme; lini?: LiniMode };
 export type BuildWarning = { path: string; message: string };
 export type BuildResult = { out: string; pages: number; files: number; warnings: BuildWarning[]; millis: number; cancelled: boolean };
 export type BuildProgress = { done: number; total: number };

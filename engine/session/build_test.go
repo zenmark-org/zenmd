@@ -2,6 +2,8 @@ package session
 
 import (
 	"bytes"
+	"context"
+	"errors"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -11,6 +13,7 @@ import (
 	"testing"
 	"testing/fstest"
 
+	"github.com/zenmark-org/zenmd/builtins/plugins/lini"
 	"github.com/zenmark-org/zenmd/engine/plugins"
 )
 
@@ -538,5 +541,293 @@ func TestBuildCopiesDownloads(t *testing.T) {
 	}
 	if strings.Contains(html, "?v=") || strings.Contains(html, "/_ws/") {
 		t.Errorf("README.html keeps an app URL:\n%s", html)
+	}
+}
+
+// ---- Lini figures (plugins/lini-export-wiring) ----
+
+const liniSVG = `<svg xmlns="http://www.w3.org/2000/svg"><title>Flow</title><rect/></svg>`
+
+// fakeLini installs a static hook that answers liniSVG and records its calls; it is removed afterwards.
+func fakeLini(t *testing.T) *[]lini.StaticOptions {
+	t.Helper()
+	var calls []lini.StaticOptions
+	lini.SetStatic(func(_ context.Context, src string, o lini.StaticOptions) ([]byte, []lini.Diagnostic, error) {
+		calls = append(calls, o)
+		return []byte(liniSVG), nil, nil
+	})
+	t.Cleanup(func() { lini.SetStatic(nil); lini.SetCheck(nil) })
+	return &calls
+}
+
+func liniTree(t *testing.T, extra map[string]string) string {
+	t.Helper()
+	files := map[string]string{
+		"README.md": "# Home\n\n```lini\n|box| \"A\"\n```\n",
+	}
+	for k, v := range extra {
+		files[k] = v
+	}
+	return tree(t, files)
+}
+
+func TestLiniAuto(t *testing.T) {
+	// With the hook, auto makes figures static, and the page loads no lini script.
+	calls := fakeLini(t)
+	dir := liniTree(t, nil)
+	r := runBuild(t, dir, t.TempDir(), SiteOptions{Lini: "auto", Hosted: true})
+	if r.err != nil {
+		t.Fatal(r.err)
+	}
+	home := r.read(t, "README.html")
+	if !strings.Contains(home, "zen-lini-static") || !strings.Contains(home, "data:image/svg+xml;base64,") || strings.Contains(home, "<pre>|box|") {
+		t.Errorf("not static:\n%s", home)
+	}
+	if strings.Contains(home, "lini.js") {
+		t.Errorf("an all-static page loads the lini script:\n%s", home)
+	}
+	if len(*calls) == 0 {
+		t.Error("the hook was not called")
+	}
+	for _, f := range r.files(t) {
+		if strings.Contains(f, "lini_wasm") {
+			t.Errorf("the compiler was copied: %s", f)
+		}
+	}
+
+	// The option's default is auto: no value at all behaves the same.
+	r2 := runBuild(t, dir, t.TempDir(), SiteOptions{Hosted: true})
+	if r2.err != nil || !strings.Contains(r2.read(t, "README.html"), "zen-lini-static") {
+		t.Errorf("default: %v", r2.err)
+	}
+
+	// A tool that is not there is not an error in auto mode: browser figures, no warning.
+	lini.SetStatic(func(context.Context, string, lini.StaticOptions) ([]byte, []lini.Diagnostic, error) {
+		return nil, nil, lini.ErrNoTool
+	})
+	r3 := runBuild(t, dir, t.TempDir(), SiteOptions{Lini: "auto", Hosted: true})
+	if r3.err != nil || r3.stderr != "" {
+		t.Errorf("no tool: %v %q", r3.err, r3.stderr)
+	}
+	if home := r3.read(t, "README.html"); strings.Contains(home, "zen-lini-static") || !strings.Contains(home, `<pre>|box|`) {
+		t.Errorf("no tool, the figure is not left to the browser:\n%s", home)
+	}
+
+	// Without the add-on (no hook) nothing changes either.
+	lini.SetStatic(nil)
+	r4 := runBuild(t, dir, t.TempDir(), SiteOptions{Lini: "auto", Hosted: true})
+	if r4.err != nil || r4.stderr != "" || !strings.Contains(r4.read(t, "README.html"), `<pre>|box|`) {
+		t.Errorf("no hook: %v %q", r4.err, r4.stderr)
+	}
+}
+
+func TestLiniStaticNoTool(t *testing.T) {
+	dir := liniTree(t, nil)
+	for name, hook := range map[string]func(context.Context, string, lini.StaticOptions) ([]byte, []lini.Diagnostic, error){
+		"no hook": nil,
+		"no tool": func(context.Context, string, lini.StaticOptions) ([]byte, []lini.Diagnostic, error) {
+			return nil, nil, lini.ErrNoTool
+		},
+	} {
+		lini.SetStatic(hook)
+		t.Cleanup(func() { lini.SetStatic(nil) })
+		r := runBuild(t, dir, t.TempDir(), SiteOptions{Lini: "static", Hosted: true})
+		if r.err == nil || !strings.Contains(r.err.Error(), "the lini tool was not found") {
+			t.Errorf("%s: err = %v", name, r.err)
+		}
+	}
+}
+
+func TestLiniStaticCompileError(t *testing.T) {
+	lini.SetStatic(func(context.Context, string, lini.StaticOptions) ([]byte, []lini.Diagnostic, error) {
+		return nil, []lini.Diagnostic{{Code: "P001", Severity: "error", Message: "expected '{'", Line: 3, Col: 7}}, errors.New("exit status 1")
+	})
+	t.Cleanup(func() { lini.SetStatic(nil) })
+	dir := liniTree(t, nil)
+	r := runBuild(t, dir, t.TempDir(), SiteOptions{Lini: "static", Hosted: true})
+	if r.err == nil {
+		t.Fatal("a figure that does not compile must fail a static export")
+	}
+	// The warnings were printed first.
+	if !strings.Contains(r.stderr, "3:7: expected '{' (P001)") || !strings.Contains(r.stderr, "README.md") {
+		t.Errorf("stderr %q", r.stderr)
+	}
+	// In auto mode the same figure is a warning, the source stays, and the export succeeds.
+	r2 := runBuild(t, dir, t.TempDir(), SiteOptions{Lini: "auto", Hosted: true})
+	if r2.err != nil || !strings.Contains(r2.stderr, "3:7: expected '{' (P001)") {
+		t.Errorf("auto: %v %q", r2.err, r2.stderr)
+	}
+	if home := r2.read(t, "README.html"); strings.Contains(home, "zen-lini-static") || !strings.Contains(home, "|box|") {
+		t.Errorf("auto: the source is not kept:\n%s", home)
+	}
+}
+
+func TestLiniBrowser(t *testing.T) {
+	calls := fakeLini(t)
+	dir := liniTree(t, nil)
+	r := runBuild(t, dir, t.TempDir(), SiteOptions{Lini: "browser", Hosted: true})
+	if r.err != nil {
+		t.Fatal(r.err)
+	}
+	if len(*calls) != 0 {
+		t.Errorf("browser mode ran the tool %d times", len(*calls))
+	}
+	home := r.read(t, "README.html")
+	if strings.Contains(home, "zen-lini-static") || !strings.Contains(home, "lini.js") {
+		t.Errorf("browser figure expected:\n%s", home)
+	}
+	// An unknown mode is refused, naming the three.
+	r = runBuild(t, dir, t.TempDir(), SiteOptions{Lini: "maybe"})
+	if r.err == nil || !strings.Contains(r.err.Error(), "auto, static or browser") {
+		t.Errorf("bad mode: %v", r.err)
+	}
+}
+
+// export.lini in .zenmd.yml is used, and the flag wins over it.
+func TestLiniConfigAndFlag(t *testing.T) {
+	calls := fakeLini(t)
+	dir := liniTree(t, map[string]string{".zenmd.yml": "export:\n  lini: static\n"})
+	r := runBuild(t, dir, t.TempDir(), SiteOptions{Hosted: true})
+	if r.err != nil || !strings.Contains(r.read(t, "README.html"), "zen-lini-static") {
+		t.Fatalf("config static: %v", r.err)
+	}
+	n := len(*calls)
+	r = runBuild(t, dir, t.TempDir(), SiteOptions{Lini: "browser", Hosted: true})
+	if r.err != nil || len(*calls) != n || strings.Contains(r.read(t, "README.html"), "zen-lini-static") {
+		t.Errorf("the flag must win over export.lini: %v", r.err)
+	}
+	// export.lini: static with no tool fails, as the flag does.
+	lini.SetStatic(nil)
+	if r := runBuild(t, dir, t.TempDir(), SiteOptions{Hosted: true}); r.err == nil {
+		t.Error("export.lini: static without the tool must fail")
+	}
+}
+
+// --scheme dark reaches the hook as Theme dark; auto leaves the theme to the system.
+func TestLiniSchemeReachesHook(t *testing.T) {
+	calls := fakeLini(t)
+	dir := liniTree(t, nil)
+	for scheme, want := range map[string]string{"dark": "dark", "light": "light", "auto": "", "": ""} {
+		*calls = nil
+		r := runBuild(t, dir, t.TempDir(), SiteOptions{Scheme: scheme, Hosted: true, NoPrint: true})
+		if r.err != nil || len(*calls) == 0 {
+			t.Fatalf("scheme %q: %v %d", scheme, r.err, len(*calls))
+		}
+		for _, o := range *calls {
+			if o.Theme != want {
+				t.Errorf("scheme %q: Theme %q, want %q", scheme, o.Theme, want)
+			}
+		}
+	}
+}
+
+// A figure from a file and one written in the page are both made static, and print.html has them too.
+func TestLiniFileFigureAndPrint(t *testing.T) {
+	fakeLini(t)
+	dir := tree(t, map[string]string{
+		"README.md":  "# Home\n\n```lini\n|box| \"A\"\n```\n\n```lini {file=fig/a.lini}\n```\n",
+		"fig/a.lini": "|box| \"B\"\n",
+	})
+	r := runBuild(t, dir, t.TempDir(), SiteOptions{Hosted: true})
+	if r.err != nil || r.stderr != "" {
+		t.Fatalf("%v %q", r.err, r.stderr)
+	}
+	home := r.read(t, "README.html")
+	if n := strings.Count(home, "zen-lini-static"); n != 2 {
+		t.Errorf("%d static figures:\n%s", n, home)
+	}
+	if !r.has("print.html") || strings.Count(r.read(t, "print.html"), "zen-lini-static") < 2 {
+		t.Errorf("print.html lacks the static figures")
+	}
+	if strings.Contains(home, "lini.js") || strings.Contains(r.read(t, "print.html"), "lini_wasm") {
+		t.Error("a script or the compiler is referenced")
+	}
+}
+
+// The site build renders through its own session: the app's reading view keeps browser figures.
+func TestBuildDoesNotTouchPageCache(t *testing.T) {
+	fakeLini(t)
+	dir := liniTree(t, nil)
+	cfg := t.TempDir()
+	app := New(Options{GlobalPath: filepath.Join(cfg, "config.yml")})
+	defer app.Close()
+	if err := app.Open(dir); err != nil {
+		t.Fatal(err)
+	}
+	check := func(when string) {
+		p, err := app.Page("README.md")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if strings.Contains(p.HTML, "zen-lini-static") || !strings.Contains(p.HTML, `<pre>|box|`) {
+			t.Errorf("%s: the reading view is not browser figures:\n%s", when, p.HTML)
+		}
+		if len(p.Assets.JS) == 0 {
+			t.Errorf("%s: the reading view lost its script", when)
+		}
+	}
+	check("before")
+	r := runBuild(t, dir, cfg, SiteOptions{Lini: "static", Hosted: true})
+	if r.err != nil || !strings.Contains(r.read(t, "README.html"), "zen-lini-static") {
+		t.Fatalf("build: %v", r.err)
+	}
+	check("after the build")
+	// The print document is rendered for print: static only with static mode.
+	doc, err := app.PrintDocument(PrintOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(doc, "zen-lini-static") {
+		t.Error("auto keeps print as it was")
+	}
+	check("after print")
+}
+
+func TestLiniPrint(t *testing.T) {
+	calls := fakeLini(t)
+	for yml, wantStatic := range map[string]bool{
+		"":                           false, // auto: print as today
+		"export:\n  lini: auto\n":    false,
+		"export:\n  lini: browser\n": false,
+		"export:\n  lini: static\n":  true,
+	} {
+		*calls = nil
+		files := map[string]string{"README.md": "# Home\n\n```lini\n|box| \"A\"\n```\n"}
+		if yml != "" {
+			files[".zenmd.yml"] = yml
+		}
+		app := New(Options{GlobalPath: filepath.Join(t.TempDir(), "config.yml")})
+		if err := app.Open(tree(t, files)); err != nil {
+			t.Fatal(err)
+		}
+		doc, err := app.PrintDocument(PrintOptions{})
+		app.Close()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := strings.Contains(doc, "zen-lini-static"); got != wantStatic {
+			t.Errorf("config %q: static = %v, want %v", yml, got, wantStatic)
+		}
+		if !wantStatic && len(*calls) != 0 {
+			t.Errorf("config %q: the tool ran for print", yml)
+		}
+	}
+}
+
+// The built page has the static figure exactly as the sanitiser leaves it: no attribute but the class on the
+// wrapper (the page CSS does the rest), and the image with its source and alt.
+func TestBuiltStaticFigureMarkup(t *testing.T) {
+	fakeLini(t)
+	r := runBuild(t, liniTree(t, nil), t.TempDir(), SiteOptions{Hosted: true})
+	if r.err != nil {
+		t.Fatal(r.err)
+	}
+	home := r.read(t, "README.html")
+	re := regexp.MustCompile(`<div class="zen-lini zen-lini-static"><img src="data:image/svg\+xml;base64,[A-Za-z0-9+/=]+" alt="Flow"></div>`)
+	if !re.MatchString(home) {
+		t.Errorf("the static figure is not the plain markup:\n%s", home)
+	}
+	if strings.Contains(home, "data-drawn") {
+		t.Error("data-drawn is left on the page")
 	}
 }

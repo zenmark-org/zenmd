@@ -587,6 +587,17 @@ func TestChannelPreconditions(t *testing.T) {
 	ok("appstore pkg", "pkg", "CHANNEL=appstore", dist, "TEAM_ID=ABCDE12345", "PROFILE="+profile, "INSTALLER_IDENTITY=3rd Party Mac Developer Installer: Example (ABCDE12345)")
 	ok("ADHOC=1 is a local dry run", "sign", "CHANNEL=appstore", "ADHOC=1")
 	ok("ADHOC=1 pkg is skipped", "pkg", "CHANNEL=appstore", "ADHOC=1")
+
+	// The App Store build runs no outside program: the lini add-on is refused there, before anything else.
+	const noLini = "the lini add-on runs a program and is not allowed in the App Store build"
+	bad("appstore refuses the lini add-on", "sign", noLini, "CHANNEL=appstore", dist, "TEAM_ID=ABCDE12345", "PROFILE="+profile, "ADDONS=lini")
+	bad("appstore refuses lini beside vale", "sign", noLini, "CHANNEL=appstore", "ADDONS=vale,lini")
+	bad("appstore refuses lini in the dry run too", "sign", noLini, "CHANNEL=appstore", "ADHOC=1", "ADDONS=lini,vale")
+	bad("appstore pkg step refuses lini", "pkg", noLini, "CHANNEL=appstore", "ADHOC=1", "ADDONS=lini")
+	ok("appstore with vale only", "sign", "CHANNEL=appstore", "ADHOC=1", "ADDONS=vale")
+	ok("appstore with no add-ons", "sign", "CHANNEL=appstore", "ADHOC=1", "ADDONS=")
+	ok("an id that only starts with lini is another add-on", "sign", "CHANNEL=appstore", "ADHOC=1", "ADDONS=vale,linix")
+	ok("devid may have lini", "sign", "CHANNEL=devid", "ADDONS=vale,lini")
 }
 
 func TestSignatureAppStore(t *testing.T) {
@@ -663,6 +674,9 @@ func TestSignatureAppStore(t *testing.T) {
 
 func TestTaskfileChannels(t *testing.T) {
 	tf := read(t, "Taskfile.yml")
+	if !strings.Contains(read(t, "Taskfile.yml"), `ADDONS="{{.ADDONS}}"`) {
+		t.Error("the channel check is not given ADDONS")
+	}
 	for _, s := range []string{
 		"CHANNEL", "appstore", "package:appstore", "sign:appstore", "art:", "dmgart",
 		"embedded.provisionprofile", "productbuild", "INSTALLER_IDENTITY", "PROFILE", "TEAM_ID",

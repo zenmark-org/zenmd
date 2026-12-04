@@ -25,12 +25,19 @@ type PrintOptions struct {
 // site.ErrNotASection, or a render failure.
 func (s *Session) PrintDocument(o PrintOptions) (string, error) {
 	s.mu.Lock()
-	ws := s.ws
+	ws, cfg := s.ws, s.cfg
 	s.mu.Unlock()
 	if ws == nil {
 		return "", errNoWorkspace
 	}
-	doc, _, err := site.PrintDocument(&buildInput{s: s}, site.PrintOptions{
+	// Pages render for print on a renderer of their own, so the reading view keeps its browser figures. The PDF is
+	// always light; export.lini says whether Lini figures are drawn as images (only with static).
+	mode := "auto"
+	if bc, _, err := cfg.Build(); err == nil && bc.Lini != "" {
+		mode = bc.Lini
+	}
+	in := &buildInput{s: s, output: "print", export: map[string]string{"lini": mode, "scheme": "light"}}
+	doc, _, err := site.PrintDocument(in, site.PrintOptions{
 		Drafts:  o.Drafts,
 		Section: o.Section,
 		Date:    s.now().Format("2 January 2006"),

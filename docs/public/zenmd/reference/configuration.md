@@ -51,6 +51,7 @@ templates:
 export:
   out: exports/html
   theme: { scheme: light }
+  lini: static   # auto (the default), static or browser: how Lini figures are drawn
 ```
 
 > **Missing:** every plugin's own options, such as `codeblock: { lineNumbers: true }`,

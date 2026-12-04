@@ -14,6 +14,7 @@ wins over the folder's `export:` settings, which win over `config.yml`.
 | `--clean` | none | off | Empty the output folder first (it must hold a `.zen-build` file). |
 | `--print` / `--no-print` | none | on | Also write `print.html`, the whole site as one page. |
 | `--scheme <auto, light or dark>` | `export.theme.scheme` | `auto` | The colours: auto follows the reader's system. |
+| `--lini <auto, static or browser>` | `export.lini` | `auto` | How Lini figures are drawn. With the `lini` add-on and tool, auto and static write SVG images; browser always draws in the reader's browser. Static fails the export when it cannot make the images. See [Lini](plugins/lini.md). |
 | `--save-defaults` | none | off | Write the options given into `.zenmd.yml` under `export:`, then export. |
 | `--dry-run` | none | off | With `--save-defaults`: show the change and write nothing. |
 

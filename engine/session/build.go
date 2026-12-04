@@ -12,6 +12,7 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/zenmark-org/zenmd/builtins/plugins/lini"
 	"github.com/zenmark-org/zenmd/engine/config"
 	"github.com/zenmark-org/zenmd/engine/dialects"
 	"github.com/zenmark-org/zenmd/engine/layouts"
@@ -32,6 +33,8 @@ type SiteOptions struct {
 	NoPrint  bool // no print.html
 	// Scheme is the website's colours: "auto", "light" or "dark"; "" = export.theme.scheme (auto without it).
 	Scheme string
+	// Lini says how Lini figures are drawn: "auto", "static" or "browser"; "" = export.lini (auto without it).
+	Lini string
 }
 
 // SiteEnv is what a build needs from outside; the CLI fills in the real ones
@@ -69,9 +72,30 @@ func WriteSite(env SiteEnv, b SiteOptions, stdout, stderr io.Writer) error {
 	if err != nil {
 		return err
 	}
-	// A headless session: no events, no watcher, no prompter, so nothing can
-	// ask and the trust file is only read.
-	st := New(Options{GlobalPath: env.GlobalPath, Registry: env.Registry, Layouts: env.Layouts, Dialects: env.Dialects, Version: env.Version})
+	// The website's colours and the Lini mode: the command line wins over the config.
+	scheme := bc.Scheme
+	if b.Scheme != "" {
+		scheme = b.Scheme
+	}
+	if scheme != "" && !config.ValidScheme(scheme) {
+		return fmt.Errorf("scheme must be auto, light or dark, not %q", scheme)
+	}
+	liniMode := bc.Lini
+	if b.Lini != "" {
+		liniMode = b.Lini
+	}
+	if liniMode != "" && !config.ValidLini(liniMode) {
+		return fmt.Errorf("lini must be auto, static or browser, not %q", liniMode)
+	}
+	if liniMode == "" {
+		liniMode = "auto"
+	}
+	// A headless session that renders for a site: plugins learn it (Context.Output and Export), and the app's own
+	// reading session never does. No events, no watcher, no prompter, so nothing can ask and the trust file is only read.
+	st := New(Options{
+		GlobalPath: env.GlobalPath, Registry: env.Registry, Layouts: env.Layouts, Dialects: env.Dialects, Version: env.Version,
+		Output: "site", Export: map[string]string{"lini": liniMode, "scheme": scheme},
+	})
 	defer st.Close()
 	if err := st.Open(root); err != nil {
 		return st.cleanErr(".", err)
@@ -118,13 +142,6 @@ func WriteSite(env SiteEnv, b SiteOptions, stdout, stderr io.Writer) error {
 		portable = false
 	}
 	drafts := (bc.Drafts || b.Drafts) && !b.NoDrafts
-	scheme := bc.Scheme
-	if b.Scheme != "" {
-		scheme = b.Scheme
-	}
-	if scheme != "" && !config.ValidScheme(scheme) {
-		return fmt.Errorf("scheme must be auto, light or dark, not %q", scheme)
-	}
 	var input site.Input = in
 	if env.Wrap != nil {
 		input = env.Wrap(in)
@@ -141,6 +158,12 @@ func WriteSite(env SiteEnv, b SiteOptions, stdout, stderr io.Writer) error {
 	sort.Strings(all)
 	for _, w := range all {
 		fmt.Fprintln(stderr, w)
+	}
+	if liniMode == "static" {
+		// --lini static: a figure that could not be drawn fails the export, after its warnings are printed.
+		if err := liniFailure(all); err != nil {
+			return err
+		}
 	}
 	shown := out
 	if rel, err := filepath.Rel(root, out); err == nil && rel != "." && !strings.HasPrefix(rel, "..") {
@@ -160,6 +183,27 @@ func WriteSite(env SiteEnv, b SiteOptions, stdout, stderr io.Writer) error {
 	}
 	if !portable {
 		fmt.Fprintln(stdout, "Hosted output: open it through a web server; browsers block its scripts from disk.")
+	}
+	return nil
+}
+
+// liniFailure is the error of a static export whose figures could not all be drawn: the tool is missing, or a figure
+// did not compile (its warnings were printed already). nil when none failed.
+func liniFailure(warnings []string) error {
+	failed := 0
+	for _, w := range warnings {
+		switch {
+		case strings.Contains(w, lini.ErrNoTool.Error()):
+			return lini.ErrNoTool
+		case strings.Contains(w, lini.ErrCompile):
+			failed++
+		}
+	}
+	if failed == 1 {
+		return errors.New("1 Lini figure did not compile")
+	}
+	if failed > 1 {
+		return fmt.Errorf("%d Lini figures did not compile", failed)
 	}
 	return nil
 }
@@ -187,6 +231,11 @@ func staticRuntime(assets fs.FS) (js, css []byte, err error) {
 type buildInput struct {
 	s       *Session
 	js, css []byte
+	// output and export, when set, make the pages render for that output ("print") on a renderer of their own:
+	// the session's own renderer, and so the app's reading view, is never changed. A site build has them on its
+	// session instead (Options.Output).
+	output string
+	export map[string]string
 }
 
 func newBuildInput(s *Session, global *config.Config, js, css []byte) *buildInput {
@@ -291,6 +340,9 @@ func (in *buildInput) Render(path string) (site.Page, error) {
 	sn.extWarns = nil // reported once for the site, not on every page
 	sn.tmplWarns = nil
 	sn.structure = structEnv{} // a site build has no use for the structure problems
+	if in.output != "" {
+		sn.r = sn.r.WithOutput(in.output, in.export)
+	}
 	p, err := sn.render(path, src)
 	if err != nil {
 		return site.Page{}, err

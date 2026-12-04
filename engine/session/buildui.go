@@ -38,6 +38,9 @@ type BuildOptions struct {
 	Print    bool   `json:"print"` // also write print.html (when ui/print is merged)
 	// Scheme is the website's colours: "auto" (the reader's system), "light" or "dark" (export.theme.scheme).
 	Scheme string `json:"scheme"`
+	// Lini is how Lini figures are drawn: "auto", "static" or "browser" (export.lini). Empty where the form has no
+	// such choice (a build without the lini add-on) and the folder says nothing; the build then uses export.lini.
+	Lini string `json:"lini,omitempty"`
 }
 
 // BuildResult is what a build did. Cancelled means the build stopped after a
@@ -155,6 +158,7 @@ func (s *Session) BuildOptions() (r0 BuildOptions, err error) {
 	if bc.Scheme != "" {
 		o.Scheme = bc.Scheme
 	}
+	o.Lini = bc.Lini
 	if bc.Portable != nil {
 		o.Portable = *bc.Portable
 	}
@@ -299,7 +303,7 @@ func (s *Session) Build(ctx context.Context, o BuildOptions, progress func(done,
 	}}
 	var stdout, stderr bytes.Buffer
 	start := time.Now()
-	err = WriteSite(env, SiteOptions{Dir: root, Out: o.Out, Portable: o.Portable, Hosted: !o.Portable, Drafts: o.Drafts, NoDrafts: !o.Drafts, Clean: o.Clean, NoPrint: !o.Print, Scheme: o.Scheme}, &stdout, &stderr)
+	err = WriteSite(env, SiteOptions{Dir: root, Out: o.Out, Portable: o.Portable, Hosted: !o.Portable, Drafts: o.Drafts, NoDrafts: !o.Drafts, Clean: o.Clean, NoPrint: !o.Print, Scheme: o.Scheme, Lini: o.Lini}, &stdout, &stderr)
 	if err != nil {
 		return BuildResult{}, err
 	}
@@ -376,6 +380,9 @@ func (s *Session) SaveBuildDefaults(o BuildOptions, confirm bool) (r0 string, er
 	if o.Scheme != "" && !config.ValidScheme(o.Scheme) {
 		return "", errors.New("the theme must be auto, light or dark")
 	}
+	if o.Lini != "" && !config.ValidLini(o.Lini) {
+		return "", errors.New("lini must be auto, static or browser")
+	}
 	keys := []config.ExportKey{
 		config.StrKey("out", config.SiteOutValue(root, o.Out)),
 		config.BoolKey("portable", o.Portable),
@@ -384,6 +391,10 @@ func (s *Session) SaveBuildDefaults(o BuildOptions, confirm bool) (r0 string, er
 	// A scheme of auto is the default: it is only written over a scheme the folder already has.
 	if bc, _, err := config.Load("", root).Build(); o.Scheme != "" && (o.Scheme != "auto" || err == nil && bc.Scheme != "") {
 		keys = append(keys, config.StrKey("theme.scheme", o.Scheme))
+	}
+	// Likewise the Lini choice: written when the form has one and it is not the default, or the folder has a value.
+	if bc, _, err := config.Load("", root).Build(); o.Lini != "" && (o.Lini != "auto" || err == nil && bc.Lini != "") {
+		keys = append(keys, config.StrKey("lini", o.Lini))
 	}
 	return config.SaveExportKeys(root, keys, "Nothing to change: .zenmd.yml already has these export defaults.", confirm)
 }

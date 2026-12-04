@@ -18,10 +18,25 @@ type Build struct {
 	Exclude  []string // globs of pages left out, on top of the app's excludes
 	// Scheme is export.theme.scheme: "auto" (the reader's system), "light" or "dark"; "" when not set (auto).
 	Scheme string
+	// Lini is export.lini: "auto", "static" or "browser" (how a Lini figure is drawn in an export); "" when not set (auto).
+	Lini string
 }
 
 // Schemes are the values of export.theme.scheme and of `--scheme`.
 var Schemes = []string{"auto", "light", "dark"}
+
+// Linis are the values of export.lini and of `--lini`.
+var Linis = []string{"auto", "static", "browser"}
+
+// ValidLini reports whether s is auto, static or browser.
+func ValidLini(s string) bool {
+	for _, v := range Linis {
+		if s == v {
+			return true
+		}
+	}
+	return false
+}
 
 // themeKeys are the keys of export.theme that engine/export-theme adds later; they are not unknown.
 var themeKeys = map[string]bool{"name": true, "tokens": true, "dark": true, "css": true, "logo": true, "favicon": true, "footer": true, "social": true, "switch": true}
@@ -108,6 +123,12 @@ func (c *Config) Build() (Build, []string, error) {
 			var w []string
 			if b.Scheme, w, err = c.exportTheme(); err == nil {
 				warns = append(warns, w...)
+			}
+		case "lini":
+			if s, ok := c.build[k].(string); !ok || !ValidLini(s) {
+				err = errors.New("export.lini must be auto, static or browser")
+			} else {
+				b.Lini = s
 			}
 		case "editURL":
 			err = str(k, &b.EditURL)

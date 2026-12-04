@@ -9,6 +9,7 @@
 #   PROFILE             path of the Mac App Store provisioning profile (appstore)
 #   INSTALLER_IDENTITY  "3rd Party Mac Developer Installer: ..." (appstore pkg)
 #   ADHOC=1             local dry run of the appstore build: ad-hoc signature, no profile, no .pkg
+#   ADDONS              the add-ons of the build, comma-separated (the lini add-on is refused for appstore)
 step="${1:-sign}"
 channel="${CHANNEL:-devid}"
 fail() { echo "zen: CHANNEL=$channel: $*" >&2; exit 1; }
@@ -17,6 +18,11 @@ case "$channel" in
 devid) exit 0 ;;
 appstore) ;;
 *) fail "CHANNEL must be devid or appstore" ;;
+esac
+
+# The App Store build runs no outside program: the lini add-on runs one, so it is never part of it.
+case ",$(printf '%s' "$ADDONS" | tr -d ' ')," in
+*,lini,*) fail "the lini add-on runs a program and is not allowed in the App Store build" ;;
 esac
 
 if [ "$ADHOC" = 1 ]; then

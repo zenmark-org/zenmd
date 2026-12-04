@@ -17,6 +17,7 @@ function binding(name: string) {
 vi.mock("../../bindings/github.com/zenmark-org/zenmd/apps/zenmark/index.js", () => ({
   Zen: {
     Startup: binding("Startup"),
+    BuildOptions: binding("BuildOptions"),
     PickFolder: binding("PickFolder"),
     OpenEnclosingFolder: binding("OpenEnclosingFolder"),
     Page: binding("Page"),
@@ -107,6 +108,25 @@ describe("wails api", () => {
     results.Startup = { workspace: null, page: "", mode: "read" };
     expect((await api.startup()).addons).toBeUndefined();
     expect(api.addons).toEqual([]);
+  });
+
+  it("buildOptions keeps the lini choice only when it is one of the three", async () => {
+    const api = (await import("./wails")).default;
+    for (const lini of ["auto", "static", "browser"]) {
+      results.BuildOptions = { out: "/o", portable: true, scheme: "auto", lini };
+      expect(await api.buildOptions()).toEqual({ out: "/o", portable: true, drafts: false, clean: false, print: true, scheme: "auto", lini });
+    }
+    for (const lini of [undefined, "", "svg", 3]) {
+      results.BuildOptions = { out: "/o", lini };
+      expect("lini" in (await api.buildOptions())).toBe(false);
+    }
+  });
+
+  it("startup keeps an add-on's status line when it is text", async () => {
+    const api = (await import("./wails")).default;
+    results.Startup = { workspace: null, page: "", mode: "read", addons: [{ id: "lini", name: "Lini figures", summary: "s", status: "lini 1.1.1 at /x" }, { id: "vale", name: "Vale", summary: "s", status: 4 }, { id: "x", name: "X", summary: "s", status: "" }] };
+    const s = await api.startup();
+    expect(s.addons).toEqual([{ id: "lini", name: "Lini figures", summary: "s", status: "lini 1.1.1 at /x" }, { id: "vale", name: "Vale", summary: "s" }, { id: "x", name: "X", summary: "s" }]);
   });
 
   it("startup carries the build (the assembly) and leaves out what is not text", async () => {

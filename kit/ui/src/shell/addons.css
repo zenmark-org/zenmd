@@ -12,6 +12,8 @@
 }
 .zen-addon-name { margin: 0; font-size: 13px; font-weight: 600; color: var(--fg); }
 .zen-addon-summary { margin: var(--space-1) 0 0; font-size: 12px; color: var(--fg-muted); }
+/* An add-on's status line (the tool it will run): muted, as a note under the summary. */
+.zen-addon-status { margin: var(--space-1) 0 0; font-size: 12px; color: var(--fg-muted); overflow-wrap: anywhere; }
 .zen-addons-empty { margin: 0; font-size: 13px; color: var(--fg-muted); }
 /* The features of the catalog: the build's own in the text colour, the missing ones muted (and "not in this build" for screen readers). */
 .zen-build-features { margin: 0; padding: 0; list-style: none; display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-3); font-size: 13px; color: var(--fg); }
