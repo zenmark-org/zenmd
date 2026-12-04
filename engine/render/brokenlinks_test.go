@@ -74,7 +74,9 @@ func TestBrokenLinksUnsafeExternalNotWarned(t *testing.T) {
 
 func TestBrokenLinksConfigOff(t *testing.T) {
 	dir := t.TempDir()
-	writeFile(t, dir+"/"+config.WorkspaceFile, "check:\n  links: false\n")
+	if err := writeFile(dir+"/"+config.WorkspaceFile, "check:\n  links: false\n"); err != nil {
+		t.Fatal(err)
+	}
 	cfg := config.Load("", dir)
 	r := New(nil, cfg, fakeLinks{})
 	if got := brokenWarnings(t, r, "# T\n\n[gone](missing.md)\n"); len(got) != 0 {
