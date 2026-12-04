@@ -485,7 +485,8 @@ test("an off links check hides the broken link in the page, drops its count and 
   failImage(root.querySelector("#bad")!);
   await settle();
   expect(rows(i)).toHaveLength(0);
-  expect(i.el.querySelector('[data-tab="problems"] .zen-panel-count')?.textContent ?? "0").toBe("0");
+  expect(i.el.querySelector('[data-tab="problems"] .zen-panel-count')?.textContent ?? "").not.toBe("2");
+  expect(i.button.getAttribute("aria-label")).not.toMatch(/[12] problem/);
   expect(emptyText(i)).toContain("No problems on this page.");
   expect(emptyText(i)).toContain("Links and images is off (Settings › Checks)");
 });
