@@ -86,6 +86,7 @@ func TestReadOnlyRefusesWrites(t *testing.T) {
 			return err
 		},
 		"SetDialect":         func() error { return s.SetDialect("myst", true) },
+		"SetCheck":           func() error { return s.SetCheck("links", "workspace", false) },
 		"EnsureConfig ws":    func() error { _, err := s.EnsureConfig("workspace"); return err },
 		"EnsureConfig glob.": func() error { _, err := s.EnsureConfig("global"); return err },
 	}
@@ -119,7 +120,7 @@ func TestReadOnlyRefusesWrites(t *testing.T) {
 // The exported writers of the session: a new one must be listed here as
 // guarded (and covered by TestReadOnlyRefusesWrites) or as exempt.
 func TestEveryWriterGuarded(t *testing.T) {
-	guarded := []string{"Save", "CreatePage", "ReorderNav", "SetNavHidden", "SaveBuildDefaults", "SavePDFDefaults", "EnsureConfig", "SetDialect"}
+	guarded := []string{"Save", "CreatePage", "ReorderNav", "SetNavHidden", "SaveBuildDefaults", "SavePDFDefaults", "EnsureConfig", "SetDialect", "SetCheck"}
 	exempt := []string{"SetOpenTimeout"} // a test and embedder knob, writes nothing to disk
 	typ := reflect.TypeOf(&Session{})
 	have := map[string]bool{}

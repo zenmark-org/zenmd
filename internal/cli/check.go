@@ -27,7 +27,7 @@ type checkProblem struct {
 
 var severityRank = map[string]int{"error": 0, "warning": 1, "suggestion": 2}
 
-// runCheck is `zenmd check [folder] [--format text|json] [--severity error|warning|suggestion] [--template id] [--no-links]`.
+// runCheck is `zenmd check [folder] [--format text|json] [--severity error|warning|suggestion] [--template id] [--no-structure] [--no-links] [--no-spelling] [--no-lini]`.
 // It checks every page of the folder against its page template and its layout's structure (the code behind
 // Problems › Structure) and prints the problems by page. Text is one line per problem on stdout,
 //
@@ -36,10 +36,12 @@ var severityRank = map[string]int{"error": 0, "warning": 1, "suggestion": 2}
 // and nothing else (a CI step parses it); the summary goes to stderr. It exits with 1 when a problem is an
 // error, 0 otherwise and 2 for a wrong request. --severity says how low to go: error shows only errors, warning
 // (the default) adds warnings, suggestion shows everything. --no-links leaves out the links and images
-// whose target is missing from the folder; the same is `check: { links: false }` in .zenmd.yml.
+// whose target is missing from the folder; the same is `check: { links: false }` in .zenmd.yml. --no-structure,
+// --no-spelling (accepted; zenmd check does not run Vale yet) and --no-lini do the same for the other checks
+// (check.structure, check.spelling, check.lini), and a flag wins over the config.
 func runCheck(args []string, cwd string, stdout, stderr io.Writer) int {
 	format, severity, template := "text", "warning", ""
-	noLinks := false
+	noLinks, noStructure, noSpelling, noLini := false, false, false, false
 	var paths []string
 	var perr error
 	for i := 0; i < len(args) && perr == nil; i++ {
@@ -69,6 +71,12 @@ func runCheck(args []string, cwd string, stdout, stderr io.Writer) int {
 			severity = value()
 		case arg == "--no-links":
 			noLinks = true
+		case arg == "--no-structure":
+			noStructure = true
+		case arg == "--no-spelling":
+			noSpelling = true
+		case arg == "--no-lini":
+			noLini = true
 		case name == "--template":
 			template = value()
 		case strings.HasPrefix(arg, "-") && arg != "-":
@@ -105,7 +113,7 @@ func runCheck(args []string, cwd string, stdout, stderr io.Writer) int {
 	loaded := loadConfig(dir)
 	printNotices(stderr, loaded)
 	globalPath, _ := config.GlobalPath()
-	rep, err := session.CheckFolder(session.SiteEnv{GlobalPath: globalPath, Version: Version}, session.CheckOptions{Dir: dir, Template: template, NoLinks: noLinks})
+	rep, err := session.CheckFolder(session.SiteEnv{GlobalPath: globalPath, Version: Version}, session.CheckOptions{Dir: dir, Template: template, NoLinks: noLinks, NoStructure: noStructure, NoSpelling: noSpelling, NoLini: noLini})
 	if errors.Is(err, session.ErrNoPageTemplate) {
 		return fail(stderr, usageError(err.Error()+"; zenmd templates list shows them"))
 	}

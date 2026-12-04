@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | specified |
+| Status | done |
 | Target version | 0.9.0 (MINOR: a config key, `zenmd check` flags and a Settings section; every check stays on by default) |
 | Branch | `feature/ui-check-settings` |
 | Wave | 75 (after plugins/lini-export-wiring, which owns `engine/config/` and `internal/cli/` now) |

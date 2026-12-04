@@ -167,6 +167,10 @@ type Context struct {
 	// nil when Output is "". It is a copy made for each hook call: a plugin may
 	// read it and must not rely on changes to it.
 	Export map[string]string
+	// Checks says which of the page checks are on (config check:): "spelling", "structure", "links" and
+	// "lini". A plugin that finds problems for Problems and zenmd check (the lini tool's errors) keeps quiet
+	// when its own is off. It is nil where the page has no config: every check counts as on.
+	Checks map[string]bool
 }
 
 // ScriptFree is implemented by a plugin that can tell, from the HTML one of

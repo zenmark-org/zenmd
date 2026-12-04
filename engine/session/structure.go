@@ -56,6 +56,9 @@ func (s *Session) structEnvLocked() structEnv {
 // its layout's structure, and checks the page source against both. A page with neither has none.
 func (e structEnv) check(path string, src []byte) []StructureProblem {
 	out := []StructureProblem{}
+	if !e.cfg.Check("structure") {
+		return out // check.structure: false
+	}
 	if e.cfg == nil && e.layouts == nil && e.pages == nil {
 		return out
 	}
@@ -119,6 +122,9 @@ type CheckOptions struct {
 	Dir      string // the folder
 	Template string // check every page against this page template ("" for each page's own)
 	NoLinks  bool   // do not report links and images whose target is missing (--no-links)
+	// NoStructure, NoSpelling and NoLini turn a check off whatever the config says (--no-structure,
+	// --no-spelling, --no-lini). zenmd check does not run Vale yet, so NoSpelling changes nothing.
+	NoStructure, NoSpelling, NoLini bool
 }
 
 // PageCheck is the problems of one page: its structure and the notes its render gave.
@@ -147,6 +153,13 @@ func CheckFolder(env SiteEnv, o CheckOptions) (CheckReport, error) {
 		return CheckReport{}, st.cleanErr(".", err)
 	}
 	st.mu.Lock()
+	if st.cfg != nil { // a flag wins over the config
+		for id, off := range map[string]bool{"structure": o.NoStructure, "spelling": o.NoSpelling, "lini": o.NoLini, "links": o.NoLinks} {
+			if off {
+				st.cfg.SetCheck(id, false)
+			}
+		}
+	}
 	se := st.structEnvLocked()
 	ws := st.ws
 	st.mu.Unlock()

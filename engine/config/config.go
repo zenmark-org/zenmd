@@ -47,9 +47,9 @@ type Config struct {
 	notices  []string // the old names still in use: the settings file, the old build: key (Notices)
 	limits   Limits
 	layouts  LayoutDefaults
-	dialects []string // markdown.dialects of the folder's .zenmd.yml
-	logo     string   // logo: a folder-relative image path (the folder's, else the global one)
-	noLinks  bool     // check: { links: false }: broken links are not reported
+	dialects []string        // markdown.dialects of the folder's .zenmd.yml
+	logo     string          // logo: a folder-relative image path (the folder's, else the global one)
+	checks   map[string]bool // check: the switches the files set (spelling, structure, links, lini); a missing one is on
 
 	templates     any            // the global templates: key ({ dir }), read by TemplatesDir
 	templateRules []TemplateRule // the folder's templates: path rules (pattern to page template)
@@ -101,11 +101,87 @@ func (c *Config) Dialects() []string {
 	return append([]string(nil), c.dialects...)
 }
 
+// CheckIDs are the checks the check: mapping switches, in the order Settings lists them.
+var CheckIDs = []string{"spelling", "structure", "links", "lini"}
+
+func isCheck(id string) bool {
+	for _, c := range CheckIDs {
+		if c == id {
+			return true
+		}
+	}
+	return false
+}
+
+// Check reports whether a check is on: "spelling", "structure", "links" or "lini" (check.<id>, on by
+// default; the folder's .zenmd.yml wins over the global config). plugins.lint: false counts as
+// check.spelling: false when check.spelling is not given. An id that is not a check is on.
+func (c *Config) Check(id string) bool {
+	if c == nil {
+		return true
+	}
+	if on, ok := c.checks[id]; ok {
+		return on
+	}
+	if id == "spelling" {
+		if p, ok := c.plugins["lint"]; ok {
+			return p.enabled
+		}
+	}
+	return true
+}
+
+// SetCheck overrides a check for this Config only (the command line's --no-<check> flags); nothing is written.
+func (c *Config) SetCheck(id string, on bool) {
+	if c.checks == nil {
+		c.checks = map[string]bool{}
+	}
+	c.checks[id] = on
+}
+
+// PageSpelling reports whether Vale checks a page with this frontmatter: the spelling check is on, and the
+// page's own plugins.lint: false does not switch it off.
+func (c *Config) PageSpelling(frontmatter map[string]any) bool {
+	if _, given := c.checks["spelling"]; !given && c != nil {
+		// only the old key: the page's frontmatter may turn it back on
+		on, _, mentioned := c.ForPage(frontmatter).Plugin("lint")
+		return !mentioned || on
+	}
+	if !c.Check("spelling") {
+		return false
+	}
+	if v, ok := frontmatter["plugins"]; ok && v != nil {
+		m := map[string]plugin{}
+		mergePlugins(m, v, func(string, ...any) {})
+		if p, ok := m["lint"]; ok && !p.enabled {
+			return false
+		}
+	}
+	return true
+}
+
 // CheckLinks reports whether pages are checked for links and images whose
 // target is missing from the folder (check.links, on by default).
-func (c *Config) CheckLinks() bool { return c == nil || !c.noLinks }
+func (c *Config) CheckLinks() bool { return c.Check("links") }
 
-// parseCheck reads the check: mapping of a config file: links (a boolean).
+// CheckValues reads the check switches one config file sets (the text of config.yml or .zenmd.yml): a key
+// that is missing, not a check or not a boolean is left out.
+func CheckValues(src []byte) map[string]bool {
+	out := map[string]bool{}
+	doc, err := decodeMap(bytes.TrimPrefix(src, []byte("\xEF\xBB\xBF")))
+	if err != nil {
+		return out
+	}
+	m, _ := doc["check"].(map[string]any)
+	for k, v := range m {
+		if b, ok := v.(bool); ok && isCheck(k) {
+			out[k] = b
+		}
+	}
+	return out
+}
+
+// parseCheck reads the check: mapping of a config file: one boolean per check.
 func (c *Config) parseCheck(v any, warn func(string, ...any)) {
 	if v == nil {
 		return
@@ -121,16 +197,16 @@ func (c *Config) parseCheck(v any, warn func(string, ...any)) {
 	}
 	sort.Strings(keys)
 	for _, k := range keys {
-		if k != "links" {
+		if !isCheck(k) {
 			warn("unknown key check.%s", k)
 			continue
 		}
 		switch b := m[k].(type) {
 		case bool:
-			c.noLinks = !b
+			c.SetCheck(k, b)
 		case nil:
 		default:
-			warn("check.links must be true or false")
+			warn("check.%s must be true or false", k)
 		}
 	}
 }
