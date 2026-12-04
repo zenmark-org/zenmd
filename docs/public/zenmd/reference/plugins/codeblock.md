@@ -22,7 +22,7 @@ Set them in a page's frontmatter, in `.zenmd.yml` or in Settings › Plugins.
 | `lineNumbers` | `false` | Show a line-number gutter. |
 | `wrap` | `false` | Wrap long lines at first. The Wrap button changes it for one block. |
 
-An option the plugin does not know is ignored.
+An option the plugin does not know is ignored, and the page reports it.
 
 ## Example
 

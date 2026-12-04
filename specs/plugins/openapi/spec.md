@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | specified |
+| Status | done |
 | Target version | 0.9.0 (MINOR: a new built-in, a blueprint option and a page template) |
 | Branch | `feature/plugins-openapi` |
 | Wave | 73 |

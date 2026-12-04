@@ -35,6 +35,7 @@ import (
 	"github.com/zenmark-org/zenmd/builtins/plugins/include"
 	"github.com/zenmark-org/zenmd/builtins/plugins/lini"
 	"github.com/zenmark-org/zenmd/builtins/plugins/math"
+	"github.com/zenmark-org/zenmd/builtins/plugins/openapi"
 	"github.com/zenmark-org/zenmd/builtins/plugins/quiz"
 	"github.com/zenmark-org/zenmd/builtins/plugins/quote"
 	"github.com/zenmark-org/zenmd/builtins/plugins/rating"
@@ -54,7 +55,7 @@ import (
 // diagram, check, quiz, sandbox, rating, callout, figure, table, math, tabs, dropdown, cards, text, quote, aside, include, terms, xref, lini, steps. Each call returns a fresh registry.
 func Plugins() *plugins.Registry {
 	r := plugins.NewRegistry()
-	for _, p := range []plugins.Plugin{codeblock.New(), diagram.New(), check.New(), quiz.New(), sandbox.New(), rating.New(), callout.New(), figure.New(), table.New(), math.New(), tabs.New(), dropdown.New(), cards.New(), text.New(), quote.New(), aside.New(), include.New(), terms.New(), xref.New(), lini.New(), steps.New()} {
+	for _, p := range []plugins.Plugin{codeblock.New(), diagram.New(), check.New(), quiz.New(), sandbox.New(), rating.New(), callout.New(), figure.New(), table.New(), math.New(), tabs.New(), dropdown.New(), cards.New(), text.New(), quote.New(), aside.New(), include.New(), terms.New(), xref.New(), lini.New(), steps.New(), openapi.New()} {
 		if err := r.Register(p); err != nil {
 			panic(err) // the built-ins are fixed: a clash is a programming error
 		}
@@ -83,7 +84,7 @@ func PageTemplates() fs.FS {
 }
 
 // PluginIDs lists the built-in plugins in the order Plugins registers them.
-var PluginIDs = []string{"codeblock", "diagram", "check", "quiz", "sandbox", "rating", "callout", "figure", "table", "math", "tabs", "dropdown", "cards", "text", "quote", "aside", "include", "terms", "xref", "lini", "steps"}
+var PluginIDs = []string{"codeblock", "diagram", "check", "quiz", "sandbox", "rating", "callout", "figure", "table", "math", "tabs", "dropdown", "cards", "text", "quote", "aside", "include", "terms", "xref", "lini", "steps", "openapi"}
 
 func newPlugin(id string) plugins.Plugin {
 	switch id {
@@ -129,6 +130,8 @@ func newPlugin(id string) plugins.Plugin {
 		return include.New()
 	case "terms":
 		return terms.New()
+	case "openapi":
+		return openapi.New()
 	}
 	return nil
 }

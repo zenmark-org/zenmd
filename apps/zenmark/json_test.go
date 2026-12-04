@@ -13,7 +13,8 @@ func TestPayloadShapes(t *testing.T) {
 		Key     string `json:"key"`
 		Label   string `json:"label"`
 		Default string `json:"default"`
-	}{"title", "Title", "My site"})
+		Type    string `json:"type,omitempty"`
+	}{"title", "Title", "My site", ""})
 	cases := []struct {
 		name string
 		v    any

@@ -1,0 +1,87 @@
+/* openapi: only what is the API reference's own. The frame, buttons and fields are the plugin kit's
+   (docs/wiki/PLUGIN-UI.md); code colours are the codeblock plugin's tokens. Black and white tokens only. */
+.zo { margin: 1em 0; }
+.zo h2, .zo h3 { font-family: var(--font-ui); border: 0; }
+.zo h2 { font-size: 15px; font-weight: 600; margin: 1.2em 0 0.4em; }
+.zo h3 { font-size: 13px; font-weight: 600; color: var(--fg-muted); margin: 1em 0 0.3em; text-transform: none; }
+.zo .zo-info > :first-child, .zo .zo-intro > :first-child { margin-top: 0; }
+.zo .zo-info { margin-bottom: 0.6em; padding-bottom: 0.4em; border-bottom: 1px solid var(--rule); }
+.zo p { margin: 0.4em 0; }
+.zo code, .zo .zo-method, .zo .zo-path, .zo .zo-pname { font-family: var(--font-mono); font-size: 13px; }
+.zo-title { font-size: 15px; }
+.zo-version, .zo-note, .zo-meta, .zo-label, .zo-empty, .zo-cons, .zo-pdesc, .zo-rdesc, .zo-sdesc, .zo-sep { color: var(--fg-muted); font-size: 13px; }
+.zo-label { font-weight: 600; margin: 0.8em 0 0.2em; }
+.zo-servers, .zo-security { margin: 0.2em 0 0.4em; padding-left: 1.2em; }
+
+/* the operations: one details row each */
+.zo-ops { list-style: none; margin: 0.3em 0; padding: 0; }
+.zo-op { margin: 0 0 6px; padding: 0; border: 1px solid var(--rule); border-radius: var(--radius); background: var(--bg); }
+.zo-op > details > summary { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; padding: 6px 10px; cursor: pointer; list-style: none; }
+.zo-op > details > summary::-webkit-details-marker { display: none; }
+.zo-op > details > summary::before { content: "\25B8"; color: var(--fg-muted); }
+.zo-op > details[open] > summary::before { content: "\25BE"; }
+.zo-op > details > summary:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+.zo-op > details[open] > summary { border-bottom: 1px solid var(--rule); }
+.zo-method { display: inline-block; min-width: 4.5em; padding: 0 6px; border: 1px solid var(--fg); border-radius: var(--radius); text-align: center; font-weight: 600; letter-spacing: 0.02em; }
+.zo-path { overflow-wrap: anywhere; }
+.zo-param { font-style: normal; font-weight: 600; text-decoration: underline; text-decoration-style: dotted; }
+.zo-summary { color: var(--fg-muted); font-family: var(--font-ui); font-size: 13px; }
+.zo-badge { border: 1px solid var(--rule); border-radius: var(--radius); padding: 0 6px; font-size: 12px; color: var(--fg-muted); }
+.zo-deprecated .zo-path { text-decoration: line-through; color: var(--fg-muted); }
+.zo-deprecated .zo-method { border-color: var(--rule); color: var(--fg-muted); }
+.zo-detail { padding: 4px 12px 10px; font-family: var(--font-ui); font-size: 14px; }
+.zo-detail > :first-child { margin-top: 6px; }
+.zo-pathrow, .zo-exhead { display: flex; align-items: center; gap: 8px; }
+.zo-pathrow .zo-pathcode { background: none; padding: 0; }
+.zo-copy { margin-left: auto; }
+.zo-sname { font-family: var(--font-mono); font-size: 13px; font-weight: 600; }
+
+/* tables as the table plugin draws them: scoped here, as the page's own table styles are for prose */
+.zo table { width: 100%; border-collapse: collapse; font-size: 13px; margin: 0.3em 0 0.6em; display: block; overflow-x: auto; }
+.zo th, .zo td { padding: 4px 8px; border: 1px solid var(--rule); text-align: left; vertical-align: top; }
+.zo th { font-weight: 600; background: var(--bg-subtle); }
+
+/* schemas */
+.zo-resp { margin: 0.3em 0 0.8em; }
+.zo-status { font-weight: 600; }
+.zo-media { margin: 0.4em 0 0.8em 0.4em; padding-left: 10px; border-left: 1px solid var(--rule); }
+.zo-mt { margin: 0.2em 0; }
+.zo-tree { list-style: none; margin: 0.2em 0; padding-left: 1em; border-left: 1px dotted var(--rule); }
+.zo-tree li { margin: 2px 0; }
+.zo-pname { font-weight: 600; }
+.zo-req { font-size: 12px; font-weight: 600; }
+.zo-ptype, .zo-stype { font-size: 13px; }
+.zo-ptype code, .zo-cons code { font-size: 12px; }
+.zo-choice { color: var(--fg-muted); font-size: 13px; }
+.zo-inline > summary { cursor: pointer; color: var(--fg-muted); font-size: 13px; }
+.zo-inline > summary:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
+
+/* examples: the codeblock plugin's look */
+.zo-example { margin: 0.4em 0; border: 1px solid var(--rule); border-radius: var(--radius); }
+.zo-exhead { padding: 2px 8px; border-bottom: 1px solid var(--rule); }
+.zo-exlabel { font-size: 12px; color: var(--fg-muted); }
+.zo-example pre { margin: 0; padding: 8px 10px; overflow-x: auto; border: 0; border-radius: 0 0 var(--radius) var(--radius); font-size: 13px; }
+.zo-example pre code { font-family: var(--font-mono); background: none; padding: 0; }
+.zo .chroma { color: var(--fg); background: var(--bg-subtle); }
+.zo .chroma .line, .zo .chroma .cl { display: inline; }
+.zo .chroma .k, .zo .chroma .kc, .zo .chroma .kd, .zo .chroma .kn, .zo .chroma .kp, .zo .chroma .kr, .zo .chroma .ow { color: var(--code-keyword); }
+.zo .chroma .kt, .zo .chroma .nt, .zo .chroma .nc { color: var(--code-type); }
+.zo .chroma .nf, .zo .chroma .nb, .zo .chroma .nd { color: var(--code-function); }
+.zo .chroma .na { color: var(--code-function); }
+.zo .chroma .l, .zo .chroma .ld, .zo .chroma .s, .zo .chroma .sa, .zo .chroma .sb, .zo .chroma .sc, .zo .chroma .dl, .zo .chroma .s1, .zo .chroma .s2, .zo .chroma .se, .zo .chroma .sh, .zo .chroma .si, .zo .chroma .sx, .zo .chroma .sr, .zo .chroma .ss { color: var(--code-string); }
+.zo .chroma .m, .zo .chroma .mb, .zo .chroma .mf, .zo .chroma .mh, .zo .chroma .mi, .zo .chroma .il, .zo .chroma .mo { color: var(--code-number); }
+.zo .chroma .c, .zo .chroma .ch, .zo .chroma .cm, .zo .chroma .c1, .zo .chroma .cs { color: var(--code-comment); font-style: italic; }
+
+/* what the script adds */
+.zo-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 8px; }
+.zo-bar .zo-filter { flex: 1 1 14em; min-width: 10em; }
+.zo-bar label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.zo [hidden] { display: none !important; }
+
+@media (prefers-reduced-motion: reduce) { .zo * { transition: none !important; animation: none !important; scroll-behavior: auto !important; } }
+@media print {
+  .zo-bar, .zo-copy, .zo-inline > summary::before { display: none !important; }
+  .zo-op > details > summary::before { content: none; }
+  .zo-op { break-inside: avoid-page; }
+  .zo-example pre { white-space: pre-wrap; overflow: visible; }
+}

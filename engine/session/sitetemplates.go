@@ -23,6 +23,7 @@ type SiteTemplate struct {
 		Key     string `json:"key"`
 		Label   string `json:"label"`
 		Default string `json:"default"`
+		Type    string `json:"type,omitempty"` // "" (text) or "boolean" (a check box: "true" or "false")
 	} `json:"ask"`
 	Builtin bool   `json:"builtin"`
 	Update  string `json:"update"`
@@ -187,7 +188,8 @@ func (t TemplatesAPI) List() []SiteTemplate {
 				Key     string `json:"key"`
 				Label   string `json:"label"`
 				Default string `json:"default"`
-			}{a.Key, a.Label, a.Default})
+				Type    string `json:"type,omitempty"`
+			}{a.Key, a.Label, a.Default, a.Type})
 		}
 		out = append(out, st)
 	}

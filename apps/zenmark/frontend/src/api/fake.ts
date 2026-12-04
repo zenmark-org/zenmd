@@ -92,7 +92,7 @@ const SAMPLE_PAGE_TEMPLATES: PageTemplate[] = [
 ];
 
 const SAMPLE_TEMPLATES: SiteTemplate[] = [
-  { id: "techdocs", name: "Technical documentation", description: "Tutorials, how-to guides, reference and explanation", version: "1.0.0", ask: [{ key: "title", label: "Site title", default: "{{folder}}" }, { key: "author", label: "Author", default: "the team" }], builtin: true, update: "", error: "" },
+  { id: "techdocs", name: "Technical documentation", description: "Tutorials, how-to guides, reference and explanation", version: "1.0.0", ask: [{ key: "title", label: "Site title", default: "{{folder}}" }, { key: "author", label: "Author", default: "the team" }, { key: "api", label: "Add an API reference (OpenAPI)", default: "false", type: "boolean" }], builtin: true, update: "", error: "" },
   { id: "learning", name: "Learning path", description: "A course with steps, a quiz and exercises", version: "1.0.0", ask: [{ key: "title", label: "Site title", default: "{{folder}}" }], builtin: true, update: "", error: "" },
   { id: "planner", name: "Planner", description: "Roadmap, weekly plans, decisions and meeting notes", version: "1.0.0", ask: [{ key: "title", label: "Site title", default: "{{folder}}" }], builtin: true, update: "", error: "" },
 ];

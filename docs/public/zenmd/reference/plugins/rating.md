@@ -21,7 +21,7 @@ and a results block lists every rating in the folder. On by default.
 
 Text inside the block shows under the question. A wrong `id`, `max` or
 `labels` shows a message in place of the block, and the page reports it. An
-option the plugin does not know is ignored. In MyST, write the options as
+option the plugin does not know is ignored, and the page reports it. In MyST, write the options as
 `:key: value` lines.
 
 ## Example

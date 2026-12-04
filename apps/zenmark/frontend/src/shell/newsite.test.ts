@@ -418,3 +418,32 @@ test("a default that names an earlier answer follows it until the field is edite
   expect(o.field("tagline").value).toBe("Zed rocks");
   noBraces();
 });
+
+test("a boolean ask is a check box with its default, and sends true or false", async () => {
+  const api = rig([tpl("techdocs", { ask: [{ key: "title", label: "Site title", default: "{{folder}}" }, { key: "api", label: "Add an API reference (OpenAPI)", default: "false", type: "boolean" }] })]);
+  const o = open(api);
+  await settle();
+  const box = o.q<HTMLInputElement>('input[name="api"]');
+  expect(box.type).toBe("checkbox");
+  expect(box.checked).toBe(false);
+  expect(box.closest("label")!.textContent).toBe("Add an API reference (OpenAPI)");
+  o.btn("Choose folder…").click();
+  await settle();
+  expect(box.checked).toBe(false); // a new folder does not touch it
+  o.q<HTMLFormElement>("form").requestSubmit();
+  await settle();
+  expect(api.site.createSite[0][2]).toEqual({ title: "Acme Docs", api: "false" });
+  // again, ticked
+  const api2 = rig([tpl("techdocs", { ask: [{ key: "api", label: "API", default: "true", type: "boolean" }] })]);
+  const o2 = open(api2);
+  await settle();
+  const box2 = o2.q<HTMLInputElement>('input[name="api"]');
+  expect(box2.checked).toBe(true);
+  box2.click();
+  box2.click();
+  o2.btn("Choose folder…").click();
+  await settle();
+  o2.q<HTMLFormElement>("form").requestSubmit();
+  await settle();
+  expect(api2.site.createSite[0][2]).toEqual({ api: "true" });
+});

@@ -153,6 +153,21 @@ export function openNewSite(opts: NewSiteOptions): NewSiteDialog {
     const rows: HTMLElement[] = [];
     for (const a of chosen?.ask ?? []) {
       const row = el("div", "zen-newsite-field");
+      if (a.type === "boolean") {
+        // A yes/no ask: a check box, as in the build and export forms; it sends "true" or "false".
+        const box = el("label", "zen-buildsite-check");
+        const input = el("input");
+        input.type = "checkbox";
+        input.name = a.key;
+        input.id = `zen-newsite-${id}-${a.key}`;
+        input.checked = /^(true|yes|on|1)$/i.test(a.default.trim());
+        input.addEventListener("change", () => touched.add(a.key));
+        box.append(input, el("span", "", a.label || a.key));
+        inputs.set(a.key, input);
+        row.append(box);
+        rows.push(row);
+        continue;
+      }
       const label = el("label", "zen-newsite-label", a.label || a.key);
       const input = el("input", "zen-newsite-input");
       input.type = "text";
@@ -179,7 +194,8 @@ export function openNewSite(opts: NewSiteOptions): NewSiteDialog {
     const out: Record<string, string> = {};
     for (const a of chosen?.ask ?? []) {
       if (a.key === key) break;
-      out[a.key] = inputs.get(a.key)?.value ?? "";
+      const i = inputs.get(a.key);
+      out[a.key] = !i ? "" : i.type === "checkbox" ? String(i.checked) : i.value;
     }
     return out;
   }
@@ -188,7 +204,7 @@ export function openNewSite(opts: NewSiteOptions): NewSiteDialog {
   function refreshDefaults(): void {
     for (const a of chosen?.ask ?? []) {
       const input = inputs.get(a.key);
-      if (input && !touched.has(a.key)) input.value = resolveDefault(a.default, folderName(), valuesBefore(a.key));
+      if (input && input.type !== "checkbox" && !touched.has(a.key)) input.value = resolveDefault(a.default, folderName(), valuesBefore(a.key));
     }
   }
 
@@ -262,7 +278,7 @@ export function openNewSite(opts: NewSiteOptions): NewSiteDialog {
     create.disabled = cancel.disabled = choose.disabled = true;
     error.textContent = "";
     const values: Record<string, string> = {};
-    inputs.forEach((input, key) => { values[key] = input.value.trim(); });
+    inputs.forEach((input, key) => { values[key] = input.type === "checkbox" ? String(input.checked) : input.value.trim(); });
     try {
       const started = await api.createSite(chosen.id, dir, values);
       close();

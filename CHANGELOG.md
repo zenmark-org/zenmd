@@ -7,6 +7,10 @@ follows [Semantic Versioning](https://semver.org) (see docs/wiki/VERSIONING.md).
 ## [Unreleased]
 
 ### Added
+- An `openapi` built-in shows an API reference from an OpenAPI 3 file of the folder, as Swagger UI does: operations by tag with their parameters, bodies, responses, schemas and examples, a filter and links to each operation; the techdocs blueprint can add an API section (`--set api=true`, a check box in New Site) (plugins/openapi, #41).
+- `{download}`, and plain Markdown links, can now link to PDFs, archives, data, audio, video and model files of the folder (a fixed list of kinds; no programs or scripts); a built site downloads them and copies them into the build, and in the app the link shows the file in Finder (#54).
+- The `quiz`, `rating`, `sandbox` and `diagram` built-ins now warn about options they don't know (`option :x: is not supported and was ignored`), as the MyST built-ins do (#55).
+- `include`, `literalinclude` and `csv-table` accept a path starting with `/` as the folder's root (#60).
 - Zenmark › Install Command Line Tool… links `zenmd` from the app into `~/.local/bin` (or a folder you pick), says whether that folder is on the PATH, and offers Uninstall when the link is there; `task install` uses the same code (#43).
 - `steps` can step through an SVG file of the folder: `:::steps{src=board.svg}` uses the file's own step groups (`<g class="step">` with a `<title>`) or a list, starts paused with the same controls, and cleans the file before it joins the page (plugins/steps-svg-files).
 - A `steps` built-in shows how something is built, one part at a time: a `:::steps` block lists steps (part names and a caption) around a figure such as a Lini drawing, and the reader steps through them with controls while each step's parts animate in; print shows the finished figure and the list. Off by default: `plugins: { steps: {} }` (plugins/build-steps).
@@ -18,6 +22,7 @@ follows [Semantic Versioning](https://semver.org) (see docs/wiki/VERSIONING.md).
 - Find in page ignores accents as well as case, as folder search does: `cafe` finds `Café`; Match case still ignores accents.
 
 ### Fixed
+- A `steps` figure opened over the whole window keeps its step controls, under the figure.
 - `literalinclude` code has syntax colours like a fenced code block, with or without line numbers (#53).
 - Built-in layouts and plugins link their CSS and JS with a hash of the files instead of the app version, so a changed built-in loads fresh (#58).
 - The Files panel shows a changed image at once instead of the old preview (#59).

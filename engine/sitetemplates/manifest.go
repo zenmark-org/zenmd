@@ -19,8 +19,24 @@ import (
 )
 
 // Ask is a value asked when a site is created. Default may hold {{folder}}, {{date}} and
-// {{key}} of an ask before it.
-type Ask struct{ Key, Label, Default string }
+// {{key}} of an ask before it. Type is "" (text) or "boolean": a yes/no whose value is
+// "true" or "false", set with --set key=true (the app shows a checkbox). A section may be
+// made only when a boolean ask is true (Section.When).
+type Ask struct{ Key, Label, Default, Type string }
+
+// AskBoolean is the Type of a yes/no ask.
+const AskBoolean = "boolean"
+
+// parseBool reads true/yes/on/1 and false/no/off/0, in any case.
+func parseBool(s string) (v, ok bool) {
+	switch strings.ToLower(strings.TrimSpace(s)) {
+	case "true", "yes", "on", "1":
+		return true, true
+	case "false", "no", "off", "0":
+		return false, true
+	}
+	return false, false
+}
 
 // Needs says which layouts and plugins (built-in ids) a template's files use:
 // `requires: { layouts: [...], plugins: [...] }` in blueprint.yml. kit/assembly
@@ -154,6 +170,18 @@ func ParseManifest(data []byte) (Template, error) {
 			return Template{}, fmt.Errorf("blueprint.yml: %v", err)
 		}
 	}
+	for _, sec := range t.Sections {
+		if sec.When == "" {
+			continue
+		}
+		ok := false
+		for _, a := range t.Ask {
+			ok = ok || a.Key == sec.When && a.Type == AskBoolean
+		}
+		if !ok {
+			return Template{}, fmt.Errorf("blueprint.yml: section %s: when: %q must name a boolean ask (type: boolean)", sec.ID, sec.When)
+		}
+	}
 	switch {
 	case !seen["id"] || t.ID == "":
 		return Template{}, errors.New("blueprint.yml: id is required (lower case letters, digits and -)")
@@ -204,9 +232,23 @@ func parseAsk(v *yaml.Node) ([]Ask, error) {
 				}
 			case "default":
 				a.Default = x.Value
+			case "type":
+				if x.Value != "" && x.Value != "string" && x.Value != AskBoolean {
+					return nil, fmt.Errorf("ask %s: type must be string or boolean", key)
+				}
+				if x.Value == AskBoolean {
+					a.Type = AskBoolean
+				}
 			default:
 				return nil, fmt.Errorf("ask %s: unknown key %q", key, f)
 			}
+		}
+		if a.Type == AskBoolean {
+			b, ok := parseBool(a.Default)
+			if a.Default != "" && !ok {
+				return nil, fmt.Errorf("ask %s: the default of a boolean must be true or false", key)
+			}
+			a.Default = fmt.Sprint(b)
 		}
 		out = append(out, a)
 	}

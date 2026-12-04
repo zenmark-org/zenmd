@@ -44,7 +44,7 @@ export type Startup = { workspace: Workspace | null; page: string; mode: "read" 
 /** A site template (core/init): a folder of preset files in the templates folder. */
 export type SiteTemplate = {
   id: string; name: string; description: string; version: string;
-  ask: { key: string; label: string; default: string }[];
+  ask: { key: string; label: string; default: string; type?: string }[];
   builtin: boolean; update: string; error: string;
 };
 /** A page template (Settings › Templates): where it comes from, its fields, structure outline and skeleton. */

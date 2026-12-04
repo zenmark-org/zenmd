@@ -18,7 +18,8 @@ it. On by default.
 | `theme` | `neutral` | The Mermaid theme: `neutral`, `dark` or `default`. |
 
 Set it in frontmatter, `.zenmd.yml` or Settings › Plugins. An option the plugin
-does not know is ignored.
+does not know is ignored, and the page reports it; so is an unknown option
+on a block.
 
 ## Example
 

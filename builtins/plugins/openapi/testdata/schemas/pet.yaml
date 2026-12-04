@@ -1,0 +1,8 @@
+Pet:
+  type: object
+  required: [name]
+  properties:
+    name:
+      type: string
+    owner:
+      $ref: "owner.yaml#/Owner"

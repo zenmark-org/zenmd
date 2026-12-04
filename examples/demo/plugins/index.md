@@ -14,6 +14,7 @@ page can never inject scripts into it.
 | [lini](lini.md) | draws Lini figures | yes |
 | [steps](steps.md) | shows a figure being built, one part at a time | no |
 | [check](check.md) | a checklist block | yes |
+| [openapi](openapi.md) | an API reference from an OpenAPI 3 file | yes |
 | [quiz](quiz.md) | questions with saved answers and scores | yes |
 | [sandbox](sandbox.md) | runs a code block in a container | yes, after setup |
 | [rating](rating.md) | star ratings kept on this Mac | yes |

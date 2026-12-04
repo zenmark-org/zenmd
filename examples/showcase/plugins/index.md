@@ -14,6 +14,7 @@ page can never inject scripts into it.
 | [quiz](quiz.md) | questions with saved answers and scores | yes |
 | [sandbox](sandbox.md) | runs a code block in a container | yes, after setup |
 | [check](check.md) | a checklist block, used by the [course layout](../layouts/course.md) | yes |
+| [openapi](openapi.md) | an API reference from an OpenAPI 3 file of the folder | yes |
 | `lint` | Vale flags (a switch, see [linting](../editing/linting.md)) | yes |
 
 Turn one off or set its options in frontmatter, `.zenmd.yml` or `config.yml`:

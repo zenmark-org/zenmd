@@ -31,7 +31,7 @@ them when you press Check, and keeps your scores on this Mac. On by default.
 | `reveal` | all at the end | `each` checks one question at a time. |
 
 A wrong `id` shows a message in place of the quiz, and the page reports it. An
-option the plugin does not know is ignored.
+option the plugin does not know is ignored, and the page reports it.
 
 ## Example
 
