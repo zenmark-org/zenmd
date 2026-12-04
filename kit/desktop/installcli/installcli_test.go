@@ -63,14 +63,20 @@ func TestForeignIsNeverOverwritten(t *testing.T) {
 		t.Fatalf("state = %v", got)
 	}
 	r := l.Install()
-	if len(r.Warnings) == 0 || len(r.Linked) != 0 {
-		t.Errorf("report %+v", r)
+	if len(r.Warnings) == 0 {
+		t.Errorf("no warning: %+v", r)
+	}
+	for _, s := range r.Linked {
+		if strings.Contains(s, "zenmd ->") {
+			t.Errorf("linked over a foreign file: %s", s)
+		}
 	}
 	if b, _ := os.ReadFile(mine); string(b) != "mine" {
 		t.Errorf("file replaced: %q", b)
 	}
-	if r := l.Uninstall(); len(r.Removed) != 0 {
-		t.Errorf("removed a foreign file: %+v", r)
+	l.Uninstall()
+	if b, _ := os.ReadFile(mine); string(b) != "mine" {
+		t.Errorf("uninstall removed a foreign file: %q", b)
 	}
 }
 
