@@ -26,6 +26,8 @@ export type SettingsItem = {
   id: string; label: string; note?: string; disabled?: boolean;
   /** Why a disabled row is off, shown as its tooltip ("Open a folder to use this"). */
   tip?: string;
+  /** A group name: the frame draws a small heading before the first row of each new group (rows without one carry on the last). */
+  group?: string;
 };
 
 /**
@@ -427,8 +429,12 @@ export function createSettingsFrame(sections: SettingsSection[]): SettingsView {
       pane.list.replaceChildren(...(text ? [el("p", "zen-settings-empty", text)] : []));
       return;
     }
-    const head = pane.section.heading ? [Object.assign(el("div", "zen-settings-list-heading", pane.section.heading), { role: "presentation" })] : [];
-    pane.list.replaceChildren(...head, ...pane.items.map((it) => {
+    const heading = (text: string) => Object.assign(el("div", "zen-settings-list-heading", text), { role: "presentation" });
+    let group: string | undefined;
+    pane.list.replaceChildren(...(pane.section.heading ? [heading(pane.section.heading)] : []), ...pane.items.flatMap((it) => {
+      const out: HTMLElement[] = [];
+      if (it.group && it.group !== group) out.push(heading(it.group));
+      if (it.group) group = it.group;
       const r = el("div", "zen-settings-item");
       r.setAttribute("role", "option");
       r.dataset.item = it.id;
@@ -440,7 +446,8 @@ export function createSettingsFrame(sections: SettingsSection[]): SettingsView {
       }
       r.append(el("span", "zen-settings-item-label", it.label));
       if (it.note) r.append(el("span", "zen-settings-item-note", it.note));
-      return r;
+      out.push(r);
+      return out;
     }));
   }
 

@@ -77,6 +77,7 @@ func (plugin) Manifest() plugins.Manifest {
 		ID:          "sandbox",
 		Version:     "0.1.0",
 		APIVersion:  plugins.APIVersion,
+		Category:    "code",
 		Description: "Run a block's code in a container (starts containers with `container run`)",
 		Default:     true,
 		Help: plugins.Help{

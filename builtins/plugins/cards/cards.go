@@ -81,6 +81,7 @@ func (plugin) Manifest() plugins.Manifest {
 		ID:          "cards",
 		Version:     "0.1.0",
 		APIVersion:  plugins.APIVersion,
+		Category:    "layout",
 		Description: "Cards, grids, link buttons and badges",
 		Default:     true,
 		Blocks:      blockNames,

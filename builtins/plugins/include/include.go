@@ -86,6 +86,7 @@ func (plugin) Manifest() plugins.Manifest {
 		ID:          "include",
 		Version:     "0.1.0",
 		APIVersion:  plugins.APIVersion,
+		Category:    "links",
 		Description: "Files of the folder in a page: include and literalinclude",
 		Default:     true,
 		Blocks:      []string{"include", "literalinclude"},

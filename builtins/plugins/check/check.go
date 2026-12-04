@@ -15,6 +15,7 @@ func (plugin) Manifest() plugins.Manifest {
 		ID:          "check",
 		Version:     "0.1.0",
 		APIVersion:  plugins.APIVersion,
+		Category:    "interactive",
 		Description: "A checklist block for the course layout",
 		Default:     true,
 		Blocks:      []string{"check"},

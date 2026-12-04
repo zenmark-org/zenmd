@@ -57,6 +57,7 @@ func (plugin) Manifest() plugins.Manifest {
 		ID:          "lini",
 		Version:     "0.1.0",
 		APIVersion:  plugins.APIVersion,
+		Category:    "figures",
 		Description: "Lini figures: flows, mindmaps, sequences, charts",
 		Default:     true,
 		Help: plugins.Help{

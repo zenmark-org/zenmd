@@ -35,6 +35,7 @@ func (plugin) Manifest() plugins.Manifest {
 		ID:          "math",
 		Version:     "0.1.0",
 		APIVersion:  plugins.APIVersion,
+		Category:    "figures",
 		Description: "Display math, drawn with KaTeX",
 		Default:     true,
 		Help: plugins.Help{

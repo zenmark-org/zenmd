@@ -34,6 +34,9 @@ type PluginInfo struct {
 	Status      string   `json:"status"` // on | off | blocked | undecided | invalid
 	Runs        []string `json:"runs"`
 	Problem     string   `json:"problem"`
+	// Category is one of plugins.Categories' ids; CategoryLabel is its label.
+	Category      string `json:"category"`
+	CategoryLabel string `json:"categoryLabel"`
 	// Kind says what the plugin is made of: builtin (Go, in zen), program (a
 	// backend zen runs), page (scripts and styles only) or script (one Tengo
 	// file zen runs itself). For a rejected plugin it is a best guess.
@@ -75,6 +78,8 @@ func pluginInfo(m plugins.Manifest) PluginInfo {
 		Inlines: append([]string{}, m.Inlines...),
 		Options: []PluginOption{},
 	}
+	info.Category = plugins.CategoryOf(m)
+	info.CategoryLabel = plugins.CategoryLabel(info.Category)
 	for _, sn := range m.Help.Snippets {
 		info.Help.Snippets = append(info.Help.Snippets, PluginSnippet{Title: sn.Title, Markdown: sn.Markdown})
 	}
@@ -472,9 +477,24 @@ func (s *Session) Plugins() []PluginInfo {
 		}
 		info := pluginInfo(m)
 		info.Source, info.Status, info.Runs, info.Kind = c.source, st, append([]string{}, c.p.Runs()...), c.p.Kind()
+		if n, ok := c.p.(interface{ Notes() []string }); ok {
+			info.Problem = strings.Join(n.Notes(), "; ")
+		}
 		out = append(out, info)
 	}
-	return append(out, s.ext.invalid...)
+	out = append(out, s.ext.invalid...)
+	// By category, then id; the built-ins' order inside a group is their id.
+	sort.SliceStable(out, func(i, j int) bool {
+		a, b := out[i], out[j]
+		if (a.Status == "invalid") != (b.Status == "invalid") {
+			return b.Status == "invalid"
+		}
+		if ca, cb := plugins.CategoryIndex(a.Category), plugins.CategoryIndex(b.Category); ca != cb {
+			return ca < cb
+		}
+		return a.ID < b.ID
+	})
+	return out
 }
 
 // PluginTrust records the user's decision about an external plugin and

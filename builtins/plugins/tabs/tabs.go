@@ -43,6 +43,7 @@ func (plugin) Manifest() plugins.Manifest {
 		ID:          "tabs",
 		Version:     "0.1.0",
 		APIVersion:  plugins.APIVersion,
+		Category:    "layout",
 		Description: "Tabs: tab-set and tab-item",
 		Default:     true,
 		Blocks:      []string{"tab-set", "tab-item"},

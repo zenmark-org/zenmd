@@ -25,6 +25,7 @@ type Manifest struct {
 	Allow       []AllowRule       // extra sanitiser rules: element + attributes
 	Config      map[string]Option // option name -> type, default, description
 	Help        Help              // summary and snippets for Settings › Plugins
+	Category    string            // one of Categories' ids; "" is "other"
 }
 
 // Option describes one plugin option. Type is "string", "bool", "int", "map"

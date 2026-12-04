@@ -73,6 +73,7 @@ type rawManifest struct {
 	Version     string               `yaml:"version"`
 	APIVersion  *int                 `yaml:"apiVersion"`
 	Description string               `yaml:"description"`
+	Category    string               `yaml:"category"`
 	Default     *bool                `yaml:"default"` // on unless "default: false"
 	Blocks      []string             `yaml:"blocks"`
 	Inlines     []string             `yaml:"inlines"`
@@ -130,8 +131,9 @@ type Plugin struct {
 	frontend plugins.Assets
 	rt       atomic.Pointer[Runtime]
 
-	hash  string // SHA-256 of the folder when it was loaded (what the user approves)
-	guard *Guard // cheap fingerprint of the folder when it was loaded
+	hash  string   // SHA-256 of the folder when it was loaded (what the user approves)
+	guard *Guard   // cheap fingerprint of the folder when it was loaded
+	notes []string // soft manifest notes (an unknown category); the plugin still loads
 }
 
 // Invalid describes a plugin folder that was rejected.
@@ -155,6 +157,10 @@ func (p *Plugin) Kind() string {
 	}
 	return "page"
 }
+
+// Notes are soft manifest problems: the plugin loaded, but something in
+// plugin.yml was not as expected. Settings › Plugins shows them.
+func (p *Plugin) Notes() []string { return append([]string(nil), p.notes...) }
 
 // Dir is the real path of the plugin folder.
 func (p *Plugin) Dir() string { return p.dir }
@@ -244,6 +250,12 @@ func Load(dir string) (*Plugin, error) {
 	m := plugins.Manifest{
 		ID: raw.ID, Version: raw.Version, APIVersion: plugins.APIVersion,
 		Description: raw.Description, Default: raw.Default == nil || *raw.Default,
+	}
+	if c := strings.ToLower(strings.TrimSpace(raw.Category)); c != "" {
+		m.Category = plugins.CategoryOf(plugins.Manifest{Category: c})
+		if m.Category == "other" && c != "other" {
+			p.notes = append(p.notes, fmt.Sprintf("unknown category %q; it is listed under Other", raw.Category))
+		}
 	}
 	for _, list := range []struct {
 		label string

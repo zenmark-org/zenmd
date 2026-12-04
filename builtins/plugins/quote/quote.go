@@ -42,6 +42,7 @@ func (plugin) Manifest() plugins.Manifest {
 		ID:          "quote",
 		Version:     "0.1.0",
 		APIVersion:  plugins.APIVersion,
+		Category:    "text",
 		Description: "Quotes: epigraph, pull-quote and highlights",
 		Default:     true,
 		Blocks:      blockNames,

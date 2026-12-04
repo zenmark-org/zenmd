@@ -39,6 +39,7 @@ func (plugin) Manifest() plugins.Manifest {
 		ID:          "rating",
 		Version:     "0.1.0",
 		APIVersion:  plugins.APIVersion,
+		Category:    "interactive",
 		Description: "Star ratings kept on this Mac",
 		Default:     true,
 		Help: plugins.Help{

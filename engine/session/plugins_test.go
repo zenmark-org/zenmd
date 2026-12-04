@@ -363,8 +363,8 @@ func TestPluginsList(t *testing.T) {
 			t.Fatalf("runs must be a list, never null: %s", raw)
 		}
 	}
-	if len(list) < 2 || list[0].ID != "codeblock" || list[1].ID != "diagram" {
-		t.Fatalf("built-ins first: %s", raw)
+	if len(list) < 2 || list[0].ID != "diagram" || list[1].ID != "codeblock" {
+		t.Fatalf("built-ins first, by category: %s", raw)
 	}
 	want := map[string][2]string{ // id -> source, status
 		"codeblock": {"builtin", "on"}, "diagram": {"builtin", "off"},
