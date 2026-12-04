@@ -73,7 +73,7 @@ func TestAddonsOverride(t *testing.T) {
 	}
 	// A typo fails and lists the known add-ons.
 	code, out, errOut := gen("-tags-only", "-addons", "valee", dir)
-	if code == 0 || out != "" || !strings.Contains(errOut, "known add-ons: vale") {
+	if code == 0 || out != "" || !strings.Contains(errOut, "known add-ons: lini, vale") {
 		t.Errorf("unknown: code %d, out %q, err %q", code, out, errOut)
 	}
 }

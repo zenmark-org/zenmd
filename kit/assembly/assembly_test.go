@@ -208,7 +208,7 @@ func TestBuiltinCatalog(t *testing.T) {
 	if !reflect.DeepEqual(c.Dialects, []string{"myst", "comment"}) {
 		t.Errorf("dialects %v", c.Dialects)
 	}
-	if !reflect.DeepEqual(c.Themes, []string{"default"}) || !reflect.DeepEqual(c.Addons, []string{"vale"}) {
+	if !reflect.DeepEqual(c.Themes, []string{"default"}) || !reflect.DeepEqual(c.Addons, []string{"lini", "vale"}) {
 		t.Errorf("themes %v addons %v", c.Themes, c.Addons)
 	}
 	if got := c.LayoutNeeds["course"].Plugins; !reflect.DeepEqual(got, []string{"check"}) {

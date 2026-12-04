@@ -16,7 +16,7 @@ vars:
   # ids that exist are ADDONS_KNOWN.
   ADDONS:
     sh: 'if [ -n "${ADDONS:-}" ]; then printf "%s" "$ADDONS"; else go run ./kit/assembly/cmd/gen -ids-only "apps/{{.APP}}"; fi'
-  ADDONS_KNOWN: vale
+  ADDONS_KNOWN: lini,vale
   # SemVer version, read from the VERSION file (see docs/wiki/VERSIONING.md).
   VERSION:
     sh: cat "{{.ROOT_DIR}}/VERSION"
@@ -79,11 +79,13 @@ tasks:
       CGO_LDFLAGS: '{{if eq OS "darwin"}}-mmacosx-version-min=13.0{{end}}'
       MACOSX_DEPLOYMENT_TARGET: "13.0"
     cmds:
-      # Twice: without add-ons (the default build) and with the vale add-on (specs/kit/addons).
+      # Without add-ons (the default build), then with each add-on (specs/kit/addons).
       - go vet ./...
       - go test ./...
       - go vet -tags addon_vale ./...
       - go test -tags addon_vale ./...
+      - go vet -tags addon_lini ./...
+      - go test -tags addon_lini ./...
 
   test:frontend:
     summary: Type-checks and tests the frontend

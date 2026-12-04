@@ -27,7 +27,7 @@ var addonNeeds = map[string][]string{"vale": {"reader"}}
 
 // knownAddons are the add-ons that exist: the folders under addons/ (a test
 // compares them, and the Taskfile's ADDONS_KNOWN, with this list).
-var knownAddons = []string{"vale"}
+var knownAddons = []string{"lini", "vale"}
 
 // BuiltinCatalog is what this repository ships: the add-ons, the built-in
 // plugins and layouts, the site templates and the themes, with what the layouts
