@@ -193,7 +193,12 @@ func codeClass(attrs map[string]string) string {
 
 const snippet = "plugins:\n  sandbox:\n    images:\n      python: \"python:3.12-slim\"\n"
 
+// blockOptions are the options of a sandbox block; the MyST dialect adds arg
+// (and title from it) for a directive argument.
+var blockOptions = map[string]bool{"image": true, "cmd": true, "file": true, "lang": true, "editable": true, "arg": true, "title": true}
+
 func (plugin) RenderBlock(ctx plugins.Context, b plugins.Block) (string, error) {
+	plugins.WarnUnknownOptions(ctx, b.Attrs, blockOptions)
 	imgs := images(ctx)
 	key := b.Attrs["image"]
 	code := `<pre class="` + codeClass(b.Attrs) + `">` + html.EscapeString(b.Body) + `</pre>`

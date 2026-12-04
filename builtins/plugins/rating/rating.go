@@ -53,10 +53,19 @@ func (plugin) Manifest() plugins.Manifest {
 	}
 }
 
+// ratingOptions are the options a rating block reads; the MyST dialect adds
+// arg (and title from it) for a directive argument. rating-results reads none.
+var (
+	ratingOptions  = map[string]bool{"id": true, "title": true, "max": true, "labels": true, "arg": true}
+	resultsOptions = map[string]bool{"arg": true, "title": true}
+)
+
 func (plugin) RenderBlock(ctx plugins.Context, b plugins.Block) (string, error) {
 	if b.Name == "rating-results" {
+		plugins.WarnUnknownOptions(ctx, b.Attrs, resultsOptions)
 		return `<div class="zr-results"></div>`, nil
 	}
+	plugins.WarnUnknownOptions(ctx, b.Attrs, ratingOptions)
 	id := b.Attrs["id"]
 	if !idRE.MatchString(id) {
 		return "", fmt.Errorf("the rating id %q must be 1 to 57 letters, digits, . _ -", id)
