@@ -49,12 +49,15 @@
 .zen-page-error[hidden] { display: none; }
 .zen-page-error-message { color: var(--fg-muted); margin: 0 0 var(--space-4); }
 
+/* The side padding is inside the width, so a page narrower than the measure never overflows its window; max-width
+   adds it back so the text keeps its 68ch measure. A narrow screen changes --zen-page-pad-x, not the padding. */
 .zen-page {
+  --zen-page-pad-x: var(--space-6);
   width: 100%;
-  max-width: 68ch;
+  max-width: calc(68ch + 2 * var(--zen-page-pad-x));
   margin: 0 auto;
-  padding: var(--space-7) var(--space-6) 96px;
-  box-sizing: content-box;
+  padding: var(--space-7) var(--zen-page-pad-x) 96px;
+  box-sizing: border-box;
   font: 17px/1.65 var(--font-body);
   color: var(--fg);
   overflow-wrap: break-word;

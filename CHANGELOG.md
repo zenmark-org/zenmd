@@ -26,6 +26,7 @@ follows [Semantic Versioning](https://semver.org) (see docs/wiki/VERSIONING.md).
 - Find in page ignores accents as well as case, as folder search does: `cafe` finds `Café`; Match case still ignores accents.
 
 ### Fixed
+- A page in a narrow window, and a built site on a phone, no longer scrolls sideways: the page's side padding now fits inside its width, and wide screens keep the same 68-character measure.
 - `zenmd export site --scheme light|dark` now sets the website's colours; the flag was read but not passed on.
 - A `steps` figure opened over the whole window keeps its step controls, under the figure.
 - `literalinclude` code has syntax colours like a fenced code block, with or without line numbers (#53).

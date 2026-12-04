@@ -128,7 +128,7 @@ body.zen-site { height: auto; overflow: auto; font: 13px/1.4 var(--font-ui); }
   /* With scripts the sidebar button opens the sidebar over the page, below the fixed bar. */
   .zen-site-frame[data-js] .zen-site-side { position: fixed; top: 44px; left: 0; bottom: 0; z-index: 20; width: min(17rem, 85vw); height: auto; background: var(--bg); border-right: 1px solid var(--rule); border-bottom: 0; }
   .zen-site-frame[data-js][data-sidebar="open"] .zen-site-side { display: block; }
-  .zen-page { padding-left: var(--space-4); padding-right: var(--space-4); }
+  .zen-page { --zen-page-pad-x: var(--space-4); }
 }
 
 @media print {
