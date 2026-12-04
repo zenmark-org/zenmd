@@ -140,10 +140,20 @@ func (p *plugin) get(dir, page, id string) (*record, error) {
 
 var errNotFound = errors.New("this quiz is not known; reload the page")
 
+// quizOptions are the options a quiz block takes (see the reference); the
+// MyST dialect adds arg (and title from it) for a directive argument.
+// quiz-results takes none.
+var (
+	quizOptions    = map[string]bool{"id": true, "title": true, "pass": true, "attempts": true, "shuffle": true, "reveal": true, "arg": true}
+	resultsOptions = map[string]bool{"arg": true, "title": true}
+)
+
 func (p *plugin) RenderBlock(ctx plugins.Context, b plugins.Block) (string, error) {
 	if b.Name == "quiz-results" {
+		plugins.WarnUnknownOptions(ctx, b.Attrs, resultsOptions)
 		return `<div class="zq-results"></div>`, nil
 	}
+	plugins.WarnUnknownOptions(ctx, b.Attrs, quizOptions)
 	id := b.Attrs["id"]
 	if id == "" {
 		id = "quiz"

@@ -47,7 +47,12 @@ func (plugin) Manifest() plugins.Manifest {
 	}
 }
 
+// blockOptions are the options of a diagram block: the file to read (also its
+// argument); the MyST dialect adds title from an argument.
+var blockOptions = map[string]bool{"file": true, "arg": true, "title": true}
+
 func (plugin) RenderBlock(ctx plugins.Context, b plugins.Block) (string, error) {
+	plugins.WarnUnknownOptions(ctx, b.Attrs, blockOptions)
 	theme, _ := ctx.Config["theme"].(string)
 	if !themes[theme] {
 		theme = "neutral"
