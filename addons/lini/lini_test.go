@@ -338,3 +338,91 @@ esac
 		t.Errorf("%s %v", svg, err)
 	}
 }
+
+func TestCacheBounded(t *testing.T) {
+	f := counting(t)
+	oe := maxEntries
+	maxEntries = 8
+	t.Cleanup(func() { maxEntries = oe })
+	if oe != 256 || maxBytes != 64<<20 {
+		t.Fatalf("limits %d %d", oe, maxBytes)
+	}
+	ctx := context.Background()
+	for i := 0; i < 9; i++ {
+		Check(ctx, fmt.Sprintf("fig %d", i))
+	}
+	n := len(lines(t, f))
+	Check(ctx, "fig 8") // recent: cached
+	if got := len(lines(t, f)); got != n {
+		t.Errorf("a recent figure ran again (%d -> %d)", n, got)
+	}
+	Check(ctx, "fig 0") // oldest: dropped, runs again
+	if got := len(lines(t, f)); got != n+1 {
+		t.Errorf("an old figure did not run again (%d -> %d)", n, got)
+	}
+}
+
+func TestCacheBoundedBytes(t *testing.T) {
+	f := counting(t)
+	ob := maxBytes
+	maxBytes = 3 * len(okSVG) // room for three SVGs
+	t.Cleanup(func() { maxBytes = ob })
+	ctx := context.Background()
+	for i := 0; i < 5; i++ {
+		Static(ctx, fmt.Sprintf("fig %d", i), plugin.StaticOptions{})
+	}
+	n := len(lines(t, f))
+	Static(ctx, "fig 4", plugin.StaticOptions{})
+	Static(ctx, "fig 0", plugin.StaticOptions{})
+	if got := len(lines(t, f)); got != n+1 {
+		t.Errorf("runs %d -> %d, want exactly the old figure again", n, got)
+	}
+}
+
+func TestTimeoutNotCached(t *testing.T) {
+	marker := filepath.Join(t.TempDir(), "slept")
+	fake(t, `case "$*" in
+*--version*) echo "lini 1.1.1" ;;
+*--check*) cat >/dev/null; echo '{"diagnostics":[]}' ;;
+*) cat >/dev/null; if [ ! -e '`+marker+`' ]; then touch '`+marker+`'; sleep 30; fi; echo '`+okSVG+`' ;;
+esac
+`)
+	old := timeout
+	timeout = 300 * time.Millisecond
+	t.Cleanup(func() { timeout = old })
+	if _, _, err := Static(context.Background(), "x", plugin.StaticOptions{}); err == nil {
+		t.Fatal("first call should time out")
+	}
+	svg, _, err := Static(context.Background(), "x", plugin.StaticOptions{})
+	if err != nil || len(svg) == 0 {
+		t.Errorf("second call: %q %v", svg, err)
+	}
+}
+
+func TestCancelledContextNotCached(t *testing.T) {
+	counting(t)
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	// a caller's own context does not decide the result for everyone
+	if svg, _, err := Static(ctx, "x", plugin.StaticOptions{}); err != nil || len(svg) == 0 {
+		t.Errorf("%q %v", svg, err)
+	}
+}
+
+func TestCompileErrorCached(t *testing.T) {
+	f := filepath.Join(t.TempDir(), "n")
+	fake(t, `case "$*" in
+*--version*) echo "lini 1.1.1" ;;
+*--check*) cat >/dev/null; echo '{"diagnostics":[{"code":"P001","severity":"error","message":"bad","span":{"line":1,"col":1}}]}'; exit 1 ;;
+*) cat >/dev/null; echo svg >> '`+f+`'; echo 'error: bad' >&2; exit 1 ;;
+esac
+`)
+	for i := 0; i < 3; i++ {
+		if _, d, err := Static(context.Background(), "bad", plugin.StaticOptions{}); err == nil || len(d) != 1 {
+			t.Fatal(d, err)
+		}
+	}
+	if n := len(lines(t, f)); n != 1 {
+		t.Errorf("an invalid figure ran %d times", n)
+	}
+}
