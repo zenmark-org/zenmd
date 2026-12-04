@@ -64,6 +64,26 @@ beforeEach(() => {
   vi.restoreAllMocks();
 });
 
+describe("static figures", () => {
+  test("a static figure is left alone", async () => {
+    const { imports } = install();
+    const el = document.createElement("div");
+    el.className = "zen-lini zen-lini-static";
+    el.setAttribute("data-drawn", "");
+    el.innerHTML = '<img src="data:image/svg+xml;base64,PHN2Zy8+" alt="Lini figure">';
+    document.body.append(el);
+    const before = el.innerHTML;
+    const done = await (lini as any).mount(el, ctxFor(url()));
+    await renderOne(el, { compile: vi.fn() });
+    linkScheme(el);
+    expect(el.innerHTML).toBe(before);
+    expect(el.hasAttribute("data-rendered")).toBe(false);
+    expect(el.style.colorScheme).toBe("");
+    expect(imports).toEqual([]); // the compiler is never loaded for it
+    done();
+  });
+});
+
 describe("loading", () => {
   test("loads once for many blocks", async () => {
     const { calls, imports } = install();

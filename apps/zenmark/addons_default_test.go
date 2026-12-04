@@ -2,6 +2,4 @@
 
 package app
 
-var wantAddons []string
-
 const valeIncluded = false
