@@ -421,6 +421,11 @@ function build(frame, fig, ol, ctx, wrapper, groups) {
     e.preventDefault();
   };
   fig.addEventListener("keydown", onFigureKey);
+  // The figure view's Expand shows the controls under the figure in the full window, and gives them back on close.
+  const onExpand = (e) => { if (e.detail && e.detail.extra) e.detail.extra.append(controls); };
+  const onCollapse = () => { if (!dead) frame.append(controls); };
+  fig.addEventListener("zen:figure-expand", onExpand);
+  fig.addEventListener("zen:figure-collapse", onCollapse);
 
   const onHidden = () => { if (doc.hidden) setPlaying(false); };
   doc.addEventListener("visibilitychange", onHidden);
@@ -454,6 +459,8 @@ function build(frame, fig, ol, ctx, wrapper, groups) {
     if (seen) seen.disconnect();
     doc.removeEventListener("visibilitychange", onHidden);
     fig.removeEventListener("keydown", onFigureKey);
+    fig.removeEventListener("zen:figure-expand", onExpand);
+    fig.removeEventListener("zen:figure-collapse", onCollapse);
     restore(state);
     controls.remove();
     frame.classList.remove("zen-steps-js");

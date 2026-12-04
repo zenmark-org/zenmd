@@ -582,13 +582,27 @@ describe("with the figure view", () => {
       const expand = root.querySelector<HTMLButtonElement>('button[aria-label="Expand"]');
       expect(expand).not.toBeNull();
       click(expand!);
-      const overlay = document.querySelector(".zen-zoom")!;
+      const overlay = document.querySelector<HTMLElement>(".zen-zoom")!;
       expect(overlay.contains(anywhere("u1"))).toBe(true); // moved, not copied
-      click(btn(w, "Next step"));
+      // the controls go with the figure into the full window, under it
+      const controls = overlay.querySelector<HTMLElement>(".zen-figure-zoom-extra > .zen-steps-controls")!;
+      expect(controls).not.toBeNull();
+      expect(w.querySelector(".zen-steps-controls")).toBeNull();
+      click(btn(overlay, "Next step"));
       expect(hidden(w, "w1")).toBe(false);
-      click(btn(w, "First step"));
+      // their keys stay theirs: the view does not pan on → there
+      const ev = new KeyboardEvent("keydown", { key: "ArrowLeft", bubbles: true, cancelable: true });
+      controls.dispatchEvent(ev);
+      expect(ev.defaultPrevented).toBe(true);
+      expect(controls.textContent).toContain("Step 2 of 3");
+      click(btn(overlay, "Last step"));
+      click(btn(overlay, "First step"));
       expect(hidden(w, "w1")).toBe(true);
       expect(hidden(w, "u1")).toBe(true);
+      // closing gives them back to the page
+      document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
+      expect(document.querySelector(".zen-zoom")).toBeNull();
+      expect(w.querySelector(".zen-steps-controls")).toBe(controls);
     } finally {
       dv.destroy();
       proto2.getBoundingClientRect = savedRect;

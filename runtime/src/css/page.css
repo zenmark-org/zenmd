@@ -169,6 +169,12 @@
 @media (max-width: 480px) { .zen-figure-pan { display: none; } }
 .zen-figure-zoom .zen-zoom-stage { display: block; position: relative; padding: 0; overflow: hidden; cursor: grab; touch-action: none; }
 .zen-figure-zoom[data-panning] .zen-zoom-stage { cursor: grabbing; user-select: none; -webkit-user-select: none; }
+/* A plugin's controls in the view (the steps' bar): a strip under the figure; the zoom bar moves to the top. */
+.zen-figure-zoom-extra { flex: none; }
+.zen-figure-zoom-extra:empty { display: none; }
+.zen-figure-zoom-extra:not(:empty) { width: min(720px, calc(100% - 2 * var(--space-4))); margin: 0 auto var(--space-4); padding: var(--space-2) 0;
+  border: 1px solid var(--rule); border-radius: var(--radius); background: var(--bg); color: var(--fg); font: 14px/1.5 var(--font-ui); }
+.zen-figure-zoom:has(.zen-figure-zoom-extra:not(:empty)) .zen-zoom-bar { top: var(--space-4); bottom: auto; }
 .zen-figure-placeholder { width: 100%; }
 
 .zen-page hr { border: 0; border-top: 1px solid var(--rule); margin: 2em 0; }

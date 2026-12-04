@@ -319,6 +319,31 @@ test("expand moves the svg and back", () => {
   expect(state()).toEqual({ x: 0, y: 0, scale: 1 });
 });
 
+test("expanding tells the figure, and leaves a plugin's controls their keys", () => {
+  set(mermaid());
+  const holder = root.querySelector<HTMLElement>(".zen-diagram-svg")!;
+  const got: string[] = [];
+  let strip: HTMLElement | null = null;
+  const own = document.createElement("input");
+  own.type = "range";
+  root.addEventListener("zen:figure-expand", (e) => { got.push("expand"); strip = (e as CustomEvent).detail.extra; strip!.append(own); });
+  root.addEventListener("zen:figure-collapse", () => { got.push("collapse"); holder.append(own); });
+  click(btn("Expand"));
+  const z = zoomView()!;
+  expect(got).toEqual(["expand"]);
+  expect(strip!.classList.contains("zen-figure-zoom-extra")).toBe(true);
+  expect(z.contains(own)).toBe(true);
+  const before = state();
+  const ev = new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true, cancelable: true });
+  own.dispatchEvent(ev);
+  expect(ev.defaultPrevented).toBe(false); // the view did not pan or take the key
+  expect(state()).toEqual(before);
+  key(document, "Escape");
+  expect(got).toEqual(["expand", "collapse"]);
+  expect(zoomView()).toBeNull();
+  expect(holder.contains(own)).toBe(true);
+});
+
 test("the expanded view", () => {
   set(mermaid());
   btn("Expand").focus();

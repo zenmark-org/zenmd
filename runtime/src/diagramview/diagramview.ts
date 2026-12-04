@@ -244,7 +244,11 @@ export function installDiagramView(root: HTMLElement): DiagramView {
       button(doc, "Fit (0)", "Fit", () => set(fitState())),
       closeBtn,
     );
-    overlay.append(stage, bar);
+    // A plugin may show its own controls in the view (the steps' bar): it gets the zen:figure-expand event on the
+    // figure's holder with this strip, puts them in, and takes them back on zen:figure-collapse.
+    const extra = doc.createElement("div");
+    extra.className = "zen-figure-zoom-extra";
+    overlay.append(stage, extra, bar);
 
     const size = () => {
       const r = stage.getBoundingClientRect();
@@ -279,10 +283,12 @@ export function installDiagramView(root: HTMLElement): DiagramView {
         zoom(Math.exp(-e.deltaY * 0.01), e.clientX - r.left, e.clientY - r.top);
       } else pan(-e.deltaX, -e.deltaY);
     };
-    const buttons = () => Array.from(overlay.querySelectorAll<HTMLElement>("button:not([disabled])"));
+    const buttons = () => Array.from(overlay.querySelectorAll<HTMLElement>("button:not([disabled]), input:not([disabled])"));
     const onKey = (e: KeyboardEvent) => {
       if (e.metaKey || e.ctrlKey || e.altKey) return;
       const k = e.key;
+      // A plugin's own controls keep their keys (the steps' arrows and Space); Escape and Tab stay the view's.
+      if (k !== "Escape" && k !== "Tab" && extra.contains(e.target as Node)) return;
       const { vw, vh } = size();
       const f = (e.shiftKey ? 0.5 : PAN_STEP);
       if (k === "Escape") close();
@@ -309,6 +315,7 @@ export function installDiagramView(root: HTMLElement): DiagramView {
     doc.addEventListener("keydown", onKey, true);
     win.addEventListener("resize", onResize);
     doc.body.append(overlay);
+    v.holder.dispatchEvent(new CustomEvent("zen:figure-expand", { bubbles: true, detail: { extra } }));
     const unregister = registerOverlay(doc, () => close()); // one view over the window at a time
     const fitAtOpen = fitState().scale;
     set(fitState());
@@ -321,6 +328,7 @@ export function installDiagramView(root: HTMLElement): DiagramView {
       unregister();
       doc.removeEventListener("keydown", onKey, true);
       win.removeEventListener("resize", onResize);
+      v.holder.dispatchEvent(new CustomEvent("zen:figure-collapse", { bubbles: true, detail: { extra } }));
       placeholder.replaceWith(v.svg); // the same element, back where it was
       applyInPlace(v);
       overlay.remove();
