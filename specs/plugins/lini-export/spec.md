@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | Status | specified |
-| Target version | 0.8.0 (MINOR: an add-on, a plugin option and an export flag; nothing changes without the add-on) |
+| Target version | 0.9.0 (MINOR: an add-on, a plugin option and an export flag; nothing changes without the add-on) |
 | Branch | `feature/plugins-lini-export` |
 | Wave | 66 |
 | Depends on | plugins/lini, plugins/diagram-performance, kit/addons (the add-on contract, Vale's pattern), engine/export-cli-parity (`export-options.json`) |
