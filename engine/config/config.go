@@ -49,6 +49,7 @@ type Config struct {
 	layouts  LayoutDefaults
 	dialects []string // markdown.dialects of the folder's .zenmd.yml
 	logo     string   // logo: a folder-relative image path (the folder's, else the global one)
+	noLinks  bool     // check: { links: false }: broken links are not reported
 
 	templates     any            // the global templates: key ({ dir }), read by TemplatesDir
 	templateRules []TemplateRule // the folder's templates: path rules (pattern to page template)
@@ -98,6 +99,40 @@ func (c *Config) Dialects() []string {
 		return nil
 	}
 	return append([]string(nil), c.dialects...)
+}
+
+// CheckLinks reports whether pages are checked for links and images whose
+// target is missing from the folder (check.links, on by default).
+func (c *Config) CheckLinks() bool { return c == nil || !c.noLinks }
+
+// parseCheck reads the check: mapping of a config file: links (a boolean).
+func (c *Config) parseCheck(v any, warn func(string, ...any)) {
+	if v == nil {
+		return
+	}
+	m, ok := v.(map[string]any)
+	if !ok {
+		warn("check must be a mapping (links: false)")
+		return
+	}
+	keys := make([]string, 0, len(m))
+	for k := range m {
+		keys = append(keys, k)
+	}
+	sort.Strings(keys)
+	for _, k := range keys {
+		if k != "links" {
+			warn("unknown key check.%s", k)
+			continue
+		}
+		switch b := m[k].(type) {
+		case bool:
+			c.noLinks = !b
+		case nil:
+		default:
+			warn("check.links must be true or false")
+		}
+	}
 }
 
 // Logo returns the folder's logo as a clean, slash-separated path inside the
@@ -481,6 +516,8 @@ func (c *Config) loadFile(path string, global bool) {
 				continue
 			}
 			c.dialects = parseMarkdown(v, warn)
+		case "check":
+			c.parseCheck(v, warn)
 		case "logo":
 			if l, ok := parseLogo(v); ok {
 				c.logo = l

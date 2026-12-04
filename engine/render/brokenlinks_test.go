@@ -13,12 +13,12 @@ type fakeLinks map[string]string // href -> kind
 
 func (f fakeLinks) ResolveLink(from, href string) workspace.Link {
 	if k, ok := f[href]; ok {
-		return workspace.Link{Path: href, Kind: k}
+		return workspace.Link{Path: href, Kind: workspace.LinkKind(k)}
 	}
 	if strings.HasPrefix(href, "https://") || strings.HasPrefix(href, "javascript:") {
-		return workspace.Link{Path: href, Kind: "external"}
+		return workspace.Link{Path: href, Kind: workspace.LinkKind("external")}
 	}
-	return workspace.Link{Path: href, Kind: "broken"}
+	return workspace.Link{Path: href, Kind: workspace.LinkKind("broken")}
 }
 
 func brokenWarnings(t *testing.T, r *Renderer, src string) []string {

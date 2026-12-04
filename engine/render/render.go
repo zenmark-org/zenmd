@@ -168,7 +168,7 @@ func (r *Renderer) Render(pagePath string, src []byte) (Page, error) {
 	body = st.replaceInlines(body)
 
 	md := st.newMarkdown(goldmark.WithRendererOptions(
-		renderer.WithNodeRenderers(util.Prioritized(&nodeRenderer{st: st, r: r}, 100)),
+		renderer.WithNodeRenderers(util.Prioritized(&nodeRenderer{st: st, r: r, src: src, base: len(src) - len(body)}, 100)),
 	))
 	doc := md.Parser().Parse(text.NewReader(body))
 

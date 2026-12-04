@@ -30,7 +30,7 @@ Every `zenmd` command and what it does. `zenmd help` prints the same.
 ## zenmd check
 
 ```
-zenmd check [folder] [--format text|json] [--severity error|warning|suggestion] [--template <id>]
+zenmd check [folder] [--format text|json] [--severity error|warning|suggestion] [--template <id>] [--no-links]
 ```
 
 It reads every page of the folder and checks it against:
@@ -38,7 +38,7 @@ It reads every page of the folder and checks it against:
 1. the page template it follows: `template: <id>` in its frontmatter (`template: false` opts out), else the folder's `templates:` path rule in `.zenmd.yml`;
 2. the `structure:` of its layout.
 
-It also lists what the page's render notes, such as a `title:` that an H1 makes useless. Nothing is written.
+It also lists what the page's render notes, such as a `title:` that an H1 makes useless, and the links and images whose target is missing. Nothing is written.
 
 | Option | What it does |
 |---|---|
@@ -46,6 +46,7 @@ It also lists what the page's render notes, such as a `title:` that an H1 makes 
 | `--format json` | One JSON document: `{ "pages": 12, "problems": [ { "page", "line", "severity", "rule", "message", "fix", "source" } ] }`. |
 | `--severity <s>` | The lowest severity shown: `error`, `warning` (the default) or `suggestion`. Errors are always shown. |
 | `--template <id>` | Check every page against this page template, whatever the pages and path rules say. |
+| `--no-links` | Do not report links and images whose target is missing from the folder (`check: { links: false }` in `.zenmd.yml`). |
 
 The text format is fixed, so a script or a CI step can read it:
 
@@ -60,7 +61,19 @@ guides/install.md:1: error: Missing section 'Steps'
 blog/hello.md:1: error: date is required by the post layout
 ```
 
-It exits with 1 when any problem is an error, 0 otherwise, and 2 when the command line is wrong (an unknown `--template` is one). There is no `check:` key in `.zenmd.yml` yet; the options are flags only.
+It exits with 1 when any problem is an error, 0 otherwise, and 2 when the command line is wrong (an unknown `--template` is one). Links and images whose target is missing from the folder are warnings, one per link, on the line of the page where they are written:
+
+```
+index.md:3: warning: broken link: missing.md is not in this folder
+index.md:3: warning: broken image: nope.png is not in this folder
+```
+
+Only the file is checked, not the heading after a `#`, and an external link (`https://…`) is never fetched. `--no-links` leaves these out. The same switch is a key of the folder's `.zenmd.yml`, so a build and the app's Problems panel follow it too:
+
+```yaml
+check:
+  links: false
+```
 
 ## zenmd search
 
