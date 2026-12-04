@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | Status | specified |
-| Target version | 0.8.0 (MINOR: a manifest field and a grouped list; nothing changes for pages) |
+| Target version | 0.9.0 (MINOR: a manifest field and a grouped list; nothing changes for pages) |
 | Branch | `feature/ui-plugin-categories` |
 | Wave | 63 |
 | Depends on | core/plugins, core/extplugins, ui/plugins (Settings › Plugins), ui/settings-layout |
