@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | specified |
+| Status | done |
 | Target version | 0.9.0 (MINOR: a new dialect, off unless a folder turns it on) |
 | Branch | `feature/engine-comment-dialect` |
 | Wave | 62 (after plugins/diagram-files, which also edits `engine/render/plugins.go`; beside plugins/lini, whose paths are disjoint) |
