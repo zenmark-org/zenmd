@@ -2,6 +2,7 @@ package render
 
 import (
 	"fmt"
+	"net/url"
 	"regexp"
 	"sort"
 	"strings"
@@ -61,6 +62,9 @@ func newPolicy(allow []plugins.AllowRule) *bluemonday.Policy {
 	name := regexp.MustCompile(`^[a-z][a-z0-9-]*$`)
 	p.AllowAttrs("data-zen-plugin", "data-zen-name", "data-zen-layout").Matching(name).OnElements("div", "span")
 	p.AllowAttrs("data-zen-attrs").OnElements("div", "span")
+	// The one data: URL there is: an SVG as an image (a figure drawn at export). The policy lets that exact form
+	// through every URL attribute; onlyDataSVGImages then leaves it on img src and nowhere else.
+	p.AllowURLSchemeWithCustomPolicy("data", func(u *url.URL) bool { return dataSVGRE.MatchString(u.Opaque) })
 	p.AllowAttrs("data-zen-layout-source").Matching(regexp.MustCompile(`^(builtin|folder|user)$`)).OnElements("div")
 	for _, r := range allow {
 		el := strings.ToLower(strings.TrimSpace(r.Element))
@@ -128,6 +132,10 @@ func scopedSanitise(in string, rules map[string][]plugins.AllowRule) string {
 
 // scopedSanitiseWith is scopedSanitise with base as the policy of the page.
 func scopedSanitiseWith(in string, rules map[string][]plugins.AllowRule, base *bluemonday.Policy) string {
+	return onlyDataSVGImages(scopedSanitiseRules(in, rules, base))
+}
+
+func scopedSanitiseRules(in string, rules map[string][]plugins.AllowRule, base *bluemonday.Policy) string {
 	if len(rules) == 0 || !strings.Contains(in, "data-zen-plugin") {
 		return base.Sanitize(in)
 	}
@@ -141,6 +149,38 @@ func scopedSanitiseWith(in string, rules map[string][]plugins.AllowRule, base *b
 		out = strings.NewReplacer(pairs...).Replace(out)
 	}
 	return out
+}
+
+// dataSVGRE is the only data: URL a page may carry: base64 SVG, with no parameters.
+var dataSVGRE = regexp.MustCompile(`^image/svg\+xml;base64,[A-Za-z0-9+/]+={0,2}$`)
+
+var (
+	tagRE      = regexp.MustCompile(`<[A-Za-z][^<>]*>`) // a start tag of sanitised html: bluemonday escapes < and > in values
+	dataAttrRE = regexp.MustCompile(`(?i)\s[a-z][a-z0-9:_.-]*="\s*data:[^"]*"`)
+	imgSrcRE   = regexp.MustCompile(`^<img[\s/]`)
+)
+
+// onlyDataSVGImages removes every data: URL from sanitised html except the one
+// form the policy allows, base64 SVG, and that only as the src of an img: an SVG
+// shown as an image never runs script or loads other resources. Everywhere else
+// (a href, a source, any other attribute) the attribute is dropped.
+func onlyDataSVGImages(s string) string {
+	if !strings.Contains(strings.ToLower(s), "data:") {
+		return s
+	}
+	return tagRE.ReplaceAllStringFunc(s, func(tag string) string {
+		if !strings.Contains(strings.ToLower(tag), "data:") {
+			return tag
+		}
+		return dataAttrRE.ReplaceAllStringFunc(tag, func(attr string) string {
+			name, val, _ := strings.Cut(strings.TrimSpace(attr), "=")
+			val = strings.TrimSpace(strings.Trim(val, `"`))
+			if imgSrcRE.MatchString(tag) && strings.EqualFold(name, "src") && strings.HasPrefix(val, "data:") && dataSVGRE.MatchString(val[len("data:"):]) {
+				return attr
+			}
+			return ""
+		})
+	})
 }
 
 type scoper struct {

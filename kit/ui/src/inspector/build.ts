@@ -59,6 +59,7 @@ export function buildItems(host: Pick<KitHost, "addons" | "build">): BuildItem[]
           const card = el("div", "zen-addon");
           card.dataset.addon = a.id;
           card.append(el("h3", "zen-addon-name", a.name), el("p", "zen-addon-summary", a.summary));
+          if (a.status) card.append(el("p", "zen-addon-status", a.status));
           box.append(card);
         }
         return box;

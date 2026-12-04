@@ -24,6 +24,9 @@ type StaticOptions struct{ Theme string } // "" (follow the system), "light", "d
 // ErrNoTool is what a hook returns when the lini tool is not there.
 var ErrNoTool = errors.New("the lini tool was not found")
 
+// ErrCompile starts the error of a figure the tool could not compile in static mode.
+const ErrCompile = "lini: the figure did not compile"
+
 var (
 	staticHook func(ctx context.Context, src string, o StaticOptions) ([]byte, []Diagnostic, error)
 	checkHook  func(ctx context.Context, src string) ([]Diagnostic, error)
@@ -37,16 +40,23 @@ func SetStatic(f func(ctx context.Context, src string, o StaticOptions) ([]byte,
 // SetCheck installs the checker (the lini add-on does); nil removes it.
 func SetCheck(f func(ctx context.Context, src string) ([]Diagnostic, error)) { checkHook = f }
 
-// The page's output, its colour scheme and the --lini mode, read from the
-// render context. INTEGRATION: until plugins.Context has Output (and the site
-// builder passes the scheme and the mode), these return "" / "" / "auto", so
-// the app and every build keep browser figures. At merge, switch them to
-// ctx.Output and wherever the scheme and the export.lini option end up.
-var (
-	outputOf = func(plugins.Context) string { return "" }
-	schemeOf = func(plugins.Context) string { return "" }
-	modeOf   = func(plugins.Context) string { return "auto" }
-)
+// What the page is for, its colour scheme and the --lini mode, read from the
+// render context: Output is "site", "print" or "" (the app); Export["scheme"]
+// is the website's colours and Export["lini"] the mode ("" counts as auto).
+func outputOf(ctx plugins.Context) string { return ctx.Output }
+func schemeOf(ctx plugins.Context) string { return ctx.Export["scheme"] }
+func modeOf(ctx plugins.Context) string {
+	if m := ctx.Export["lini"]; m != "" {
+		return m
+	}
+	return "auto"
+}
+
+// ScriptFree says that a figure the tool drew needs no script: the page loads
+// lini.js only for figures left to the browser (engine/plugins.ScriptFree).
+func (plugin) ScriptFree(html string) bool {
+	return strings.Contains(html, `class="zen-lini zen-lini-static"`)
+}
 
 const maxSource = 200 * 1024 // bytes of source a figure may have (as lini.js)
 
@@ -126,7 +136,7 @@ func renderTool(ctx plugins.Context, file, src string) (string, error) {
 					ctx.Warn(err.Error())
 				}
 				if mode == "static" {
-					return "", fmt.Errorf("lini: the figure did not compile: %w", err)
+					return "", fmt.Errorf("%s: %w", ErrCompile, err)
 				}
 				return "", nil
 			}

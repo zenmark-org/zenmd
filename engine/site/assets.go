@@ -75,8 +75,14 @@ func (s *site) copyExtras(page string, a assetRef) {
 	if !ok || s.extras[key] {
 		return
 	}
+	files := l.AssetFiles(a.kind, a.id)
+	// A plugin that ships scripts but that no page lists a script of (every figure of its pages is drawn already)
+	// needs none of its files: not its compiler either. The styles it lists are still copied by the caller.
+	if !s.scriptOf[key] && shipsScripts(files) {
+		return
+	}
 	s.extras[key] = true
-	for _, f := range l.AssetFiles(a.kind, a.id) {
+	for _, f := range files {
 		ref, ok := parseAssetURL("/_" + a.kind + "/" + a.id + "/" + f)
 		if !ok || (s.o.Portable && s.scripts[ref.url]) {
 			continue
@@ -85,6 +91,16 @@ func (s *site) copyExtras(page string, a assetRef) {
 			s.warn(page, ref.url+": "+err.Error()+"; left out")
 		}
 	}
+}
+
+// shipsScripts reports whether the files of a plugin or layout include a script.
+func shipsScripts(files []string) bool {
+	for _, f := range files {
+		if strings.HasSuffix(f, ".js") || strings.HasSuffix(f, ".mjs") {
+			return true
+		}
+	}
+	return false
 }
 
 // readAsset reads the file the way the app serves it; only listed files exist.

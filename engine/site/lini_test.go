@@ -83,3 +83,21 @@ func TestStyleOnlyPluginKeepsExtras(t *testing.T) {
 		t.Errorf("the style's font was not copied: %v", listing(t, out))
 	}
 }
+
+// A static figure is a data: image: the pages' content security policy must let it show, and nothing else of data:.
+func TestCSPAllowsDataImages(t *testing.T) {
+	for _, portable := range []bool{false, true} {
+		f := liniFake()
+		f.page("a.md", "A", liniStatic)
+		_, out := build(t, listingFake{f}, Options{Portable: portable})
+		for _, file := range []string{"a.html", "print.html"} {
+			page := read(t, out, file)
+			if !strings.Contains(page, "img-src ") || !strings.Contains(page, " data: https:") {
+				t.Errorf("portable=%v %s: img-src does not allow data:", portable, file)
+			}
+			if strings.Contains(page, "default-src data:") || strings.Contains(page, "script-src data:") || strings.Contains(page, "script-src 'self' data:") {
+				t.Errorf("portable=%v %s: data: is allowed beyond images", portable, file)
+			}
+		}
+	}
+}

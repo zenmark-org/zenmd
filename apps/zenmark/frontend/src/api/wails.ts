@@ -113,11 +113,13 @@ function layoutInfo(l: Record<string, any>): LayoutInfo {
   };
 }
 
-/** The add-ons of the build; entries that are not {id, name, summary} strings are dropped. */
+/** The add-ons of the build; entries that are not {id, name, summary} strings are dropped, and a status that is not text. */
 function addonInfos(v: unknown): AddonInfo[] {
   const out: AddonInfo[] = [];
   for (const a of Array.isArray(v) ? (v as Raw[]) : []) {
-    if (typeof a?.id === "string" && typeof a?.name === "string" && typeof a?.summary === "string") out.push({ id: a.id, name: a.name, summary: a.summary });
+    if (typeof a?.id === "string" && typeof a?.name === "string" && typeof a?.summary === "string") {
+      out.push({ id: a.id, name: a.name, summary: a.summary, ...(typeof a.status === "string" && a.status ? { status: a.status } : {}) });
+    }
   }
   return out;
 }
@@ -210,7 +212,9 @@ function payload(data: unknown): unknown {
 }
 
 function buildOptions(o: Raw): BuildOptions {
-  return { out: String(o?.out ?? ""), portable: o?.portable !== false, drafts: o?.drafts === true, clean: o?.clean === true, print: o?.print !== false, scheme: o?.scheme === "light" || o?.scheme === "dark" ? o.scheme : "auto" };
+  const out: BuildOptions = { out: String(o?.out ?? ""), portable: o?.portable !== false, drafts: o?.drafts === true, clean: o?.clean === true, print: o?.print !== false, scheme: o?.scheme === "light" || o?.scheme === "dark" ? o.scheme : "auto" };
+  if (o?.lini === "auto" || o?.lini === "static" || o?.lini === "browser") out.lini = o.lini; // only where the folder or a build said
+  return out;
 }
 
 function pdfOptions(o: Raw): PdfOptions {

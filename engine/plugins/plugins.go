@@ -157,6 +157,24 @@ type Context struct {
 	// it. It is set for block and inline hooks while a page renders and is nil
 	// without a folder.
 	ReadFile func(path string) ([]byte, error)
+	// Output says what the page is rendered for: "site" while zenmd export
+	// site (or the app's Export › Website) renders a page, "print" while print
+	// or PDF does, and "" in the app's reading view and in zenmd check. It is
+	// set for block and inline hooks.
+	Output string
+	// Export holds the export options that apply to this render, by key
+	// without the "export." prefix ("lini": "static", "scheme": "dark"). It is
+	// nil when Output is "". It is a copy made for each hook call: a plugin may
+	// read it and must not rely on changes to it.
+	Export map[string]string
+}
+
+// ScriptFree is implemented by a plugin that can tell, from the HTML one of
+// its block or inline hooks returned, that the page needs none of the plugin's
+// scripts for it (a figure drawn already). When every use of the plugin on a
+// page says so, the page lists the plugin's stylesheets only.
+type ScriptFree interface {
+	ScriptFree(html string) bool
 }
 
 // Block is a named fenced or container block handed to a BlockHook.

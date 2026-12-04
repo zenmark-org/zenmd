@@ -192,6 +192,7 @@ type site struct {
 	assets   map[string]error
 	extras   map[string]bool // kind/id whose other files were copied
 	scripts  map[string]bool // every page script URL (canonical), known before pages are written
+	scriptOf map[string]bool // kind/id of every plugin or layout some page lists a script of
 }
 
 type built struct {
@@ -270,10 +271,12 @@ func Build(in Input, o Options) (Report, error) {
 	}
 
 	s.scripts = map[string]bool{}
+	s.scriptOf = map[string]bool{}
 	for _, pg := range rendered {
 		for _, u := range pg.JS {
 			if a, ok := parseAssetURL(u); ok {
 				s.scripts[a.url] = true
+				s.scriptOf[a.kind+"/"+a.id] = true
 			}
 		}
 	}

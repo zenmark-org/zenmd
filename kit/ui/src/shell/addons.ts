@@ -56,6 +56,7 @@ export function buildSection(host: Pick<KitHost, "addons" | "build">): SettingsS
         const card = el("div", "zen-addon");
         card.dataset.addon = a.id;
         card.append(el("h3", "zen-addon-name", a.name), el("p", "zen-addon-summary", a.summary));
+        if (a.status) card.append(el("p", "zen-addon-status", a.status));
         return card;
       });
     const groups = [group("addons", "Add-ons", ...cards)];

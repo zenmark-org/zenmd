@@ -12,7 +12,8 @@ import (
 // own files and https images. Portable pages open from file://, where some
 // browsers (Firefox, Safari) do not match 'self' to local files, so file: is
 // listed too, plus blob: for the module loader. 'wasm-unsafe-eval' lets a plugin compile its own
-// WebAssembly (the lini compiler); it does not allow JavaScript eval.
+// WebAssembly (the lini compiler); it does not allow JavaScript eval. img-src allows data: for the figures a build draws
+// as SVG images (an image never runs script or loads other resources).
 func csp(portable bool) string {
 	self := "'self'"
 	script := "script-src 'self' 'wasm-unsafe-eval'"
@@ -20,7 +21,7 @@ func csp(portable bool) string {
 		self = "'self' file:"
 		script = "script-src 'self' file: blob: 'wasm-unsafe-eval'"
 	}
-	return "default-src " + self + "; " + script + "; style-src " + self + " 'unsafe-inline'; img-src " + self + " https:; font-src " + self + "; object-src 'none'; base-uri 'none'"
+	return "default-src " + self + "; " + script + "; style-src " + self + " 'unsafe-inline'; img-src " + self + " data: https:; font-src " + self + "; object-src 'none'; base-uri 'none'"
 }
 
 // themeAttr is the data-theme of the pages for a scheme: light or dark, and "" for auto (the reader's system), which

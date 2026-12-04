@@ -8,7 +8,7 @@ Every `zenmd` command and what it does. `zenmd help` prints the same.
 |---|---|
 | `zenmd [path]` | Open a folder or markdown file in Zenmark (default: the current folder). A file outside a project folder (no `.zenmd.yml` or `.git` above it) opens alone; `--file` forces one file, `--folder` the folder. macOS app only. |
 | `zenmd edit [path]` | Open a page in the editor; a new `.md` file is created on save. macOS app only. |
-| `zenmd export site [folder]` | Write a static website. See [export options](export-options.md). |
+| `zenmd export site [folder]` | Write a static website. See [export options](export-options.md). `--lini auto\|static\|browser` says how [Lini figures](plugins/lini.md) are drawn (with the `lini` add-on, `auto` and `static` write them as SVG images). |
 | `zenmd export pdf [folder] [-o file.pdf]` | Write the whole folder as one PDF. macOS app only. |
 | `zenmd build [folder]` | The same as `export site`. |
 | `zenmd init --blueprint <id> [folder]` | Start a folder from a blueprint. `--title`, `--author` and `--set key=value` answer its questions. |
@@ -25,7 +25,7 @@ Every `zenmd` command and what it does. `zenmd help` prints the same.
 | `zenmd plugins [folder]` | List the plugins the folder renders with, grouped by category, with whether each is on and where it comes from. `--json` for the same as JSON. |
 | `zenmd glossary add "<Term>"` | Add a term from the term template. `--folder`, `--definition`, `--open`. |
 | `zenmd glossary list [folder]` | List the terms A to Z with their definitions. |
-| `zenmd version` | Print the version; `--verbose` adds what the build includes. |
+| `zenmd version` | Print the version; `--verbose` adds what the build includes, and for an add-on that has one, a status line such as the `lini` tool it will run. |
 | `zenmd help` | Show the help. |
 
 ## zenmd check

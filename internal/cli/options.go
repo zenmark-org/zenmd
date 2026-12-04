@@ -37,6 +37,7 @@ var siteOptions = []option{
 	{Flag: "--clean", Help: "empty the output folder first (needs a .zen-build file)"},
 	{Flag: "--print", Negative: "--no-print", Help: "write print.html, the whole site as one page"},
 	{Flag: "--scheme", Values: []string{"auto", "light", "dark"}, Help: "the website's colours: auto follows the reader's system, light is black on white, dark is white on black"},
+	{Flag: "--lini", Values: []string{"auto", "static", "browser"}, Help: "how Lini figures are drawn: auto makes SVG images when the lini add-on and tool are there and leaves them to the browser otherwise, static needs them, browser always draws in the reader's browser"},
 	{Flag: flagSaveDefaults, Help: "write the options given here into the folder's .zenmd.yml under export:, then export"},
 	saveOptions[0],
 }

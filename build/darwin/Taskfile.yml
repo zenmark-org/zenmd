@@ -151,7 +151,7 @@ tasks:
     internal: true
     summary: Fails early, with a clear message, when the inputs of CHANNEL are missing
     cmds:
-      - CHANNEL="{{.CHANNEL}}" ADHOC="{{.ADHOC}}" sh build/darwin/check-channel.sh "{{.STEP | default "sign"}}"
+      - CHANNEL="{{.CHANNEL}}" ADHOC="{{.ADHOC}}" ADDONS="{{.ADDONS}}" sh build/darwin/check-channel.sh "{{.STEP | default "sign"}}"
 
   package:
     summary: Packages the application into a `.app` bundle (CHANNEL=devid|appstore, host architecture)
@@ -186,7 +186,7 @@ tasks:
     cmds:
       # A child task process: CHANNEL on its command line reaches every task.
       - '{{.TASK_EXE}} darwin:package:universal CHANNEL=appstore ADHOC="{{.ADHOC}}"'
-      - CHANNEL=appstore ADHOC="{{.ADHOC}}" sh build/darwin/check-channel.sh pkg
+      - CHANNEL=appstore ADHOC="{{.ADHOC}}" ADDONS="{{.ADDONS}}" sh build/darwin/check-channel.sh pkg
       - task: appstore:pkg
 
   appstore:pkg:

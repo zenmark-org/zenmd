@@ -1,6 +1,8 @@
 package app
 
 import (
+	"strings"
+
 	"github.com/zenmark-org/zenmd/builtins/pagetemplates"
 	"github.com/zenmark-org/zenmd/engine/session"
 	"github.com/zenmark-org/zenmd/internal/cli"
@@ -11,11 +13,17 @@ import (
 type AddonInfo = session.AddonInfo
 
 // addonInfos lists the add-ons this build includes, in a fixed order (by id).
-func addonInfos() []AddonInfo {
-	list := addons.List()
+func addonInfos() []AddonInfo { return addonInfosOf(addons.List()) }
+
+// addonInfosOf is addonInfos for a list: it asks each add-on's Status, as one line.
+func addonInfosOf(list []addons.Addon) []AddonInfo {
 	out := make([]AddonInfo, 0, len(list))
 	for _, a := range list {
-		out = append(out, AddonInfo{ID: a.ID, Name: a.Name, Summary: a.Summary})
+		info := AddonInfo{ID: a.ID, Name: a.Name, Summary: a.Summary}
+		if a.Status != nil {
+			info.Status = strings.Join(strings.Fields(a.Status()), " ")
+		}
+		out = append(out, info)
 	}
 	return out
 }

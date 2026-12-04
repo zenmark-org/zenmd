@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | specified |
+| Status | done |
 | Target version | 0.9.0 (MINOR: an export flag and config key, two plugin context fields; nothing changes without the add-on) |
 | Branch | `feature/plugins-lini-export-wiring` |
 | Wave | 74 |

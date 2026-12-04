@@ -123,6 +123,8 @@ type AddonInfo struct {
 	ID      string `json:"id"`
 	Name    string `json:"name"`
 	Summary string `json:"summary"`
+	// Status is one line about the add-on as it is now (kit/addons Addon.Status); empty when it has none.
+	Status string `json:"status,omitempty"`
 }
 
 // BuildInfo is what an app's build is made of (kit/assembly): its features, add-ons,
@@ -179,8 +181,10 @@ type Session struct {
 	base       *plugins.Registry // built-in plugins
 	reg        *plugins.Registry // base plus the allowed plugins of the open folder (guarded by mu)
 	globalPath string
-	readOnly   bool   // Options.ReadOnly: writes return ErrReadOnly
-	configDir  string // settings folder: user plugins, trust, plugin data; "" for none
+	output     string            // Options.Output
+	export     map[string]string // Options.Export
+	readOnly   bool              // Options.ReadOnly: writes return ErrReadOnly
+	configDir  string            // settings folder: user plugins, trust, plugin data; "" for none
 	events     Events
 	prompter   Prompter
 	version    string           // asset versioning of the built-ins
@@ -251,6 +255,11 @@ type Options struct {
 	Watch       bool               // live reload: watch the open folder
 	ReadOnly    bool               // refuse every write to the folder and the settings files (ErrReadOnly); reading and exporting still work
 	Version     string             // asset versioning of the built-ins; "" = "dev"
+	// Output and Export say what this session renders for: Output is "site" or "print" for a headless session that
+	// renders an export (Context.Output), Export its export options (Context.Export). The app's reading session sets
+	// neither, so its pages never carry what an export asked for.
+	Output string
+	Export map[string]string
 }
 
 // New creates a session with no folder open. Call Close when done.
@@ -293,7 +302,7 @@ func New(o Options) *Session {
 		events: o.Events, prompter: o.Prompter,
 		version: version, runtime: o.Runtime, presets: presets, pagePre: pagePre, now: time.Now,
 		trust: extplugins.LoadTrust(""), life: life, stop: stop,
-		noWatch: !o.Watch, readOnly: o.ReadOnly,
+		noWatch: !o.Watch, readOnly: o.ReadOnly, output: o.Output, export: o.Export,
 	}
 	if configDir != "" {
 		s.trust = extplugins.LoadTrust(filepath.Join(configDir, "trusted-plugins.yml"))
@@ -349,7 +358,7 @@ func (s *Session) rebuildLocked() bool {
 		_, opts, _ := global.Plugin(id)
 		return opts
 	})
-	s.r = render.New(s.reg, s.cfg, &slugResolver{ws: s.ws, slugs: s.slugs}).WithLayouts(s.lreg, s.siteOrNil()).WithDialects(s.dbase) // reindex refreshes the slugs
+	s.r = render.New(s.reg, s.cfg, &slugResolver{ws: s.ws, slugs: s.slugs}).WithLayouts(s.lreg, s.siteOrNil()).WithDialects(s.dbase).WithOutput(s.output, s.export) // reindex refreshes the slugs
 	return s.reindexLocked()
 }
 
@@ -420,7 +429,7 @@ func (s *Session) reindexLocked() bool {
 		s.navWarn[strings.ToLower(p)] = w
 	}
 	s.slugs = slugs
-	s.r = render.New(s.reg, s.cfg, &slugResolver{ws: s.ws, slugs: slugs}).WithLayouts(s.lreg, s.siteOrNil()).WithDialects(s.dbase)
+	s.r = render.New(s.reg, s.cfg, &slugResolver{ws: s.ws, slugs: slugs}).WithLayouts(s.lreg, s.siteOrNil()).WithDialects(s.dbase).WithOutput(s.output, s.export)
 	meta := func(p string) index.Meta {
 		m := metas[p]
 		if m.Parent != "" && !known[strings.ToLower(m.Parent)] {

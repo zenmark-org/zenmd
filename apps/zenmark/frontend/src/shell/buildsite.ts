@@ -2,7 +2,7 @@
 // website through the build services, in place in the page (no modal), with progress, Cancel and a
 // result. File › Export › Website… (⇧⌘B) opens Settings there (registerBuildSite). All text goes in
 // through textContent.
-import type { BuildOptions, BuildProgress, BuildResult, Scheme } from "../api";
+import type { BuildOptions, BuildProgress, BuildResult, LiniMode, Scheme } from "../api";
 import { button, el, hasFeature, type BuildInfo } from "@zenmd/kit";
 import { WORKSPACE_CONFIG, actionButton, check, createShell, message, nextId, pathField, plural, radioGroup, saveDefaultsFlow, setBar, shownOut } from "./exportform";
 
@@ -37,7 +37,7 @@ export function lastBuild(root: string): { result: BuildResult; at: number } | u
 }
 
 /** What the form shows before the folder's options arrive; the defaults of the table in apps/zenmark/export-options.json. */
-const DEFAULTS = { portable: true, drafts: false, clean: false, print: true, scheme: "auto" as Scheme };
+const DEFAULTS = { portable: true, drafts: false, clean: false, print: true, scheme: "auto" as Scheme, lini: "auto" as LiniMode };
 
 function absoluteOut(root: string, text: string): string {
   let t = text.trim().replace(/^\.\//, "");
@@ -92,12 +92,21 @@ export function createBuildForm(opts: BuildFormOptions): BuildForm {
     { value: "light", label: "Light (white)", hint: "Black on white." },
     { value: "dark", label: "Dark (black)", hint: "White on black." },
   ]);
+  // The Lini figures choice is there only in a build with the lini add-on; without it the form sends no lini value.
+  const hasLini = api.build?.addons.some((a) => a.id === "lini") ?? false;
+  const lini = hasLini
+    ? radioGroup(id, "lini", "Lini figures", [
+      { value: "auto", label: "Automatic", hint: "Images when the lini tool is there, else drawn in the browser." },
+      { value: "static", label: "As images", hint: "Needs the lini tool; works with scripts off and in print." },
+      { value: "browser", label: "In the browser", hint: "The reader's browser draws each figure." },
+    ])
+    : null;
   const drafts = check("drafts", "Include drafts");
   const clean = check("clean", "Start clean (empties the output folder first)");
   const print = check("print", "Also write print.html");
-  options.append(field.label, field.row, opens.label, opens.group, theme.label, theme.group, drafts.l, clean.l, print.l);
+  options.append(field.label, field.row, opens.label, opens.group, theme.label, theme.group, ...(lini ? [lini.label, lini.group] : []), drafts.l, clean.l, print.l);
 
-  const inputs = [out, portable.i, hosted.i, ...theme.radios, drafts.i, clean.i, print.i];
+  const inputs = [out, portable.i, hosted.i, ...theme.radios, ...(lini?.radios ?? []), drafts.i, clean.i, print.i];
   let state: "form" | "building" | "result" = "form";
   let destroyed = false;
   let cancelling = false;
@@ -112,7 +121,9 @@ export function createBuildForm(opts: BuildFormOptions): BuildForm {
   }
   function read(): BuildOptions {
     const scheme = (theme.radios.find((r) => r.checked)?.value ?? DEFAULTS.scheme) as Scheme;
-    return { out: absoluteOut(rootNow(), out.value), portable: portable.i.checked, drafts: drafts.i.checked, clean: clean.i.checked, print: print.i.checked, scheme };
+    const o: BuildOptions = { out: absoluteOut(rootNow(), out.value), portable: portable.i.checked, drafts: drafts.i.checked, clean: clean.i.checked, print: print.i.checked, scheme };
+    if (lini) o.lini = (lini.radios.find((r) => r.checked)?.value ?? DEFAULTS.lini) as LiniMode;
+    return o;
   }
   function fill_(o: BuildOptions): void {
     out.value = shownOut(rootNow(), o.out);
@@ -122,6 +133,7 @@ export function createBuildForm(opts: BuildFormOptions): BuildForm {
     clean.i.checked = o.clean;
     print.i.checked = o.print;
     for (const r of theme.radios) r.checked = r.value === o.scheme;
+    if (lini) for (const r of lini.radios) r.checked = r.value === (o.lini ?? DEFAULTS.lini);
   }
   function showUnsaved(): void {
     const pages = (opts.unsaved?.() ?? []).filter((p) => p !== WORKSPACE_CONFIG && !p.startsWith("zen:"));

@@ -46,6 +46,7 @@ func init() {
 		ID:      "lini",
 		Name:    "Lini figures",
 		Summary: "Draws Lini figures as SVG when a site is exported, and checks them, with the lini tool",
+		Status:  status,
 	})
 	plugin.SetStatic(Static)
 	plugin.SetCheck(Check)
@@ -139,6 +140,16 @@ func Find() (path, version_ string, err error) {
 		return "", "", fmt.Errorf("%s (%v)", notFound, last)
 	}
 	return "", "", errors.New(notFound)
+}
+
+// status is the add-on's line in Settings and `zenmd version --verbose`: the
+// tool that will run, with its version and path, or how to get it.
+func status() string {
+	path, v, err := Find()
+	if err != nil {
+		return strings.ReplaceAll(notFound, "`", "")
+	}
+	return "lini " + v + " at " + path
 }
 
 // ---- running it

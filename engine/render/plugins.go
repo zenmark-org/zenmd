@@ -38,6 +38,7 @@ type state struct {
 	frags       []string // placeholder index -> HTML
 	texts       []string // placeholder index -> plain text (for the title)
 	used        map[string]bool
+	live        map[string]bool        // ids of the plugins whose scripts the page needs (a use that is ScriptFree adds none)
 	warnings    []string
 	denied      []string               // ids of not-allowed plugins the page uses, in order
 	depth       int                    // nesting of default-content containers
@@ -70,10 +71,28 @@ const (
 // rooter is implemented by a Resolver that knows the open folder's root.
 type rooter interface{ Root() string }
 
+// markUsed records that the page uses plugin p, whose hook returned out: its
+// styles are needed, and its scripts too unless the plugin says out needs none.
+func (st *state) markUsed(p plugins.Plugin, out string) {
+	id := p.Manifest().ID
+	st.used[id] = true
+	if sf, ok := p.(plugins.ScriptFree); ok && sf.ScriptFree(out) {
+		return
+	}
+	st.live[id] = true
+}
+
 // ctx is the hook context of plugin id: the page's settings and a way to
 // render markdown through this same render (Context.Markdown).
 func (st *state) ctx(id string) plugins.Context {
 	c := st.set.Context(id, st.path)
+	if st.r.output != "" {
+		c.Output = st.r.output
+		c.Export = make(map[string]string, len(st.r.export)) // a copy for each call: a plugin cannot change the next one's
+		for k, v := range st.r.export {
+			c.Export[k] = v
+		}
+	}
 	c.Markdown = st.markdown
 	if rt, ok := st.r.links.(rooter); ok {
 		c.Workspace = rt.Root()
@@ -288,7 +307,7 @@ func (st *state) block(p plugins.Plugin, b plugins.Block) string {
 		st.warn(id, err)
 		out = plugins.ErrorBox(id, err)
 	} else {
-		st.used[id] = true
+		st.markUsed(p, out)
 	}
 	return wrapper("div", id, b.Name, b.Attrs, out)
 }
@@ -309,7 +328,7 @@ func (st *state) inline(p plugins.Plugin, in plugins.Inline) string {
 		st.warn(id, err)
 		out = plugins.ErrorBox(id, err)
 	} else {
-		st.used[id] = true
+		st.markUsed(p, out)
 	}
 	return wrapper("span", id, in.Name, in.Attrs, out)
 }

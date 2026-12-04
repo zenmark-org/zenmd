@@ -62,6 +62,25 @@ type Renderer struct {
 	site    layouts.Site      // where pages sit in the folder, for template layouts
 
 	dialects *dialects.Registry // the dialects the build has; the folder's config says which are on
+
+	output string            // what pages are rendered for: "site", "print" or "" (Context.Output)
+	export map[string]string // the export options of that output (Context.Export); nil when output is ""
+}
+
+// WithOutput returns a renderer whose plugin hooks learn what the page is for
+// ("site", "print"; "" is the app's reading view) and the export options that
+// apply (Context.Output and Context.Export). The map is copied, here and for
+// each hook call; with an empty output there are no export options.
+func (r *Renderer) WithOutput(output string, export map[string]string) *Renderer {
+	c := *r
+	c.output, c.export = output, nil
+	if output != "" {
+		c.export = make(map[string]string, len(export))
+		for k, v := range export {
+			c.export[k] = v
+		}
+	}
+	return &c
 }
 
 // WithDialects returns a renderer that reads the markdown dialects of reg (the
@@ -124,7 +143,7 @@ func (r *Renderer) Render(pagePath string, src []byte) (Page, error) {
 	settings := r.cfg.ForPage(meta)
 	set, regWarn := r.reg.Enabled(settings.Plugin, frontmatterPluginIDs(meta))
 
-	st := &state{r: r, set: set, path: pagePath, used: map[string]bool{}, nonce: newNonce()}
+	st := &state{r: r, set: set, path: pagePath, used: map[string]bool{}, live: map[string]bool{}, nonce: newNonce()}
 	st.warnings = append(st.warnings, settings.Warnings...)
 	if fmWarn != "" {
 		st.warnings = append(st.warnings, fmWarn)
@@ -203,6 +222,7 @@ func (r *Renderer) Render(pagePath string, src []byte) (Page, error) {
 		}
 		if res != out {
 			st.used[id] = true // its assets (e.g. CSS) are needed on this page
+			st.live[id] = true
 		}
 		out = res
 	}
@@ -221,7 +241,7 @@ func (r *Renderer) Render(pagePath string, src []byte) (Page, error) {
 	}
 	out = addInternalHref(scopedSanitiseWith(out, set.AllowByPlugin(), policy))
 
-	assets := usedAssets(set.Assets(), st.used)
+	assets := usedAssets(set.Assets(), st.used, st.live)
 	assets.CSS = append(assets.CSS, lay.assets.CSS...)
 	assets.JS = append(assets.JS, lay.assets.JS...)
 
@@ -362,7 +382,7 @@ func (r *Renderer) Title(pagePath string, src []byte) string {
 	meta, body, _ := config.SplitFrontmatter(src)
 	settings := r.cfg.ForPage(meta)
 	set, _ := r.reg.Enabled(settings.Plugin, frontmatterPluginIDs(meta))
-	st := &state{r: r, set: set, path: pagePath, used: map[string]bool{}, nonce: newNonce(), titleOnly: true}
+	st := &state{r: r, set: set, path: pagePath, used: map[string]bool{}, live: map[string]bool{}, nonce: newNonce(), titleOnly: true}
 	body = st.replaceContainers(body)
 	body = st.replaceInlines(body)
 	doc := newMarkdown().Parser().Parse(text.NewReader(body))
@@ -490,18 +510,20 @@ func frontmatterPluginIDs(meta map[string]any) []string {
 	return ids
 }
 
-func usedAssets(all plugins.Assets, used map[string]bool) plugins.Assets {
-	keep := func(urls []string) []string {
+// usedAssets keeps the styles of the plugins the page uses and the scripts of
+// those it needs scripts of (live).
+func usedAssets(all plugins.Assets, used, live map[string]bool) plugins.Assets {
+	keep := func(urls []string, by map[string]bool) []string {
 		var out []string
 		for _, u := range urls {
 			rest := strings.TrimPrefix(u, "/_plugins/")
-			if id, _, ok := strings.Cut(rest, "/"); ok && used[id] {
+			if id, _, ok := strings.Cut(rest, "/"); ok && by[id] {
 				out = append(out, u)
 			}
 		}
 		return out
 	}
-	return plugins.Assets{CSS: keep(all.CSS), JS: keep(all.JS)}
+	return plugins.Assets{CSS: keep(all.CSS, used), JS: keep(all.JS, live)}
 }
 
 // guard runs f, turning a panic into an error.
