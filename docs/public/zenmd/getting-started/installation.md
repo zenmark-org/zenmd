@@ -21,16 +21,28 @@ opens without a warning.
 
 ## Step 2: Put `zenmd` on your path
 
-The `zenmd` command lives inside the app. Link it into a folder on your path:
+The `zenmd` command lives inside the app. In Zenmark, choose **Zenmark ›
+Install Command Line Tool…**. Zenmark links `zenmd` into `~/.local/bin` (or into
+a folder you choose with **Choose Folder…**) and tells you whether that folder
+is on your path. If it is not, the message shows the line to add to your shell
+profile, such as:
+
+```sh
+export PATH="$HOME/.local/bin:$PATH"
+```
+
+The link points into the app, so it keeps working when you update Zenmark. Once
+it is there, the same menu item reads **Uninstall Command Line Tool…** and
+removes it. Zenmark only replaces or removes links that point into Zenmark.app;
+a different file called `zenmd` is left alone, and the message says so. The item
+is not in the Mac App Store build, which cannot write outside its own folder.
+
+You can also make the link by hand:
 
 ```sh
 mkdir -p ~/.local/bin
 ln -sf /Applications/Zenmark.app/Contents/MacOS/zenmd ~/.local/bin/zenmd
 ```
-
-> **Missing:** an "Install command line tool" item in the app, so nobody has
-> to type this. The plan lists it for 0.1.0-beta.1 (docs/wiki/VERSIONING.md) but it
-> isn't built.
 
 ## Step 3: Check that it works
 

@@ -13,7 +13,7 @@ the content is tracked as a whole in [#44](https://github.com/zenmark-org/zenmd/
 | Page | What's missing |
 |---|---|
 | `index.md` | A screenshot of Zenmark with a folder open, and one of an exported site. ([#36](https://github.com/zenmark-org/zenmd/issues/36)) |
-| `getting-started/installation.md` | The public download page (zenmark.org), and an "Install command line tool" item in the app (planned, not built). ([#30](https://github.com/zenmark-org/zenmd/issues/30), [#43](https://github.com/zenmark-org/zenmd/issues/43)) |
+| `getting-started/installation.md` | The public download page (zenmark.org), ([#30](https://github.com/zenmark-org/zenmd/issues/30)). The "Install Command Line Tool…" item is built and in the page ([#43](https://github.com/zenmark-org/zenmd/issues/43)). |
 | `explanation/architecture.md` | The Go API for embedding the engine (`engine/session`), with an example. |
 | `explanation/plugin-trust.md` | The plugin author guide (docs/wiki/PLUGINS.md isn't published as user docs). |
 | `reference/cli.md` | Exit codes, and which commands work without the app. ([#39](https://github.com/zenmark-org/zenmd/issues/39)) |
