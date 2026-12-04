@@ -291,3 +291,66 @@ func TestExportPDFConfigAndFlags(t *testing.T) {
 		t.Error("the help lists --no-cover")
 	}
 }
+
+// --lini auto|static|browser reaches the build, and a value other than those three is a usage error that names them.
+func TestLiniFlag(t *testing.T) {
+	h, dir := pdfSetup(t)
+	for _, c := range []struct {
+		args []string
+		want string
+	}{
+		{[]string{"--lini", "static"}, "static"},
+		{[]string{"--lini=browser"}, "browser"},
+		{[]string{"--lini", "auto"}, "auto"},
+		{nil, ""}, // left to export.lini (auto without it)
+	} {
+		for _, cmd := range [][]string{{"export", "site"}, {"build"}} {
+			r := run(t, h, nil, append(append(append([]string{}, cmd...), "My Docs"), c.args...)...)
+			if r.code != 0 || !r.built || r.b.Lini != c.want {
+				t.Errorf("%v %v: Lini %q, want %q (%+v)", cmd, c.args, r.b.Lini, c.want, r)
+			}
+		}
+	}
+	// --save-defaults writes it as export.lini, like the other options, and only when given.
+	yml := filepath.Join(dir, ".zenmd.yml")
+	r := run(t, h, nil, "export", "site", "My Docs", "--lini", "static", "--save-defaults", "--dry-run")
+	if r.code != 0 || r.built || !strings.Contains(r.stdout, "export.lini: static") {
+		t.Fatalf("dry run: %+v", r)
+	}
+	if _, err := os.Stat(yml); err == nil {
+		t.Error("the dry run wrote .zenmd.yml")
+	}
+	r = run(t, h, nil, "export", "site", "My Docs", "--lini", "browser", "--save-defaults")
+	if r.code != 0 || !r.built || r.b.Lini != "browser" || !strings.Contains(readFile(t, yml), "lini: browser") {
+		t.Errorf("save: %+v\n%s", r, readFile(t, yml))
+	}
+	r = run(t, h, nil, "export", "site", "My Docs", "--drafts", "--save-defaults")
+	if r.code != 0 || !strings.Contains(readFile(t, yml), "lini: browser") {
+		t.Errorf("another option leaves lini alone: %+v", r)
+	}
+	// The help lists the choices.
+	if r := run(t, h, nil, "export", "site", "--help"); !strings.Contains(r.stdout, "--lini auto|static|browser") {
+		t.Errorf("help:\n%s", r.stdout)
+	}
+}
+
+func TestLiniBadValue(t *testing.T) {
+	h, _ := pdfSetup(t)
+	for _, args := range [][]string{{"--lini", "svg"}, {"--lini=Static"}, {"--lini", ""}, {"--lini"}} {
+		r := run(t, h, nil, append([]string{"export", "site", "My Docs"}, args...)...)
+		if r.code != 2 || r.built {
+			t.Errorf("%v: %+v", args, r)
+		}
+		if !strings.Contains(r.stderr, "--lini") {
+			t.Errorf("%v: the message does not name the option: %q", args, r.stderr)
+		}
+	}
+	r := run(t, h, nil, "export", "site", "My Docs", "--lini", "svg")
+	if !strings.Contains(r.stderr, "auto, static or browser") {
+		t.Errorf("the message does not name the three: %q", r.stderr)
+	}
+	// The PDF export has no such option.
+	if r := run(t, h, nil, "export", "pdf", "My Docs", "--lini", "static"); r.code != 2 {
+		t.Errorf("export pdf --lini: %+v", r)
+	}
+}

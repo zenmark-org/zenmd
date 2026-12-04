@@ -1,10 +1,13 @@
 package cli
 
 import (
+	"context"
 	"encoding/json"
 	"regexp"
 	"strings"
 	"testing"
+
+	"github.com/zenmark-org/zenmd/builtins/plugins/lini"
 )
 
 // checkFolder has a template of its own and a path rule: guides/a.md lacks the section (an error),
@@ -211,5 +214,51 @@ func TestCheckLinksConfigKeyOff(t *testing.T) {
 	r := run(t, dir, nil, "check")
 	if strings.Contains(r.stdout, "broken") {
 		t.Errorf("check.links: false: %q", r.stdout)
+	}
+}
+
+// With the lini add-on's check hook installed (a fake one here), zenmd check lists Lini's errors with their line and
+// column in the figure, as page warnings.
+func TestCheckLiniErrors(t *testing.T) {
+	lini.SetCheck(func(_ context.Context, src string) ([]lini.Diagnostic, error) {
+		if !strings.Contains(src, "|box|") {
+			return nil, nil
+		}
+		return []lini.Diagnostic{{Code: "P001", Severity: "error", Message: "expected '{'", Line: 3, Col: 7}}, nil
+	})
+	t.Cleanup(func() { lini.SetCheck(nil) })
+	home(t)
+	dir := glossaryDir(t, map[string]string{
+		"page.md": "# Page\n\ntext\n\n```lini\n|box| \"A\"\n```\n",
+		"ok.md":   "# Ok\n\n```lini\nfine\n```\n",
+	})
+	r := run(t, dir, nil, "check")
+	var lines []string
+	for _, l := range strings.Split(strings.TrimRight(r.stdout, "\n"), "\n") {
+		if strings.Contains(l, "lini") {
+			lines = append(lines, l)
+		}
+	}
+	if len(lines) != 1 || !strings.HasPrefix(lines[0], "page.md:") || !strings.Contains(lines[0], ": warning: ") || !strings.Contains(lines[0], "3:7: expected '{' (P001)") || !checkLine.MatchString(lines[0]) {
+		t.Fatalf("lini lines: %q\nin\n%s", lines, r.stdout)
+	}
+	if strings.Contains(r.stdout, "ok.md") {
+		t.Errorf("a figure without errors is not listed:\n%s", r.stdout)
+	}
+	// A warning does not make the check fail.
+	if r.code != 0 {
+		t.Errorf("exit code %d, want 0 (a warning)\n%s%s", r.code, r.stdout, r.stderr)
+	}
+	// Without the hook (no add-on) nothing is listed.
+	lini.SetCheck(nil)
+	if r := run(t, dir, nil, "check"); strings.Contains(r.stdout, "lini") {
+		t.Errorf("without the add-on:\n%s", r.stdout)
+	}
+	// JSON has it too.
+	lini.SetCheck(func(context.Context, string) ([]lini.Diagnostic, error) {
+		return []lini.Diagnostic{{Code: "P001", Message: "expected '{'", Line: 3, Col: 7}}, nil
+	})
+	if r := run(t, dir, nil, "check", "--format", "json"); !strings.Contains(r.stdout, "3:7: expected") {
+		t.Errorf("json:\n%s", r.stdout)
 	}
 }

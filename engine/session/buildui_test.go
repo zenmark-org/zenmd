@@ -8,6 +8,7 @@ import (
 	"testing"
 	"testing/fstest"
 
+	"github.com/zenmark-org/zenmd/builtins/plugins/lini"
 	"github.com/zenmark-org/zenmd/engine/config"
 	"github.com/zenmark-org/zenmd/engine/plugins"
 )
@@ -751,5 +752,91 @@ func TestSaveDefaultsSharedWithCLI(t *testing.T) {
 	b, _ := os.ReadFile(filepath.Join(cli.dir, ".zenmd.yml"))
 	if got != want || string(a) != string(b) {
 		t.Errorf("preview %q vs %q\nfile\n%s\nvs\n%s", got, want, a, b)
+	}
+}
+
+// The Lini choice of the Website form (plugins/lini-export-wiring): filled from export.lini, passed to the build,
+// written by Save as folder defaults; absent (empty) where the folder says nothing, as in a build without the add-on.
+func TestBuildOptionsLini(t *testing.T) {
+	b := newBuildZen(t, map[string]string{"README.md": "# Home\n"})
+	if o, err := b.z.BuildOptions(); err != nil || o.Lini != "" {
+		t.Fatalf("no export.lini: %+v %v", o, err)
+	}
+	dir := tree(t, map[string]string{"README.md": "# Home\n\n```lini\n|box| \"A\"\n```\n", ".zenmd.yml": "export:\n  lini: static\n"})
+	reg := plugins.NewRegistry()
+	if err := reg.Register(lini.New()); err != nil {
+		t.Fatal(err)
+	}
+	cfg := t.TempDir()
+	z, err := newZen(zenOptions{Registry: reg, GlobalPath: filepath.Join(cfg, "config.yml"), Dir: dir, Events: &hookSink{}, Dialogs: &fakeDialogs{}, Runtime: stubAssets()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(z.close)
+	b2 := &buildZen{z: z, dir: dir, cfg: cfg}
+	if o, err := b2.z.BuildOptions(); err != nil || o.Lini != "static" {
+		t.Fatalf("export.lini: %+v %v", o, err)
+	}
+	// The form's value is used by the build, with the hook of a fake tool.
+	fakeLini(t)
+	o, _ := b2.z.BuildOptions()
+	o.Lini = "browser"
+	res, err := b2.z.BuildWebsite(o)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if page, _ := os.ReadFile(filepath.Join(res.Out, "README.html")); strings.Contains(string(page), "zen-lini-static") {
+		t.Error("the form's browser choice was ignored")
+	}
+	o.Lini = "auto"
+	res, err = b2.z.BuildWebsite(o)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if page, _ := os.ReadFile(filepath.Join(res.Out, "README.html")); !strings.Contains(string(page), "zen-lini-static") {
+		t.Error("the form's automatic choice did not make static figures")
+	}
+	// What was used is remembered.
+	if o2, _ := b2.z.BuildOptions(); o2.Lini != "auto" {
+		t.Errorf("remembered: %+v", o2)
+	}
+	// An empty value (no add-on in the form) leaves it to export.lini.
+	o.Lini = ""
+	if res, err = b2.z.BuildWebsite(o); err != nil {
+		t.Fatal(err)
+	}
+	if page, _ := os.ReadFile(filepath.Join(res.Out, "README.html")); !strings.Contains(string(page), "zen-lini-static") {
+		t.Error("no value did not fall back to export.lini: static")
+	}
+}
+
+func TestSaveBuildDefaultsLini(t *testing.T) {
+	b := newBuildZen(t, map[string]string{"README.md": "# Home\n"})
+	o, _ := b.z.BuildOptions()
+	// Without a value nothing is written; auto is the default and is written only over a value the folder has.
+	for _, v := range []string{"", "auto"} {
+		o.Lini = v
+		if prev, err := b.z.SaveBuildDefaults(o, false); err != nil || strings.Contains(prev, "lini") {
+			t.Errorf("lini %q: %q %v", v, prev, err)
+		}
+	}
+	o.Lini = "static"
+	prev, err := b.z.SaveBuildDefaults(o, false)
+	if err != nil || !strings.Contains(prev, "export.lini: static") {
+		t.Fatalf("preview: %q %v", prev, err)
+	}
+	if _, err := b.z.SaveBuildDefaults(o, true); err != nil {
+		t.Fatal(err)
+	}
+	if bc, _, err := config.Load("", b.dir).Build(); err != nil || bc.Lini != "static" {
+		t.Errorf("round trip: %+v %v", bc, err)
+	}
+	o.Lini = "auto"
+	if prev, err := b.z.SaveBuildDefaults(o, false); err != nil || !strings.Contains(prev, "export.lini: auto") {
+		t.Errorf("auto over a saved value: %q %v", prev, err)
+	}
+	o.Lini = "svg"
+	if _, err := b.z.SaveBuildDefaults(o, false); err == nil {
+		t.Error("a wrong value is refused")
 	}
 }

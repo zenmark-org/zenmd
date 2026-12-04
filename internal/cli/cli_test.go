@@ -691,3 +691,27 @@ func TestUsageErrorPrintsOnlyTheHint(t *testing.T) {
 		}
 	}
 }
+
+// An add-on that has a Status shows it under the add-ons line of version --verbose, one line each.
+func TestVersionVerboseAddonStatus(t *testing.T) {
+	oldAddons, oldInfo := addonList, buildInfo
+	t.Cleanup(func() { addonList, buildInfo = oldAddons, oldInfo })
+	addonList = func() []addons.Addon {
+		return []addons.Addon{
+			{ID: "lini", Name: "Lini", Summary: "x", Status: func() string { return "lini 1.1.1 at /usr/bin/lini" }},
+			{ID: "vale", Name: "Vale", Summary: "x"},
+		}
+	}
+	SetBuildInfo(func() BuildInfo { return BuildInfo{App: "demo", Theme: "default"} })
+	r := run(t, t.TempDir(), nil, "version", "--verbose")
+	if !strings.Contains(r.stdout, "add-ons: lini, vale\n  lini: lini 1.1.1 at /usr/bin/lini\nplugins: ") {
+		t.Errorf("verbose:\n%s", r.stdout)
+	}
+	if strings.Contains(r.stdout, "  vale:") {
+		t.Errorf("an add-on without a status has no line:\n%s", r.stdout)
+	}
+	// The one-line forms stay one line.
+	if r := run(t, t.TempDir(), nil, "version"); r.stdout != "zenmd "+Version+" (add-ons: lini, vale)\n" {
+		t.Errorf("version: %q", r.stdout)
+	}
+}

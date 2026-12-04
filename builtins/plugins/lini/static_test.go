@@ -11,16 +11,14 @@ import (
 	"github.com/zenmark-org/zenmd/engine/plugins"
 )
 
-// Until plugins.Context has Output (Integration), the hooks read the output, the
-// scheme and the --lini mode through the package variables outputOf, schemeOf and
-// modeOf; the tests set them directly.
+// testCtx is the output, the scheme and the --lini mode a test renders with; renderBlk puts them into the
+// context the way the renderer does (Export is nil when there is no output).
+var testCtx struct{ output, scheme, mode string }
+
 func setCtx(t *testing.T, output, scheme, mode string) {
 	t.Helper()
-	oo, os, om := outputOf, schemeOf, modeOf
-	outputOf = func(plugins.Context) string { return output }
-	schemeOf = func(plugins.Context) string { return scheme }
-	modeOf = func(plugins.Context) string { return mode }
-	t.Cleanup(func() { outputOf, schemeOf, modeOf = oo, os, om; SetStatic(nil); SetCheck(nil) })
+	testCtx.output, testCtx.scheme, testCtx.mode = output, scheme, mode
+	t.Cleanup(func() { testCtx.output, testCtx.scheme, testCtx.mode = "", "", ""; SetStatic(nil); SetCheck(nil) })
 }
 
 type calls struct{ static, check int }
@@ -29,6 +27,10 @@ func renderBlk(t *testing.T, ctx plugins.Context, b plugins.Block) (string, []st
 	t.Helper()
 	var warns []string
 	ctx.Warn = func(m string) { warns = append(warns, m) }
+	if ctx.Output == "" && testCtx.output != "" {
+		ctx.Output = testCtx.output
+		ctx.Export = map[string]string{"scheme": testCtx.scheme, "lini": testCtx.mode}
+	}
 	if b.Name == "" {
 		b.Name = "lini"
 	}
@@ -133,7 +135,7 @@ func TestPrintIsBrowserUnlessStatic(t *testing.T) {
 	if out, _, _ := renderBlk(t, plugins.Context{}, plugins.Block{Body: "x"}); strings.Contains(out, "<img") {
 		t.Errorf("auto in print: %s", out)
 	}
-	modeOf = func(plugins.Context) string { return "static" }
+	testCtx.mode = "static"
 	if out, _, _ := renderBlk(t, plugins.Context{}, plugins.Block{Body: "x"}); !strings.Contains(out, "<img") {
 		t.Errorf("static in print: %s", out)
 	}
@@ -210,7 +212,7 @@ func TestStaticCompileError(t *testing.T) {
 		t.Errorf("warnings %q", warns)
 	}
 	// --lini static: the render fails, so the export exits 1.
-	modeOf = func(plugins.Context) string { return "static" }
+	testCtx.mode = "static"
 	if _, _, err := renderBlk(t, plugins.Context{}, plugins.Block{Body: "bad"}); err == nil {
 		t.Error("static mode with a compile error must fail")
 	}
@@ -241,7 +243,7 @@ func TestStaticRequired(t *testing.T) {
 		t.Errorf("no tool: %v", err)
 	}
 	// auto: no tool is not a warning, the figure stays a browser figure
-	modeOf = func(plugins.Context) string { return "auto" }
+	testCtx.mode = "auto"
 	out, warns, err := renderBlk(t, plugins.Context{}, plugins.Block{Body: "x"})
 	if err != nil || len(warns) != 0 || !strings.Contains(out, "<pre>") {
 		t.Errorf("auto: %s %q %v", out, warns, err)
