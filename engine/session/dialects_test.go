@@ -102,7 +102,7 @@ func TestSetDialect(t *testing.T) {
 	if !strings.Contains(pageHTML(t, s, "README.md"), `data-zen-plugin="note"`) {
 		t.Error("the page was not re-rendered with the dialect")
 	}
-	if infos := s.Dialects(); len(infos) != 1 || infos[0].ID != "myst" || !infos[0].On || infos[0].Name == "" || infos[0].Summary == "" {
+	if infos := s.Dialects(); len(infos) != 2 || infos[0].ID != "myst" || !infos[0].On || infos[0].Name == "" || infos[0].Summary == "" || infos[1].ID != "comment" || infos[1].On {
 		t.Errorf("Dialects: %+v", infos)
 	}
 	// again: nothing changes

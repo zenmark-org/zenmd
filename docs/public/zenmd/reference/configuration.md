@@ -12,7 +12,7 @@ it, and a page's frontmatter wins over both.
 | `logo` | path | none | An image in the folder, shown beside its title in the sidebar (`.svg`, `.png`, `.jpg`, `.gif`, `.webp`). |
 | `layout` | layout id | `article` | The default layout of every page. |
 | `plugins.<id>` | `true`, `false` or options | on | Turns a plugin on or off, or sets its options. |
-| `markdown.dialects` | list | `[]` | Dialects read besides CommonMark and GFM, such as `[myst]`. |
+| `markdown.dialects` | list | `[]` | Dialects read besides CommonMark and GFM: `myst`, and `comment` (plugin blocks written as HTML comments). |
 | `templates` | map | none | Path rules: which page template new pages in a folder start from, such as `"how-tos/**": how-to`. |
 | `export` | map | see [export options](export-options.md) | Website and PDF export settings. |
 | `limits.files` | number | `2000` | Markdown files a folder may have, up to 100000. Global `config.yml` only. |

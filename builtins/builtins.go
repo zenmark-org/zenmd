@@ -21,6 +21,7 @@ import (
 	"strings"
 
 	"github.com/zenmark-org/zenmd/builtins/blueprints"
+	"github.com/zenmark-org/zenmd/builtins/dialects/comment"
 	"github.com/zenmark-org/zenmd/builtins/dialects/myst"
 	"github.com/zenmark-org/zenmd/builtins/layouts"
 	"github.com/zenmark-org/zenmd/builtins/pagetemplates"
@@ -193,16 +194,19 @@ func SiteTemplatesFor(ids []string) (fs.FS, error) {
 
 // DialectIDs lists the built-in markdown dialects in the order Dialects
 // registers them.
-var DialectIDs = []string{"myst"}
+var DialectIDs = []string{"myst", "comment"}
 
 func newDialect(id string) dialects.Dialect {
-	if id == "myst" {
+	switch id {
+	case "myst":
 		return myst.New()
+	case "comment":
+		return comment.New()
 	}
 	return nil
 }
 
-// Dialects returns a registry with every built-in markdown dialect (myst).
+// Dialects returns a registry with every built-in markdown dialect (myst, comment).
 func Dialects() *dialects.Registry {
 	r, err := DialectsFor(DialectIDs)
 	if err != nil {

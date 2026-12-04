@@ -131,7 +131,7 @@ func TestFor(t *testing.T) {
 
 func TestDialects(t *testing.T) {
 	all := Dialects()
-	if l := all.List(); len(l) != 1 || l[0].ID() != "myst" || l[0].Name() == "" || l[0].Summary() == "" {
+	if l := all.List(); len(l) != 2 || l[0].ID() != "myst" || l[1].ID() != "comment" || l[0].Name() == "" || l[0].Summary() == "" || l[1].Name() == "" {
 		t.Errorf("Dialects: %+v", l)
 	}
 	if r, err := DialectsFor(nil); err != nil || len(r.List()) != 0 {

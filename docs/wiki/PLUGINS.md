@@ -166,6 +166,13 @@ listing them in `blocks`; the built-in `callout` plugin owns the admonition name
 folder plugin must not list them. An app reads only the dialects in its build
 (`dialects:` in `app-assembly.yml`). See specs/engine/dialects.
 
+With `comment`, a block is an HTML comment at the start of a line:
+`<!-- toc -->`, or `<!-- note Title` … `-->` over several lines. It draws in
+Zenmark and stays hidden on GitHub. Only names a plugin owns count, so ordinary
+comments stay comments: the dialect implements `dialects.KnownScanner`
+(`ScanKnown(src, known)`), and the renderer calls that instead of `Scan`, with
+the names of the plugins on. See specs/engine/comment-dialect.
+
 ## Enabling, disabling, configuring
 
 Order of precedence, last wins:

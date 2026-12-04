@@ -14,13 +14,13 @@ import (
 var mystFolder = map[string]string{"README.md": "# Home\n\n```{note} Hi\nbody\n```\n", "myst.yml": "version: 1\n"}
 
 func TestZenmarkHasDialects(t *testing.T) {
-	if !reflect.DeepEqual(assemblyInfo.Dialects, []string{"myst"}) {
+	if !reflect.DeepEqual(assemblyInfo.Dialects, []string{"myst", "comment"}) {
 		t.Errorf("assembly dialects %v", assemblyInfo.Dialects)
 	}
-	if got := builtinDialects().List(); len(got) != 1 || got[0].ID() != "myst" {
+	if got := builtinDialects().List(); len(got) != 2 || got[0].ID() != "myst" || got[1].ID() != "comment" {
 		t.Errorf("builtinDialects %v", got)
 	}
-	if b := buildInfo(); !reflect.DeepEqual(b.Dialects, []string{"myst"}) {
+	if b := buildInfo(); !reflect.DeepEqual(b.Dialects, []string{"myst", "comment"}) {
 		t.Errorf("buildInfo %+v", b)
 	}
 }
@@ -34,7 +34,7 @@ func TestDialectsService(t *testing.T) {
 	if got := z.DialectHint(); got != "myst" {
 		t.Errorf("DialectHint %q", got)
 	}
-	if d := z.Dialects(); len(d) != 1 || d[0].ID != "myst" || d[0].On {
+	if d := z.Dialects(); len(d) != 2 || d[0].ID != "myst" || d[0].On || d[1].ID != "comment" || d[1].On {
 		t.Errorf("Dialects %+v", d)
 	}
 	if err := z.SetDialect("myst", true); err != nil {
@@ -76,7 +76,7 @@ func TestDialectsReadOnlyApp(t *testing.T) {
 	if got := z.Startup().DialectHint; got != "" {
 		t.Errorf("read-only hint %q", got)
 	}
-	if d := z.Dialects(); len(d) != 1 || d[0].On {
+	if d := z.Dialects(); len(d) != 2 || d[0].On || d[1].On {
 		t.Errorf("Dialects %+v", d)
 	}
 }

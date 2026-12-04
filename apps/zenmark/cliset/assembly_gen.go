@@ -6,6 +6,7 @@ import (
 	"io/fs"
 
 	"github.com/zenmark-org/zenmd/builtins/blueprints"
+	"github.com/zenmark-org/zenmd/builtins/dialects/comment"
 	"github.com/zenmark-org/zenmd/builtins/dialects/myst"
 	"github.com/zenmark-org/zenmd/builtins/layouts"
 	"github.com/zenmark-org/zenmd/builtins/plugins/aside"
@@ -64,7 +65,7 @@ func assemblyTemplates() fs.FS {
 
 // assemblyDialects is the registry of the markdown dialects this app includes.
 func assemblyDialects() *dialects.Registry {
-	r, err := dialects.NewRegistry(myst.New())
+	r, err := dialects.NewRegistry(myst.New(), comment.New())
 	if err != nil {
 		panic(err)
 	}
@@ -79,6 +80,6 @@ var assemblyInfo = session.BuildInfo{
 	Plugins:   []string{"codeblock", "diagram", "check", "quiz", "sandbox", "rating", "callout", "figure", "table", "math", "tabs", "dropdown", "cards", "text", "quote", "aside", "include", "terms", "xref", "lini", "steps", "openapi"},
 	Layouts:   []string{"article", "docs", "post", "landing", "wide", "handout", "term", "glossary", "release", "troubleshooting", "slides", "course"},
 	Templates: []string{"techdocs", "learning", "planner"},
-	Dialects:  []string{"myst"},
+	Dialects:  []string{"myst", "comment"},
 	Theme:     "default",
 }

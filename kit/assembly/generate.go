@@ -39,7 +39,8 @@ var pluginPackages = map[string]string{
 
 // dialectPackages maps a built-in dialect id to its package.
 var dialectPackages = map[string]string{
-	"myst": "builtins/dialects/myst",
+	"myst":    "builtins/dialects/myst",
+	"comment": "builtins/dialects/comment",
 }
 
 // Generate returns the Go file (assembly_gen.go, in the given package) for an

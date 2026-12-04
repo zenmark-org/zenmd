@@ -198,8 +198,8 @@ func TestDialectsGenerated(t *testing.T) {
 		return string(src)
 	}
 	got := read("app: demo\ndialects: all\n")
-	for _, want := range []string{"func assemblyDialects() *dialects.Registry", "myst.New()", `Dialects:  []string{"myst"}`,
-		`"github.com/zenmark-org/zenmd/builtins/dialects/myst"`, `"github.com/zenmark-org/zenmd/engine/dialects"`} {
+	for _, want := range []string{"func assemblyDialects() *dialects.Registry", "myst.New()", "comment.New()", `Dialects:  []string{"myst", "comment"}`,
+		`"github.com/zenmark-org/zenmd/builtins/dialects/myst"`, `"github.com/zenmark-org/zenmd/builtins/dialects/comment"`, `"github.com/zenmark-org/zenmd/engine/dialects"`} {
 		if !strings.Contains(got, want) {
 			t.Errorf("missing %q:\n%s", want, got)
 		}
