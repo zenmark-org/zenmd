@@ -561,7 +561,7 @@ function fakeFileTree(pages: string[], tree: NavNode[]): FileTree {
     }
     const name = parts[parts.length - 1];
     const m = marks.get(path);
-    level.push(kind === "image" ? { name, title: name, path, kind } : { name, title: m?.title ?? name, path, kind, nav: m?.nav ?? "hidden" });
+    level.push(kind === "image" ? { name, title: name, path, kind, version: "fake1" } : { name, title: m?.title ?? name, path, kind, nav: m?.nav ?? "hidden" });
   };
   for (const p of pages) add(p, "page");
   add("images/screenshot.png", "image");

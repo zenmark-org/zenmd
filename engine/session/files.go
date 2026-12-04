@@ -7,10 +7,11 @@ import (
 // FileNode is one row of the Files view: a folder, a markdown page or an image as it is on disk.
 type FileNode struct {
 	Name     string     `json:"name"`
-	Title    string     `json:"title"`         // the page's title in the Pages tree, else Name
-	Path     string     `json:"path"`          // folders end in "/"
-	Kind     string     `json:"kind"`          // "folder" | "page" | "image"
-	Nav      string     `json:"nav,omitempty"` // pages: "tree" | "other" | "hidden"
+	Title    string     `json:"title"`             // the page's title in the Pages tree, else Name
+	Path     string     `json:"path"`              // folders end in "/"
+	Kind     string     `json:"kind"`              // "folder" | "page" | "image"
+	Nav      string     `json:"nav,omitempty"`     // pages: "tree" | "other" | "hidden"
+	Version  string     `json:"version,omitempty"` // images: the file's version, the ?v= of its preview URL
 	Children []FileNode `json:"children,omitempty"`
 }
 
@@ -57,7 +58,7 @@ func (s *Session) FileTree() (FileTree, error) {
 	conv = func(es []workspace.FileEntry) []FileNode {
 		out := make([]FileNode, 0, len(es))
 		for _, e := range es {
-			n := FileNode{Name: e.Name, Title: e.Name, Path: e.Path, Kind: e.Kind}
+			n := FileNode{Name: e.Name, Title: e.Name, Path: e.Path, Kind: e.Kind, Version: e.Version}
 			if e.Kind == "page" {
 				if p, ok := pages[e.Path]; ok {
 					n.Title, n.Nav = p.title, p.nav

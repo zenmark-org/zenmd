@@ -323,11 +323,7 @@ func TestFileTreeSingle(t *testing.T) {
 // An image carries the version its /_ws/ URL carries (the same stamp as VersionOf); it changes when the file
 // does. A page and a folder carry none.
 func TestFileTreeImageVersion(t *testing.T) {
-	dir := tree(t, map[string]string{"a.md": "# A\n", "img/p.png": "one"})
-	w, err := Open(dir)
-	if err != nil {
-		t.Fatal(err)
-	}
+	w, dir := fixture(t, map[string]string{"a.md": "# A\n", "img/p.png": "one"})
 	find := func() map[string]string {
 		es, _, err := w.FileTree(context.Background())
 		if err != nil {
