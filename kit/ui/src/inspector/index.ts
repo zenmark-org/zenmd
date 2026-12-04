@@ -5,7 +5,7 @@
 // vale add-on (kit/addons). The page feature owns one and feeds it after every render; this file knows
 // nothing about loading pages. All text goes in through textContent.
 import "./inspector.css";
-import { hasAddon, hasFeature, type Alert, type KitHost, type Page, type PageInfo } from "../host";
+import { hasAddon, hasFeature, type Alert, type CheckInfo, type KitHost, type Page, type PageInfo } from "../host";
 import { installConsoleCapture } from "../shell/console";
 import { copyText } from "../shell/clipboard";
 import { developerEnabled, developerKey, followDeveloper } from "../shell/developer";
@@ -16,7 +16,7 @@ import { icon } from "../shell/icons";
 import { INSPECTOR_CLOSE, INSPECTOR_CONSOLE, INSPECTOR_MARK, INSPECTOR_STATE, INSPECTOR_TOGGLE, inspectorLabel, type InspectorState } from "./events";
 import { buildItems } from "./build";
 import { formatDate, formatSize, readingLabel } from "./format";
-import { brokenLinks, failedAlready, isCheck, missingImage, problemTarget, sameProblem, spellingProblems, structureProblems, warningProblems, type Filter, type Problem } from "./problems";
+import { brokenLinks, failedAlready, isCheck, missingImage, problemTarget, sameProblem, offChecksNote, spellingProblems, structureProblems, visibleProblems, warningProblems, type Filter, type Problem } from "./problems";
 import { pageStats, type PageStats } from "./stats";
 
 export { pageStats, type PageStats } from "./stats";
@@ -32,7 +32,7 @@ export type InspectorOptions = {
    * The calls the Page Info tab uses (both optional, see KitHost), the add-ons of the build (Spelling needs "vale")
    * and the build's features and log calls (Page Info and Problems need `inspector`, the Console `developer`).
    */
-  host: Pick<KitHost, "pageInfo" | "revealInFinder" | "addons" | "build" | "logs" | "onLog">;
+  host: Pick<KitHost, "pageInfo" | "revealInFinder" | "addons" | "build" | "logs" | "onLog" | "checks">;
   /** Choosing a spelling problem also calls this (the editor selects the word in its source); the reader answers INSPECTOR_MARK instead. */
   onSelectIssue?(alert: Alert, index: number): void;
   /** Choosing a Structure problem also calls this with its 1-based line (the editor selects that line in its source). */
@@ -259,6 +259,21 @@ export function createInspector(o: InspectorOptions): InspectorPanel {
   const structure = (): Problem[] => (o.pageWarnings && page ? structureProblems(page.structure) : []);
   const spelling = (): Problem[] => (lintOn && Array.isArray(alerts) ? spellingProblems(alerts) : []);
   let all: Problem[] = [];
+  /** The checks the host reports; undefined until it answers, or without the call: every check counts as on. */
+  let checkStates: readonly CheckInfo[] | undefined;
+  let checkSeq = 0;
+  /** Reads the checks again (each time a page is set, so a switch in Settings applies at once) and draws again when one changed. */
+  function readChecks(): void {
+    const ask = o.host.checks;
+    if (!ask) return;
+    const seq = ++checkSeq;
+    const key = (l: readonly CheckInfo[] | undefined) => (l ?? []).map((c) => `${c.id}:${c.on}`).join(",");
+    ask.call(o.host).then((list) => {
+      if (seq !== checkSeq || !Array.isArray(list) || key(list) === key(checkStates)) return;
+      checkStates = list;
+      renderProblems();
+    }, () => { /* the list stays as it is: everything shown */ });
+  }
 
   /** Shows the problem in the page: the page scrolls to it and marks it (kit/ui/src/page). A page warning has nothing to show: it clears the mark. */
   function showInPage(p: Problem | null): void {
@@ -277,14 +292,14 @@ export function createInspector(o: InspectorOptions): InspectorPanel {
 
   function renderProblems(): void {
     if (!problems) return;
-    all = [...warnings(), ...structure(), ...checks(), ...spelling()];
+    all = visibleProblems([...warnings(), ...structure(), ...checks(), ...spelling()], checkStates);
     const before = selected;
     if (selected) selected = all.find((p) => sameProblem(p, selected!)) ?? null;
     if (before && !selected) showInPage(null); // the problem is gone: so is its mark
     rowOfProblem.clear();
     const shown = all.filter((p) => filter === "all" || (filter === "checks") === isCheck(p));
     if (shown.length === 0) {
-      problemList.replaceChildren(alerts === "checking" && filter !== "checks" && lintOn ? panelEmpty("Checking…") : panelEmpty("No problems on this page."));
+      problemList.replaceChildren(alerts === "checking" && filter !== "checks" && lintOn ? panelEmpty("Checking…") : panelEmpty("No problems on this page.", offChecksNote(checkStates)));
     } else {
       const list = el("div", "zen-problem-list");
       list.setAttribute("role", "listbox");
@@ -532,6 +547,7 @@ export function createInspector(o: InspectorOptions): InspectorPanel {
       renderFile();
       renderPage();
       renderProblems();
+      readChecks();
       sync();
       fetchFile();
     },
