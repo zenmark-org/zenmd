@@ -37,6 +37,14 @@ type Span struct {
 	Warnings []string
 }
 
+// KnownScanner is implemented by a dialect whose syntax only counts for names
+// a plugin owns: the renderer calls ScanKnown instead of Scan, and spans for
+// other names are never returned. A span with an empty Name and no range
+// (Start == End) carries only Warnings for the page.
+type KnownScanner interface {
+	ScanKnown(src []byte, known func(name string) bool) []Span
+}
+
 // The rest of a dialect is optional. A dialect only finds syntax and turns it
 // into markdown or into spans of the plugin that owns the name; it never
 // renders anything itself.

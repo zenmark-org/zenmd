@@ -371,6 +371,12 @@ func (st *state) replaceSpans(src []byte, spans []plugins.Span, dm map[int]diale
 			continue // nested in a replaced container
 		}
 		ds, isDialect := dm[sp.Start]
+		if isDialect && sp.Name == "" && sp.Start == sp.End {
+			for _, w := range ds.Warnings { // a warning only: nothing to replace
+				st.note(w)
+			}
+			continue
+		}
 		if isDialect && ds.Code {
 			for _, w := range ds.Warnings {
 				st.note(w)
@@ -420,8 +426,15 @@ func (st *state) replaceSpans(src []byte, spans []plugins.Span, dm map[int]diale
 // copy it scans, and the bodies it returns are read from the real source.
 func (st *state) replaceWithDialects(src []byte) []byte {
 	var ds []dialects.Span
+	known := func(name string) bool {
+		return st.set.Block(name) != nil || st.set.Denied("block", name) != ""
+	}
 	for _, d := range st.dialects {
-		ds = append(ds, d.Scan(src)...)
+		if ks, ok := d.(dialects.KnownScanner); ok {
+			ds = append(ds, ks.ScanKnown(src, known)...)
+		} else {
+			ds = append(ds, d.Scan(src)...)
+		}
 	}
 	if len(ds) == 0 {
 		if !bytes.Contains(src, []byte(":::")) {

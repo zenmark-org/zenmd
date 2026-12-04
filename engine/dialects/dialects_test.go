@@ -32,3 +32,23 @@ func TestRegistry(t *testing.T) {
 		t.Error("nil registry")
 	}
 }
+
+type knownFake struct{ fake }
+
+func (knownFake) ScanKnown(_ []byte, known func(string) bool) []Span {
+	if known("x") {
+		return []Span{{}}
+	}
+	return nil
+}
+
+func TestKnownScannerOptional(t *testing.T) {
+	var d Dialect = knownFake{fake("k")}
+	ks, ok := d.(KnownScanner)
+	if !ok || len(ks.ScanKnown(nil, func(string) bool { return true })) != 1 {
+		t.Error("KnownScanner not reached through a Dialect")
+	}
+	if _, ok := Dialect(fake("a")).(KnownScanner); ok {
+		t.Error("a plain dialect is not a KnownScanner")
+	}
+}
