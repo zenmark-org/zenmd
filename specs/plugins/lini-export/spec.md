@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | specified |
+| Status | done |
 | Target version | 0.9.0 (MINOR: an add-on, a plugin option and an export flag; nothing changes without the add-on) |
 | Branch | `feature/plugins-lini-export` |
 | Wave | 66 |

@@ -90,6 +90,7 @@ func (plugin) RenderBlock(ctx plugins.Context, b plugins.Block) (string, error) 
 		}
 	}
 	body := b.Body
+	file := ""
 	if p, own, ok := plugins.FileRef(b); ok {
 		if ctx.ReadFile == nil {
 			return "", errors.New("needs an open folder")
@@ -101,6 +102,7 @@ func (plugin) RenderBlock(ctx plugins.Context, b plugins.Block) (string, error) 
 		if strings.TrimSpace(own) != "" && ctx.Warn != nil {
 			ctx.Warn("the block's own text is ignored because it names a file")
 		}
+		file = p
 		body = strings.ReplaceAll(string(data), "\r\n", "\n")
 		if strings.TrimSpace(body) == "" {
 			if ctx.Warn != nil {
@@ -108,6 +110,11 @@ func (plugin) RenderBlock(ctx plugins.Context, b plugins.Block) (string, error) 
 			}
 			return "", nil
 		}
+	}
+	if out, err := renderTool(ctx, file, body); err != nil {
+		return "", err
+	} else if out != "" {
+		return out, nil
 	}
 	return `<div class="zen-lini"><pre>` + html.EscapeString(body) + `</pre></div>`, nil
 }

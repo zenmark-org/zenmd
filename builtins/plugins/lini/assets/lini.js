@@ -219,6 +219,7 @@ function appScheme(doc) {
 
 /** Sets color-scheme on el's .zen-lini-svg (or on el itself) from the app's theme, else the system's. */
 export function linkScheme(el, doc = el.ownerDocument || document) {
+  if (el.classList && el.classList.contains("zen-lini-static")) return; // a finished image follows the system
   const box = (el.querySelector && el.querySelector(".zen-lini-svg")) || el;
   box.style.colorScheme = appScheme(doc);
 }
@@ -253,6 +254,7 @@ function messageOf(err) {
 
 /** Draws one .zen-lini wrapper (once): the svg beside the source, or the error under it. */
 export async function renderOne(el, lini) {
+  if (el.classList && el.classList.contains("zen-lini-static")) return; // already drawn at export: left alone
   if (el.dataset.rendered !== undefined) return;
   el.dataset.rendered = "";
   const doc = el.ownerDocument || document;
@@ -302,7 +304,7 @@ export async function renderOne(el, lini) {
 
 /** Draws every not-yet-drawn figure under root. */
 export async function renderAll(root, lini) {
-  for (const el of root.querySelectorAll(".zen-lini:not([data-rendered])")) await renderOne(el, lini);
+  for (const el of root.querySelectorAll(".zen-lini:not([data-rendered]):not(.zen-lini-static)")) await renderOne(el, lini);
 }
 
 const pages = new WeakMap(); // document -> the page's compiler and queue
@@ -340,6 +342,7 @@ export default {
   mount(wrapper, ctx) {
     const el = (String(wrapper.className || "").split(/\s+/).includes("zen-lini") ? wrapper : wrapper.querySelector(".zen-lini")) || wrapper;
     const doc = el.ownerDocument || document;
+    if (el.classList.contains("zen-lini-static")) return Promise.resolve(() => {}); // nothing to draw
     // ctx.assetUrl finds the files in the app and in a site made by `zenmd build`.
     const has = ctx && typeof ctx.assetUrl === "function";
     const moduleUrl = has ? ctx.assetUrl("lini_wasm.js") : LINI_MODULE;

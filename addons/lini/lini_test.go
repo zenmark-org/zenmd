@@ -164,6 +164,7 @@ func TestNoPageArgs(t *testing.T) {
 	f := filepath.Join(t.TempDir(), "args")
 	fake(t, `case "$*" in
 *--version*) echo "lini 1.1.1" ;;
+*--check*) cat >/dev/null; echo "$*" >> '`+f+`'; echo '{"diagnostics":[]}' ;;
 *) cat >/dev/null; echo "$*" >> '`+f+`'; echo '`+okSVG+`' ;;
 esac
 `)
@@ -252,8 +253,8 @@ func TestCache(t *testing.T) {
 	// another theme or another source is another run
 	Static(ctx, "|box| \"A\"", plugin.StaticOptions{Theme: "dark"})
 	Static(ctx, "|box| \"B\"", plugin.StaticOptions{})
-	if n := len(lines(t, f)); n != 4 {
-		t.Errorf("runs %d, want 4 (check is shared across themes)", n)
+	if n := len(lines(t, f)); n != 5 {
+		t.Errorf("runs %d, want 5 (the check of a source is shared across themes)", n)
 	}
 }
 

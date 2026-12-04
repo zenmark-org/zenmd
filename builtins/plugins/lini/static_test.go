@@ -25,7 +25,7 @@ func setCtx(t *testing.T, output, scheme, mode string) {
 
 type calls struct{ static, check int }
 
-func render(t *testing.T, ctx plugins.Context, b plugins.Block) (string, []string, error) {
+func renderBlk(t *testing.T, ctx plugins.Context, b plugins.Block) (string, []string, error) {
 	t.Helper()
 	var warns []string
 	ctx.Warn = func(m string) { warns = append(warns, m) }
@@ -47,7 +47,7 @@ func TestStaticImage(t *testing.T) {
 		gotSrc = src
 		return []byte(svgDoc), nil, nil
 	})
-	out, warns, err := render(t, plugins.Context{}, plugins.Block{Body: "|box| \"A\"\n", Fenced: true})
+	out, warns, err := renderBlk(t, plugins.Context{}, plugins.Block{Body: "|box| \"A\"\n", Fenced: true})
 	if err != nil || len(warns) != 0 {
 		t.Fatal(err, warns)
 	}
@@ -71,12 +71,14 @@ func TestStaticAlt(t *testing.T) {
 	setCtx(t, "site", "", "auto")
 	for svg, want := range map[string]string{
 		svgDoc: `alt="Flow of jobs"`,
-		`<svg xmlns="http://www.w3.org/2000/svg"><rect/></svg>`:                                 `alt="Lini figure"`,
+		`<svg xmlns="http://www.w3.org/2000/svg"><rect/></svg>`:                                  `alt="Lini figure"`,
 		`<svg xmlns="http://www.w3.org/2000/svg"><title>a &quot;b&quot; &lt;c&gt;</title></svg>`: `alt="a &#34;b&#34; &lt;c&gt;"`,
 		`<svg xmlns="http://www.w3.org/2000/svg"><title>  </title></svg>`:                        `alt="Lini figure"`,
 	} {
-		SetStatic(func(context.Context, string, StaticOptions) ([]byte, []Diagnostic, error) { return []byte(svg), nil, nil })
-		out, _, err := render(t, plugins.Context{}, plugins.Block{Body: "x"})
+		SetStatic(func(context.Context, string, StaticOptions) ([]byte, []Diagnostic, error) {
+			return []byte(svg), nil, nil
+		})
+		out, _, err := renderBlk(t, plugins.Context{}, plugins.Block{Body: "x"})
 		if err != nil || !strings.Contains(out, want) {
 			t.Errorf("%s: %s %v (want %s)", svg, out, err, want)
 		}
@@ -91,7 +93,7 @@ func TestStaticTheme(t *testing.T) {
 			got = o.Theme
 			return []byte(svgDoc), nil, nil
 		})
-		if _, _, err := render(t, plugins.Context{}, plugins.Block{Body: "x"}); err != nil || got != want {
+		if _, _, err := renderBlk(t, plugins.Context{}, plugins.Block{Body: "x"}); err != nil || got != want {
 			t.Errorf("scheme %q: theme %q, want %q (%v)", scheme, got, want, err)
 		}
 	}
@@ -104,7 +106,7 @@ func TestAppStaysBrowser(t *testing.T) {
 		c.static++
 		return []byte(svgDoc), nil, nil
 	})
-	out, _, err := render(t, plugins.Context{}, plugins.Block{Body: "|box| \"A\""})
+	out, _, err := renderBlk(t, plugins.Context{}, plugins.Block{Body: "|box| \"A\""})
 	if err != nil || c.static != 0 || out != `<div class="zen-lini"><pre>|box| &#34;A&#34;</pre></div>` {
 		t.Errorf("%s calls %d %v", out, c.static, err)
 	}
@@ -117,7 +119,7 @@ func TestBrowserMode(t *testing.T) {
 		c.static++
 		return []byte(svgDoc), nil, nil
 	})
-	out, _, _ := render(t, plugins.Context{}, plugins.Block{Body: "x"})
+	out, _, _ := renderBlk(t, plugins.Context{}, plugins.Block{Body: "x"})
 	if c.static != 0 || !strings.Contains(out, "<pre>") {
 		t.Errorf("%s calls %d", out, c.static)
 	}
@@ -125,19 +127,21 @@ func TestBrowserMode(t *testing.T) {
 
 func TestPrintIsBrowserUnlessStatic(t *testing.T) {
 	setCtx(t, "print", "", "auto")
-	SetStatic(func(context.Context, string, StaticOptions) ([]byte, []Diagnostic, error) { return []byte(svgDoc), nil, nil })
-	if out, _, _ := render(t, plugins.Context{}, plugins.Block{Body: "x"}); strings.Contains(out, "<img") {
+	SetStatic(func(context.Context, string, StaticOptions) ([]byte, []Diagnostic, error) {
+		return []byte(svgDoc), nil, nil
+	})
+	if out, _, _ := renderBlk(t, plugins.Context{}, plugins.Block{Body: "x"}); strings.Contains(out, "<img") {
 		t.Errorf("auto in print: %s", out)
 	}
 	modeOf = func(plugins.Context) string { return "static" }
-	if out, _, _ := render(t, plugins.Context{}, plugins.Block{Body: "x"}); !strings.Contains(out, "<img") {
+	if out, _, _ := renderBlk(t, plugins.Context{}, plugins.Block{Body: "x"}); !strings.Contains(out, "<img") {
 		t.Errorf("static in print: %s", out)
 	}
 }
 
 func TestNoHookNoStatic(t *testing.T) {
 	setCtx(t, "site", "", "auto")
-	out, warns, err := render(t, plugins.Context{}, plugins.Block{Body: "x"})
+	out, warns, err := renderBlk(t, plugins.Context{}, plugins.Block{Body: "x"})
 	if err != nil || len(warns) != 0 || out != `<div class="zen-lini"><pre>x</pre></div>` {
 		t.Errorf("%s %v %v", out, warns, err)
 	}
@@ -150,7 +154,7 @@ func TestCheckWarnings(t *testing.T) {
 	SetCheck(func(context.Context, string) ([]Diagnostic, error) {
 		return []Diagnostic{p001, {Code: "W002", Severity: "warning", Message: "unused", Line: 2, Col: 1}}, nil
 	})
-	out, warns, err := render(t, plugins.Context{}, plugins.Block{Body: "x"})
+	out, warns, err := renderBlk(t, plugins.Context{}, plugins.Block{Body: "x"})
 	if err != nil || !strings.Contains(out, "<pre>") {
 		t.Fatal(out, err)
 	}
@@ -163,7 +167,7 @@ func TestCheckFileName(t *testing.T) {
 	setCtx(t, "", "", "auto")
 	SetCheck(func(context.Context, string) ([]Diagnostic, error) { return []Diagnostic{p001}, nil })
 	ctx := plugins.Context{ReadFile: func(string) ([]byte, error) { return []byte("a\r\nb\r\n"), nil }}
-	_, warns, err := render(t, ctx, plugins.Block{Attrs: map[string]string{"file": "figures/radio.lini"}})
+	_, warns, err := renderBlk(t, ctx, plugins.Block{Attrs: map[string]string{"file": "figures/radio.lini"}})
 	if err != nil || strings.Join(warns, "|") != "figures/radio.lini:11:18: expected '{' (P001)" {
 		t.Errorf("%q %v", warns, err)
 	}
@@ -172,7 +176,7 @@ func TestCheckFileName(t *testing.T) {
 func TestCheckErrorIsWarning(t *testing.T) {
 	setCtx(t, "", "", "auto")
 	SetCheck(func(context.Context, string) ([]Diagnostic, error) { return nil, errors.New("boom") })
-	_, warns, err := render(t, plugins.Context{}, plugins.Block{Body: "x"})
+	_, warns, err := renderBlk(t, plugins.Context{}, plugins.Block{Body: "x"})
 	if err != nil || len(warns) != 1 || !strings.Contains(warns[0], "boom") {
 		t.Errorf("%q %v", warns, err)
 	}
@@ -187,7 +191,7 @@ func TestCheckReusesStatic(t *testing.T) {
 		return []byte(svgDoc), []Diagnostic{{Code: "W1", Severity: "warning", Message: "w", Line: 1, Col: 2}}, nil
 	})
 	SetCheck(func(context.Context, string) ([]Diagnostic, error) { c.check++; return nil, nil })
-	_, warns, _ := render(t, plugins.Context{}, plugins.Block{Body: "x"})
+	_, warns, _ := renderBlk(t, plugins.Context{}, plugins.Block{Body: "x"})
 	if c.static != 1 || c.check != 0 || strings.Join(warns, "|") != "1:2: w (W1)" {
 		t.Errorf("%+v %q", c, warns)
 	}
@@ -198,7 +202,7 @@ func TestStaticCompileError(t *testing.T) {
 	SetStatic(func(context.Context, string, StaticOptions) ([]byte, []Diagnostic, error) {
 		return nil, []Diagnostic{p001}, errors.New("lini: compile failed")
 	})
-	out, warns, err := render(t, plugins.Context{}, plugins.Block{Body: "bad"})
+	out, warns, err := renderBlk(t, plugins.Context{}, plugins.Block{Body: "bad"})
 	if err != nil || !strings.Contains(out, "<pre>bad</pre>") || strings.Contains(out, "<img") {
 		t.Fatalf("auto keeps the source: %s %v", out, err)
 	}
@@ -207,15 +211,17 @@ func TestStaticCompileError(t *testing.T) {
 	}
 	// --lini static: the render fails, so the export exits 1.
 	modeOf = func(plugins.Context) string { return "static" }
-	if _, _, err := render(t, plugins.Context{}, plugins.Block{Body: "bad"}); err == nil {
+	if _, _, err := renderBlk(t, plugins.Context{}, plugins.Block{Body: "bad"}); err == nil {
 		t.Error("static mode with a compile error must fail")
 	}
 }
 
 func TestStaticCompileErrorWithoutDiagnostics(t *testing.T) {
 	setCtx(t, "site", "", "auto")
-	SetStatic(func(context.Context, string, StaticOptions) ([]byte, []Diagnostic, error) { return nil, nil, errors.New("exit status 2") })
-	out, warns, err := render(t, plugins.Context{}, plugins.Block{Body: "bad"})
+	SetStatic(func(context.Context, string, StaticOptions) ([]byte, []Diagnostic, error) {
+		return nil, nil, errors.New("exit status 2")
+	})
+	out, warns, err := renderBlk(t, plugins.Context{}, plugins.Block{Body: "bad"})
 	if err != nil || !strings.Contains(out, "<pre>") || len(warns) != 1 || !strings.Contains(warns[0], "exit status 2") {
 		t.Errorf("%s %q %v", out, warns, err)
 	}
@@ -224,19 +230,19 @@ func TestStaticCompileErrorWithoutDiagnostics(t *testing.T) {
 func TestStaticRequired(t *testing.T) {
 	setCtx(t, "site", "", "static")
 	// no add-on: no hook
-	_, _, err := render(t, plugins.Context{}, plugins.Block{Body: "x"})
+	_, _, err := renderBlk(t, plugins.Context{}, plugins.Block{Body: "x"})
 	if err == nil || !strings.Contains(err.Error(), "the lini tool was not found") {
 		t.Errorf("no hook: %v", err)
 	}
 	// the add-on without the tool
 	SetStatic(func(context.Context, string, StaticOptions) ([]byte, []Diagnostic, error) { return nil, nil, ErrNoTool })
-	_, _, err = render(t, plugins.Context{}, plugins.Block{Body: "x"})
+	_, _, err = renderBlk(t, plugins.Context{}, plugins.Block{Body: "x"})
 	if err == nil || !strings.Contains(err.Error(), "the lini tool was not found") {
 		t.Errorf("no tool: %v", err)
 	}
 	// auto: no tool is not a warning, the figure stays a browser figure
 	modeOf = func(plugins.Context) string { return "auto" }
-	out, warns, err := render(t, plugins.Context{}, plugins.Block{Body: "x"})
+	out, warns, err := renderBlk(t, plugins.Context{}, plugins.Block{Body: "x"})
 	if err != nil || len(warns) != 0 || !strings.Contains(out, "<pre>") {
 		t.Errorf("auto: %s %q %v", out, warns, err)
 	}
@@ -250,7 +256,7 @@ func TestStaticFromFileCRLF(t *testing.T) {
 		return []byte(svgDoc), nil, nil
 	})
 	ctx := plugins.Context{ReadFile: func(string) ([]byte, error) { return []byte("a\r\nb\r\n"), nil }}
-	if _, _, err := render(t, ctx, plugins.Block{Attrs: map[string]string{"file": "f.lini"}}); err != nil || got != "a\nb\n" {
+	if _, _, err := renderBlk(t, ctx, plugins.Block{Attrs: map[string]string{"file": "f.lini"}}); err != nil || got != "a\nb\n" {
 		t.Errorf("%q %v", got, err)
 	}
 }
@@ -262,7 +268,7 @@ func TestStaticSkipsHugeSource(t *testing.T) {
 		c.static++
 		return []byte(svgDoc), nil, nil
 	})
-	out, _, _ := render(t, plugins.Context{}, plugins.Block{Body: strings.Repeat("a", 200*1024+1)})
+	out, _, _ := renderBlk(t, plugins.Context{}, plugins.Block{Body: strings.Repeat("a", 200*1024+1)})
 	if c.static != 0 || strings.Contains(out, "<img") {
 		t.Errorf("calls %d", c.static)
 	}
