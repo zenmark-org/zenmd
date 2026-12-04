@@ -120,6 +120,7 @@ func newMarkdown(extra ...goldmark.Option) goldmark.Markdown {
 func (r *Renderer) Render(pagePath string, src []byte) (Page, error) {
 	// 1 frontmatter and effective config
 	meta, body, fmWarn := config.SplitFrontmatter(src)
+	fmLen := len(src) - len(body) // the frontmatter's length: where the body starts in the file
 	settings := r.cfg.ForPage(meta)
 	set, regWarn := r.reg.Enabled(settings.Plugin, frontmatterPluginIDs(meta))
 
@@ -168,7 +169,7 @@ func (r *Renderer) Render(pagePath string, src []byte) (Page, error) {
 	body = st.replaceInlines(body)
 
 	md := st.newMarkdown(goldmark.WithRendererOptions(
-		renderer.WithNodeRenderers(util.Prioritized(&nodeRenderer{st: st, r: r, src: src, base: len(src) - len(body)}, 100)),
+		renderer.WithNodeRenderers(util.Prioritized(&nodeRenderer{st: st, r: r, src: src, base: fmLen}, 100)),
 	))
 	doc := md.Parser().Parse(text.NewReader(body))
 

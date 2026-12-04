@@ -459,8 +459,14 @@ func TestBuildDemo(t *testing.T) {
 		if r.err != nil {
 			t.Fatalf("portable=%v: %v", portable, r.err)
 		}
-		if r.stderr != "" {
-			t.Errorf("portable=%v: warnings:\n%s", portable, r.stderr)
+		var warns []string // the one broken link reading/navigation.md shows on purpose is expected
+		for _, l := range strings.Split(strings.TrimSpace(r.stderr), "\n") {
+			if l != "" && !(strings.HasPrefix(l, "reading/navigation.md") && strings.Contains(l, "broken link: does-not-exist.md is not in this folder")) {
+				warns = append(warns, l)
+			}
+		}
+		if len(warns) > 0 {
+			t.Errorf("portable=%v: warnings:\n%s", portable, strings.Join(warns, "\n"))
 		}
 		t.Logf("portable=%v: %s", portable, strings.TrimSpace(r.stdout))
 		if !r.has("index.html") || !r.has("layouts/memo.html") || !r.has("_zen/layouts/memo/memo.css") || !r.has("build/index.html") {

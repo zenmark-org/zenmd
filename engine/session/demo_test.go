@@ -147,8 +147,8 @@ func TestShowcaseFolder(t *testing.T) {
 			t.Errorf("%s: %v", p, err)
 			continue
 		}
-		if len(pg.Warnings) > 0 {
-			t.Errorf("%s: warnings %v", p, pg.Warnings)
+		if w := unexpectedWarnings(p, pg.Warnings); len(w) > 0 {
+			t.Errorf("%s: warnings %v", p, w)
 		}
 		broken := strings.Count(pg.HTML, `data-zen-link="broken"`)
 		if want := map[bool]int{true: 1, false: 0}[p == "reading/navigation.md"]; broken != want {
@@ -370,8 +370,8 @@ func TestDemoFolder(t *testing.T) {
 			t.Errorf("%s: %v", p, err)
 			continue
 		}
-		if len(pg.Warnings) > 0 {
-			t.Errorf("%s: warnings %v", p, pg.Warnings)
+		if w := unexpectedWarnings(p, pg.Warnings); len(w) > 0 {
+			t.Errorf("%s: warnings %v", p, w)
 		}
 		// Each layout's own page shows it; every other page is an article.
 		wantLayout := map[string]string{"layouts/docs.md": "docs", "layouts/post.md": "post", "layouts/index.md": "landing", "layouts/landing.md": "docs", "layouts/wide.md": "wide", "layouts/handout.md": "handout", "layouts/slides.md": "slides", "layouts/course.md": "course", "layouts/glossary/index.md": "glossary"}[p]
@@ -659,3 +659,17 @@ func TestDemoMatchesAssembly(t *testing.T) {
 }
 
 func demo(t *testing.T) string { t.Helper(); return demoDir() }
+
+// unexpectedWarnings are the warnings of a demo page other than the one broken link that
+// the navigation pages show on purpose (the muted style of a link to a missing page).
+func unexpectedWarnings(path string, warnings []string) []string {
+	const intended = "broken link: does-not-exist.md is not in this folder"
+	var out []string
+	for _, w := range warnings {
+		if (path == "features/navigation.md" || path == "reading/navigation.md") && strings.HasPrefix(w, intended) {
+			continue
+		}
+		out = append(out, w)
+	}
+	return out
+}

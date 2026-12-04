@@ -257,14 +257,20 @@ func (n *nodeRenderer) lineOf(href string, node ast.Node) int {
 	lineAt := func(pos int) int { return sort.SearchInts(n.starts, pos+1) } // 1-based
 	h := []byte(href)
 	line := 0
-	if off >= 0 && n.base+off <= len(n.src) {
-		line = lineAt(n.base + off)
-		end := len(n.src)
-		if line < len(n.starts) {
-			end = n.starts[line]
-		}
-		if bytes.Contains(n.src[n.starts[line-1]:end], h) {
-			return line
+	// off is in the body after any replacement (roles, containers), so it can be
+	// off the file; then only the search for href below is left.
+	if pos := n.base + off; off >= 0 && n.base >= 0 && pos <= len(n.src) {
+		line = lineAt(pos)
+		if line >= 1 && line <= len(n.starts) {
+			end := len(n.src)
+			if line < len(n.starts) {
+				end = n.starts[line]
+			}
+			if bytes.Contains(n.src[n.starts[line-1]:end], h) {
+				return line
+			}
+		} else {
+			line = 0
 		}
 	}
 	if i := bytes.Index(n.src, h); i >= 0 {
