@@ -275,7 +275,7 @@ func TestDownloadAnyFile(t *testing.T) {
 	}
 	p := pg("{download}`files/report.pdf`, {download}`Get it <files/a.tar.gz>`, :download[files/report.pdf], [plain](files/report.pdf), {download}`data.zip`\n")
 	contains(t, p.HTML, `download`, `>report.pdf</a>`, `>Get it</a>`, `>plain</a>`, `>data.zip</a>`)
-	if n := regexp.MustCompile(`<a [^>]*href="/_ws/files/report\.pdf\?v=[^"]+"[^>]*download`).FindAllString(p.HTML, -1); len(n) != 3 {
+	if n := regexp.MustCompile(`<a [^>]*href="/_ws/files/report\.pdf\?v=[^"]+"[^>]*download=""|<a download="" [^>]*href="/_ws/files/report\.pdf\?v=[^"]+"`).FindAllString(p.HTML, -1); len(n) != 3 {
 		t.Errorf("want 3 download links to report.pdf with ?v= and download, got %d in %s", len(n), p.HTML)
 	}
 	contains(t, p.HTML, `/_ws/files/a.tar.gz?v=`, `/_ws/data.zip?v=`)
@@ -284,17 +284,17 @@ func TestDownloadAnyFile(t *testing.T) {
 	}
 	for _, bad := range []string{"files/tool.exe", "files/run.sh", "files/page.html", ".hidden/a.zip", "files/missing.pdf"} {
 		p := pg("{download}`" + bad + "`\n")
-		lacks(t, p.HTML, `href="/_ws`, "download")
+		lacks(t, p.HTML, `href="/_ws`, `download=""`)
 		if len(p.Warnings) != 1 {
 			t.Errorf("%s: warnings %v", bad, p.Warnings)
 		}
 	}
 	// an image is still a link, and gets the download attribute; a page does not
 	p = pg("{download}`pic.png`, {download}`plain.md`\n")
-	if !regexp.MustCompile(`<a [^>]*href="/_ws/pic.png[^"]*"[^>]*download`).MatchString(p.HTML) {
+	if !regexp.MustCompile(`<a [^>]*href="/_ws/pic.png[^>]*download=""|<a download="" [^>]*href="/_ws/pic.png`).MatchString(p.HTML) {
 		t.Errorf("image: %s", p.HTML)
 	}
-	if regexp.MustCompile(`<a [^>]*data-zen-link="internal"[^>]*download`).MatchString(p.HTML) {
+	if regexp.MustCompile(`<a [^>]*data-zen-link="internal"[^>]*download=|<a download=[^>]*data-zen-link="internal"`).MatchString(p.HTML) {
 		t.Errorf("a page link must not download: %s", p.HTML)
 	}
 	// a file is never shown inline as an image

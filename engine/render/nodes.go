@@ -81,6 +81,10 @@ func (n *nodeRenderer) openLink(w util.BufWriter, href, title string) {
 			}
 		case "asset":
 			attr("href", wsURL(l.Path, l.Version))
+		case "download":
+			// A file of the folder to save, not to open: /_ws/ serves it as an attachment.
+			attr("href", wsURL(l.Path, l.Version))
+			b.WriteString(" download")
 		case "external":
 			if safeExternal(href) {
 				attr("href", href)

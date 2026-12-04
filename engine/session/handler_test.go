@@ -31,7 +31,8 @@ func TestHandlerRoutes(t *testing.T) {
 		code   int
 	}{
 		{"/_ws/img/a.png", 200},
-		{"/_ws/notes.txt", 404},      // not an asset
+		{"/_ws/notes.txt", 200},      // a downloadable file (see TestWorkspaceDownloads)
+		{"/_ws/notes.sh", 404},       // not an asset
 		{"/_ws/../notes.txt", 404},   // outside
 		{"/_plugins/nope/x.js", 404}, // unknown plugin
 		{"/_layouts/nope/x.css", 404},

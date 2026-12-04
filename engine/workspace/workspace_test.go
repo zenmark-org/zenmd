@@ -567,7 +567,8 @@ func TestResolveLink(t *testing.T) {
 		{"README.md", "missing.md", Link{"missing.md", "", "broken", ""}},
 		{"README.md", "missing.md#a", Link{"missing.md", "a", "broken", ""}},
 		{"README.md", "missing", Link{"missing", "", "broken", ""}},
-		{"README.md", "notes.txt", Link{"notes.txt", "", "broken", ""}},
+		{"README.md", "notes.txt", Link{"notes.txt", "", "download", ""}},
+		{"README.md", "notes.sh", Link{"notes.sh", "", "broken", ""}},
 		{"README.md", "", Link{"", "", "broken", ""}},
 		{"README.md", "a%zz.md", Link{"a%zz.md", "", "broken", ""}},
 		{"README.md", "a.md%00", Link{"", "", "broken", ""}},
@@ -581,7 +582,7 @@ func TestResolveLink(t *testing.T) {
 	}
 	for _, tt := range tests {
 		got := w.ResolveLink(tt.from, tt.href)
-		if (got.Kind == "asset") != (got.Version != "") {
+		if (got.Kind == "asset" || got.Kind == "download") != (got.Version != "") {
 			t.Errorf("ResolveLink(%q, %q): version %q for a %s link", tt.from, tt.href, got.Version, got.Kind)
 		}
 		got.Version = "" // tested in TestResolveLinkVersion

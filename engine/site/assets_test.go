@@ -189,9 +189,9 @@ func TestBuildCopiesDownloads(t *testing.T) {
 	if read(t, out, "files/report.pdf") != "%PDF-1.4" {
 		t.Error("download not copied")
 	}
-	idx := read(t, out, "index.html")
-	contains(t, "index.html", idx, `href="files/report.pdf"`, "download")
-	lacks(t, "index.html", idx, "?v=", "/_ws/")
+	idx := read(t, out, "README.html")
+	contains(t, "README.html", idx, `href="files/report.pdf"`, "download")
+	lacks(t, "README.html", idx, "?v=", "/_ws/")
 	if len(rep.Warnings) != 1 {
 		t.Errorf("warnings %v", rep.Warnings)
 	}

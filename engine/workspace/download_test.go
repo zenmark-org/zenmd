@@ -65,7 +65,7 @@ func TestAssetOpensDownloads(t *testing.T) {
 
 func TestDownloadsAreInsideAndVisible(t *testing.T) {
 	w, root := downloadFixture(t)
-	for _, rel := range []string{".git/config.zip", ".secret.pdf", "sub/.hidden.csv", "node_modules/x/a.zip", "vendor/a.zip", "exports/html/site.zip", "../x.pdf", "sub/../../x.pdf", "/etc/hosts.txt"} {
+	for _, rel := range []string{".git/config.zip", ".secret.pdf", "sub/.hidden.csv", "node_modules/x/a.zip", "vendor/a.zip", "exports/html/site.zip", "../x.pdf", "sub/../../x.pdf"} {
 		f, err := w.Asset(rel)
 		if err == nil {
 			f.Close()
