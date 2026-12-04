@@ -22,9 +22,8 @@ export type PluginsSection = {
 export const STATUS_LABEL: Record<PluginInfo["status"], string> = {
   on: "On", off: "Off", blocked: "Blocked", undecided: "Not allowed yet", invalid: "Invalid",
 };
-/** The category the engine gives each plugin (Integration adds these to PluginInfo; the label list stays in the engine). */
-type Categorised = { category?: string; categoryLabel?: string };
-const categoryLabel = (p: PluginInfo): string => (p as PluginInfo & Categorised).categoryLabel ?? "";
+/** The category label the engine gives each plugin (the label list stays in the engine). */
+const categoryLabel = (p: PluginInfo): string => p.categoryLabel;
 
 const SOURCE_LABEL: Record<PluginInfo["source"], string> = { builtin: "Built in", folder: "This folder", user: "Your plugins" };
 const ALL = "*"; // not a valid plugin id, so it never clashes with one

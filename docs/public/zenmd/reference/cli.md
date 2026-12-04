@@ -22,6 +22,7 @@ Every `zenmd` command and what it does. `zenmd help` prints the same.
 | `zenmd check [folder]` | Check every page against its page template and its layout's structure, as Problems › Structure does. [Details below](#zenmd-check). |
 | `zenmd search <text> [folder]` | Find text in every page of the folder, one line per match. [Details below](#zenmd-search). |
 | `zenmd tree [folder]` | Print the sidebar's Pages tree, or with `--files` the folder as it is on disk. [Details below](#zenmd-tree). |
+| `zenmd plugins [folder]` | List the plugins the folder renders with, grouped by category, with whether each is on and where it comes from. `--json` for the same as JSON. |
 | `zenmd glossary add "<Term>"` | Add a term from the term template. `--folder`, `--definition`, `--open`. |
 | `zenmd glossary list [folder]` | List the terms A to Z with their definitions. |
 | `zenmd version` | Print the version; `--verbose` adds what the build includes. |

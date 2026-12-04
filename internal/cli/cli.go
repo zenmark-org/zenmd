@@ -200,6 +200,9 @@ Usage:
                         print the Pages tree (titles, paths in parentheses),
                         or with --files the folder as it is on disk, with
                         (other) / (hidden) after pages; --json for either
+  zenmd plugins [folder] [--json]
+                        list the plugins a folder renders with, grouped by
+                        category, with each one's source and status
   zenmd glossary add "<Term>" [--folder <folder>] [--definition <text>] [--open]
                         add a term: <folder>/<slug>.md from the term template
                         (the folder is found when there is one glossary)
@@ -304,6 +307,8 @@ func Run(args []string, cwd string, stdout, stderr io.Writer, launch Launcher, b
 			return runCheck(args[i+1:], cwd, stdout, stderr)
 		case flags && first && arg == "search":
 			return runSearch(args[i+1:], cwd, stdout, stderr)
+		case flags && first && arg == "plugins":
+			return runPlugins(args[i+1:], cwd, stdout, stderr)
 		case flags && first && arg == "tree":
 			return runTree(args[i+1:], cwd, stdout, stderr)
 		case flags && first && arg == "glossary":

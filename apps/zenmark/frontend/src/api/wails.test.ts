@@ -431,7 +431,7 @@ describe("wails api", () => {
     const api = (await import("./wails")).default;
     results.Plugins = [
       {
-        id: "note", version: "0.1.0", description: "Callouts", source: "folder", status: "undecided", runs: ["./note.sh"], problem: "", kind: "script",
+        id: "note", version: "0.1.0", description: "Callouts", source: "folder", status: "undecided", runs: ["./note.sh"], problem: "", kind: "script", category: "figures", categoryLabel: "Figures and data",
         help: { summary: "Boxes.", snippets: [{ title: "Basic", markdown: ":::note\nhi\n:::" }, null, { title: 5 }] },
         blocks: ["note", 7], inlines: ["badge"], layouts: null,
         options: [{ name: "icon", type: "bool", default: true, description: "Show an icon" }, { name: "x" }, null],
@@ -440,10 +440,10 @@ describe("wails api", () => {
       { id: "core", source: "builtin", status: "on", runs: [] },
       null,
     ];
-    const none = { help: { summary: "", snippets: [] }, blocks: [], inlines: [], layouts: [], options: [] };
+    const none = { category: "other", categoryLabel: "Other", help: { summary: "", snippets: [] }, blocks: [], inlines: [], layouts: [], options: [] };
     expect(await api.plugins()).toEqual([
       {
-        id: "note", version: "0.1.0", description: "Callouts", source: "folder", status: "undecided", runs: ["./note.sh"], problem: "", kind: "script",
+        id: "note", version: "0.1.0", description: "Callouts", source: "folder", status: "undecided", runs: ["./note.sh"], problem: "", kind: "script", category: "figures", categoryLabel: "Figures and data",
         help: { summary: "Boxes.", snippets: [{ title: "Basic", markdown: ":::note\nhi\n:::" }, { title: "5", markdown: "" }] },
         blocks: ["note", "7"], inlines: ["badge"], layouts: [],
         options: [{ name: "icon", type: "bool", default: true, description: "Show an icon" }, { name: "x", type: "", default: null, description: "" }],

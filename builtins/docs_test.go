@@ -116,3 +116,43 @@ func TestEveryBuiltinIsDocumented(t *testing.T) {
 		}
 	}
 }
+
+// The reference list and the demo index group the built-ins under one heading
+// per category, with the engine's label, so the docs follow the categories.
+func TestDocsGroupedByCategory(t *testing.T) {
+	root := repoRoot(t)
+	category := map[string]string{}
+	for _, m := range Plugins().All() {
+		category[m.ID] = plugins.CategoryLabel(plugins.CategoryOf(m))
+	}
+	for _, c := range []struct{ path, heading, link string }{
+		{filepath.Join(root, "docs", "public", "zenmd", "reference", "builtins.md"), "### ", "](plugins/"},
+		{filepath.Join(root, "examples", "demo", "plugins", "index.md"), "## ", "]("},
+	} {
+		under, seen := "", map[string]bool{}
+		for _, line := range strings.Split(readFile(t, c.path), "\n") {
+			if strings.HasPrefix(line, "## ") || strings.HasPrefix(line, c.heading) {
+				under = strings.TrimSpace(strings.TrimLeft(line, "#"))
+				continue
+			}
+			if !strings.HasPrefix(line, "| [") {
+				continue
+			}
+			rest := line[strings.Index(line, c.link)+len(c.link):]
+			id := rest[:strings.Index(rest, ".md)")]
+			want, ok := category[id]
+			if !ok {
+				continue
+			}
+			seen[id] = true
+			if under != want {
+				t.Errorf("%s: %s is under %q, want %q", filepath.Base(c.path), id, under, want)
+			}
+		}
+		for id := range category {
+			if !seen[id] {
+				t.Errorf("%s: %s is not listed", filepath.Base(c.path), id)
+			}
+		}
+	}
+}

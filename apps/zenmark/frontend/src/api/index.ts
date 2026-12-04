@@ -18,6 +18,8 @@ export type PluginInfo = {
   problem: string;
   /** What it is made of: Go built into zen, a program zen runs, scripts and styles only, or one Tengo file zen runs itself. */
   kind: "program" | "page" | "script" | "builtin";
+  /** Its group in Settings › Plugins: an id such as "figures", and the label the engine gives it ("Figures and data"). */
+  category: string; categoryLabel: string;
   /** What the plugin says about itself: a summary and snippets to copy into a page (Settings › Plugins). */
   help: { summary: string; snippets: PluginSnippet[] };
   /** What it adds: block, inline and layout names, and its options. */
@@ -340,22 +342,22 @@ function devOptions(): FakeOptions {
     layouts,
     plugins: [
       {
-        id: "codeblock", version: "0.1.0", description: "Code blocks: syntax colours and Copy and Wrap buttons.", source: "builtin", status: "on", runs: [], problem: "", kind: "builtin",
+        id: "codeblock", version: "0.1.0", description: "Code blocks: syntax colours and Copy and Wrap buttons.", source: "builtin", status: "on", runs: [], problem: "", kind: "builtin", category: "code", categoryLabel: "Code",
         help: { summary: "Colours fenced code blocks by language and gives each a Copy and a Wrap button.", snippets: [{ title: "A coloured block", markdown: "```go\nfmt.Println(1)\n```" }, { title: "Line numbers", markdown: "---\nplugins:\n  codeblock: { lineNumbers: true }\n---\n# A page" }] },
         blocks: [], inlines: [], layouts: [],
         options: [{ name: "lineNumbers", type: "bool", default: false, description: "Show a line-number gutter." }, { name: "style", type: "string", default: "zen", description: "Highlight style." }],
       },
       {
-        id: "diagram", version: "0.1.0", description: "Mermaid diagrams", source: "builtin", status: "on", runs: [], problem: "", kind: "builtin",
+        id: "diagram", version: "0.1.0", description: "Mermaid diagrams", source: "builtin", status: "on", runs: [], problem: "", kind: "builtin", category: "figures", categoryLabel: "Figures and data",
         help: { summary: "Draws mermaid diagrams.", snippets: [{ title: "A flowchart", markdown: "```mermaid\ngraph LR\n  A --> B\n```" }] },
         blocks: ["mermaid", "diagram"], inlines: [], layouts: [], options: [{ name: "theme", type: "string", default: "neutral", description: "mermaid theme: neutral, dark or default" }],
       },
       {
-        id: "note", version: "0.1.0", description: "Callout boxes", source: "folder", status: "undecided", runs: ["./note.sh"], problem: "", kind: "program",
+        id: "note", version: "0.1.0", description: "Callout boxes", source: "folder", status: "undecided", runs: ["./note.sh"], problem: "", kind: "program", category: "text", categoryLabel: "Text and notes",
         help: { summary: "Callout boxes.", snippets: [{ title: "A note", markdown: ":::note{title=\"Remember\"}\nHello.\n:::" }] },
         blocks: ["note", "warning"], inlines: [], layouts: [], options: [],
       },
-      { id: "calc", version: "0.1.0", description: "", source: "folder", status: "on", runs: ["bc -l"], problem: "", kind: "program", ...noHelp },
+      { id: "calc", version: "0.1.0", description: "", source: "folder", status: "on", runs: ["bc -l"], problem: "", kind: "program", category: "other", categoryLabel: "Other", ...noHelp },
     ],
     lint: { available: true, alerts: [] },
     devLint: lint,

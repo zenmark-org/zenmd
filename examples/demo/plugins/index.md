@@ -7,30 +7,57 @@ Plugins add renderers to Zenmark. The built-in ones run when a page is
 rendered, and their output is cleaned like everything else, so the content of a
 page can never inject scripts into it.
 
+## Text and notes
+
+| Plugin | Does | On by default |
+|---|---|---|
+| [aside](aside.md) | sidebar, margin and topic beside the text | yes |
+| [callout](callout.md) | notes, tips, warnings and version notes | yes |
+| [quote](quote.md) | epigraph, pull quote and highlights | yes |
+| [text](text.md) | key caps, abbreviations, subscript and superscript | yes |
+
+## Layout
+
+| Plugin | Does | On by default |
+|---|---|---|
+| [cards](cards.md) | cards, grids, link buttons and badges | yes |
+| [dropdown](dropdown.md) | a title that opens and closes its text | yes |
+| [tabs](tabs.md) | tab sets whose tabs can stay in step | yes |
+
+## Figures and data
+
+| Plugin | Does | On by default |
+|---|---|---|
+| [diagram](diagram.md) | draws mermaid diagrams | yes |
+| [figure](figure.md) | a picture with a numbered caption | yes |
+| [lini](lini.md) | draws Lini figures | yes |
+| [math](math.md) | TeX math: equations, inline math, links to equations | yes |
+| [steps](steps.md) | shows a figure being built, one part at a time | no |
+| [table](table.md) | a table with a numbered caption | yes |
+
+## Code
+
 | Plugin | Does | On by default |
 |---|---|---|
 | [codeblock](codeblock.md) | colours code blocks, adds Copy and Wrap buttons | yes |
-| [diagram](diagram.md) | draws mermaid diagrams | yes |
-| [lini](lini.md) | draws Lini figures | yes |
-| [steps](steps.md) | shows a figure being built, one part at a time | no |
-| [check](check.md) | a checklist block | yes |
 | [openapi](openapi.md) | an API reference from an OpenAPI 3 file | yes |
-| [quiz](quiz.md) | questions with saved answers and scores | yes |
 | [sandbox](sandbox.md) | runs a code block in a container | yes, after setup |
-| [rating](rating.md) | star ratings kept on this Mac | yes |
-| [callout](callout.md) | notes, tips, warnings and version notes | yes |
-| [figure](figure.md) | a picture with a numbered caption | yes |
-| [table](table.md) | a table with a numbered caption | yes |
-| [math](math.md) | TeX math: equations, inline math, links to equations | yes |
-| [tabs](tabs.md) | tab sets whose tabs can stay in step | yes |
-| [dropdown](dropdown.md) | a title that opens and closes its text | yes |
-| [cards](cards.md) | cards, grids, link buttons and badges | yes |
-| [text](text.md) | key caps, abbreviations, subscript and superscript | yes |
-| [quote](quote.md) | epigraph, pull quote and highlights | yes |
-| [aside](aside.md) | sidebar, margin and topic beside the text | yes |
+
+## Links and reuse
+
+| Plugin | Does | On by default |
+|---|---|---|
 | [include](include.md) | include and literalinclude: files of the folder in a page | yes |
 | [terms](terms.md) | glossary and links to its terms | yes |
 | [xref](xref.md) | cross-references: ref, numref, doc, download, toctree | yes |
+
+## Interactive
+
+| Plugin | Does | On by default |
+|---|---|---|
+| [check](check.md) | a checklist block | yes |
+| [quiz](quiz.md) | questions with saved answers and scores | yes |
+| [rating](rating.md) | star ratings kept on this Mac | yes |
 
 Settings has a **Plugins** section that lists them with help and snippets to
 copy into a page; see [Settings](../configuration/settings.md).

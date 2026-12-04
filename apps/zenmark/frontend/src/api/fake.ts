@@ -14,10 +14,11 @@ type Method = "startup" | "appReady" | "pickFolder" | "cancelOpen" | "closeFolde
 type Events = { "workspace:changed": Workspace; "page:changed": { path: string; dependent?: boolean }; "workspace:opened": Startup; "page:draft": Draft; "plugin:stream": PluginStreamEvent; "plugins:changed": undefined; "layouts:changed": undefined; "menu:new-page": undefined; "menu:settings": undefined; "menu:close-folder": undefined; "workspace:opening": OpenProgress; "menu:new-site": undefined; "menu:build-website": undefined; "build:progress": BuildProgress; "pdf:export": PdfExported; "menu:print-page": undefined; "menu:find": undefined; "menu:find-next": undefined; "menu:find-previous": undefined; "menu:zoom-in": undefined; "menu:zoom-out": undefined; "menu:zoom-reset": undefined; "menu:search-folder": undefined };
 
 /** A plugin as tests write it: the help and what it adds default to nothing. */
-export type PluginSeed = Omit<PluginInfo, "help" | "blocks" | "inlines" | "layouts" | "options"> & Partial<Pick<PluginInfo, "help" | "blocks" | "inlines" | "layouts" | "options">>;
+export type PluginSeed = Omit<PluginInfo, "help" | "blocks" | "inlines" | "layouts" | "options" | "category" | "categoryLabel"> & Partial<Pick<PluginInfo, "help" | "blocks" | "inlines" | "layouts" | "options" | "category" | "categoryLabel">>;
 
 const plugin = (p: PluginSeed): PluginInfo => ({
   ...p,
+  category: p.category ?? "other", categoryLabel: p.categoryLabel ?? "Other",
   runs: [...p.runs],
   help: { summary: p.help?.summary ?? "", snippets: (p.help?.snippets ?? []).map((x) => ({ ...x })) },
   blocks: [...(p.blocks ?? [])], inlines: [...(p.inlines ?? [])], layouts: [...(p.layouts ?? [])],

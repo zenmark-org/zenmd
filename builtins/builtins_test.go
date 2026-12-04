@@ -5,6 +5,8 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+
+	"github.com/zenmark-org/zenmd/engine/plugins"
 )
 
 // TestDefaultSets pins the ids of the default plugins, layouts and site
@@ -142,5 +144,15 @@ func TestDialects(t *testing.T) {
 	}
 	if _, err := DialectsFor([]string{"myst", "myst"}); err == nil {
 		t.Error("repeated id accepted")
+	}
+}
+
+// Every built-in names one of the listed categories, so none falls under Other
+// in Settings › Plugins, `zenmd plugins` and the docs.
+func TestEveryBuiltinHasACategory(t *testing.T) {
+	for _, m := range Plugins().All() {
+		if m.Category == "" || plugins.CategoryOf(m) != m.Category || m.Category == "other" {
+			t.Errorf("%s: category %q is not one of the listed categories", m.ID, m.Category)
+		}
 	}
 }

@@ -81,6 +81,8 @@ function pluginInfo(p: Record<string, any>): PluginInfo {
     runs: Array.isArray(p.runs) ? p.runs.map(String) : [],
     problem: String(p.problem ?? ""),
     kind: KINDS.includes(p.kind) ? p.kind : p.source === "builtin" ? "builtin" : "program",
+    category: String(p.category || "other"),
+    categoryLabel: String(p.categoryLabel || "Other"),
     help: { summary: String(p.help?.summary ?? ""), snippets: snippets(p.help?.snippets) },
     blocks: strings(p.blocks),
     inlines: strings(p.inlines),

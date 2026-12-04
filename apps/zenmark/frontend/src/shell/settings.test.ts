@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
-import type { LayoutInfo, PageTemplate, PluginInfo, SiteTemplate } from "../api";
+import type { LayoutInfo, PageTemplate, SiteTemplate } from "../api";
+import type { PluginSeed } from "../api/fake";
 import { createFakeApi, MYST_DIALECT, ZENMARK_BUILD } from "../api/fake";
 import { rememberBuild, type BuildApi } from "./buildsite";
 import { createSettingsView, type SettingsView } from "./settings";
@@ -14,7 +15,7 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllGlobals());
 
 const none = { help: { summary: "", snippets: [] }, blocks: [], inlines: [], layouts: [], options: [] };
-const PLUGINS: PluginInfo[] = [
+const PLUGINS: PluginSeed[] = [
   {
     id: "highlight", version: "0.1.0", description: "Code colours", source: "builtin", status: "on", runs: [], problem: "", kind: "builtin",
     help: {
@@ -69,7 +70,7 @@ const PAGES: PageTemplate[] = [
 ];
 
 type Opts = {
-  hasWorkspace?: boolean; pageTemplates?: PageTemplate[]; plugins?: PluginInfo[]; layouts?: LayoutInfo[]; templates?: SiteTemplate[];
+  hasWorkspace?: boolean; pageTemplates?: PageTemplate[]; plugins?: PluginSeed[]; layouts?: LayoutInfo[]; templates?: SiteTemplate[];
   features?: string[]; sources?: Record<string, string>; dialects?: DialectInfo[];
   view?: Partial<Parameters<typeof createSettingsView>[0]>;
 };
@@ -398,7 +399,7 @@ test("reader section: switching folders refreshes the dialect states", async () 
 
 const help = (s: SettingsView, id = "plugins") => detail(s, id).querySelector<HTMLElement>(".zen-plugin-help")!;
 const trust = (s: SettingsView, id = "plugins") => detail(s, id).querySelector<HTMLButtonElement>(".zen-settings-plugin-trust");
-const pluginView = async (plugins: PluginInfo[] = PLUGINS) => {
+const pluginView = async (plugins: PluginSeed[] = PLUGINS) => {
   const r = setup({ plugins });
   await go(r.s, "plugins");
   return r;
@@ -436,7 +437,7 @@ test("plugin, layout and template lists", async () => {
   expect(rows(t.s, "blueprints")[0].querySelector(".zen-settings-item-label")!.textContent).toBe("Technical documentation");
 });
 
-const cat = (p: PluginInfo, category: string, categoryLabel: string): PluginInfo => ({ ...p, category, categoryLabel }) as PluginInfo;
+const cat = (p: PluginSeed, category: string, categoryLabel: string): PluginSeed => ({ ...p, category, categoryLabel });
 const CATEGORISED = [
   cat(PLUGINS[0], "code", "Code"),
   cat(PLUGINS[1], "figures", "Figures and data"),

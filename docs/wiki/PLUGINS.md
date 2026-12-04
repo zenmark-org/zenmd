@@ -40,6 +40,7 @@ type Manifest struct {
     Allow       []AllowRule       // extra sanitiser rules: element + attributes
     Config      map[string]Option // option name -> type, default, description, scope
     Help        Help              // summary and snippets shown in Settings › Plugins (see "Help")
+    Category    string            // one of plugins.Categories' ids (see "Categories"); "" is "other"
 }
 
 type Help struct {
@@ -49,7 +50,30 @@ type Help struct {
 type Snippet struct{ Title, Markdown string } // Markdown at most 4 KB: how to use the plugin in a page
 
 type Plugin interface{ Manifest() Manifest }
+```
 
+### Categories
+
+Every plugin belongs to one group, so Settings › Plugins, `zenmd plugins` and
+the reference docs list them grouped. The list is fixed, in this order, in
+`engine/plugins/category.go` (`Categories`, `CategoryOf`, `CategoryLabel`):
+
+| Id | Label | For |
+|---|---|---|
+| `text` | Text and notes | callouts, asides, quotes, text marks |
+| `layout` | Layout | tabs, dropdowns, cards |
+| `figures` | Figures and data | figures, tables, math, diagrams, charts |
+| `code` | Code | code blocks, runnable code, API references |
+| `links` | Links and reuse | includes, cross-references, terms |
+| `interactive` | Interactive | checks, quizzes, ratings |
+| `other` | Other | a plugin that names no category, or an unknown one |
+
+An external plugin sets `category:` in `plugin.yml`; case is ignored, and an
+unknown value is kept as `other` with a warning. Every built-in names one
+(`TestEveryBuiltinHasACategory`), and the docs group by it
+(`TestDocsGroupedByCategory`).
+
+```go
 type Context struct {
     Path      string         // workspace-relative path of the page
     Config    map[string]any // this plugin's effective options for this page
@@ -430,6 +454,7 @@ id: banner                   # [a-z][a-z0-9-]*, must equal the folder name
 version: 0.1.0                # SemVer
 apiVersion: 1
 description: Callout boxes
+category: text                # its group in Settings › Plugins (see "Categories"); other if left out
 default: true                 # on unless config switches it off (also when omitted)
 
 blocks: [banner, alert]       # ```banner fences and :::banner containers

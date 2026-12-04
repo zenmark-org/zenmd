@@ -7,6 +7,9 @@ follows [Semantic Versioning](https://semver.org) (see docs/wiki/VERSIONING.md).
 ## [Unreleased]
 
 ### Added
+- `zenmd check`, the Problems panel and build warnings now report links and images whose target is missing from the folder, with their line. `zenmd check --no-links` or `check: { links: false }` in `.zenmd.yml` turns it off (#52).
+- The `comment` dialect: with `markdown: dialects: [comment]`, any plugin block can be written as an HTML comment (`<!-- toc -->`, `<!-- note Heads up … -->`), so it draws in Zenmark and stays hidden on GitHub and in other viewers (engine/comment-dialect).
+- Plugins have a category: Text and notes, Layout, Figures and data, Code, Links and reuse, Interactive. Settings › Plugins and the new `zenmd plugins` list them grouped, and an external plugin sets its own with `category:` in `plugin.yml` (ui/plugin-categories).
 - An `openapi` built-in shows an API reference from an OpenAPI 3 file of the folder, as Swagger UI does: operations by tag with their parameters, bodies, responses, schemas and examples, a filter and links to each operation; the techdocs blueprint can add an API section (`--set api=true`, a check box in New Site) (plugins/openapi, #41).
 - `{download}`, and plain Markdown links, can now link to PDFs, archives, data, audio, video and model files of the folder (a fixed list of kinds; no programs or scripts); a built site downloads them and copies them into the build, and in the app the link shows the file in Finder (#54).
 - The `quiz`, `rating`, `sandbox` and `diagram` built-ins now warn about options they don't know (`option :x: is not supported and was ignored`), as the MyST built-ins do (#55).
