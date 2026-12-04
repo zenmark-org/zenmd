@@ -3,7 +3,6 @@ package openapi
 import (
 	"os"
 	"path/filepath"
-	"regexp"
 	"strings"
 	"testing"
 
@@ -83,7 +82,7 @@ func renderAt(t testing.TB, r *render.Renderer, page, src string) render.Page {
 }
 
 // html renders src as README.md and fails on a plugin error box.
-func html(t testing.TB, r *render.Renderer, src string) string {
+func page(t testing.TB, r *render.Renderer, src string) string {
 	t.Helper()
 	p := renderAt(t, r, "README.md", src)
 	if strings.Contains(p.HTML, "zen-plugin-error") {
@@ -96,10 +95,6 @@ func warnings(t testing.TB, r *render.Renderer, src string) string {
 	t.Helper()
 	return strings.Join(renderAt(t, r, "README.md", src).Warnings, " | ")
 }
-
-var attrsRE = regexp.MustCompile(` data-zen-attrs="[^"]*"`)
-
-func bare(s string) string { return attrsRE.ReplaceAllString(s, "") }
 
 func has(t testing.TB, got string, want ...string) {
 	t.Helper()

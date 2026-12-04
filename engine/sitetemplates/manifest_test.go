@@ -25,7 +25,7 @@ ignore: [".DS_Store", "*.bak"]
 		t.Errorf("%+v", m)
 	}
 	// title is always asked first, the rest in file order
-	want := []Ask{{"title", "Site title", "{{folder}}"}, {"author", "Author", ""}}
+	want := []Ask{{Key: "title", Label: "Site title", Default: "{{folder}}"}, {Key: "author", Label: "Author"}}
 	if !reflect.DeepEqual(m.Ask, want) {
 		t.Errorf("ask = %+v", m.Ask)
 	}

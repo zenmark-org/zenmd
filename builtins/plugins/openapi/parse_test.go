@@ -103,7 +103,7 @@ func TestSchemas(t *testing.T) {
 
 func TestOperations(t *testing.T) {
 	d, _ := parse(t, testdata(t, "petstore.yaml"))
-	if d.Title != "Swagger Petstore" || d.Version != "1.0.1" || len(d.Servers) != 2 || len(d.Ops) != 6 {
+	if d.Title != "Swagger Petstore" || d.APIVersion != "1.0.1" || len(d.Servers) != 2 || len(d.Ops) != 6 {
 		t.Fatalf("doc: %+v (%d ops)", d, len(d.Ops))
 	}
 	var show *Operation

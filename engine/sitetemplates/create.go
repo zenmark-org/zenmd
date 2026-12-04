@@ -95,6 +95,13 @@ func (t Template) values(given map[string]string, folder string) (map[string]str
 		if v == "" {
 			v = replace(a.Default, out)
 		}
+		if a.Type == AskBoolean {
+			b, ok := parseBool(v)
+			if !ok {
+				return nil, fmt.Errorf("the value of %s must be true or false", a.Key)
+			}
+			v = fmt.Sprint(b)
+		}
 		out[a.Key] = v
 	}
 	return out, nil
@@ -150,6 +157,9 @@ func (t Template) plan(vals map[string]string) ([]item, error) {
 		}
 		if p == ManifestFile || p == LegacyManifestFile {
 			return nil
+		}
+		if t.inactive(replace(p, vals), vals) {
+			return nil // a file of a section that is not made
 		}
 		clean, err := cleanDest(p, replace(p, vals), seen)
 		if err != nil {

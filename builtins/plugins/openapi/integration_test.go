@@ -7,7 +7,9 @@ import (
 	"testing"
 	"time"
 
+	"github.com/zenmark-org/zenmd/builtins/dialects/myst"
 	"github.com/zenmark-org/zenmd/engine/config"
+	"github.com/zenmark-org/zenmd/engine/dialects"
 	"github.com/zenmark-org/zenmd/engine/plugins"
 	"github.com/zenmark-org/zenmd/engine/render"
 	"github.com/zenmark-org/zenmd/engine/session"
@@ -33,7 +35,11 @@ func TestShowcaseOpenAPI(t *testing.T) {
 	if err := reg.Register(New()); err != nil {
 		t.Fatal(err)
 	}
-	p, err := render.New(reg, config.Load("", dir), ws).Render("plugins/openapi.md", src)
+	dr, err := dialects.NewRegistry(myst.New()) // the showcase folder turns MyST on
+	if err != nil {
+		t.Fatal(err)
+	}
+	p, err := render.New(reg, config.Load("", dir), ws).WithDialects(dr).Render("plugins/openapi.md", src)
 	if err != nil {
 		t.Fatal(err)
 	}

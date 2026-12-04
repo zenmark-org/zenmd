@@ -31,6 +31,7 @@ type Section struct {
 	Index     Index
 	Order     string // "", "newest-first" or "title": written as nav: { sort: ... } on the index
 	Pages     []Page
+	When      string // the key of a boolean ask: the section, its pages and the blueprint's files in its folder are made only when it is true
 }
 
 // Index says how a folder section's index.md is made: a landing page with
@@ -152,6 +153,11 @@ func parseSections(v *yaml.Node) ([]Section, error) {
 				s.Template, err = text(what+" template", x)
 			case "order":
 				s.Order, err = text(what+" order", x)
+			case "when":
+				s.When, err = text(what+" when", x)
+				if err == nil && !askKeyRE.MatchString(s.When) {
+					err = fmt.Errorf("%s when: must be the key of a boolean ask", what)
+				}
 			case "index":
 				err = mapping(x, what+" index", func(ik string, ix *yaml.Node) (err error) {
 					switch ik {
@@ -266,6 +272,45 @@ func (s Section) check(what string, ids map[string]bool) error {
 	}
 	ids[s.ID] = true
 	return nil
+}
+
+// activeSections are the sections to make: those without a when:, and those
+// whose boolean ask is true.
+func (t Template) activeSections(vals map[string]string) []Section {
+	var out []Section
+	for _, s := range t.Sections {
+		if s.When != "" {
+			if on, _ := parseBool(vals[s.When]); !on {
+				continue
+			}
+		}
+		out = append(out, s)
+	}
+	return out
+}
+
+// inactive reports whether dest is a file of a section that is not made: its
+// file, or anything under its folder.
+func (t Template) inactive(dest string, vals map[string]string) bool {
+	if len(t.Sections) == 0 {
+		return false
+	}
+	on := map[string]bool{}
+	for _, s := range t.activeSections(vals) {
+		on[s.ID] = true
+	}
+	for _, s := range t.Sections {
+		if on[s.ID] {
+			continue
+		}
+		if s.File != "" && dest == replace(s.File, vals) {
+			return true
+		}
+		if f := replace(s.Folder, vals); f != "" && (dest == f || strings.HasPrefix(dest, f+"/")) {
+			return true
+		}
+	}
+	return false
 }
 
 // pageTemplate is what a section needs of a page template file: its
@@ -439,6 +484,7 @@ func (t Template) generate(vals map[string]string) ([]generated, string, error) 
 	}
 	var out []generated
 	var rules []string
+	secs := t.activeSections(vals)
 	pageVals := func(dir, skip, title string, extra []KV) map[string]string {
 		v := make(map[string]string, len(vals)+4)
 		for k, x := range vals {
@@ -446,7 +492,7 @@ func (t Template) generate(vals map[string]string) ([]generated, string, error) 
 		}
 		v["site"] = vals["title"]
 		v["title"] = title
-		v["sections"] = sectionLinks(t.Sections, dir, skip)
+		v["sections"] = sectionLinks(secs, dir, skip)
 		for _, kv := range extra {
 			v[kv.Key] = kv.Value
 		}
@@ -473,7 +519,7 @@ func (t Template) generate(vals map[string]string) ([]generated, string, error) 
 		return replace(pt.Skeleton, pv), kvs, pt.Layout, nil
 	}
 
-	if len(t.Sections) > 0 {
+	if len(secs) > 0 {
 		ht, hpages, htemplate := "{{title}}", []Page(nil), ""
 		if t.Home != nil {
 			if t.Home.Title != "" {
@@ -495,7 +541,7 @@ func (t Template) generate(vals map[string]string) ([]generated, string, error) 
 			fm = append(fm, kvs...)
 			text = strings.TrimRight(b, "\n")
 		} else {
-			text = "# " + title + "\n\nStart here. Each section below has its own folder.\n\n" + sectionLinks(t.Sections, "", "")
+			text = "# " + title + "\n\nStart here. Each section below has its own folder.\n\n" + sectionLinks(secs, "", "")
 		}
 		for _, p := range hpages { // extra root pages, linked after the sections
 			ptitle := replace(p.Title, vals)
@@ -518,7 +564,7 @@ func (t Template) generate(vals map[string]string) ([]generated, string, error) 
 		}
 		out = append(out, generated{dest: "index.md", data: frontmatter(fm) + text + t.fileLinks() + "\n"})
 	}
-	for _, s := range t.Sections {
+	for _, s := range secs {
 		for _, id := range []string{s.Template, s.Index.Template} {
 			if _, err := t.pageTemplateOrNone(id); err != nil {
 				return nil, "", fmt.Errorf("section %s: %w", s.ID, err)

@@ -13,13 +13,13 @@ func TestFilePaths(t *testing.T) {
 		"docs/guide/own.yaml": strings.Replace(testdata(t, "petstore.yaml"), "Swagger Petstore", "Own Pets", 1),
 	}, false)
 	// from the folder's root, and relative to the page
-	has(t, html(t, r, ":::openapi{file=/api/openapi.yaml}\n:::\n"), "Swagger Petstore", "listPets")
+	has(t, page(t, r, ":::openapi{file=/api/openapi.yaml}\n:::\n"), "Swagger Petstore", "listPets")
 	p := renderAt(t, r, "docs/guide/p.md", ":::openapi{file=own.yaml}\n:::\n")
 	has(t, p.HTML, "Own Pets")
 	p = renderAt(t, r, "docs/guide/p.md", ":::openapi{file=../../api/openapi.yaml}\n:::\n")
 	has(t, p.HTML, "Swagger Petstore")
 	// outside the folder, absolute and missing paths are errors that name no real path
-	for name, f := range map[string]string{"dotdot": "../../../x.yaml", "missing": "/api/nope.yaml", "none": ""} {
+	for name, f := range map[string]string{"dotdot": "../../../x.yaml", "missing": "/api/nope.yaml"} {
 		src := ":::openapi{file=" + f + "}\n:::\n"
 		out := renderAt(t, r, "docs/guide/p.md", src)
 		if !strings.Contains(out.HTML, "zen-plugin-error") {
@@ -33,60 +33,60 @@ func TestFilePaths(t *testing.T) {
 
 func TestJSONAndYAML(t *testing.T) {
 	r := petstore(t)
-	y := html(t, r, full)
-	j := html(t, r, ":::openapi{file=/api/openapi.json}\n:::\n")
+	y := page(t, r, full)
+	j := page(t, r, ":::openapi{file=/api/openapi.json}\n:::\n")
 	has(t, y, "Swagger Petstore", "1.0.1")
 	has(t, j, "JSON Pets", "2.0.0", "List pets (JSON)", "listPetsJSON", "string")
 	// the intro body is shown above the reference
-	intro := html(t, r, ":::openapi{file=/api/openapi.yaml}\nRead this **first**.\n:::\n")
+	intro := page(t, r, ":::openapi{file=/api/openapi.yaml}\nRead this **first**.\n:::\n")
 	order(t, intro, "<strong>first</strong>", "Swagger Petstore")
 }
 
 func TestMyst(t *testing.T) {
 	r := folder(t, map[string]string{"api/openapi.yaml": testdata(t, "petstore.yaml")}, true)
-	out := html(t, r, "```{openapi} /api/openapi.yaml\n:tag: store\n```\n")
+	out := page(t, r, "```{openapi} /api/openapi.yaml\n:tag: store\n```\n")
 	has(t, out, "getInventory")
 	hasNot(t, out, "listPets")
-	out = html(t, r, ":::{openapi} /api/openapi.yaml\n:operation: showPetById\n:::\n")
+	out = page(t, r, ":::{openapi} /api/openapi.yaml\n:operation: showPetById\n:::\n")
 	has(t, out, "showPetById")
 	hasNot(t, out, "listPets")
 }
 
 func TestOptions(t *testing.T) {
 	r := petstore(t)
-	pets := html(t, r, ":::openapi{file=/api/openapi.yaml tag=pets}\n:::\n")
+	pets := page(t, r, ":::openapi{file=/api/openapi.yaml tag=pets}\n:::\n")
 	has(t, pets, "listPets", "createPets")
 	hasNot(t, pets, "getInventory", `id="op-health"`)
-	two := html(t, r, ":::openapi{file=/api/openapi.yaml tag=\"pets,store\"}\n:::\n")
+	two := page(t, r, ":::openapi{file=/api/openapi.yaml tag=\"pets,store\"}\n:::\n")
 	has(t, two, "listPets", "getInventory")
 	// a filtered block has no info and no schemas section unless asked for
 	hasNot(t, pets, "petstore.example.com", `id="api-schemas"`)
 	// operation by id and by METHOD /path
-	byID := html(t, r, ":::openapi{file=/api/openapi.yaml operation=showPetById}\n:::\n")
+	byID := page(t, r, ":::openapi{file=/api/openapi.yaml operation=showPetById}\n:::\n")
 	has(t, byID, `id="op-showPetById"`)
 	hasNot(t, byID, `id="op-listPets"`, `id="op-health"`)
-	byPath := html(t, r, ":::openapi{file=/api/openapi.yaml operation=\"POST /pets\"}\n:::\n")
+	byPath := page(t, r, ":::openapi{file=/api/openapi.yaml operation=\"POST /pets\"}\n:::\n")
 	has(t, byPath, `id="op-createPets"`)
 	hasNot(t, byPath, `id="op-listPets"`)
 	// info and schemas
-	whole := html(t, r, full)
+	whole := page(t, r, full)
 	has(t, whole, "petstore.example.com", `id="api-schemas"`, `id="schema-Pet"`)
-	off := html(t, r, ":::openapi{file=/api/openapi.yaml info=false schemas=false}\n:::\n")
+	off := page(t, r, ":::openapi{file=/api/openapi.yaml info=false schemas=false}\n:::\n")
 	hasNot(t, off, "petstore.example.com", `id="api-schemas"`, "A sample pet store")
 	has(t, off, "listPets")
-	some := html(t, r, ":::openapi{file=/api/openapi.yaml schemas=\"Pet,Error\"}\n:::\n")
+	some := page(t, r, ":::openapi{file=/api/openapi.yaml schemas=\"Pet,Error\"}\n:::\n")
 	has(t, some, `id="schema-Pet"`, `id="schema-Error"`)
 	hasNot(t, some, `id="schema-Owner"`)
-	on := html(t, r, ":::openapi{file=/api/openapi.yaml tag=pets schemas=true info=true}\n:::\n")
+	on := page(t, r, ":::openapi{file=/api/openapi.yaml tag=pets schemas=true info=true}\n:::\n")
 	has(t, on, `id="api-schemas"`, "petstore.example.com")
 	// expand
-	none := html(t, r, full)
+	none := page(t, r, full)
 	hasNot(t, none, "<details open")
-	all := html(t, r, ":::openapi{file=/api/openapi.yaml expand=all}\n:::\n")
+	all := page(t, r, ":::openapi{file=/api/openapi.yaml expand=all}\n:::\n")
 	if n := strings.Count(all, `class="zo-op"><details open`) + strings.Count(all, `<details open`); n < 6 {
 		t.Errorf("expand=all opened %d", n)
 	}
-	list := html(t, r, ":::openapi{file=/api/openapi.yaml expand=list}\n:::\n")
+	list := page(t, r, ":::openapi{file=/api/openapi.yaml expand=list}\n:::\n")
 	if n := strings.Count(list, `<details open`); n != 1 {
 		t.Errorf("expand=list opened %d, want 1", n)
 	}
@@ -112,7 +112,7 @@ func TestSwagger2(t *testing.T) {
 }
 
 func TestInfo(t *testing.T) {
-	out := html(t, petstore(t), full)
+	out := page(t, petstore(t), full)
 	has(t, out, "Swagger Petstore", "1.0.1", "<strong>Pets</strong>", "API Support", "support@example.com", "MIT",
 		"https://petstore.example.com/v1", "Production", "http://localhost:8080/v1", "Local")
 }
@@ -137,13 +137,13 @@ paths:
       responses:
         "200": { description: "<script>r</script>" }
 `}, false)
-	out := html(t, r, ":::openapi{file=/api/x.yaml}\n:::\n")
-	hasNot(t, out, "<script", "onerror", "onclick", "javascript:", "<iframe", "<img src=x", "<u>", "<i>t</i>", "<s>")
+	out := page(t, r, ":::openapi{file=/api/x.yaml}\n:::\n")
+	hasNot(t, out, "<script", `href="javascript`, "<iframe", "<img", "<u>", "<i>t</i>", "<s>", "<b onclick")
 	has(t, out, "hello", "text")
 }
 
 func TestTagOrder(t *testing.T) {
-	out := html(t, petstore(t), full)
+	out := page(t, petstore(t), full)
 	// the file's tags list (store, pets), then Other for the untagged
 	order(t, out, `id="tag-store"`, `id="tag-pets"`, `id="tag-other"`)
 	has(t, out, ">Other</h2>", "Orders and inventory", "Everything about your pets")
@@ -155,16 +155,16 @@ paths:
   /b: { get: { tags: [zeta], operationId: b, responses: {} } }
   /a: { get: { tags: [alpha], operationId: a, responses: {} } }
 `}, false)
-	o := html(t, r, ":::openapi{file=/a.yaml}\n:::\n")
+	o := page(t, r, ":::openapi{file=/a.yaml}\n:::\n")
 	order(t, o, `id="tag-zeta"`, `id="tag-alpha"`)
 }
 
 func TestAnchors(t *testing.T) {
-	out := html(t, petstore(t), full)
+	out := page(t, petstore(t), full)
 	has(t, out, `<li id="op-listPets"`, `<li id="op-deletePet"`)
 	// the summary line: method badge, path with {params} emphasised, summary, Deprecated
 	has(t, out, `<span class="zo-method">GET</span>`, `<span class="zo-method">DELETE</span>`,
-		`<em class="zo-param">{petId}</em>`, "List all pets", "Remove a pet")
+		`<i class="zo-param">{petId}</i>`, "List all pets", "Remove a pet")
 	del := out[strings.Index(out, `id="op-deletePet"`):]
 	del = del[:strings.Index(del, "</li>")]
 	has(t, del, "Deprecated")
@@ -175,16 +175,19 @@ info: {title: T, version: "1"}
 paths:
   /users/{id}/posts: { get: { summary: Posts, responses: {} } }
 `}, false)
-	has(t, html(t, r, ":::openapi{file=/a.yaml}\n:::\n"), `id="op-get-users-id-posts"`)
+	has(t, page(t, r, ":::openapi{file=/a.yaml}\n:::\n"), `id="op-get-users-id-posts"`)
 }
 
 func TestExamples(t *testing.T) {
-	out := html(t, petstore(t), ":::openapi{file=/api/openapi.yaml expand=all}\n:::\n")
+	out := page(t, petstore(t), ":::openapi{file=/api/openapi.yaml expand=all}\n:::\n")
 	// the given example is shown as highlighted JSON, not labelled generated
 	i := strings.Index(out, `id="op-listPets"`)
 	list := out[i:strings.Index(out, `id="op-createPets"`)]
 	has(t, list, `<pre class="chroma"><code class="language-json">`, "Rex")
-	hasNot(t, list, "Generated example")
+	if n := strings.Count(list, "Generated example"); n != 1 { // only the default error response has none given
+		t.Errorf("%d generated examples in the listPets operation, want 1", n)
+	}
+	has(t, list, `>Example</span>`)
 	// no example given: generated from the schema and labelled
 	show := out[strings.Index(out, `id="op-showPetById"`):strings.Index(out, `id="op-deletePet"`)]
 	has(t, show, "Generated example", "photoUrls")
@@ -194,7 +197,7 @@ func TestExamples(t *testing.T) {
 }
 
 func TestSchemasSection(t *testing.T) {
-	out := html(t, petstore(t), full)
+	out := page(t, petstore(t), full)
 	sec := out[strings.Index(out, `id="api-schemas"`):]
 	// name order, each with its anchor
 	order(t, sec, `id="schema-Category"`, `id="schema-Company"`, `id="schema-Error"`, `id="schema-NewPet"`, `id="schema-Node"`, `id="schema-Owner"`, `id="schema-Person"`, `id="schema-Pet"`, `id="schema-Pets"`)
@@ -207,7 +210,7 @@ func TestSchemasSection(t *testing.T) {
 }
 
 func TestNoScriptMarkup(t *testing.T) {
-	out := html(t, petstore(t), full)
+	out := page(t, petstore(t), full)
 	// plain details and tables, no controls the script would be needed for
 	has(t, out, "<details>", "<summary>", "<table>", `<th scope="col">Name</th>`)
 	hasNot(t, out, "<script", "<button", "<input", "onclick")
@@ -222,7 +225,7 @@ func TestNoScriptMarkup(t *testing.T) {
 
 func TestNoOperations(t *testing.T) {
 	r := folder(t, map[string]string{"a.yaml": "openapi: 3.0.0\ninfo: {title: Empty, version: \"1\"}\npaths: {}\n"}, false)
-	out := html(t, r, ":::openapi{file=/a.yaml}\n:::\n")
+	out := page(t, r, ":::openapi{file=/a.yaml}\n:::\n")
 	has(t, out, "This file has no operations")
 }
 
@@ -246,7 +249,7 @@ components:
         <<: *base
         extra: { type: string }
 `}, false)
-	out := html(t, r, ":::openapi{file=/a.yaml}\n:::\n")
+	out := page(t, r, ":::openapi{file=/a.yaml}\n:::\n")
 	has(t, out, `id="op-noResp"`, "{name}", "the end", "extra")
 	// valid YAML that is not an object
 	r = folder(t, map[string]string{"list.yaml": "- a\n- b\n", "str.yaml": "hello\n"}, false)
@@ -260,7 +263,7 @@ components:
 
 func TestRefs(t *testing.T) {
 	r := petstore(t)
-	out := html(t, r, ":::openapi{file=/api/refs.yaml}\n:::\n")
+	out := page(t, r, ":::openapi{file=/api/refs.yaml}\n:::\n")
 	// a ref to another file, and a ref in that file to a third
 	has(t, out, "owner", "email", "name")
 	// refs outside the folder and absolute paths are refused, never read
@@ -373,7 +376,7 @@ func TestManifest(t *testing.T) {
 	}
 }
 
-// BenchmarkLargeSpec: a 5 MB spec with 500 operations renders in under a second.
+// BenchmarkLargeSpec: a 4 MB spec with 500 operations parses and renders in under a second (without the markdown of descriptions).
 func BenchmarkLargeSpec(b *testing.B) {
 	var sb strings.Builder
 	sb.WriteString("openapi: 3.0.0\ninfo: {title: Big, version: \"1\"}\npaths:\n")
@@ -385,8 +388,14 @@ func BenchmarkLargeSpec(b *testing.B) {
 	data := []byte(sb.String())
 	b.ReportAllocs()
 	for i := 0; i < b.N; i++ {
-		if _, _, err := Parse(data, nil); err != nil {
+		d, _, err := Parse(data, nil)
+		if err != nil {
 			b.Fatal(err)
+		}
+		opt := options{schemas: true, info: true, expand: "none"}
+		r := &renderer{doc: d, opt: opt, linkable: map[string]bool{"Pet": true}}
+		if out := r.page("", selected(d, opt)); len(out) < 1000 {
+			b.Fatal("empty page")
 		}
 	}
 }

@@ -61,7 +61,7 @@ func TestSiteTemplatesService(t *testing.T) {
 	if len(got) != 3 || got[0].ID != "techdocs" || got[1].ID != "learning" || got[2].ID != "planner" {
 		t.Fatalf("templates: %+v", got)
 	}
-	if got[0].Name != "Technical documentation" || len(got[0].Ask) != 3 || got[0].Ask[0].Key != "title" || got[0].Ask[0].Default != "{{folder}}" || !got[0].Builtin || got[0].Error != "" {
+	if got[0].Name != "Technical documentation" || len(got[0].Ask) != 4 || got[0].Ask[0].Key != "title" || got[0].Ask[0].Default != "{{folder}}" || !got[0].Builtin || got[0].Error != "" {
 		t.Errorf("techdocs: %+v", got[0])
 	}
 	// They were installed for editing, next to config.yml.
@@ -312,7 +312,7 @@ func TestInitSite(t *testing.T) {
 	t.Cleanup(func() { os.RemoveAll(target) })
 	rel := filepath.Base(target)
 	out, _, err = run(cli.Init{Dir: target, Template: "techdocs", Values: map[string]string{"title": "T"}})
-	if err != nil || out != "Created 25 files in "+rel+" (Technical documentation). Open it with: zenmd "+rel+"\n" {
+	if err != nil || out != "Created 26 files in "+rel+" (Technical documentation). Open it with: zenmd "+rel+"\n" {
 		t.Fatalf("create: %q %v", out, err)
 	}
 	// A clash is an error that lists the files; nothing is overwritten.
@@ -385,7 +385,7 @@ func TestInitSite(t *testing.T) {
 // presetFiles is what each preset creates for the title "Acme Docs".
 func presetFiles(id, date string) []string {
 	files := map[string][]string{
-		"techdocs": {".zen/templates/explanation.yml", ".zen/templates/how-to.yml", ".zen/templates/overview.yml", ".zen/templates/reference.yml", ".zen/templates/release-notes.yml",
+		"techdocs": {".zen/templates/api-reference.yml", ".zen/templates/explanation.yml", ".zen/templates/how-to.yml", ".zen/templates/overview.yml", ".zen/templates/reference.yml", ".zen/templates/release-notes.yml",
 			".zen/templates/term.yml", ".zen/templates/troubleshooting.yml", ".zen/templates/tutorial.yml", ".zenmd.yml", "index.md",
 			"explanation/architecture.md", "explanation/index.md", "getting-started/first-steps.md", "getting-started/index.md", "getting-started/installation.md",
 			"glossary/example-term.md", "glossary/index.md", "how-tos/example-task.md", "how-tos/index.md",
@@ -477,7 +477,7 @@ func TestPresets(t *testing.T) {
 				}
 				return nil
 			})
-			if want := len(presetFiles(id, date)) - map[string]int{"techdocs": 9, "learning": 1, "planner": 1}[id]; len(files) != want { // the .zenmd.yml and the page templates are not pages
+			if want := len(presetFiles(id, date)) - map[string]int{"techdocs": 10, "learning": 1, "planner": 1}[id]; len(files) != want { // the .zenmd.yml and the page templates are not pages
 				t.Errorf("pages: %v", files)
 			}
 			for _, p := range files {
@@ -651,7 +651,7 @@ func TestPageTemplatesService(t *testing.T) {
 	cfg := t.TempDir()
 	z, dir := zenWith(t, cfg, map[string]string{"README.md": "# Home\n", ".zenmd.yml": "templates:\n  \"how-tos/**\": how-to\n  \"guides/**\": how-to\n"})
 	list, err := z.PageTemplates()
-	if err != nil || len(list) != 8 { // the built-in page templates
+	if err != nil || len(list) != 9 { // the built-in page templates
 		t.Fatalf("list: %d %v", len(list), err)
 	}
 	by := map[string]PageTemplate{}
@@ -793,7 +793,7 @@ func TestTemplatesCommand(t *testing.T) {
 		t.Fatal(err)
 	}
 	lines := strings.Split(strings.TrimSpace(out), "\n")
-	if len(lines) != 9 || !strings.HasPrefix(lines[0], "lesson") || !strings.Contains(lines[0], "this folder") {
+	if len(lines) != 10 || !strings.HasPrefix(lines[0], "lesson") || !strings.Contains(lines[0], "this folder") {
 		t.Errorf("list:\n%s", out)
 	}
 	if !strings.Contains(out, "how-to") || !strings.Contains(out, "built-in") || strings.Contains(out, "yours") || !strings.Contains(out, "1.0.1") {

@@ -1,13 +1,14 @@
 id: techdocs
 name: Technical documentation
 description: Overview, getting started, how-tos, explanation, reference, troubleshooting, releases and glossary
-version: 2.6.0
+version: 2.7.0
 order: 10
 requires: { layouts: [docs, landing, term, glossary, release, troubleshooting], plugins: [codeblock, diagram] }
 ask:
   title: { label: Site title, default: "{{folder}}" }
   author: { label: Author, default: "the team" }
   product: { label: Product name, default: "{{title}}" }
+  api: { label: "Add an API reference (OpenAPI)", type: boolean, default: false }
 ignore: [".DS_Store"]
 layout: docs
 home:
@@ -43,6 +44,14 @@ sections:
     index: { layout: landing, tagline: "Exact facts to look up" }
     pages:
       - { file: configuration.md, title: Configuration }
+  - id: api
+    title: API
+    folder: api
+    template: api-reference
+    when: api
+    index: { layout: landing, tagline: "Every endpoint, from the OpenAPI file" }
+    pages:
+      - { file: reference.md, title: API reference }
   - id: troubleshooting
     title: Troubleshooting
     folder: troubleshooting
@@ -65,4 +74,4 @@ sections:
     index: { layout: glossary }
     pages:
       - { file: example-term.md, title: Example term }
-templates: [overview, tutorial, how-to, explanation, reference, troubleshooting, term, release-notes]
+templates: [overview, tutorial, how-to, explanation, reference, api-reference, troubleshooting, term, release-notes]
