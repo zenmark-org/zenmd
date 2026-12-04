@@ -1,6 +1,7 @@
 package plugins
 
 import (
+	"regexp"
 	"errors"
 	"io/fs"
 	"reflect"
@@ -396,11 +397,55 @@ func TestAssetURLsAreVersioned(t *testing.T) {
 	if err := r.Register(versioned{mk("ext"), "0123456789ab"}); err != nil {
 		t.Fatal(err)
 	}
-	if s, _ := r.Enabled(nil, nil); !reflect.DeepEqual(s.Assets().JS, []string{"/_plugins/builtin/a.js", "/_plugins/ext/a.js?v=0123456789ab"}) {
-		t.Errorf("without a registry version: %v", s.Assets().JS)
+	// A built-in plugin's ?v= is a hash of its asset files (12 hex digits),
+	// whatever the registry version.
+	hashed := func() string {
+		s, _ := r.Enabled(nil, nil)
+		js := s.Assets().JS
+		if len(js) != 2 || js[1] != "/_plugins/ext/a.js?v=0123456789ab" {
+			t.Fatalf("urls %v", js)
+		}
+		return js[0]
+	}
+	first := hashed()
+	if !regexp.MustCompile(`^/_plugins/builtin/a\.js\?v=[0-9a-f]{12}$`).MatchString(first) {
+		t.Errorf("builtin url %q", first)
 	}
 	r.SetAssetVersion("0.2.0")
-	if s, _ := r.Enabled(nil, nil); !reflect.DeepEqual(s.Assets().JS, []string{"/_plugins/builtin/a.js?v=0.2.0", "/_plugins/ext/a.js?v=0123456789ab"}) {
-		t.Errorf("with a registry version: %v", s.Assets().JS)
+	if got := hashed(); got != first {
+		t.Errorf("registry version changed the url: %q", got)
+	}
+}
+
+// Changing a built-in plugin's file changes its URL; unchanged keeps it.
+func TestBuiltinPluginAssetHashFollowsContent(t *testing.T) {
+	url := func(css string) string {
+		r := NewRegistry()
+		p := fakeAssets{fake{Manifest{ID: "b", Version: "1.0.0", APIVersion: APIVersion, Default: true}},
+			fstest.MapFS{"a.css": {Data: []byte(css)}}, Assets{CSS: []string{"a.css"}}}
+		if err := r.Register(p); err != nil {
+			t.Fatal(err)
+		}
+		r.SetAssetVersion("0.2.0")
+		s, _ := r.Enabled(nil, nil)
+		return s.Assets().CSS[0]
+	}
+	if url("a") != url("a") || url("a") == url("b") {
+		t.Errorf("%q %q", url("a"), url("b"))
+	}
+}
+
+// With no files to hash the registry version stays the fallback.
+func TestBuiltinPluginFallsBackToRegistryVersion(t *testing.T) {
+	r := NewRegistry()
+	p := fakeAssets{fake{Manifest{ID: "b", Version: "1.0.0", APIVersion: APIVersion, Default: true}},
+		fstest.MapFS{}, Assets{CSS: []string{"missing.css"}}}
+	if err := r.Register(p); err != nil {
+		t.Fatal(err)
+	}
+	r.SetAssetVersion("0.2.0")
+	s, _ := r.Enabled(nil, nil)
+	if got := s.Assets().CSS; len(got) != 1 || got[0] != "/_plugins/b/missing.css?v=0.2.0" {
+		t.Errorf("%v", got)
 	}
 }
