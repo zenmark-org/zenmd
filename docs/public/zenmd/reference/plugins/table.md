@@ -29,7 +29,7 @@ In MyST, write them as `:key: value` lines at the top of the body, or between
 | `widths` | `list-table`, `csv-table` | automatic | Relative column widths, one per column, such as `30 70`; `auto` leaves it to the browser. |
 | `header` | `csv-table` | none | One header row, as CSV, put before the data. |
 | `delim` | `csv-table` | `,` | The separator: one character, `tab` or `space`. |
-| `file` | `csv-table` | none | A CSV file of the folder instead of the body: at most 1 MB, and never one outside the folder. |
+| `file` | `csv-table` | none | A CSV file of the folder instead of the body: at most 1 MB, and never one outside the folder. A path starting with `/` is from the folder's root (`/data/x.csv`). |
 
 An option not listed for that name is ignored, with a page warning ("option
 :x: is not supported and was ignored"). A value that cannot be used, such as

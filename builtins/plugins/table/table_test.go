@@ -434,7 +434,7 @@ func TestCSVFileRootPath(t *testing.T) {
 	r, _ := folder(t)
 	for _, src := range []string{
 		"```{csv-table}\n:file: /data/prices.csv\n```\n",
-		":::table{file=/data/prices.csv}\n:::\n",
+		":::csv-table{file=/data/prices.csv}\n:::\n",
 	} {
 		h := page(t, r, "docs/deep/page.md", src).HTML
 		contains(t, h, "<td>Apple</td>")

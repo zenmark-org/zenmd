@@ -91,7 +91,7 @@ func (plugin) Manifest() plugins.Manifest {
 		Blocks:      []string{"include", "literalinclude"},
 		Allow:       []plugins.AllowRule{{Element: "span", Attrs: []string{"aria-hidden"}}},
 		Help: plugins.Help{
-			Summary: "Brings a file of the folder into a page. include shows the file's markdown where the block stands; literalinclude shows its text as code, with language, start-line, end-line, lines (such as 1-3,5) and linenos. A path is relative to the page or to the folder's root: no .., no absolute path, no symlink out, at most 1 MB. A file that includes itself stops with a warning. They read the same in markdown written for MyST, Jupyter Book or Sphinx.",
+			Summary: "Brings a file of the folder into a page. include shows the file's markdown where the block stands; literalinclude shows its text as code, with language, start-line, end-line, lines (such as 1-3,5) and linenos. A path is relative to the page or to the folder's root (a leading / means the root): no .., no OS absolute path, no symlink out, at most 1 MB. A file that includes itself stops with a warning. They read the same in markdown written for MyST, Jupyter Book or Sphinx.",
 			Snippets: []plugins.Snippet{
 				{Title: "Include a page", Markdown: ":::include{file=snippets/intro.md}\n:::\n"},
 				{Title: "Include code, MyST form", Markdown: "```{literalinclude} code/hello.go\n:lines: 1-3,5\n:linenos:\n```\n"},
@@ -376,9 +376,18 @@ func readFile(ctx plugins.Context, rel string) (string, string, error) {
 	if ctx.Workspace == "" {
 		return "", none, errors.New("include needs an open folder")
 	}
-	bad := errors.New("include: the file must be inside the folder (no .., no absolute path)")
-	if strings.ContainsAny(rel, "\x00\\") || strings.HasPrefix(rel, "/") || filepath.IsAbs(rel) || len(rel) > 1024 {
+	bad := errors.New("include: the file must be inside the folder (no .., no OS path; a leading / is the folder's root)")
+	if strings.ContainsAny(rel, "\x00\\") || filepath.IsAbs(rel) && !strings.HasPrefix(rel, "/") || len(rel) > 1024 {
 		return "", none, bad
+	}
+	fromRoot := strings.HasPrefix(rel, "/")
+	if fromRoot {
+		// the folder's root form, as the diagram files read it
+		r, err := plugins.ResolvePath("", rel)
+		if err != nil || r == "." {
+			return "", none, bad
+		}
+		rel = r
 	}
 	for _, seg := range strings.Split(rel, "/") {
 		if seg == ".." {
@@ -390,7 +399,7 @@ func readFile(ctx plugins.Context, rel string) (string, string, error) {
 		return "", none, errors.New("include: cannot reach the folder")
 	}
 	cands := []string{path.Clean(rel)}
-	if dir := path.Dir(ctx.Path); dir != "." && dir != "/" && dir != "" {
+	if dir := path.Dir(ctx.Path); !fromRoot && dir != "." && dir != "/" && dir != "" {
 		cands = []string{path.Join(dir, rel), cands[0]}
 	}
 	for _, c := range cands {
