@@ -188,8 +188,10 @@ Usage:
                         bring a built-in page template to its newer version
                         (zenmd init --update <id> does it for a blueprint)
   zenmd templates --dir print the templates folder (blueprints/, pages/)
-  zenmd check [folder]  check every page against its page template and its
-                        layout's structure; one line per problem,
+  zenmd check [folder] [--no-links]
+                        check every page against its page template and its
+                        layout's structure, and that its links and images
+                        lead to files of the folder; one line per problem,
                         <page>:<line>: <severity>: <message>; exits 1 on errors
   zenmd search <text> [folder] [--case] [--word] [--hidden] [--json]
                         find text in every page of the folder, one line per
