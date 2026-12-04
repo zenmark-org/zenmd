@@ -619,3 +619,28 @@ func TestGlobalPathXDG(t *testing.T) {
 		t.Errorf("relative XDG_CONFIG_HOME: %q, want an error", got)
 	}
 }
+
+func TestCheckLinksKey(t *testing.T) {
+	dir := t.TempDir()
+	if !Default().CheckLinks() {
+		t.Error("the link check is on by default")
+	}
+	put := func(s string) *Config {
+		if err := os.WriteFile(filepath.Join(dir, WorkspaceFile), []byte(s), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		return Load("", dir)
+	}
+	if c := put("check:\n  links: false\n"); c.CheckLinks() || len(c.Warnings()) != 0 {
+		t.Errorf("links: false: %v %v", c.CheckLinks(), c.Warnings())
+	}
+	if c := put("check:\n  links: true\n"); !c.CheckLinks() {
+		t.Error("links: true")
+	}
+	if c := put("check:\n  links: maybe\n"); !c.CheckLinks() || len(c.Warnings()) == 0 {
+		t.Errorf("a bad value warns and keeps the check on: %v", c.Warnings())
+	}
+	if c := put("check:\n  nope: 1\n"); len(c.Warnings()) == 0 {
+		t.Error("an unknown check key warns")
+	}
+}

@@ -189,3 +189,44 @@ func TestCheckFolder(t *testing.T) {
 		t.Errorf("an unknown --template: %v", err)
 	}
 }
+
+func TestCheckFolderBrokenLinks(t *testing.T) {
+	dir := tree(t, map[string]string{
+		"index.md": "# Home\n\n[gone](missing.md) and ![x](nope.png)\n\n[ok](b.md)\n",
+		"b.md":     "# B\n",
+	})
+	env := SiteEnv{GlobalPath: t.TempDir() + "/config.yml", Registry: plugins.NewRegistry()}
+	rep, err := CheckFolder(env, CheckOptions{Dir: dir})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got []StructureProblem
+	for _, r := range rep.Results {
+		if r.Path == "index.md" {
+			got = r.Problems
+		}
+	}
+	if len(got) != 2 {
+		t.Fatalf("problems = %+v", got)
+	}
+	for _, p := range got {
+		if p.Rule != "broken-link" || p.Severity != "warning" || p.Line != 3 || strings.Contains(p.Message, "(line") {
+			t.Errorf("problem = %+v", p)
+		}
+	}
+	if !strings.Contains(got[0].Message, "missing.md") || !strings.Contains(got[1].Message, "nope.png") {
+		t.Errorf("problems = %+v", got)
+	}
+
+	rep, err = CheckFolder(env, CheckOptions{Dir: dir, NoLinks: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, r := range rep.Results {
+		for _, p := range r.Problems {
+			if p.Rule == "broken-link" {
+				t.Errorf("NoLinks still reports %+v", p)
+			}
+		}
+	}
+}
