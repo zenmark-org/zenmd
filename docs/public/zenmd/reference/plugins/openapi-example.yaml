@@ -1,0 +1,197 @@
+# An example OpenAPI 3.1 file for the openapi plugin: a small to-do API.
+# Copy it into your folder and change it, or point a block at your own file:
+#
+#   :::openapi{file=openapi-example.yaml}
+#   :::
+#
+# The plugin reads OpenAPI 3.0 and 3.1, in YAML or JSON. Descriptions are markdown.
+openapi: 3.1.0
+
+info:
+  title: Tasks API
+  version: 1.2.0
+  description: |
+    Create, list and finish tasks. Every request needs a token
+    (see **Authentication** below).
+  contact:
+    name: The Tasks team
+    url: https://example.com/support
+  license:
+    name: MIT
+
+servers:
+  - url: https://api.example.com/v1
+    description: Production
+  - url: http://localhost:8080/v1
+    description: Your own machine
+
+# Tags group the operations: the page shows one section per tag, in this order.
+tags:
+  - name: tasks
+    description: Things to do.
+  - name: lists
+    description: Lists that hold tasks.
+
+security:
+  - bearer: []
+
+paths:
+  /tasks:
+    get:
+      tags: [tasks]
+      operationId: listTasks          # the anchor is #op-listTasks
+      summary: List tasks
+      parameters:
+        - name: list
+          in: query
+          description: Only the tasks of this list.
+          schema: { type: string }
+        - name: done
+          in: query
+          schema: { type: boolean, default: false }
+        - $ref: "#/components/parameters/Limit"
+      responses:
+        "200":
+          description: The tasks, newest first.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/Task" }
+    post:
+      tags: [tasks]
+      operationId: createTask
+      summary: Create a task
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/NewTask" }
+            # A given example is shown as written; without one, the plugin makes one from the schema.
+            example: { title: Buy milk, list: home, due: "2026-12-24" }
+      responses:
+        "201":
+          description: The task was created.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Task" }
+        "422": { $ref: "#/components/responses/Invalid" }
+
+  /tasks/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        description: The task's id.
+        schema: { type: string, format: uuid }
+    get:
+      tags: [tasks]
+      operationId: getTask
+      summary: Get a task
+      responses:
+        "200":
+          description: The task.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Task" }
+        "404": { $ref: "#/components/responses/NotFound" }
+    patch:
+      tags: [tasks]
+      operationId: finishTask
+      summary: Mark a task done
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                done: { type: boolean }
+      responses:
+        "200":
+          description: The changed task.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Task" }
+    delete:
+      tags: [tasks]
+      operationId: deleteTask
+      summary: Delete a task
+      deprecated: true              # shown with a Deprecated badge
+      description: Use `finishTask` instead; deleted tasks cannot be brought back.
+      responses:
+        "204": { description: Deleted. }
+
+  /lists:
+    get:
+      tags: [lists]
+      operationId: listLists
+      summary: List the lists
+      responses:
+        "200":
+          description: Every list, by name.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/List" }
+
+components:
+  securitySchemes:
+    bearer:
+      type: http
+      scheme: bearer
+      description: A token from Settings › Tokens.
+
+  parameters:
+    Limit:
+      name: limit
+      in: query
+      description: At most this many results.
+      schema: { type: integer, minimum: 1, maximum: 100, default: 20 }
+
+  responses:
+    NotFound:
+      description: There is no such task.
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+    Invalid:
+      description: The request is not valid; `message` says why.
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+
+  # Schemas are listed in their own section and drawn as trees.
+  schemas:
+    NewTask:
+      type: object
+      required: [title]
+      properties:
+        title: { type: string, maxLength: 200, description: What to do. }
+        list: { type: string, description: The list's name. }
+        due: { type: string, format: date }
+        priority: { type: string, enum: [low, normal, high], default: normal }
+    Task:
+      # allOf is merged: a Task is a NewTask plus these.
+      allOf:
+        - $ref: "#/components/schemas/NewTask"
+        - type: object
+          required: [id, done, created]
+          properties:
+            id: { type: string, format: uuid, readOnly: true }
+            done: { type: boolean }
+            created: { type: string, format: date-time, readOnly: true }
+            subtasks:
+              type: array
+              items: { $ref: "#/components/schemas/Task" }   # recursive: shown as "(recursive)"
+    List:
+      type: object
+      properties:
+        name: { type: string }
+        open: { type: integer, description: Tasks not done yet. }
+    Error:
+      type: object
+      required: [message]
+      properties:
+        message: { type: string }
+        field: { type: [string, "null"], description: The field at fault, if any. }

@@ -64,6 +64,21 @@ operation. Any other option is ignored and shown as a warning in Problems.
 - **Anchors**: every operation is `#op-<operationId>` (or a slug of the method
   and path) and every schema `#schema-<name>`.
 
+## An example file
+
+[openapi-example.yaml](openapi-example.yaml) is a small to-do API with comments
+on each part: tags, parameters, a request body with an example, shared
+responses, `allOf`, an enum, a deprecated operation and a schema that refers to
+itself. Copy it into your folder as a start. This is how it looks:
+
+:::openapi{file=openapi-example.yaml}
+:::
+
+One tag, open at first:
+
+:::openapi{file=openapi-example.yaml tag=lists expand=all info=false schemas=false}
+:::
+
 ## References
 
 `$ref` inside the file and to other files of the folder
