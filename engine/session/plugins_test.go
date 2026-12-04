@@ -342,12 +342,12 @@ func TestPluginsList(t *testing.T) {
 	var shape []map[string]any
 	json.Unmarshal(raw, &shape)
 	for _, it := range shape {
-		for _, k := range []string{"id", "version", "description", "source", "status", "runs", "problem", "kind", "help", "blocks", "inlines", "options"} {
+		for _, k := range []string{"id", "version", "description", "source", "status", "runs", "problem", "kind", "help", "blocks", "inlines", "options", "category", "categoryLabel"} {
 			if _, ok := it[k]; !ok {
 				t.Fatalf("JSON lacks %q: %s", k, raw)
 			}
 		}
-		if len(it) != 12 {
+		if len(it) != 14 {
 			t.Fatalf("JSON shape: %s", raw)
 		}
 		for _, k := range []string{"blocks", "inlines", "options"} {
