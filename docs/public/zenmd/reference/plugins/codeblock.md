@@ -9,7 +9,8 @@ plain. On by default.
 `codeblock` owns no name of its own. It works on every fence that has a
 language. In a folder that uses MyST,
 `{code-block} lang` and `{code} lang` are plain fences in `lang`, so they are
-coloured too.
+coloured too. The code of `literalinclude` is coloured as well, without the
+Copy and Wrap buttons.
 
 ## Options
 
