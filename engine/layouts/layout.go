@@ -9,6 +9,8 @@ package layouts
 
 import (
 	"bytes"
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"html/template"
@@ -87,6 +89,9 @@ type Layout struct {
 	guard *extplugins.Guard
 	// Built-in layouts: their files.
 	fsys fs.FS
+	// assetHash is the 12 hex digits of a hash of a built-in layout's css and
+	// js files, taken at load.
+	assetHash string
 
 	files map[string]bool // css and js files that may be served
 }
@@ -111,8 +116,13 @@ func (l *Layout) Dir() string { return l.dir }
 func (l *Layout) Hash() (string, error) { return l.hash, nil }
 
 // AssetVersion is the first 12 hex digits of the hash, the ?v= of the asset
-// URLs; "" for a built-in layout (the app version is used then).
+// URLs. A built-in layout has no folder hash; its version is a hash of its
+// css and js files. "" only when there is nothing to hash (the app version is
+// used then).
 func (l *Layout) AssetVersion() string {
+	if l.hash == "" {
+		return l.assetHash
+	}
 	if len(l.hash) > 12 {
 		return l.hash[:12]
 	}
@@ -348,7 +358,31 @@ func LoadFS(fsys fs.FS, id string) (*Layout, error) {
 		return nil, fmt.Errorf("built-in layout %s: %v", id, err)
 	}
 	l.fsys = fsys
+	l.assetHash = hashAssets(fsys, l.man.CSS, l.man.JS)
 	return l, nil
+}
+
+// hashAssets returns the first 12 hex digits of the SHA-256 of the named
+// files (their names and contents, in order); "" when there are none or one
+// cannot be read.
+func hashAssets(fsys fs.FS, lists ...[]string) string {
+	h := sha256.New()
+	n := 0
+	for _, list := range lists {
+		for _, name := range list {
+			data, err := fs.ReadFile(fsys, name)
+			if err != nil {
+				return ""
+			}
+			fmt.Fprintf(h, "%s\x00%d\x00", name, len(data))
+			h.Write(data)
+			n++
+		}
+	}
+	if n == 0 {
+		return ""
+	}
+	return hex.EncodeToString(h.Sum(nil))[:12]
 }
 
 type fsFiles struct{ fsys fs.FS }

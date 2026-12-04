@@ -1,10 +1,10 @@
 package plugins
 
 import (
-	"regexp"
 	"errors"
 	"io/fs"
 	"reflect"
+	"regexp"
 	"strings"
 	"testing"
 	"testing/fstest"
@@ -341,13 +341,20 @@ func TestAssets(t *testing.T) {
 		CSS: []string{"/_plugins/diagram/diagram.css"},
 		JS:  []string{"/_plugins/diagram/js/mermaid.js", "/_plugins/diagram/js/diagram.js"},
 	}
-	if got := s.Assets(); !reflect.DeepEqual(got, want) {
-		t.Errorf("Assets() = %+v, want %+v", got, want)
+	noVer := func(in []string) []string {
+		out := make([]string, len(in))
+		for i, u := range in {
+			out[i], _, _ = strings.Cut(u, "?v=")
+		}
+		return out
+	}
+	if g := s.Assets(); !reflect.DeepEqual(Assets{CSS: noVer(g.CSS), JS: noVer(g.JS)}, want) {
+		t.Errorf("Assets() = %+v, want %+v", g, want)
 	}
 
 	// enabling the second provider appends its files in registration order
 	s, _ = r.Enabled(lookupFrom(map[string]entry{"extra": {true, nil}}), nil)
-	if got := s.Assets().CSS; !reflect.DeepEqual(got, []string{"/_plugins/diagram/diagram.css", "/_plugins/extra/x.css"}) {
+	if got := s.Assets().CSS; !reflect.DeepEqual(noVer(got), []string{"/_plugins/diagram/diagram.css", "/_plugins/extra/x.css"}) {
 		t.Errorf("CSS = %v", got)
 	}
 

@@ -1,6 +1,8 @@
 package plugins
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -11,6 +13,7 @@ import (
 	"regexp"
 	"sort"
 	"strings"
+	"sync"
 	"sync/atomic"
 )
 
@@ -39,6 +42,9 @@ type Registry struct {
 	user     atomic.Pointer[userOptions]
 	global   atomic.Pointer[userOptions]
 	assetVer atomic.Pointer[string]
+	// assetHashes caches the content hash of each built-in plugin's assets,
+	// by plugin id ("" when there was nothing to hash).
+	assetHashes sync.Map
 }
 
 // SetAssetVersion sets the ?v= value of the asset URLs of plugins that are
@@ -213,6 +219,7 @@ func (r *Registry) AssetFS(id string) (fs.FS, bool) {
 func (r *Registry) Enabled(lookup func(id string) (bool, map[string]any, bool), mentionedIDs []string) (*Set, []string) {
 	s := &Set{
 		version: r.AssetVersion(),
+		hashes:  &r.assetHashes,
 		config:  map[string]map[string]any{},
 		blocks:  map[string]Plugin{},
 		inlines: map[string]Plugin{},
@@ -444,6 +451,7 @@ type Set struct {
 	inlines   map[string]Plugin
 	denied    map[string]map[string]string // kind -> name -> id of the denied plugin
 	version   string                       // registry's asset version
+	hashes    *sync.Map                    // registry's asset hash cache
 }
 
 // Plugins returns the enabled plugins in registration order.
@@ -508,6 +516,8 @@ func (s *Set) Assets() Assets {
 		ver := s.version
 		if v, ok := p.(AssetVersioner); ok {
 			ver = v.AssetVersion()
+		} else if h := s.assetHash(id, ap, e); h != "" {
+			ver = h
 		}
 		out.CSS = appendURLs(out.CSS, id, ver, e.CSS)
 		out.JS = appendURLs(out.JS, id, ver, e.JS)
@@ -531,4 +541,42 @@ func appendURLs(dst []string, id, ver string, files []string) []string {
 		dst = append(dst, u)
 	}
 	return dst
+}
+
+// assetHash is the first 12 hex digits of a hash of the plugin's CSS and JS
+// files, computed once per plugin id; "" when nothing can be hashed (the
+// registry version is used then).
+func (s *Set) assetHash(id string, ap AssetProvider, e Assets) string {
+	if s.hashes != nil {
+		if v, ok := s.hashes.Load(id); ok {
+			return v.(string)
+		}
+	}
+	h := ""
+	if fsys := ap.Assets(); fsys != nil {
+		sum := sha256.New()
+		n := 0
+		ok := true
+		for _, f := range append(append([]string(nil), e.CSS...), e.JS...) {
+			clean := path.Clean(f)
+			if f == "" || strings.ContainsAny(f, `\:?#`) || !fs.ValidPath(clean) {
+				continue
+			}
+			data, err := fs.ReadFile(fsys, clean)
+			if err != nil {
+				ok = false
+				break
+			}
+			fmt.Fprintf(sum, "%s\x00%d\x00", clean, len(data))
+			sum.Write(data)
+			n++
+		}
+		if ok && n > 0 {
+			h = hex.EncodeToString(sum.Sum(nil))[:12]
+		}
+	}
+	if s.hashes != nil {
+		s.hashes.Store(id, h)
+	}
+	return h
 }
