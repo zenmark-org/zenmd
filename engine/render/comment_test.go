@@ -1,10 +1,12 @@
 package render
 
 import (
+	"io/fs"
 	"strings"
 	"testing"
 
 	"github.com/zenmark-org/zenmd/builtins/dialects/comment"
+	"github.com/zenmark-org/zenmd/builtins/dialects/myst"
 	"github.com/zenmark-org/zenmd/engine/dialects"
 	"github.com/zenmark-org/zenmd/engine/plugins"
 )
@@ -140,7 +142,7 @@ func (k *knownOnly) Scan([]byte) []dialects.Span {
 	k.scan++
 	return nil
 }
-func (k *knownOnly) Detect(fs2 fsFS) bool { return false }
+func (k *knownOnly) Detect(root fs.FS) bool { return false }
 func (k *knownOnly) ScanKnown(_ []byte, known func(string) bool) []dialects.Span {
 	k.scanKnown++
 	if !known("note") || known("nothing") {
@@ -164,7 +166,7 @@ func TestKnownScannerCalled(t *testing.T) {
 
 func TestCommentWithMyst(t *testing.T) {
 	note := admonitions("note", "note")
-	reg := commentReg(t, mystDialect())
+	reg := commentReg(t, myst.New())
 	r := New(newReg(t, note), folderCfg(t, "markdown:\n  dialects: [myst, comment]\n"), fakeResolver{}).WithDialects(reg)
 	p := render(t, r, "```{note} One\nA\n```\n\n<!-- note Two\nB\n-->\n")
 	if n := strings.Count(p.HTML, "data-zen-plugin"); n != 2 {
