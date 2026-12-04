@@ -366,3 +366,29 @@ func TestLiteralIncludeColours(t *testing.T) {
 		lacks(t, h, "data-zen-highlight", "zen-codeblock")
 	}
 }
+
+// A path that starts with / is from the folder's root, from any page.
+func TestRootPaths(t *testing.T) {
+	r, _ := folder(t)
+	for _, src := range []string{
+		"```{include} /snippets/part.md\n```\n",
+		":::include{file=/snippets/part.md}\n:::\n",
+		":::{include} /snippets/part.md\n:::\n",
+		"```{include}\n:file: /snippets/part.md\n```\n",
+	} {
+		p := page(t, r, "docs/deep/page.md", src)
+		contains(t, p.HTML, "Included heading")
+		lacks(t, p.HTML, "zen-plugin-error")
+	}
+	// the root form never looks next to the page
+	h := page(t, r, "docs/page.md", "```{include} /local.md\n```\n").HTML
+	lacks(t, h, "Local to docs.")
+	contains(t, h, "zen-plugin-error")
+	l := page(t, r, "docs/deep/page.md", "```{literalinclude} /snippets/part.md\n```\n").HTML
+	contains(t, l, "Included heading")
+	lacks(t, l, "zen-plugin-error")
+	for _, bad := range []string{"/../x.md", "/snippets/../../x.md", "//../x.md", "/a\\b.md", "/a\x00b.md", "/" + strings.Repeat("a", 1100) + ".md", "/"} {
+		p := page(t, r, "page.md", "```{include} "+bad+"\n```\n")
+		contains(t, p.HTML, "zen-plugin-error")
+	}
+}

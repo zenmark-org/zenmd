@@ -13,10 +13,11 @@ file's text as code.
 
 ## Which file
 
-The path is relative to the page's folder, then to the folder's root. A file is
-refused when:
+The path is relative to the page's folder, then to the folder's root. A path
+that starts with `/` is from the folder's root only (`/snippets/a.md`), from any
+page. A file is refused when:
 
-- the path has `..` or is absolute;
+- the path has `..` (also `/..`) or is an OS absolute path (`/` means the folder's root, not the disk's);
 - it is a symbolic link that leads out of the folder, or one whose target can't be checked;
 - it is larger than 1 MB;
 - it is not a regular file.

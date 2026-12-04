@@ -428,3 +428,23 @@ func TestWithoutMyst(t *testing.T) {
 	}
 	contains(t, p.HTML, "<td>a</td>", "<caption>")
 }
+
+// A :file: that starts with / is from the folder's root, from any page.
+func TestCSVFileRootPath(t *testing.T) {
+	r, _ := folder(t)
+	for _, src := range []string{
+		"```{csv-table}\n:file: /data/prices.csv\n```\n",
+		":::csv-table{file=/data/prices.csv}\n:::\n",
+	} {
+		h := page(t, r, "docs/deep/page.md", src).HTML
+		contains(t, h, "<td>Apple</td>")
+		lacks(t, h, "zen-plugin-error")
+	}
+	// the root form never looks next to the page
+	h := page(t, r, "docs/page.md", "```{csv-table}\n:file: /local.csv\n```\n").HTML
+	lacks(t, h, "<td>local</td>")
+	contains(t, h, "zen-plugin-error")
+	for _, bad := range []string{"/../x.csv", "/data/../../x.csv", "//../x.csv", "/a\\b.csv", "/a\x00b.csv", "/" + strings.Repeat("a", 1100) + ".csv", "/"} {
+		contains(t, page(t, r, "page.md", "```{csv-table}\n:file: "+bad+"\n```\n").HTML, "zen-plugin-error")
+	}
+}

@@ -460,9 +460,18 @@ func readFile(ctx plugins.Context, rel string) (string, error) {
 	if ctx.Workspace == "" {
 		return "", errors.New("csv-table :file: needs an open folder")
 	}
-	bad := errors.New("csv-table :file: must be a file inside the folder (no .., no absolute path)")
-	if strings.ContainsAny(rel, "\x00\\") || strings.HasPrefix(rel, "/") || filepath.IsAbs(rel) || len(rel) > 1024 {
+	bad := errors.New("csv-table :file: must be a file inside the folder (no .., no OS path; a leading / is the folder's root)")
+	if strings.ContainsAny(rel, "\x00\\") || filepath.IsAbs(rel) && !strings.HasPrefix(rel, "/") || len(rel) > 1024 {
 		return "", bad
+	}
+	fromRoot := strings.HasPrefix(rel, "/")
+	if fromRoot {
+		// the folder's root form, as the diagram files read it
+		r, err := plugins.ResolvePath("", rel)
+		if err != nil || r == "." {
+			return "", bad
+		}
+		rel = r
 	}
 	for _, seg := range strings.Split(rel, "/") {
 		if seg == ".." {
@@ -474,7 +483,7 @@ func readFile(ctx plugins.Context, rel string) (string, error) {
 		return "", errors.New("csv-table :file: cannot reach the folder")
 	}
 	cands := []string{path.Clean(rel)}
-	if dir := path.Dir(ctx.Path); dir != "." && dir != "/" && dir != "" {
+	if dir := path.Dir(ctx.Path); !fromRoot && dir != "." && dir != "/" && dir != "" {
 		cands = []string{path.Join(dir, rel), cands[0]}
 	}
 	for _, c := range cands {
