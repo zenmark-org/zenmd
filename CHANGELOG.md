@@ -7,6 +7,7 @@ follows [Semantic Versioning](https://semver.org) (see docs/wiki/VERSIONING.md).
 ## [Unreleased]
 
 ### Added
+- Zenmark › Install Command Line Tool… links `zenmd` from the app into `~/.local/bin` (or a folder you pick), says whether that folder is on the PATH, and offers Uninstall when the link is there; `task install` uses the same code (#43).
 - `steps` can step through an SVG file of the folder: `:::steps{src=board.svg}` uses the file's own step groups (`<g class="step">` with a `<title>`) or a list, starts paused with the same controls, and cleans the file before it joins the page (plugins/steps-svg-files).
 - A `steps` built-in shows how something is built, one part at a time: a `:::steps` block lists steps (part names and a caption) around a figure such as a Lini drawing, and the reader steps through them with controls while each step's parts animate in; print shows the finished figure and the list. Off by default: `plugins: { steps: {} }` (plugins/build-steps).
 - Search in the folder: a magnifying glass in the sidebar header (⇧⌘F, Edit › Search in Folder…) finds text in every page, with results grouped by page; a result opens the page at the match in its Find bar. `zenmd search` prints the same results (ui/folder-search).
@@ -17,6 +18,9 @@ follows [Semantic Versioning](https://semver.org) (see docs/wiki/VERSIONING.md).
 - Find in page ignores accents as well as case, as folder search does: `cafe` finds `Café`; Match case still ignores accents.
 
 ### Fixed
+- `literalinclude` code has syntax colours like a fenced code block, with or without line numbers (#53).
+- Built-in layouts and plugins link their CSS and JS with a hash of the files instead of the app version, so a changed built-in loads fresh (#58).
+- The Files panel shows a changed image at once instead of the old preview (#59).
 - The course layout gives its Previous, Next and Skip step buttons room above and below, and its steps list stays in view while a long step scrolls (below the sticky top bar in a built site).
 - A changed image or logo now shows at once on the open page, and editing a file a page reads (a diagram file, a CSV table, an included file) draws the page again; before, the app had to be reopened (#57).
 - A page moved with `nav.parent` takes the place of the new parent's link to it in the sidebar, instead of the place where another page's link first reached it.
