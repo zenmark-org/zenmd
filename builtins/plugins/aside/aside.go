@@ -38,6 +38,7 @@ func (plugin) Manifest() plugins.Manifest {
 		ID:          "aside",
 		Version:     "0.1.0",
 		APIVersion:  plugins.APIVersion,
+		Category:    "text",
 		Description: "Side content: sidebar, margin and topic",
 		Default:     true,
 		Blocks:      blockNames,

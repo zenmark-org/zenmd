@@ -208,7 +208,7 @@
 .zen-settings-status:empty { display: none; }
 
 .zen-plugin-help-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-2); align-self: stretch; }
-.zen-settings-plugin-version, .zen-settings-plugin-hint { color: var(--fg-muted); }
+.zen-settings-plugin-version, .zen-settings-plugin-hint, .zen-settings-plugin-category { color: var(--fg-muted); }
 .zen-settings-plugin-kind {
   padding: 0 6px;
   border: 1px solid var(--rule);
@@ -216,7 +216,7 @@
   color: var(--fg-muted);
   font-size: 11px;
 }
-.zen-settings-plugin-hint, .zen-settings-plugin-kind { white-space: nowrap; overflow-wrap: normal; }
+.zen-settings-plugin-hint, .zen-settings-plugin-category, .zen-settings-plugin-kind { white-space: nowrap; overflow-wrap: normal; }
 .zen-settings-plugin-state { white-space: nowrap; font-weight: 600; font-size: 12px; }
 .zen-settings-plugin-problem { color: var(--fg); font-size: 12px; }
 .zen-settings-plugin-trust { margin: var(--space-2) 0; }

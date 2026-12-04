@@ -22,6 +22,10 @@ export type PluginsSection = {
 export const STATUS_LABEL: Record<PluginInfo["status"], string> = {
   on: "On", off: "Off", blocked: "Blocked", undecided: "Not allowed yet", invalid: "Invalid",
 };
+/** The category the engine gives each plugin (Integration adds these to PluginInfo; the label list stays in the engine). */
+type Categorised = { category?: string; categoryLabel?: string };
+const categoryLabel = (p: PluginInfo): string => (p as PluginInfo & Categorised).categoryLabel ?? "";
+
 const SOURCE_LABEL: Record<PluginInfo["source"], string> = { builtin: "Built in", folder: "This folder", user: "Your plugins" };
 const ALL = "*"; // not a valid plugin id, so it never clashes with one
 const PREVIEW_PATH = "zen-plugin-help.md";
@@ -56,7 +60,7 @@ export function createPluginsSection(opts: { api: Api }): PluginsSection {
     if (plugins.length === 0) return [];
     return [
       { id: ALL, label: "All plugins" },
-      ...plugins.map((p): SettingsItem => ({ id: p.id, label: p.id, note: exceptionNote(p.status, p.source === "builtin", SOURCE_LABEL[p.source]) || undefined })),
+      ...plugins.map((p): SettingsItem => ({ id: p.id, label: p.id, group: categoryLabel(p) || undefined, note: exceptionNote(p.status, p.source === "builtin", SOURCE_LABEL[p.source]) || undefined })),
     ];
   }
 
@@ -143,6 +147,7 @@ export function createPluginsSection(opts: { api: Api }): PluginsSection {
     if (title) h.append(el("h4", "zen-plugin-help-title", p.id));
     if (p.version) h.append(el("span", "zen-settings-plugin-version", p.version));
     h.append(el("span", "zen-settings-plugin-kind", p.kind), el("span", "zen-settings-plugin-state", STATUS_LABEL[p.status]), el("span", "zen-settings-plugin-hint", SOURCE_LABEL[p.source]));
+    if (categoryLabel(p)) h.append(el("span", "zen-settings-plugin-category", categoryLabel(p)));
     return h;
   }
 
@@ -184,7 +189,12 @@ export function createPluginsSection(opts: { api: Api }): PluginsSection {
 
   function allHelp(seq: number): HTMLElement[] {
     const out: HTMLElement[] = [el("p", "zen-plugin-help-summary", "The main snippet of every plugin, to copy into a page.")];
+    let group = "";
     for (const p of plugins.filter((x) => x.status !== "invalid")) {
+      if (categoryLabel(p) && categoryLabel(p) !== group) {
+        group = categoryLabel(p);
+        out.push(el("h4", "zen-plugin-section zen-plugin-all-group", group));
+      }
       const item = el("section", "zen-plugin-all-item");
       item.dataset.plugin = p.id;
       item.append(heading(p, true));

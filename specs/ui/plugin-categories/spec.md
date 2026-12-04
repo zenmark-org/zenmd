@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | specified |
+| Status | done |
 | Target version | 0.9.0 (MINOR: a manifest field and a grouped list; nothing changes for pages) |
 | Branch | `feature/ui-plugin-categories` |
 | Wave | 63 |

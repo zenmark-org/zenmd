@@ -48,6 +48,31 @@ test("a section heading stands over the items, outside the options, and not over
   expect(head("things")!.textContent).toBe("Group"); // kept when the selection changes
 });
 
+const grouped = (label: string, group: string, id = label.toLowerCase()): SettingsItem => ({ id, label, group });
+const headings = (v: SettingsView, id: string) => Array.from(v.el.querySelectorAll<HTMLElement>(`.zen-settings-panel[data-section="${id}"] .zen-settings-list-heading`));
+
+test("group headings", async () => {
+  const items = [grouped("Alpha", "One"), grouped("Beta", "One"), grouped("Gamma", "Two"), { id: "delta", label: "Delta" }];
+  const v = frame({ id: "g", label: "g", items: () => items, render: () => {} }, { id: "e", label: "e", items: () => [], empty: "Nothing." });
+  await settle();
+  const list = v.el.querySelector<HTMLElement>('.zen-settings-panel[data-section="g"] [role=listbox]')!;
+  expect(Array.from(list.children).map((c) => (c.classList.contains("zen-settings-list-heading") ? `#${c.textContent}` : c.textContent))).toEqual(["#One", "Alpha", "Beta", "#Two", "Gamma", "Delta"]);
+  expect(headings(v, "g").every((h) => h.getAttribute("role") === "presentation")).toBe(true);
+  expect(rows(v, "g")).toHaveLength(4);
+  expect(headings(v, "e")).toHaveLength(0);
+});
+
+test("arrow keys skip group headings", async () => {
+  const v = frame({ id: "g", label: "g", items: () => [grouped("Alpha", "One"), grouped("Beta", "Two")], render: () => {} });
+  await settle();
+  rows(v, "g")[0].focus();
+  key(rows(v, "g")[0], "ArrowDown");
+  expect(document.activeElement).toBe(rows(v, "g")[1]);
+  expect(rows(v, "g")[1].getAttribute("aria-selected")).toBe("true");
+  key(rows(v, "g")[1], "ArrowUp");
+  expect(document.activeElement).toBe(rows(v, "g")[0]);
+});
+
 test("two-column frame", async () => {
   const v = frame(listSection("things", ["Alpha", "Beta", "Gamma", "Delta"]), { id: "old", label: "Old", el: Object.assign(document.createElement("p"), { textContent: "legacy" }) });
   await settle();

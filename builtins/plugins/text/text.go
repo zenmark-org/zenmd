@@ -38,6 +38,7 @@ func (plugin) Manifest() plugins.Manifest {
 		ID:          "text",
 		Version:     "0.1.0",
 		APIVersion:  plugins.APIVersion,
+		Category:    "text",
 		Description: "Small text marks: kbd, abbr, sub and sup",
 		Default:     true,
 		Inlines:     []string{"kbd", "abbr", "sub", "sup"},

@@ -342,12 +342,12 @@ func TestPluginsList(t *testing.T) {
 	var shape []map[string]any
 	json.Unmarshal(raw, &shape)
 	for _, it := range shape {
-		for _, k := range []string{"id", "version", "description", "source", "status", "runs", "problem", "kind", "help", "blocks", "inlines", "options"} {
+		for _, k := range []string{"id", "version", "description", "source", "status", "runs", "problem", "kind", "help", "blocks", "inlines", "options", "category", "categoryLabel"} {
 			if _, ok := it[k]; !ok {
 				t.Fatalf("JSON lacks %q: %s", k, raw)
 			}
 		}
-		if len(it) != 12 {
+		if len(it) != 14 {
 			t.Fatalf("JSON shape: %s", raw)
 		}
 		for _, k := range []string{"blocks", "inlines", "options"} {
@@ -363,8 +363,8 @@ func TestPluginsList(t *testing.T) {
 			t.Fatalf("runs must be a list, never null: %s", raw)
 		}
 	}
-	if len(list) < 2 || list[0].ID != "codeblock" || list[1].ID != "diagram" {
-		t.Fatalf("built-ins first: %s", raw)
+	if len(list) < 2 || list[0].ID != "diagram" || list[1].ID != "codeblock" {
+		t.Fatalf("built-ins first, by category: %s", raw)
 	}
 	want := map[string][2]string{ // id -> source, status
 		"codeblock": {"builtin", "on"}, "diagram": {"builtin", "off"},

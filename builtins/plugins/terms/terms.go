@@ -55,6 +55,7 @@ func (plugin) Manifest() plugins.Manifest {
 		ID:          "terms",
 		Version:     "0.1.0",
 		APIVersion:  plugins.APIVersion,
+		Category:    "links",
 		Description: "Glossaries: the glossary directive and links to its terms",
 		Default:     true,
 		Blocks:      []string{"glossary"},

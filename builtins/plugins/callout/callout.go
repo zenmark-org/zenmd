@@ -69,6 +69,7 @@ func (plugin) Manifest() plugins.Manifest {
 		ID:          "callout",
 		Version:     "0.1.0",
 		APIVersion:  plugins.APIVersion,
+		Category:    "text",
 		Description: "Callouts: note, tip, warning, admonition and version notes",
 		Default:     true,
 		Blocks:      blockNames,

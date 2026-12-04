@@ -45,6 +45,7 @@ func (plugin) Manifest() plugins.Manifest {
 		ID:          "xref",
 		Version:     "0.1.0",
 		APIVersion:  plugins.APIVersion,
+		Category:    "links",
 		Description: "Cross-references: {ref}, {numref}, {doc}, {download} and toctree",
 		Default:     true,
 		Help: plugins.Help{

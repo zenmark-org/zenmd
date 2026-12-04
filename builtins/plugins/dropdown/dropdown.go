@@ -37,6 +37,7 @@ func (plugin) Manifest() plugins.Manifest {
 		ID:          "dropdown",
 		Version:     "0.1.0",
 		APIVersion:  plugins.APIVersion,
+		Category:    "layout",
 		Description: "Dropdowns: a title that opens and closes its text",
 		Default:     true,
 		Blocks:      []string{"dropdown"},

@@ -53,6 +53,7 @@ func (*plugin) Manifest() plugins.Manifest {
 		ID:          "quiz",
 		Version:     "0.1.0",
 		APIVersion:  plugins.APIVersion,
+		Category:    "interactive",
 		Description: "Quizzes with stored answers and scores",
 		Default:     true,
 		Help: plugins.Help{

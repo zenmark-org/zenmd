@@ -40,6 +40,7 @@ func (plugin) Manifest() plugins.Manifest {
 		ID:          "openapi",
 		Version:     "0.1.0",
 		APIVersion:  plugins.APIVersion,
+		Category:    "code",
 		Description: "An API reference from an OpenAPI 3 file of the folder",
 		Default:     true,
 		Blocks:      []string{"openapi"},

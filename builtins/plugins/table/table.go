@@ -50,6 +50,7 @@ func (plugin) Manifest() plugins.Manifest {
 		ID:          "table",
 		Version:     "0.1.0",
 		APIVersion:  plugins.APIVersion,
+		Category:    "figures",
 		Description: "Tables with captions: table, list-table and csv-table",
 		Default:     true,
 		Help: plugins.Help{

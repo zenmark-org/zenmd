@@ -35,6 +35,7 @@ func (plugin) Manifest() plugins.Manifest {
 		ID:          "figure",
 		Version:     "0.1.0",
 		APIVersion:  plugins.APIVersion,
+		Category:    "figures",
 		Description: "Figures and images, as MyST writes them",
 		Default:     true,
 		Help: plugins.Help{

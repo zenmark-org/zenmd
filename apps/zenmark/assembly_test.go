@@ -98,7 +98,7 @@ func TestSessionUsesAssembly(t *testing.T) {
 	}
 	t.Cleanup(z2.close)
 	p, l, tp = builtinIDs(t, z2)
-	if !reflect.DeepEqual(p, assemblyInfo.Plugins) || !reflect.DeepEqual(l, assemblyInfo.Layouts) || !sameIDs(tp, assemblyInfo.Templates) {
+	if !sameIDs(p, assemblyInfo.Plugins) || !reflect.DeepEqual(l, assemblyInfo.Layouts) || !sameIDs(tp, assemblyInfo.Templates) {
 		t.Errorf("default session: plugins %v, layouts %v, templates %v; assembly %+v", p, l, tp, assemblyInfo)
 	}
 }

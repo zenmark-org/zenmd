@@ -28,6 +28,7 @@ func (plugin) Manifest() plugins.Manifest {
 		ID:          "diagram",
 		Version:     "0.1.0",
 		APIVersion:  plugins.APIVersion,
+		Category:    "figures",
 		Description: "Mermaid diagrams",
 		Default:     true,
 		Help: plugins.Help{

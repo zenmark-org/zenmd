@@ -60,6 +60,7 @@ func (plugin) Manifest() plugins.Manifest {
 		ID:          "steps",
 		Version:     "0.1.0",
 		APIVersion:  plugins.APIVersion,
+		Category:    "figures",
 		Description: "Build steps: a figure shown one part at a time",
 		Default:     false,
 		Blocks:      []string{"steps"},

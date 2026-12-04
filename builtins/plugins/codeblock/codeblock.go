@@ -38,6 +38,7 @@ func (plugin) Manifest() plugins.Manifest {
 		ID:          "codeblock",
 		Version:     "0.1.0",
 		APIVersion:  plugins.APIVersion,
+		Category:    "code",
 		Description: "Code blocks: syntax colours (chroma, CSS classes only) and Copy and Wrap buttons.",
 		Default:     true,
 		Help: plugins.Help{

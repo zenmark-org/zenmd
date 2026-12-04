@@ -361,3 +361,42 @@ func TestLayoutsAreNotPlugins(t *testing.T) {
 		t.Fatalf("layouts in plugin.yml: %v", err)
 	}
 }
+
+func TestManifestCategory(t *testing.T) {
+	base := t.TempDir()
+	for yml, want := range map[string]string{
+		"category: figures\n": "figures",
+		"category: Figures\n": "figures", // case is accepted
+		"category: \"\"\n":    "",
+		"":                    "",
+	} {
+		id := fmt.Sprintf("cat%d", len(want)+len(yml))
+		dir := writePlugin(t, base, id, "id: "+id+"\nversion: 1.0.0\napiVersion: 1\n"+yml, nil)
+		p, err := Load(dir)
+		if err != nil {
+			t.Fatalf("%q: %v", yml, err)
+		}
+		if got := p.Manifest().Category; got != want {
+			t.Errorf("%q: category %q, want %q", yml, got, want)
+		}
+		if len(p.Notes()) != 0 {
+			t.Errorf("%q: notes %v", yml, p.Notes())
+		}
+	}
+}
+
+func TestManifestUnknownCategory(t *testing.T) {
+	base := t.TempDir()
+	dir := writePlugin(t, base, "odd", "id: odd\nversion: 1.0.0\napiVersion: 1\ncategory: x\n", nil)
+	p, err := Load(dir)
+	if err != nil {
+		t.Fatalf("an unknown category is not an error: %v", err)
+	}
+	if got := p.Manifest().Category; got != "other" {
+		t.Errorf("category %q, want other", got)
+	}
+	notes := p.Notes()
+	if len(notes) != 1 || notes[0] != `unknown category "x"; it is listed under Other` {
+		t.Errorf("notes %q", notes)
+	}
+}

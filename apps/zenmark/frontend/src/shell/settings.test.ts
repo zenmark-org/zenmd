@@ -436,6 +436,34 @@ test("plugin, layout and template lists", async () => {
   expect(rows(t.s, "blueprints")[0].querySelector(".zen-settings-item-label")!.textContent).toBe("Technical documentation");
 });
 
+const cat = (p: PluginInfo, category: string, categoryLabel: string): PluginInfo => ({ ...p, category, categoryLabel }) as PluginInfo;
+const CATEGORISED = [
+  cat(PLUGINS[0], "code", "Code"),
+  cat(PLUGINS[1], "figures", "Figures and data"),
+  cat({ ...PLUGINS[1], id: "lini" }, "figures", "Figures and data"),
+  cat(PLUGINS[3], "other", "Other"),
+];
+const list = (s: SettingsView) => Array.from(leftCol(s, "plugins").querySelectorAll<HTMLElement>("[role=option], .zen-settings-list-heading")).map((e) => (e.classList.contains("zen-settings-list-heading") ? `#${e.textContent}` : e.dataset.item));
+
+test("plugins grouped by category", async () => {
+  const { s } = await pluginView(CATEGORISED);
+  expect(list(s)).toEqual(["*", "#Code", "highlight", "#Figures and data", "diagram", "lini", "#Other", "calc"]);
+  // a category with no plugin has no heading
+  expect(list(s).filter((x) => x?.startsWith("#"))).not.toContain("#Layout");
+  // All plugins lists them grouped the same way
+  row(s, "plugins", "*").click();
+  const all = detail(s, "plugins");
+  expect(Array.from(all.querySelectorAll(".zen-plugin-all-group")).map((h) => h.textContent)).toEqual(["Code", "Figures and data", "Other"]);
+});
+
+test("category in the meta line", async () => {
+  const { s } = await pluginView(CATEGORISED);
+  row(s, "plugins", "diagram").click();
+  const head = detail(s, "plugins").querySelector<HTMLElement>(".zen-plugin-help-head")!;
+  expect(head.querySelector(".zen-settings-plugin-category")!.textContent).toBe("Figures and data");
+  expect(head.lastElementChild).toBe(head.querySelector(".zen-settings-plugin-category"));
+});
+
 test("plugins: the list reads the API each time the page is shown; text is plain; empty and failing states", async () => {
   const { api, s } = await pluginView();
   s.show();
