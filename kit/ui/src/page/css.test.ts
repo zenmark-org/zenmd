@@ -108,7 +108,7 @@ test("the table view is over the window, never printed and not animated (plugins
 
 test("diagrams wait behind a placeholder until drawn, not on sites without scripts, not in print (plugins/diagram, plugins/lini)", () => {
   const flat = css.replace(/\/\*[\s\S]*?\*\//g, "");
-  const waiting = String.raw`:is\(\.zen-diagram, \.zen-lini\):not\(\[data-drawn\]\)`;
+  const waiting = String.raw`:is\(\.zen-diagram, \.zen-lini\):not\(\[data-drawn\]\):not\(\.zen-lini-static\)`;
   expect(flat).toMatch(new RegExp(waiting + String.raw`\s*>\s*pre\s*\{[^}]*display:\s*none`));
   expect(flat).toMatch(new RegExp(waiting + String.raw`::before\s*\{[^}]*content:\s*"Drawing diagram…"`));
   expect(flat).toMatch(new RegExp(String.raw`\.zen-site-frame:not\(\[data-js\]\)\s*` + waiting + String.raw`\s*>\s*pre\s*\{[^}]*display:\s*block`));

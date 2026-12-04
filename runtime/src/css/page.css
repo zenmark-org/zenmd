@@ -129,7 +129,7 @@
   animation: zen-drawing 1.6s ease-in-out infinite; }
 @keyframes zen-drawing { 50% { opacity: .45; } }
 @media (prefers-reduced-motion: reduce) {
-  .zen-diagram:not([data-drawn])::before, .zen-lini:not([data-drawn]):not(.zen-lini-static)::before { animation: none; }
+  .zen-diagram:not([data-drawn])::before, .zen-lini:not([data-drawn])::before { animation: none; }
 }
 .zen-site-frame:not([data-js]) :is(.zen-diagram, .zen-lini):not([data-drawn]):not(.zen-lini-static) { display: block; min-height: 0; border: 0; }
 .zen-site-frame:not([data-js]) :is(.zen-diagram, .zen-lini):not([data-drawn]):not(.zen-lini-static) > pre { display: block; }

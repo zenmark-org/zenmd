@@ -5,7 +5,7 @@ import (
 	"testing"
 )
 
-const liniStatic = `<div data-zen-plugin="lini" data-zen-name="lini"><div class="zen-lini zen-lini-static" data-drawn><img src="data:image/svg+xml;base64,PHN2Zz48L3N2Zz4=" alt="Lini figure"></div></div>`
+const liniStatic = `<div data-zen-plugin="lini" data-zen-name="lini"><div class="zen-lini zen-lini-static"><img src="data:image/svg+xml;base64,PHN2Zz48L3N2Zz4=" alt="Lini figure"></div></div>`
 const liniBrowser = `<div data-zen-plugin="lini" data-zen-name="lini"><div class="zen-lini"><pre>|box| "A"</pre></div></div>`
 
 // liniFake serves the lini plugin's files as the app does: the script, the style and the compiler.
