@@ -7,6 +7,7 @@ follows [Semantic Versioning](https://semver.org) (see docs/wiki/VERSIONING.md).
 ## [Unreleased]
 
 ### Added
+- With the `lini` add-on and the `lini` tool installed, `zenmd export site` writes Lini figures as SVG images (portable sites, scripts off, print), and `zenmd check` and Problems show Lini's errors with their lines. `--lini auto|static|browser`, `export.lini` and Settings › Export › Website choose; Settings › Add-ons shows the tool's version or how to install it (plugins/lini-export, plugins/lini-export-wiring).
 - `zenmd check`, the Problems panel and build warnings now report links and images whose target is missing from the folder, with their line. `zenmd check --no-links` or `check: { links: false }` in `.zenmd.yml` turns it off (#52).
 - The `comment` dialect: with `markdown: dialects: [comment]`, any plugin block can be written as an HTML comment (`<!-- toc -->`, `<!-- note Heads up … -->`), so it draws in Zenmark and stays hidden on GitHub and in other viewers (engine/comment-dialect).
 - Plugins have a category: Text and notes, Layout, Figures and data, Code, Links and reuse, Interactive. Settings › Plugins and the new `zenmd plugins` list them grouped, and an external plugin sets its own with `category:` in `plugin.yml` (ui/plugin-categories).
@@ -25,6 +26,7 @@ follows [Semantic Versioning](https://semver.org) (see docs/wiki/VERSIONING.md).
 - Find in page ignores accents as well as case, as folder search does: `cafe` finds `Café`; Match case still ignores accents.
 
 ### Fixed
+- `zenmd export site --scheme light|dark` now sets the website's colours; the flag was read but not passed on.
 - A `steps` figure opened over the whole window keeps its step controls, under the figure.
 - `literalinclude` code has syntax colours like a fenced code block, with or without line numbers (#53).
 - Built-in layouts and plugins link their CSS and JS with a hash of the files instead of the app version, so a changed built-in loads fresh (#58).
