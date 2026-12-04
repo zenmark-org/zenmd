@@ -32,6 +32,12 @@ func folder(t *testing.T) *render.Renderer {
 		"pic.png":           "x",
 		"data.zip":          "x",
 		"img/a.png":         "x",
+		"files/report.pdf":  "%PDF",
+		"files/a.tar.gz":    "x",
+		"files/tool.exe":    "MZ",
+		"files/run.sh":      "#!",
+		"files/page.html":   "<b>",
+		".hidden/a.zip":     "x",
 	}
 	for n, c := range files {
 		p := filepath.Join(dir, n)
@@ -255,6 +261,45 @@ func TestDownload(t *testing.T) {
 	if warned(p, "nothing.png") != 1 {
 		t.Errorf("warnings %v", p.Warnings)
 	}
+}
+
+func TestDownloadAnyFile(t *testing.T) {
+	r := folder(t)
+	pg := func(md string) render.Page {
+		t.Helper()
+		p, err := r.Render("page.md", []byte(md))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return p
+	}
+	p := pg("{download}`files/report.pdf`, {download}`Get it <files/a.tar.gz>`, :download[files/report.pdf], [plain](files/report.pdf), {download}`data.zip`\n")
+	contains(t, p.HTML, `download`, `>report.pdf</a>`, `>Get it</a>`, `>plain</a>`, `>data.zip</a>`)
+	if n := regexp.MustCompile(`<a [^>]*href="/_ws/files/report\.pdf\?v=[^"]+"[^>]*download=""|<a download="" [^>]*href="/_ws/files/report\.pdf\?v=[^"]+"`).FindAllString(p.HTML, -1); len(n) != 3 {
+		t.Errorf("want 3 download links to report.pdf with ?v= and download, got %d in %s", len(n), p.HTML)
+	}
+	contains(t, p.HTML, `/_ws/files/a.tar.gz?v=`, `/_ws/data.zip?v=`)
+	if len(p.Warnings) != 0 {
+		t.Errorf("warnings %v", p.Warnings)
+	}
+	for _, bad := range []string{"files/tool.exe", "files/run.sh", "files/page.html", ".hidden/a.zip", "files/missing.pdf"} {
+		p := pg("{download}`" + bad + "`\n")
+		lacks(t, p.HTML, `href="/_ws`, `download=""`)
+		if len(p.Warnings) != 1 {
+			t.Errorf("%s: warnings %v", bad, p.Warnings)
+		}
+	}
+	// an image is still a link, and gets the download attribute; a page does not
+	p = pg("{download}`pic.png`, {download}`plain.md`\n")
+	if !regexp.MustCompile(`<a [^>]*href="/_ws/pic.png[^>]*download=""|<a download="" [^>]*href="/_ws/pic.png`).MatchString(p.HTML) {
+		t.Errorf("image: %s", p.HTML)
+	}
+	if regexp.MustCompile(`<a [^>]*data-zen-link="internal"[^>]*download=|<a download=[^>]*data-zen-link="internal"`).MatchString(p.HTML) {
+		t.Errorf("a page link must not download: %s", p.HTML)
+	}
+	// a file is never shown inline as an image
+	p = pg("![x](files/report.pdf)\n")
+	lacks(t, p.HTML, "<img", "/_ws")
 }
 
 func TestOutsideTheFolderIsRefused(t *testing.T) {

@@ -74,3 +74,48 @@ test("a layout's Edit this page link opens the editor for the current page", asy
   expect(env.api.callsTo("openEditor")).toEqual([["README.md"]]);
   expect(env.navigations).toEqual([]);
 });
+
+test("a download link reveals the file in Finder and never navigates", async () => {
+  for (const [href, want] of [
+    ["/_ws/files/report.pdf?v=abc12", "files/report.pdf"],
+    ["/_ws/my%20files/%C3%BC%20r%23.pdf?v=1#x", "my files/ü r#.pdf"],
+    ["/_ws/a.zip", "a.zip"],
+  ] as const) {
+    const { env, e } = click(`<a download="" href="${href}">x</a>`);
+    await tick();
+    expect(e.defaultPrevented).toBe(true);
+    expect(env.api.callsTo("revealInFinder")).toEqual([[want]]);
+    expect(env.api.callsTo("openExternal")).toEqual([]);
+    expect(env.navigations).toEqual([]);
+  }
+});
+
+test("a /_ws/ link without the download attribute reveals nothing", async () => {
+  const { env, e } = click(`<a href="/_ws/files/report.pdf?v=1">x</a>`);
+  await tick();
+  expect(e.defaultPrevented).toBe(true);
+  expect(env.api.callsTo("revealInFinder")).toEqual([]);
+});
+
+test("a download link outside /_ws/ or with a bad escape reveals nothing", async () => {
+  for (const href of ["files/report.pdf", "https://example.com/a.pdf", "/_plugins/x/a.pdf", "/_ws/%E0%A4%A.pdf", "/_ws/", "/_ws/../x.pdf"]) {
+    const { env } = click(`<a download="" href="${href}">x</a>`);
+    await tick();
+    expect(env.api.callsTo("revealInFinder")).toEqual([]);
+    expect(env.navigations).toEqual([]);
+  }
+});
+
+test("a host without revealInFinder does nothing for a download link", async () => {
+  const env = setup();
+  (env.api as unknown as { revealInFinder?: unknown }).revealInFinder = undefined;
+  const root = document.createElement("article");
+  root.innerHTML = `<a download="" href="/_ws/a.pdf">x</a>`;
+  document.body.append(root);
+  const e = new MouseEvent("click", { bubbles: true, cancelable: true, button: 0 });
+  root.addEventListener("click", (ev) => handleLinkClick(ev as MouseEvent, env.ctx));
+  expect(() => root.querySelector("a")!.dispatchEvent(e)).not.toThrow();
+  await tick();
+  expect(e.defaultPrevented).toBe(true);
+  expect(env.navigations).toEqual([]);
+});

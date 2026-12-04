@@ -1,6 +1,7 @@
 package session
 
 import (
+	"fmt"
 	"io"
 	"io/fs"
 	"mime"
@@ -8,6 +9,8 @@ import (
 	"path"
 	"path/filepath"
 	"strings"
+
+	"github.com/zenmark-org/zenmd/engine/workspace"
 )
 
 // Routes are the URL prefixes Handler serves.
@@ -69,6 +72,30 @@ func setFileHeaders(w http.ResponseWriter, name string, workspace bool) {
 	h.Set("Content-Security-Policy", "sandbox")
 }
 
+// contentDisposition is the header of an attachment: an ASCII filename for old
+// clients (anything but printable ASCII, quotes, backslashes and the characters
+// of a path or a header becomes "_") and the exact name as RFC 6266 / 5987
+// filename*.
+func contentDisposition(name string) string {
+	var plain strings.Builder
+	for _, r := range name {
+		if r < 0x20 || r > 0x7e || strings.ContainsRune(`"\\/:;%`, r) {
+			r = '_'
+		}
+		plain.WriteRune(r)
+	}
+	var ext strings.Builder
+	for _, b := range []byte(name) {
+		switch {
+		case b >= 'a' && b <= 'z', b >= 'A' && b <= 'Z', b >= '0' && b <= '9', strings.IndexByte("!#$&+-.^_`|~", b) >= 0:
+			ext.WriteByte(b)
+		default:
+			fmt.Fprintf(&ext, "%%%02X", b)
+		}
+	}
+	return `attachment; filename="` + plain.String() + `"; filename*=UTF-8''` + ext.String()
+}
+
 func (s *Session) serveWorkspace(w http.ResponseWriter, r *http.Request, rel string) {
 	s.mu.Lock()
 	ws := s.ws
@@ -88,7 +115,12 @@ func (s *Session) serveWorkspace(w http.ResponseWriter, r *http.Request, rel str
 		http.NotFound(w, r)
 		return
 	}
-	setFileHeaders(w, filepath.Base(rel), true)
+	name := filepath.Base(rel)
+	setFileHeaders(w, name, true)
+	if workspace.IsDownload(name) {
+		// A download is never shown in a page of the app: the browser saves it.
+		w.Header().Set("Content-Disposition", contentDisposition(name))
+	}
 	http.ServeContent(w, r, "", fi.ModTime(), f)
 }
 

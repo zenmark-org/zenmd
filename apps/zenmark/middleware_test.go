@@ -23,7 +23,7 @@ func TestMiddlewareFrontendAndRoutes(t *testing.T) {
 	if r := get("/_ws/img/a.png"); r.Code != 200 || r.Header().Get("Content-Type") != "image/png" {
 		t.Fatalf("workspace file: %d %v", r.Code, r.Header())
 	}
-	if r := get("/_ws/notes/secret.txt"); r.Code == 200 {
+	if r := get("/_ws/README.md"); r.Code == 200 {
 		t.Fatalf("a non-asset was served: %s", r.Body.String())
 	}
 	r := get("/")

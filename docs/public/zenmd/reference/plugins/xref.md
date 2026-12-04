@@ -55,8 +55,27 @@ its file name. With a title written in the role, that is shown.
 ### download
 
 A link to a file of the folder, with the same path rules as `doc`. It shows the
-file's name unless a title is given. Zenmark links to markdown pages and
-images; another kind of file shows a warning and stays text.
+file's name unless a title is given. The link downloads the file (the `<a>` has
+the `download` attribute), and a built site copies the file next to the pages.
+A plain Markdown link to such a file, `[report](report.pdf)`, works the same way.
+
+Besides Markdown pages and images, these kinds of file can be linked:
+
+| Kind | Extensions |
+| --- | --- |
+| Documents | `pdf`, `txt`, `epub`, `docx`, `xlsx`, `pptx`, `odt`, `ods`, `odp` |
+| Archives | `zip`, `tar`, `tgz`, `gz` (so `tar.gz` too) |
+| Data | `csv`, `tsv`, `json`, `yaml`, `yml` |
+| Audio and video | `mp3`, `m4a`, `wav`, `ogg`, `flac`, `mp4`, `webm` |
+| Models and boards | `stl`, `step`, `stp`, `3mf`, `kicad_pcb`, `kicad_sch`, `kicad_pro` |
+
+The list is fixed. Programs, installers, scripts and web documents (`exe`,
+`dmg`, `pkg`, `msi`, `sh`, `command`, `bat`, `jar`, `js`, `html`, `xml`, `wasm`)
+and Office files that can carry macros (`doc`, `xls`, `docm`, `xlsm`) are not
+linked: the role shows a warning and the text stays. Files in hidden folders
+(`.git`), `node_modules`, `vendor` and `exports`, and files whose name starts
+with a dot, are never linked either. Zenmark serves a linked file only as an
+attachment, and the path has to stay inside the folder.
 
 ### toctree
 

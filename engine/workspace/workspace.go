@@ -28,7 +28,7 @@ var (
 	ErrTooLarge = errors.New("workspace: file is too large")
 	// ErrNotMarkdown is returned by Write for anything but .md/.markdown files.
 	ErrNotMarkdown = errors.New("workspace: not a markdown file")
-	// ErrNotAsset is returned by Asset for extensions that are not servable images.
+	// ErrNotAsset is returned by Asset for extensions that are neither servable images nor downloadable files.
 	ErrNotAsset = errors.New("workspace: not an asset file")
 	// ErrTooManyFiles is returned by Open and Files when a folder is too big
 	// to index (see MaxFiles and MaxEntries), e.g. a home folder.
@@ -70,6 +70,7 @@ type LinkKind string
 const (
 	kindInternal LinkKind = "internal"
 	kindAsset    LinkKind = "asset"
+	kindDownload LinkKind = "download"
 	kindExternal LinkKind = "external"
 	kindBroken   LinkKind = "broken"
 )
@@ -77,7 +78,7 @@ const (
 // Link is the result of ResolveLink. For internal, asset and broken links
 // Path is workspace-relative; for external links it is the original href.
 //
-// Version is set for asset links: a short string that changes when the file does.
+// Version is set for asset and download links: a short string that changes when the file does.
 type Link struct {
 	Path, Anchor string
 	Kind         LinkKind
@@ -449,17 +450,22 @@ func (w *Workspace) Write(rel string, data []byte) error {
 	return nil
 }
 
-// Asset opens an image file for serving.
+// Asset opens an image or a downloadable file (see IsDownload) for serving. A
+// download is refused when its path, or the real path of a symlink, passes a
+// hidden or skipped folder or file (.git, node_modules, vendor, exports, .name).
 func (w *Workspace) Asset(rel string) (*os.File, error) {
-	if !isAsset(rel) {
+	if !servable(rel) {
+		return nil, ErrNotAsset
+	}
+	if IsDownload(rel) && hiddenPath(filepath.ToSlash(rel)) {
 		return nil, ErrNotAsset
 	}
 	p, err := w.Resolve(rel)
 	if err != nil {
 		return nil, err
 	}
-	// rel may be a symlink: the real target has to be an asset as well.
-	if !isAsset(p) {
+	// rel may be a symlink: the real target has to be of the same kind as well.
+	if !sameKind(rel, p) || (IsDownload(p) && w.hiddenReal(p)) {
 		return nil, ErrNotAsset
 	}
 	f, err := os.Open(p)
@@ -536,6 +542,9 @@ func (w *Workspace) ResolveLink(from, href string) Link {
 		if isAsset(rel) && isAsset(abs) {
 			return Link{Path: rel, Anchor: anchor, Kind: kindAsset, Version: versionOf(fi)}
 		}
+		if IsDownload(rel) && IsDownload(abs) && !hiddenPath(rel) && !w.hiddenReal(abs) {
+			return Link{Path: rel, Anchor: anchor, Kind: kindDownload, Version: versionOf(fi)}
+		}
 	case err != nil && rel != "" && !isMarkdown(rel):
 		for _, ext := range []string{".md", ".markdown"} {
 			if w.isFile(rel + ext) {
@@ -575,4 +584,63 @@ func isAsset(name string) bool {
 		return true
 	}
 	return false
+}
+
+// downloadExts are the files a page may link to for download, and /_ws/ serves
+// with Content-Disposition: attachment. The list is fixed and conservative:
+// documents, archives, data, audio, video and models. Nothing a system or a
+// browser would run or render: no programs or installers (exe, dmg, pkg, msi,
+// app, sh, command, bat, jar), no scripts, no web documents (js, html, xml,
+// svg, wasm), and no Office files that carry macros (doc, xls, docm, xlsm).
+var downloadExts = map[string]bool{
+	// documents
+	".pdf": true, ".txt": true, ".epub": true,
+	".docx": true, ".xlsx": true, ".pptx": true, ".odt": true, ".ods": true, ".odp": true,
+	// archives (a .tar.gz is a .gz)
+	".zip": true, ".tar": true, ".tgz": true, ".gz": true,
+	// data
+	".csv": true, ".tsv": true, ".json": true, ".yaml": true, ".yml": true,
+	// audio and video
+	".mp3": true, ".m4a": true, ".wav": true, ".ogg": true, ".flac": true, ".mp4": true, ".webm": true,
+	// models and boards
+	".stl": true, ".step": true, ".stp": true, ".3mf": true,
+	".kicad_pcb": true, ".kicad_sch": true, ".kicad_pro": true,
+}
+
+// IsDownload reports whether name is a file kind that pages may link to for
+// download (by its extension, case-insensitive).
+func IsDownload(name string) bool {
+	return downloadExts[strings.ToLower(path.Ext(filepath.ToSlash(name)))]
+}
+
+// servable reports whether /_ws/ may serve a file of this name at all.
+func servable(name string) bool { return isAsset(name) || IsDownload(name) }
+
+// sameKind reports whether two names are both images or both downloads.
+func sameKind(a, b string) bool {
+	return (isAsset(a) && isAsset(b)) || (IsDownload(a) && IsDownload(b))
+}
+
+// hiddenPath reports whether the slash path rel (workspace-relative) passes a
+// hidden file or folder, or one the folder scan skips.
+func hiddenPath(rel string) bool {
+	parts := strings.Split(rel, "/")
+	for i, p := range parts {
+		if p == "" || p == "." {
+			continue
+		}
+		if strings.HasPrefix(p, ".") || (i < len(parts)-1 && skipDir(p, i == 0)) {
+			return true
+		}
+	}
+	return false
+}
+
+// hiddenReal is hiddenPath for the real (symlink-resolved) absolute path abs.
+func (w *Workspace) hiddenReal(abs string) bool {
+	rel, err := filepath.Rel(w.root, abs)
+	if err != nil {
+		return true
+	}
+	return hiddenPath(filepath.ToSlash(rel))
 }

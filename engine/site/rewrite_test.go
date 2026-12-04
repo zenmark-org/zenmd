@@ -109,3 +109,13 @@ func TestRewriteWorkspaceURLsStripVersion(t *testing.T) {
 		t.Errorf("warnings %v", r.warns)
 	}
 }
+
+func TestRewriteDownloadLinks(t *testing.T) {
+	r, copied := rw("")
+	got := r.html(`<a href="/_ws/files/Report%201.pdf?v=k3x" download>r</a> <a href="/_ws/data/a.tar.gz?v=2#x" download>t</a>`)
+	contains(t, "html", got, `href="../files/Report%201.pdf"`, `href="../data/a.tar.gz#x"`, "download")
+	lacks(t, "html", got, "?v=", "/_ws/")
+	if strings.Join(*copied, ",") != "files/Report 1.pdf,data/a.tar.gz" {
+		t.Errorf("copied %v", *copied)
+	}
+}

@@ -248,8 +248,13 @@ func downloadLink(ctx plugins.Context, title, target string) (string, error) {
 	shown := firstNonEmpty(title, path.Base(target))
 	a, ok := link(ctx, shown, target)
 	if !ok {
-		warn(ctx, "{download} cannot link to "+clip(target)+": it is not in this folder, or it is not a page or an image")
+		warn(ctx, "{download} cannot link to "+clip(target)+": it is not in this folder, or it is not a page, an image or a downloadable file (pdf, zip, csv, json, txt…)")
 		return html.EscapeString(shown), nil
+	}
+	// A page is opened by the app, so only a file gets the download attribute
+	// (a file kind that is a download already has it).
+	if strings.Contains(a, ` href="/_ws/`) && !strings.Contains(strings.SplitN(a, ">", 2)[0], " download") {
+		a = "<a download" + strings.TrimPrefix(a, "<a")
 	}
 	return a, nil
 }

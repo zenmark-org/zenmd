@@ -178,3 +178,21 @@ func TestSettingsFilesAreNotCopied(t *testing.T) {
 		}
 	}
 }
+
+func TestBuildCopiesDownloads(t *testing.T) {
+	base := t.TempDir()
+	f := newFake()
+	f.page("README.md", "Home", `<p><a href="/_ws/files/report.pdf?v=abc" download>report</a> <a href="/_ws/files/gone.zip?v=1" download>gone</a></p>`)
+	f.files["files/report.pdf"] = "%PDF-1.4"
+	out := filepath.Join(base, "out")
+	rep, _ := build(t, f, Options{Out: out})
+	if read(t, out, "files/report.pdf") != "%PDF-1.4" {
+		t.Error("download not copied")
+	}
+	idx := read(t, out, "README.html")
+	contains(t, "README.html", idx, `href="files/report.pdf"`, "download")
+	lacks(t, "README.html", idx, "?v=", "/_ws/")
+	if len(rep.Warnings) != 1 {
+		t.Errorf("warnings %v", rep.Warnings)
+	}
+}

@@ -505,3 +505,32 @@ func TestConfiguredSiteOutKept(t *testing.T) {
 		t.Errorf("out: _site not used: %v", r.stdout)
 	}
 }
+
+func TestBuildCopiesDownloads(t *testing.T) {
+	dir := tree(t, map[string]string{
+		"README.md":        "# Home\n\n[report](files/report.pdf) [data](files/data.csv) [tool](files/tool.exe) [git](.git/a.zip)\n",
+		"files/report.pdf": "%PDF",
+		"files/data.csv":   "a,b\n",
+		"files/tool.exe":   "MZ",
+		".git/a.zip":       "g",
+	})
+	r := runBuild(t, dir, t.TempDir(), SiteOptions{})
+	if r.err != nil {
+		t.Fatal(r.err)
+	}
+	if !r.has("files/report.pdf") || !r.has("files/data.csv") {
+		t.Errorf("files: %v", r.files(t))
+	}
+	if r.has("files/tool.exe") || r.has(".git/a.zip") {
+		t.Errorf("copied what is not a download: %v", r.files(t))
+	}
+	html := r.read(t, "README.html")
+	for _, want := range []string{`href="files/report.pdf"`, `href="files/data.csv"`, "download"} {
+		if !strings.Contains(html, want) {
+			t.Errorf("README.html lacks %s:\n%s", want, html)
+		}
+	}
+	if strings.Contains(html, "?v=") || strings.Contains(html, "/_ws/") {
+		t.Errorf("README.html keeps an app URL:\n%s", html)
+	}
+}

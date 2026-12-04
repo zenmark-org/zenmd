@@ -56,6 +56,7 @@ func newPolicy(allow []plugins.AllowRule) *bluemonday.Policy {
 	p.AllowElements("input", "section")
 	p.AllowAttrs("data-zen-link").Matching(regexp.MustCompile(`^(internal|external|broken)$`)).OnElements("a")
 	p.AllowAttrs("data-path", "data-anchor").OnElements("a")
+	p.AllowAttrs("download").Matching(regexp.MustCompile(`^$`)).OnElements("a") // valueless: the file is saved under its own name
 	p.AllowAttrs("rel").Matching(regexp.MustCompile(`^noopener noreferrer$`)).OnElements("a")
 	name := regexp.MustCompile(`^[a-z][a-z0-9-]*$`)
 	p.AllowAttrs("data-zen-plugin", "data-zen-name", "data-zen-layout").Matching(name).OnElements("div", "span")
