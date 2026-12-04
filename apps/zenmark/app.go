@@ -129,6 +129,14 @@ func Run(opts Options) error {
 						}
 					}()
 				},
+				// Zenmark > Install Command Line Tool… (macOS, not the App Store build): see installcli.go.
+				InstallCLI: func(refresh func()) {
+					go func() {
+						newCLITool(wailsCLIDialogs{app: a, win: win}).Run()
+						refresh()
+					}()
+				},
+				CLILabel:    func() string { return newCLITool(nil).label() },
 				Settings:    settingsAction(win, sink),
 				CloseFolder: showAndEmit(win, sink, EventCloseFolder),
 			}, z.menu, desktop.DevBuild)

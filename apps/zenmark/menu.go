@@ -30,6 +30,10 @@ type menuActions struct {
 	OpenEnclosing, CloseFolder         func()
 	BuildWebsite, PrintPage, PrintSite func()
 	Find, FindNext, FindPrevious       func()
+	// InstallCLI is Zenmark > Install Command Line Tool…; it calls refresh when it is done, so the
+	// item can change to Uninstall (and back). CLILabel is the item's current text.
+	InstallCLI func(refresh func())
+	CLILabel   func() string
 
 	// emit sends the event of a custom item that only tells the windows something (View > Zoom In); buildMenu sets it.
 	emit func(event string)
@@ -165,16 +169,21 @@ func menuSpecFor(dev bool, features []string) []menuItem {
 		{Label: labelZoomOut, Accel: "CmdOrCtrl+-", Event: EventZoomOut},
 	}
 	bar := []menuItem{
-		{Label: Name, Children: []menuItem{
-			{Label: labelAbout, Role: "About"}, // the standard macOS panel; the build is the Inspector's Build tab
-			{Label: labelSettings, Accel: "CmdOrCtrl+,"},
-			sep,
-			{Label: "Hide " + Name, Accel: "CmdOrCtrl+H", Role: "Hide"},
-			{Label: "Hide Others", Accel: "CmdOrCtrl+OptionOrAlt+H", Role: "HideOthers"},
-			{Label: "Show All", Role: "UnHide"},
-			sep,
-			{Label: "Quit " + Name, Accel: "CmdOrCtrl+Q", Role: "Quit"},
-		}},
+		{Label: Name, Children: cat(
+			[]menuItem{
+				{Label: labelAbout, Role: "About"}, // the standard macOS panel; the build is the Inspector's Build tab
+				{Label: labelSettings, Accel: "CmdOrCtrl+,"},
+			},
+			when(cliToolAvailable(), menuItem{Label: labelInstallCLI}), // macOS, not the App Store build
+			[]menuItem{
+				sep,
+				{Label: "Hide " + Name, Accel: "CmdOrCtrl+H", Role: "Hide"},
+				{Label: "Hide Others", Accel: "CmdOrCtrl+OptionOrAlt+H", Role: "HideOthers"},
+				{Label: "Show All", Role: "UnHide"},
+				sep,
+				{Label: "Quit " + Name, Accel: "CmdOrCtrl+Q", Role: "Quit"},
+			},
+		)},
 		{Label: "File", Children: file},
 		{Label: "Edit", Children: edit},
 		{Label: "View", Children: view},
@@ -266,7 +275,15 @@ func fillMenu(sub *application.Menu, items []menuItem, act menuActions, st *menu
 			item.SetLabel(it.Label)
 		} else {
 			item = sub.Add(it.Label)
-			if f := act.forLabel(it.Label); f != nil {
+			if it.Label == labelInstallCLI && act.InstallCLI != nil {
+				refresh := func() {
+					if act.CLILabel != nil {
+						item.SetLabel(act.CLILabel())
+					}
+				}
+				refresh()
+				item.OnClick(func(*application.Context) { act.InstallCLI(refresh) })
+			} else if f := act.forLabel(it.Label); f != nil {
 				item.OnClick(func(*application.Context) { f() })
 			} else if it.Event != "" && act.emit != nil {
 				event := it.Event

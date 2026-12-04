@@ -49,7 +49,7 @@ func eq(t *testing.T, got, want []string) {
 }
 
 func TestMenuSpecProduction(t *testing.T) {
-	eq(t, rows(menuSpec(false)), []string{
+	eq(t, rows(menuSpec(false)), withCLI([]string{
 		"# Zenmark",
 		"About Zenmark",
 		"Settings… [CmdOrCtrl+,]",
@@ -92,7 +92,7 @@ func TestMenuSpecProduction(t *testing.T) {
 		"# Window",
 		"Minimise [CmdOrCtrl+M]",
 		"Zoom",
-	})
+	}))
 	banned := []string{"services", "speech", "develop", "devtools", "developer", "reload", "full screen", "paste and match", "close window", "close all"}
 	for _, line := range rows(menuSpec(false)) {
 		for _, b := range banned {
@@ -446,7 +446,7 @@ func noGaps(t *testing.T, bar []menuItem) {
 // The bare shell's menus: App, File with Open and Close, Edit without Find, Window.
 func TestMenuBareShell(t *testing.T) {
 	spec := menuSpecFor(true, nil)
-	eq(t, rows(spec), []string{
+	eq(t, rows(spec), withCLI([]string{
 		"# Zenmark",
 		"About Zenmark",
 		"Settings… [CmdOrCtrl+,]",
@@ -475,7 +475,7 @@ func TestMenuBareShell(t *testing.T) {
 		"# Window",
 		"Minimise [CmdOrCtrl+M]",
 		"Zoom",
-	})
+	}))
 	noGaps(t, spec)
 	// Developer alone brings the Develop menu in a dev build.
 	if !slices.Contains(rows(menuSpecFor(true, []string{"developer"})), "# Develop") {
@@ -590,4 +590,13 @@ func childrenOf(items []menuItem) []menuItem {
 		out = append(out, it.Children...)
 	}
 	return out
+}
+
+// withCLI adds the Install Command Line Tool item after Settings when this build has it (macOS, not the App Store).
+func withCLI(want []string) []string {
+	if !cliToolAvailable() {
+		return want
+	}
+	i := slices.Index(want, "Settings… [CmdOrCtrl+,]")
+	return slices.Insert(slices.Clone(want), i+1, labelInstallCLI)
 }
