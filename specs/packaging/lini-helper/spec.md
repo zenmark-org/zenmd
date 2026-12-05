@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | specified |
+| Status | done |
 | Target version | 0.9.0 (PATCH-sized for users: the `lini` add-on works without installing the tool; no new flag or key) |
 | Branch | `feature/packaging-lini-helper` |
 | Wave | 76 (after plugins/lini-export-wiring and the Lini add-on turned on in the assembly) |
