@@ -3,10 +3,9 @@
 // column has what it finds, an example line as Problems shows it, and two switches: All folders (config.yml) and
 // This folder (.zenmd.yml). The switches are the rows Settings › Reader uses for the dialects. Every text goes in
 // through textContent. The shell registers the section after Reader, where the reader feature is in the build.
-import { el, FOLDER_ONLY_TIP, reloadSettings, type SettingsItem, type SettingsSection } from "@zenmd/kit";
+import { el, FOLDER_ONLY_TIP, reloadSettings, type CheckInfo, type SettingsItem, type SettingsSection } from "@zenmd/kit";
 
-/** One check as the api reports it (engine/session CheckInfo). */
-export type CheckInfo = { id: string; name: string; summary: string; global: boolean | null; folder: boolean | null; on: boolean };
+export type { CheckInfo };
 
 /** The two api calls the section uses. */
 export type ChecksApi = {

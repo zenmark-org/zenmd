@@ -113,18 +113,18 @@ test("section list per build", () => {
     s.destroy();
     return n;
   };
-  expect(list()).toEqual(["Configuration", "Appearance", "Accessibility", "Reader", "Blueprints", "Templates", "Layouts", "Plugins", "Export", "Developer"]); // the full build; no This build
+  expect(list()).toEqual(["Configuration", "Appearance", "Accessibility", "Reader", "Checks", "Blueprints", "Templates", "Layouts", "Plugins", "Export", "Developer"]); // the full build; no This build
   // the starting shell
-  expect(list(["reader", "nav", "inspector", "developer"])).toEqual(["Configuration", "Appearance", "Accessibility", "Reader", "Blueprints", "Templates", "Layouts", "Plugins", "Developer"]);
+  expect(list(["reader", "nav", "inspector", "developer"])).toEqual(["Configuration", "Appearance", "Accessibility", "Reader", "Checks", "Blueprints", "Templates", "Layouts", "Plugins", "Developer"]);
   // the bare shell
   expect(list([])).toEqual(["Appearance", "Accessibility"]);
   // a feature brings its section
-  expect(list(["reader", "editor"])).toEqual(["Configuration", "Appearance", "Accessibility", "Reader", "Blueprints", "Templates", "Layouts", "Plugins"]);
+  expect(list(["reader", "editor"])).toEqual(["Configuration", "Appearance", "Accessibility", "Reader", "Checks", "Blueprints", "Templates", "Layouts", "Plugins"]);
   expect(list(["newsite"])).toEqual(["Appearance", "Accessibility", "Blueprints"]);
   expect(list(["export"])).toEqual(["Appearance", "Accessibility", "Export"]);
   expect(list(["developer"])).toEqual(["Appearance", "Accessibility", "Developer"]);
   expect(list(["editor"])).toEqual(["Configuration", "Appearance", "Accessibility"]);
-  expect(list(["reader"])).toEqual(["Configuration", "Appearance", "Accessibility", "Reader", "Blueprints", "Templates", "Layouts", "Plugins"]);
+  expect(list(["reader"])).toEqual(["Configuration", "Appearance", "Accessibility", "Reader", "Checks", "Blueprints", "Templates", "Layouts", "Plugins"]);
 });
 
 test("blueprints: below Reader in every build with the reader; without New Site it lists none and asks nothing", async () => {

@@ -1,7 +1,7 @@
 // In-memory Api for development in a browser and for tests: a three-page
 // sample workspace, emit() to simulate Go events, and a record of every call.
 import { FEATURE_IDS, findSpans, type LogEntry } from "@zenmd/kit";
-import type { AddonInfo, Api, FileNode, FileTree, SearchOptions, SearchPage, SearchResult, BuildInfo, BuildProgress, Crumb, DialectInfo, Draft, SiteTemplate, PageTemplate, TemplateUpdate, LayoutInfo, LintResult, NavNode, OpenProgress, Page, PdfExported, PdfOptions, PluginInfo, PluginStreamEvent, Startup, Workspace } from "./index";
+import type { AddonInfo, Api, CheckInfo, FileNode, FileTree, SearchOptions, SearchPage, SearchResult, BuildInfo, BuildProgress, Crumb, DialectInfo, Draft, SiteTemplate, PageTemplate, TemplateUpdate, LayoutInfo, LintResult, NavNode, OpenProgress, Page, PdfExported, PdfOptions, PluginInfo, PluginStreamEvent, Startup, Workspace } from "./index";
 
 type Method = "startup" | "appReady" | "pickFolder" | "cancelOpen" | "closeFolder" | "openEnclosingFolder" | "reload"
   | "siteTemplates" | "pickSiteFolder" | "createSite" | "revealTemplates" | "templatesDir"
@@ -9,7 +9,7 @@ type Method = "startup" | "appReady" | "pickFolder" | "cancelOpen" | "closeFolde
   | "buildOptions" | "buildWebsite" | "cancelBuild" | "saveBuildDefaults" | "pickBuildFolder" | "openBuiltSite" | "revealBuiltSite"
   | "printPage" | "printSite" | "printWindow" | "exportPdf" | "revealExport" | "printReady" | "printFailed" | "pdfDefaults" | "savePdfDefaults" | "pickPdfFile" | "runPdfExport" | "previewPdf" | "openExport" | "pdfExportFailed" | "page" | "source" | "preview" | "save" | "openExternal" | "openEditor" | "lint" | "pageInfo" | "revealInFinder" | "openConfig" | "createPage" | "suggestPageName" | "newTerm" | "glossaryFolders"
   | "plugins" | "pluginTrust" | "pluginStorageGet" | "pluginStorageSet" | "pluginInvoke" | "pluginStream" | "pluginCancel" | "pluginStorageKeys"
-  | "reorderNav" | "setNavHidden" | "fileTree" | "search" | "dialects" | "setDialect" | "dialectHint" | "dismissDialectHint"
+  | "reorderNav" | "setNavHidden" | "fileTree" | "search" | "dialects" | "setDialect" | "dialectHint" | "dismissDialectHint" | "checks" | "setCheck"
   | "logs" | "layouts" | "layoutTrust" | "layoutStorageGet" | "layoutStorageSet" | "layoutStorageKeys";
 type Events = { "workspace:changed": Workspace; "page:changed": { path: string; dependent?: boolean }; "workspace:opened": Startup; "page:draft": Draft; "plugin:stream": PluginStreamEvent; "plugins:changed": undefined; "layouts:changed": undefined; "menu:new-page": undefined; "menu:settings": undefined; "menu:close-folder": undefined; "workspace:opening": OpenProgress; "menu:new-site": undefined; "menu:build-website": undefined; "build:progress": BuildProgress; "pdf:export": PdfExported; "menu:print-page": undefined; "menu:find": undefined; "menu:find-next": undefined; "menu:find-previous": undefined; "menu:zoom-in": undefined; "menu:zoom-out": undefined; "menu:zoom-reset": undefined; "menu:search-folder": undefined };
 
@@ -50,6 +50,8 @@ export type FakeOptions = {
   build?: Partial<BuildInfo> | null;
   /** The markdown dialects of the build (api.dialects()). Default: MyST, off; [] is a build without dialects. */
   dialects?: DialectInfo[];
+  /** The checks of the build (api.checks()). Default: page structure and links, both on in neither file. */
+  checks?: CheckInfo[];
   /** The dialect id dialectHint() answers: the folder looks written for it. Default: none. */
   dialectHint?: string;
   /** What lint() resolves to. Default: Vale unavailable. */
@@ -109,6 +111,12 @@ export const ZENMARK_BUILD: BuildInfo = {
 };
 
 /** The MyST dialect as the Go side registers it (builtins/dialects/myst). */
+/** The checks every build has, as the Go side reports them for a folder with no check: keys. */
+export const CHECKS: CheckInfo[] = [
+  { id: "structure", name: "Page structure", summary: "Sections a page's template or layout needs.", global: null, folder: null, on: true },
+  { id: "links", name: "Links and images", summary: "Links and images whose target is not in the folder.", global: null, folder: null, on: true },
+];
+
 export const MYST_DIALECT: DialectInfo = { id: "myst", name: "MyST", summary: "Directives such as ```{note} and :::{note}, as written for MyST, Jupyter Book and Sphinx.", on: false };
 
 /** The Vale add-on as the Go side registers it (addons/vale). */
@@ -310,6 +318,7 @@ export function createFakeApi(options: FakeOptions = {}): FakeApi {
 
   let dialectList = (options.dialects ?? [MYST_DIALECT]).map((d) => ({ ...d }));
   let hint = options.dialectHint ?? "";
+  const checkList = (options.checks ?? CHECKS).map((c) => ({ ...c }));
   let lastPage = "";
   const addons = (options.addons ?? [VALE_ADDON]).map((a) => ({ ...a }));
   const api: FakeApi = {
@@ -390,6 +399,16 @@ export function createFakeApi(options: FakeOptions = {}): FakeApi {
     printReady: (late) => call("printReady", [late], () => undefined),
     printFailed: (message) => call("printFailed", [message], () => undefined),
     dialects: () => call("dialects", [], () => dialectList.map((d) => ({ ...d }))),
+    checks: () => call("checks", [], () => checkList.map((c) => ({ ...c }))),
+    setCheck: (id, which, on) => call("setCheck", [id, which, on], () => {
+      if (api.build && !api.build.features.includes("editor")) throw new Error("this app is read-only");
+      const c = checkList.find((x) => x.id === id);
+      if (!c) throw new Error(`check ${id} is not in this build`);
+      if (which === "global") c.global = on;
+      else c.folder = on;
+      c.on = c.folder ?? c.global ?? true;
+      if (lastPage) api.emit("page:changed", { path: lastPage }); // the Go side checks the open pages again
+    }),
     setDialect: (id, on) => call("setDialect", [id, on], () => {
       if (api.build && !api.build.features.includes("editor")) throw new Error("this app is read-only");
       const d = dialectList.find((x) => x.id === id);

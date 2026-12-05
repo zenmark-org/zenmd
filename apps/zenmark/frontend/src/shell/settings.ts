@@ -1,6 +1,7 @@
 // The Settings page of Zenmark (ui/settings-layout): the kit's frame (kit/ui shell/settings.ts), where every
 // section has two columns (what you pick on the left, its preview, help and actions on the right), and zen's
-// sections: Appearance, Accessibility (zoom, motion, contrast and the reader's text), Configuration (the two config files), Markdown (the dialects the folder uses), Layouts,
+// sections: Appearance, Accessibility (zoom, motion, contrast and the reader's text), Configuration (the two config files), Markdown (the dialects the folder uses), Checks (spelling, structure, links,
+// Lini: on or off), Layouts,
 // Plugins, Blueprints, Templates (the page templates), Export (the website and the PDF, in place) and Developer. What the build contains is in
 // Zenmark › About. A section whose feature the build leaves out is not there. All text through textContent.
 import { appearanceSection, button, createSettingsFrame, developerSection, el, FOLDER_ONLY_TIP, hasFeature, mountPage, reloadSettings, type DialectInfo, type SettingsItem, type SettingsSection, type SettingsView } from "@zenmd/kit";
@@ -9,6 +10,7 @@ import type { Api } from "../api";
 import { createBuildForm, type BuildApi } from "./buildsite";
 import { createPdfForm, type PdfApi } from "./pdfform";
 import { createLayoutsSection } from "./layouthelp";
+import { createChecksSection } from "./checks";
 import { createPluginsSection } from "./pluginhelp";
 import { createPageTemplatesSection, createTemplatesSection } from "./templateshelp";
 
@@ -188,6 +190,7 @@ export function createSettingsView(opts: {
 
   // ---- Layouts, Plugins, Templates
 
+  const checks = createChecksSection({ api, hasFolder, canWrite: () => hasFeature(api, "editor") });
   const plugins = createPluginsSection({ api });
   const layouts = createLayoutsSection({ api });
   const templates = createTemplatesSection({ api, newsite: hasFeature(api, "newsite") });
@@ -241,7 +244,7 @@ export function createSettingsView(opts: {
     // Layouts, Plugins and Templates belong to the reader (Blueprints also to newsite, and lists none without it), Export to
     // export, Developer to developer.
     ...(hasFeature(api, "reader") || hasFeature(api, "newsite") ? [
-      ...(hasFeature(api, "reader") ? [reader] : []),
+      ...(hasFeature(api, "reader") ? [reader, checks] : []),
       { id: "blueprints", label: "Blueprints", ...templates },
       ...(hasFeature(api, "reader") ? [{ id: "templates", label: "Templates", ...pageTemplates }] : []),
       ...(hasFeature(api, "reader") ? [

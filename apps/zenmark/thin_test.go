@@ -19,7 +19,7 @@ var delegating = []string{
 	"Layouts", "LayoutTrust", "LayoutStorageGet", "LayoutStorageSet", "LayoutStorageKeys",
 	"BuildOptions", "BuildWebsite", "CancelBuild", "SaveBuildDefaults", "PDFDefaults", "SavePDFDefaults",
 	"SiteTemplates", "TemplatesDir", "ReorderNav", "SetNavHidden",
-	"Dialects", "SetDialect", "DismissDialectHint", "DialectHint",
+	"Dialects", "SetDialect", "DismissDialectHint", "DialectHint", "Checks", "SetCheck",
 }
 
 func TestAppIsThin(t *testing.T) {

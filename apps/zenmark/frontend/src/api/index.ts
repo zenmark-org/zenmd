@@ -1,6 +1,6 @@
 // The typed client for the Go services. Types and the Api interface mirror
 // docs/wiki/PLAN.md "Service API" exactly; UI features import only from here.
-import type { FileTree, SearchOptions, SearchResult, NewTermResult, AddonInfo, Alert, BuildInfo, DialectInfo, Draft, KitHost, LayoutSource, LintResult, OpenProgress, Page, PageInfo, PluginStreamEvent, Workspace as KitWorkspace } from "@zenmd/kit";
+import type { FileTree, SearchOptions, SearchResult, NewTermResult, AddonInfo, Alert, BuildInfo, CheckInfo, DialectInfo, Draft, KitHost, LayoutSource, LintResult, OpenProgress, Page, PageInfo, PluginStreamEvent, Workspace as KitWorkspace } from "@zenmd/kit";
 import { createFakeApi, sampleWorkspace, type FakeOptions } from "./fake";
 import { inApp, wailsReady } from "./detect";
 
@@ -90,7 +90,7 @@ export type BuildProgress = { done: number; total: number };
 export type PageLayout = string;
 
 /** The data types the kit declares (kit/ui/src/host.ts); the app's api speaks them. */
-export type { AddonInfo, Alert, BuildInfo, Crumb, DialectInfo, Draft, FileNode, FileTree, SearchMatch, SearchOptions, SearchPage, SearchResult, LayoutSource, LintResult, NavNode, OpenProgress, Page, PageInfo, PageLayoutRef, PluginStreamEvent } from "@zenmd/kit";
+export type { AddonInfo, Alert, BuildInfo, CheckInfo, Crumb, DialectInfo, Draft, FileNode, FileTree, SearchMatch, SearchOptions, SearchPage, SearchResult, LayoutSource, LintResult, NavNode, OpenProgress, Page, PageInfo, PageLayoutRef, PluginStreamEvent } from "@zenmd/kit";
 /** The open folder; `title` and `logo` are what the sidebar header shows (ui/nav-panel). */
 export type Workspace = KitWorkspace & {
   /** The home page's first heading, else the folder's name. */
@@ -111,6 +111,9 @@ export interface Api extends KitHost {
   /** The dialect the open folder looks written for and has not turned on or dismissed; "" for none. */
   dialectHint(): Promise<string>;
   dismissDialectHint(id: string): Promise<void>;
+  /** The checks of the build with their values in config.yml and .zenmd.yml (ui/check-settings). */
+  checks(): Promise<CheckInfo[]>;
+  setCheck(id: string, which: "global" | "workspace", on: boolean): Promise<void>;
   startup(): Promise<Startup>;
   pickFolder(): Promise<Workspace | null>; // native folder dialog; null also when the opening was cancelled
   /** Stops the folder that is opening; the one open before stays. */

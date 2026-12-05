@@ -10,7 +10,7 @@ import { FEATURE_IDS, type LogEntry } from "@zenmd/kit";
 const windowShown = new Promise<void>((resolve) => {
   const off = Events.On("app:shown", () => { off(); resolve(); });
 });
-import type { AddonInfo, Alert, Api, FileTree, SearchResult, BuildInfo, BuildOptions, Crumb, DialectInfo, LayoutField, LayoutInfo, LintResult, NavNode, Page, PdfOptions, PluginInfo, PluginOption, PluginSnippet, Startup, Workspace } from "./index";
+import type { AddonInfo, Alert, Api, CheckInfo, FileTree, SearchResult, BuildInfo, BuildOptions, Crumb, DialectInfo, LayoutField, LayoutInfo, LintResult, NavNode, Page, PdfOptions, PluginInfo, PluginOption, PluginSnippet, Startup, Workspace } from "./index";
 
 type Raw = Record<string, any> | null | undefined;
 
@@ -129,6 +129,16 @@ function dialectInfos(v: unknown): DialectInfo[] {
   const out: DialectInfo[] = [];
   for (const d of Array.isArray(v) ? (v as Raw[]) : []) {
     if (typeof d?.id === "string" && typeof d?.name === "string" && typeof d?.summary === "string") out.push({ id: d.id, name: d.name, summary: d.summary, on: d.on === true });
+  }
+  return out;
+}
+
+/** The checks of the build; entries without string id, name and summary are dropped, and a value that is not a boolean is unset. */
+function checkInfos(v: unknown): CheckInfo[] {
+  const out: CheckInfo[] = [];
+  const opt = (x: unknown) => (typeof x === "boolean" ? x : null);
+  for (const c of Array.isArray(v) ? (v as Raw[]) : []) {
+    if (typeof c?.id === "string" && typeof c?.name === "string" && typeof c?.summary === "string") out.push({ id: c.id, name: c.name, summary: c.summary, global: opt(c.global), folder: opt(c.folder), on: c.on !== false });
   }
   return out;
 }
@@ -374,6 +384,12 @@ const api: Api = {
   },
   async setDialect(id, on) {
     await call(Zen.SetDialect(id, on));
+  },
+  async checks() {
+    return checkInfos(await call(Zen.Checks()));
+  },
+  async setCheck(id, which, on) {
+    await call(Zen.SetCheck(id, which, on));
   },
   async dialectHint() {
     const id = await call(Zen.DialectHint());

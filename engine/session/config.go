@@ -34,7 +34,12 @@ version: 1
 # plugins:
 #   codeblock: true          # code colours, Copy and Wrap buttons
 #   diagram: true            # mermaid diagrams
-#   lint: true               # Vale spelling and style flags
+
+# check:                     # the checks of Problems and zenmd check (Settings › Checks)
+#   spelling: true           # Vale spelling and style (with the vale add-on)
+#   structure: true          # sections a page template or layout needs
+#   links: true              # links and images missing from the folder
+#   lini: true               # Lini figure errors (with the lini add-on)
 
 # limits:                    # folders larger than this are refused
 #   files: 2000              # markdown files (max 100000)
@@ -46,8 +51,11 @@ const workspaceTemplate = `# zen settings for this folder (override the global c
 version: 1
 
 # plugins:
-#   lint: false              # turn off Vale for this folder
 #   diagram: { theme: neutral }
+
+# check:                     # Settings › Checks, for this folder
+#   spelling: false          # turn off Vale for this folder
+#   links: false             # do not report missing links and images
 `
 
 // ConfigFile returns the file and its first-use template for "global" or
