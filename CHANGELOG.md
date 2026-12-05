@@ -7,6 +7,7 @@ follows [Semantic Versioning](https://semver.org) (see docs/wiki/VERSIONING.md).
 ## [Unreleased]
 
 ### Added
+- Zenmark bundles `lini` 1.1.1 in the app, built from its pinned crates.io source while packaging, so Lini figures export as images without installing the tool (packaging/lini-helper).
 - Zenmark includes the Lini add-on: with the `lini` tool installed, exported sites carry Lini figures as SVG images and Problems shows Lini's errors; Settings › Add-ons shows the tool's version or how to install it.
 - Zenmark includes the Vale add-on again: spelling and style alerts in Problems, the Inspector and the source, with Settings › Add-ons showing Vale's version or how to install it (roadmap step 8, #17).
 - Settings › Checks turns each check on or off, for all folders or this folder: spelling and style (Vale), page structure, links and images, and Lini figures. The same switches are `check:` keys in `config.yml` and `.zenmd.yml` and `zenmd check --no-structure`, `--no-links`, `--no-spelling` and `--no-lini`; a check that is off is not run, and Problems says which are off (ui/check-settings).
