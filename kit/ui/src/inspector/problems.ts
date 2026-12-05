@@ -144,3 +144,27 @@ export function problemTarget(p: Problem, root: ParentNode | null): ProblemTarge
   }
   return base;
 }
+
+// ---- Checks that are off (ui/check-settings)
+
+/** What the api's `checks()` says about one check: its id and whether it applies to the open folder. */
+export type CheckState = { id: string; on: boolean };
+
+/** The kinds of problems each check finds. Lini's errors are page warnings: the engine sends none when it is off. */
+const CHECK_KINDS: Record<string, readonly ProblemKind[]> = { spelling: ["spelling"], structure: ["structure"], links: ["link", "image"] };
+const CHECK_NAMES: Record<string, string> = { spelling: "Spelling", structure: "Page structure", links: "Links and images", lini: "Lini figures" };
+
+/** The problems of the checks that are on. Without the list (an app that does not report checks) every problem stays. */
+export function visibleProblems(problems: readonly Problem[], checks: readonly CheckState[] | undefined): Problem[] {
+  const off = new Set<ProblemKind>();
+  for (const c of checks ?? []) if (!c.on) for (const k of CHECK_KINDS[c.id] ?? []) off.add(k);
+  return problems.filter((p) => !off.has(p.kind));
+}
+
+/** The line under the empty text: "Spelling and Page structure are off (Settings › Checks)"; "" when every check is on. */
+export function offChecksNote(checks: readonly CheckState[] | undefined): string {
+  const names = (checks ?? []).filter((c) => !c.on && CHECK_NAMES[c.id]).map((c) => CHECK_NAMES[c.id]);
+  if (names.length === 0) return "";
+  const list = names.length === 1 ? names[0] : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
+  return `${list} ${names.length === 1 ? "is" : "are"} off (Settings › Checks)`;
+}

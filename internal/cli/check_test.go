@@ -3,6 +3,8 @@ package cli
 import (
 	"context"
 	"encoding/json"
+	"os"
+	"path/filepath"
 	"regexp"
 	"strings"
 	"testing"
@@ -260,5 +262,50 @@ func TestCheckLiniErrors(t *testing.T) {
 	})
 	if r := run(t, dir, nil, "check", "--format", "json"); !strings.Contains(r.stdout, "3:7: expected") {
 		t.Errorf("json:\n%s", r.stdout)
+	}
+}
+
+func TestCheckNoStructure(t *testing.T) {
+	dir := checkFolder(t)
+	if r := run(t, dir, nil, "check"); !strings.Contains(r.stdout, "guides/a.md") {
+		t.Fatalf("on:\n%s", r.stdout)
+	}
+	r := run(t, dir, nil, "check", "--no-structure")
+	if strings.Contains(r.stdout, "guides/a.md") || strings.Contains(r.stdout, "blog/x.md") || r.code != 0 {
+		t.Errorf("--no-structure: code %d\n%s", r.code, r.stdout)
+	}
+	if off := run(t, dir, nil, "check", "--no-structure", "--no-links", "--no-lini"); off.code != 0 || off.stdout != "" {
+		t.Errorf("all flags: %d %q", off.code, off.stdout)
+	}
+}
+
+// A flag wins over the config: check.structure: true in the folder, --no-structure on the line.
+func TestCheckFlagsWin(t *testing.T) {
+	home(t)
+	dir := glossaryDir(t, map[string]string{
+		".zen/templates/guide.yml": "structure:\n  - section: { heading: Steps, severity: error }\n",
+		".zenmd.yml":               "templates:\n  \"guides/**\": guide\ncheck:\n  structure: true\n",
+		"guides/a.md":              "# A\n",
+	})
+	if r := run(t, dir, nil, "check", "--no-structure"); strings.Contains(r.stdout, "guides/a.md") {
+		t.Errorf("the flag lost:\n%s", r.stdout)
+	}
+	// and the config alone turns it off
+	if err := os.WriteFile(filepath.Join(dir, ".zenmd.yml"), []byte("templates:\n  \"guides/**\": guide\ncheck:\n  structure: false\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if r := run(t, dir, nil, "check"); strings.Contains(r.stdout, "guides/a.md") {
+		t.Errorf("check.structure: false:\n%s", r.stdout)
+	}
+}
+
+func TestCheckNoSpellingAccepted(t *testing.T) {
+	dir := checkFolder(t)
+	on, off := run(t, dir, nil, "check"), run(t, dir, nil, "check", "--no-spelling")
+	if off.code != on.code || off.stdout != on.stdout {
+		t.Errorf("--no-spelling changed the result:\n%s\n%s", on.stdout, off.stdout)
+	}
+	if !strings.Contains(usage, "--no-structure") || !strings.Contains(usage, "--no-spelling") || !strings.Contains(usage, "--no-lini") {
+		t.Error("the usage does not list the flags")
 	}
 }

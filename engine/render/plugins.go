@@ -16,6 +16,7 @@ import (
 	"strings"
 	"unicode"
 
+	"github.com/zenmark-org/zenmd/engine/config"
 	"github.com/zenmark-org/zenmd/engine/dialects"
 	"github.com/zenmark-org/zenmd/engine/plugins"
 	"github.com/yuin/goldmark"
@@ -92,6 +93,10 @@ func (st *state) ctx(id string) plugins.Context {
 		for k, v := range st.r.export {
 			c.Export[k] = v
 		}
+	}
+	c.Checks = make(map[string]bool, len(config.CheckIDs))
+	for _, id := range config.CheckIDs {
+		c.Checks[id] = st.r.cfg.Check(id)
 	}
 	c.Markdown = st.markdown
 	if rt, ok := st.r.links.(rooter); ok {

@@ -1,10 +1,10 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import type { AddonInfo, Page } from "../host";
+import type { AddonInfo, CheckInfo, Page } from "../host";
 import { alert } from "../lint/test-util";
 import { INSPECTOR_MARK, type ProblemTarget } from "./events";
 import { createInspector, type Inspector } from "./index";
-import { warningProblems } from "./problems";
+import { offChecksNote, visibleProblems, warningProblems, type Problem } from "./problems";
 
 const VALE: AddonInfo = { id: "vale", name: "Vale linting", summary: "Spelling and style checks." };
 const page = (): Page => ({
@@ -16,8 +16,8 @@ let made: Inspector[] = [];
 const select = vi.fn();
 let root: HTMLElement;
 
-function make(addons: readonly AddonInfo[] = [VALE], html = HTML): Inspector {
-  const i = createInspector({ doc: document, host: { addons } as never, onSelectIssue: select });
+function make(addons: readonly AddonInfo[] = [VALE], html = HTML, hostExtra: Record<string, unknown> = {}): Inspector {
+  const i = createInspector({ doc: document, host: { addons, ...hostExtra } as never, onSelectIssue: select });
   made.push(i);
   root = document.createElement("article");
   root.innerHTML = html;
@@ -448,4 +448,77 @@ test("structure: text is text, never markup, and a refresh keeps the selection",
 test("structure: a malformed row from the Go side is dropped, not shown", () => {
   const i = structured([{ rule: 3 }, null as never, ROW]);
   expect(rows(i)).toHaveLength(1);
+});
+
+// ---- ui/check-settings: a check that is off is not listed, and Problems says so
+
+const row = (kind: Problem["kind"]): Problem => ({ kind, severity: "warning", label: kind, message: kind, where: "", rule: kind });
+const ALL_ROWS = (["link", "image", "spelling", "warning", "structure"] as const).map(row);
+
+test("kinds that are off are not listed", () => {
+  expect(visibleProblems(ALL_ROWS, undefined).map((p) => p.kind)).toEqual(["link", "image", "spelling", "warning", "structure"]);
+  const on = [{ id: "spelling", on: true }, { id: "links", on: true }];
+  expect(visibleProblems(ALL_ROWS, on)).toHaveLength(5);
+  expect(visibleProblems(ALL_ROWS, [{ id: "spelling", on: false }]).map((p) => p.kind)).toEqual(["link", "image", "warning", "structure"]);
+  expect(visibleProblems(ALL_ROWS, [{ id: "structure", on: false }, { id: "links", on: false }]).map((p) => p.kind)).toEqual(["spelling", "warning"]);
+  // lini's warnings are page warnings: the engine does not send them when it is off, so they are not filtered here
+  expect(visibleProblems(ALL_ROWS, [{ id: "lini", on: false }])).toHaveLength(5);
+});
+
+test("says which checks are off", () => {
+  expect(offChecksNote(undefined)).toBe("");
+  expect(offChecksNote([{ id: "spelling", on: true }])).toBe("");
+  expect(offChecksNote([{ id: "spelling", on: false }])).toBe("Spelling is off (Settings › Checks)");
+  expect(offChecksNote([{ id: "spelling", on: false }, { id: "structure", on: false }, { id: "links", on: true }])).toBe("Spelling and Page structure are off (Settings › Checks)");
+  expect(offChecksNote([{ id: "spelling", on: false }, { id: "structure", on: false }, { id: "links", on: false }])).toBe("Spelling, Page structure and Links and images are off (Settings › Checks)");
+  expect(offChecksNote([{ id: "nope", on: false }])).toBe("");
+});
+
+// ---- the Inspector follows the checks the host reports (ui/check-settings)
+
+const info = (id: string, on: boolean): CheckInfo => ({ id, name: id, summary: "", global: null, folder: on ? null : false, on });
+const settle = async () => { for (let i = 0; i < 4; i++) await Promise.resolve(); };
+const emptyText = (i: Inspector) => i.el.querySelector(".zen-problem-list-empty, .zen-panel-empty")?.textContent ?? "";
+
+test("an off links check hides the broken link in the page, drops its count and says so under the empty text", async () => {
+  const i = make([VALE], HTML, { checks: async () => [info("spelling", true), info("links", false)] });
+  failImage(root.querySelector("#bad")!);
+  await settle();
+  expect(rows(i)).toHaveLength(0);
+  expect(i.el.querySelector('[data-tab="problems"] .zen-panel-count')?.textContent ?? "").not.toBe("2");
+  expect(i.button.getAttribute("aria-label")).not.toMatch(/[12] problem/);
+  expect(emptyText(i)).toContain("No problems on this page.");
+  expect(emptyText(i)).toContain("Links and images is off (Settings › Checks)");
+});
+
+test("a host without checks lists everything as before, with no note", async () => {
+  const i = make();
+  failImage(root.querySelector("#bad")!);
+  await settle();
+  expect(kinds(i)).toEqual(["link", "image"]);
+  expect(i.el.querySelector('[data-tab="problems"] .zen-panel-count')!.textContent).toBe("2");
+  expect(i.el.textContent).not.toContain("Settings › Checks");
+});
+
+test("a check turned off in Settings applies when the page is set again", async () => {
+  let states = [info("links", true)];
+  const i = make([VALE], HTML, { checks: async () => states });
+  await settle();
+  expect(kinds(i)).toEqual(["link"]);
+  states = [info("links", false), info("structure", false)];
+  i.setPage("a.md", page(), root); // the page-changed event renders the page again
+  await settle();
+  expect(rows(i)).toHaveLength(0);
+  expect(emptyText(i)).toContain("Links and images and Page structure are off (Settings › Checks)");
+  states = [info("links", true), info("structure", true)];
+  i.setPage("a.md", page(), root);
+  await settle();
+  expect(kinds(i)).toEqual(["link"]);
+  expect(i.el.textContent).not.toContain("Settings › Checks");
+});
+
+test("a failing checks call leaves everything listed", async () => {
+  const i = make([VALE], HTML, { checks: async () => { throw new Error("down"); } });
+  await settle();
+  expect(kinds(i)).toEqual(["link"]);
 });

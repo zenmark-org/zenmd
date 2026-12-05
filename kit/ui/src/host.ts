@@ -64,6 +64,9 @@ export type PageInfo = { path: string; absPath: string; size: number; modTime: n
 export type Draft = { path: string; content: string | null };
 export type { PluginStreamEvent };
 
+/** One page check as the app reports it (Settings › Checks): what each config file says and what applies to the open folder. */
+export type CheckInfo = { id: string; name: string; summary: string; global: boolean | null; folder: boolean | null; on: boolean };
+
 /** An add-on the app was built with (kit/addons): shown in Settings › Add-ons; the UI of an add-on is gated on its id. */
 export type AddonInfo = {
   id: string;
@@ -104,6 +107,8 @@ export interface KitHost extends RuntimeHost {
   addons?: readonly AddonInfo[];
   /** The assembly of this build (add-ons, plugins, layouts, templates, theme); known once startup has answered. Hosts without one omit it. */
   build?: BuildInfo;
+  /** The checks of this build with their state for the open folder (Settings › Checks). Without it every check counts as on, and the Inspector lists everything. */
+  checks?(): Promise<CheckInfo[]>;
   /** The markdown dialects of this build with the open folder's choice (Settings › Reader); an app without them omits it. */
   dialects?(): Promise<DialectInfo[]>;
   /** Turns a dialect on or off for the open folder (writes its .zenmd.yml); refused in a read-only app. */

@@ -126,7 +126,7 @@ func (s *Session) lint(l TextLinter, path, content string) (LintResult, error) {
 	s.mu.Unlock()
 
 	fm, _, _ := config.SplitFrontmatter(src)
-	if on, _, mentioned := cfg.ForPage(fm).Plugin("lint"); mentioned && !on {
+	if !cfg.PageSpelling(fm) { // check.spelling (or the old plugins.lint), and the page's own plugins.lint
 		return lintOff(), nil
 	}
 

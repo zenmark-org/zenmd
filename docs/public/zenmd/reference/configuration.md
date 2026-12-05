@@ -12,12 +12,18 @@ it, and a page's frontmatter wins over both.
 | `logo` | path | none | An image in the folder, shown beside its title in the sidebar (`.svg`, `.png`, `.jpg`, `.gif`, `.webp`). |
 | `layout` | layout id | `article` | The default layout of every page. |
 | `plugins.<id>` | `true`, `false` or options | on | Turns a plugin on or off, or sets its options. |
+| `check.spelling` | `true`/`false` | `true` | Spelling and style alerts from Vale (a build with the Vale add-on). `plugins.lint: false` is the old way to say the same; `check.spelling` wins when both are given. |
+| `check.structure` | `true`/`false` | `true` | The sections a page's template or layout needs. |
+| `check.links` | `true`/`false` | `true` | Links and images whose target is missing from the folder. |
+| `check.lini` | `true`/`false` | `true` | The errors and warnings of the `lini` tool for Lini figures (a build with the Lini add-on). |
 | `markdown.dialects` | list | `[]` | Dialects read besides CommonMark and GFM: `myst`, and `comment` (plugin blocks written as HTML comments). |
 | `templates` | map | none | Path rules: which page template new pages in a folder start from, such as `"how-tos/**": how-to`. |
 | `export` | map | see [export options](export-options.md) | Website and PDF export settings. |
 | `limits.files` | number | `2000` | Markdown files a folder may have, up to 100000. Global `config.yml` only. |
 | `limits.entries` | number | `50000` | Files and folders scanned, up to 5000000. Global `config.yml` only. |
 | `limits.openTimeout` | seconds | `30` | How long opening a folder may take, up to 600. Global `config.yml` only. |
+
+A check that is off is not computed and not shown: no Problems rows, no squiggles in the editor, no lines in `zenmd check` or in the warnings of `zenmd export site`. Settings › Checks writes these keys for all folders (`config.yml`) or for one folder (`.zenmd.yml`), keeping the file's comments. A key for an add-on the build lacks is accepted and does nothing, so one `.zenmd.yml` works in every build.
 
 ## Page frontmatter
 

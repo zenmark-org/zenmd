@@ -31,7 +31,7 @@ Every `zenmd` command and what it does. `zenmd help` prints the same.
 ## zenmd check
 
 ```
-zenmd check [folder] [--format text|json] [--severity error|warning|suggestion] [--template <id>] [--no-links]
+zenmd check [folder] [--format text|json] [--severity error|warning|suggestion] [--template <id>] [--no-structure] [--no-links] [--no-spelling] [--no-lini]
 ```
 
 It reads every page of the folder and checks it against:
@@ -47,7 +47,12 @@ It also lists what the page's render notes, such as a `title:` that an H1 makes 
 | `--format json` | One JSON document: `{ "pages": 12, "problems": [ { "page", "line", "severity", "rule", "message", "fix", "source" } ] }`. |
 | `--severity <s>` | The lowest severity shown: `error`, `warning` (the default) or `suggestion`. Errors are always shown. |
 | `--template <id>` | Check every page against this page template, whatever the pages and path rules say. |
+| `--no-structure` | Do not compare pages with their template or layout (`check.structure: false`). |
 | `--no-links` | Do not report links and images whose target is missing from the folder (`check: { links: false }` in `.zenmd.yml`). |
+| `--no-spelling` | Do not check spelling and style (`check.spelling: false`). Accepted, and does nothing yet: `zenmd check` does not run Vale. |
+| `--no-lini` | Do not report the `lini` tool's errors for Lini figures (`check.lini: false`). |
+
+A flag wins over the `check:` keys of `config.yml` and `.zenmd.yml`.
 
 The text format is fixed, so a script or a CI step can read it:
 

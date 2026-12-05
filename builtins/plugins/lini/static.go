@@ -37,6 +37,9 @@ func SetStatic(f func(ctx context.Context, src string, o StaticOptions) ([]byte,
 	staticHook = f
 }
 
+// HasCheck says whether the build has the checker (the lini add-on installed it).
+func HasCheck() bool { return checkHook != nil }
+
 // SetCheck installs the checker (the lini add-on does); nil removes it.
 func SetCheck(f func(ctx context.Context, src string) ([]Diagnostic, error)) { checkHook = f }
 
@@ -45,6 +48,10 @@ func SetCheck(f func(ctx context.Context, src string) ([]Diagnostic, error)) { c
 // is the website's colours and Export["lini"] the mode ("" counts as auto).
 func outputOf(ctx plugins.Context) string { return ctx.Output }
 func schemeOf(ctx plugins.Context) string { return ctx.Export["scheme"] }
+
+// checkOn says whether the lini check is on (check.lini); a context without the switches counts as on.
+func checkOn(ctx plugins.Context) bool { return ctx.Checks == nil || ctx.Checks["lini"] }
+
 func modeOf(ctx plugins.Context) string {
 	if m := ctx.Export["lini"]; m != "" {
 		return m
@@ -74,7 +81,7 @@ func diagLine(file string, d Diagnostic) string {
 }
 
 func warnDiags(ctx plugins.Context, file string, ds []Diagnostic) {
-	if ctx.Warn == nil {
+	if ctx.Warn == nil || !checkOn(ctx) {
 		return
 	}
 	for _, d := range ds {
@@ -146,7 +153,7 @@ func renderTool(ctx plugins.Context, file, src string) (string, error) {
 			return staticImage(svg), nil
 		}
 	}
-	if checkHook != nil && !big && strings.TrimSpace(src) != "" {
+	if checkHook != nil && checkOn(ctx) && !big && strings.TrimSpace(src) != "" {
 		diags, err := checkHook(context.Background(), src)
 		switch {
 		case errors.Is(err, ErrNoTool):
