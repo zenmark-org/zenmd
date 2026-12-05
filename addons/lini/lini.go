@@ -78,7 +78,8 @@ var versionRE = regexp.MustCompile(`(\d+)\.(\d+)(?:\.(\d+))?`)
 const notFound = "lini not found: install it with `cargo install lini`"
 
 // candidates are the places to look, in order: $ZEN_LINI, a helper bundled in
-// the app, PATH.
+// the app, PATH, then where cargo and Homebrew install tools: an app started
+// from the Finder has a short PATH without them.
 func candidates() []string {
 	var c []string
 	if p := os.Getenv("ZEN_LINI"); p != "" {
@@ -90,8 +91,17 @@ func candidates() []string {
 	if p, err := exec.LookPath("lini"); err == nil {
 		c = append(c, p)
 	}
+	if home, err := os.UserHomeDir(); err == nil && home != "" {
+		c = append(c, filepath.Join(home, ".cargo", "bin", "lini"), filepath.Join(home, ".local", "bin", "lini"))
+	}
+	for _, d := range brewDirs {
+		c = append(c, filepath.Join(d, "lini"))
+	}
 	return c
 }
+
+// brewDirs are where Homebrew installs tools (a variable for the tests).
+var brewDirs = []string{"/opt/homebrew/bin", "/usr/local/bin"}
 
 func version(path string) (string, error) {
 	foundMu.Lock()

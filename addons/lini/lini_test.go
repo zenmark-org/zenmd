@@ -17,6 +17,20 @@ import (
 	"github.com/zenmark-org/zenmd/kit/addons"
 )
 
+// TestMain keeps the tests off a lini installed on this machine: no real
+// ~/.cargo/bin or Homebrew folder is looked at.
+func TestMain(m *testing.M) {
+	home, err := os.MkdirTemp("", "lini-home")
+	if err != nil {
+		panic(err)
+	}
+	os.Setenv("HOME", home)
+	brewDirs = nil
+	code := m.Run()
+	os.RemoveAll(home)
+	os.Exit(code)
+}
+
 // fake writes a shell script named lini into a temp dir and points $ZEN_LINI at
 // it. The script gets $body in a shell case on its arguments; $COUNT is a file
 // where each run appends its mode.
@@ -89,6 +103,24 @@ func TestFindOrder(t *testing.T) {
 	p, v, err = Find()
 	if err != nil || p != filepath.Join(dir, "lini") || v != "1.4.2" {
 		t.Fatalf("ZEN_LINI first: %q %q %v", p, v, err)
+	}
+}
+
+// An app started from the Finder has a short PATH (/usr/bin:/bin:/usr/sbin:/sbin),
+// without ~/.cargo/bin where `cargo install lini` puts the tool.
+func TestFindOutsideAShortPath(t *testing.T) {
+	home := t.TempDir()
+	cargo := filepath.Join(home, ".cargo", "bin")
+	os.MkdirAll(cargo, 0o755)
+	os.WriteFile(filepath.Join(cargo, "lini"), []byte("#!/bin/sh\necho 'lini 1.1.1'\n"), 0o755)
+	t.Setenv("HOME", home)
+	t.Setenv("PATH", "/usr/bin:/bin:/usr/sbin:/sbin")
+	t.Setenv("ZEN_LINI", "")
+	resetFound()
+	t.Cleanup(resetFound)
+	p, v, err := Find()
+	if err != nil || p != filepath.Join(cargo, "lini") || v != "1.1.1" {
+		t.Fatalf("~/.cargo/bin: %q %q %v", p, v, err)
 	}
 }
 
