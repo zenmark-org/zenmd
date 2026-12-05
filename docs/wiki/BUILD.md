@@ -145,7 +145,7 @@ in the build. `task darwin:fetch:helpers` (run by `task package`) makes them:
 
 - a pinned binary (`sha256:` and `fetch:`) is downloaded from a tarball whose
   sha256 is pinned, and the binary's sha256 is checked (Vale);
-- a `build:` entry is built from a pinned source tarball (`url`, `sha256`,
+- an entry with a `build` block is built from a pinned source tarball (`url`, `sha256`,
   `dir`, `bin`, `targets`, `licenses`; Lini, whose crate is on crates.io and
   has no binaries). The tarball is extracted under `build/darwin/helpers/src/`
   (no member may leave it), then `cargo build --release --locked --target
