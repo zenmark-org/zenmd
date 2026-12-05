@@ -10,7 +10,13 @@ const win = (extra: Record<string, unknown> = {}): W => Object.assign(new EventT
 
 test("the app is recognised before window._wails exists: Wails registers the external message handler first", () => {
   expect(inApp(win({ webkit: { messageHandlers: { external: {} } } }))).toBe(true);
-  expect(inApp(win({ _wails: {} }))).toBe(true);
+  expect(inApp(win({ chrome: { webview: { postMessage() {} } } }))).toBe(true); // Windows (WebView2)
+});
+
+test("window._wails is not the app: importing @wailsio/runtime adds it, invoke too, in any browser", () => {
+  expect(inApp(win({ _wails: {} }))).toBe(false);
+  expect(inApp(win({ _wails: { invoke() {} } }))).toBe(false);
+  expect(inApp(win({ chrome: {} }))).toBe(false); // Chrome has window.chrome, not webview
 });
 
 test("a browser (vite, the preview) is not the app", () => {
