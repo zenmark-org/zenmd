@@ -7,6 +7,7 @@ follows [Semantic Versioning](https://semver.org) (see docs/wiki/VERSIONING.md).
 ## [Unreleased]
 
 ### Added
+- Zenmark includes the Vale add-on again: spelling and style alerts in Problems, the Inspector and the source, with Settings › Add-ons showing Vale's version or how to install it (roadmap step 8, #17).
 - Settings › Checks turns each check on or off, for all folders or this folder: spelling and style (Vale), page structure, links and images, and Lini figures. The same switches are `check:` keys in `config.yml` and `.zenmd.yml` and `zenmd check --no-structure`, `--no-links`, `--no-spelling` and `--no-lini`; a check that is off is not run, and Problems says which are off (ui/check-settings).
 - With the `lini` add-on and the `lini` tool installed, `zenmd export site` writes Lini figures as SVG images (portable sites, scripts off, print), and `zenmd check` and Problems show Lini's errors with their lines. `--lini auto|static|browser`, `export.lini` and Settings › Export › Website choose; Settings › Add-ons shows the tool's version or how to install it (plugins/lini-export, plugins/lini-export-wiring).
 - `zenmd check`, the Problems panel and build warnings now report links and images whose target is missing from the folder, with their line. `zenmd check --no-links` or `check: { links: false }` in `.zenmd.yml` turns it off (#52).
