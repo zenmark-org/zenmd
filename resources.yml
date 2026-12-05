@@ -19,9 +19,20 @@
 #         member: binary           # file inside the tarball, extracted to path
 #         license: LICENSE         # optional; bundled as Resources/licenses/<name>.txt
 #
+#     build:                       # instead of sha256 and fetch: built from a pinned source tarball
+#       url: https://...crate      # https:// or file://
+#       sha256: <64 hex digits of the tarball>
+#       dir: name-1.0              # folder of the crate in the tarball
+#       bin: name                  # cargo binary
+#       targets:                   # Rust target per architecture
+#         darwin-arm64: aarch64-apple-darwin
+#         darwin-amd64: x86_64-apple-darwin
+#       licenses: [name-1.0/LICENSE]   # members joined into Resources/licenses/<name>.txt
+#
 # `task darwin:fetch:helpers` (ADDONS=...) downloads entries with a fetch block into the
 # git-ignored build/darwin/helpers/ and verifies tarball and binary. A missing
-# file or a checksum mismatch fails `task package`.
+# file or a checksum mismatch fails `task package`. A build entry needs Rust (cargo); its
+# stamp file <path>.built records the tarball and target it was built from.
 - name: vale # Vale 3.25.1 prose linter (MIT), used by engine/lint
   addon: vale # bundled only in builds made with ADDONS=vale
   path:
@@ -41,3 +52,17 @@
       sha256: e27097e84a812d45546de8d6a4ffa75538cab39c96f79b153b601240f8cefaf9
       member: vale
       license: LICENSE
+- name: lini # Lini 1.1.1 diagram compiler (MIT), used by addons/lini
+  addon: lini
+  path:
+    darwin-arm64: build/darwin/helpers/arm64/lini
+    darwin-amd64: build/darwin/helpers/amd64/lini
+  build:
+    url: https://static.crates.io/crates/lini/lini-1.1.1.crate
+    sha256: 28ecdb8d0a79ffccb5fd2d2a231c40e9648b6c799e934dc5b13c8364b86277b1
+    dir: lini-1.1.1
+    bin: lini
+    targets:
+      darwin-arm64: aarch64-apple-darwin
+      darwin-amd64: x86_64-apple-darwin
+    licenses: [lini-1.1.1/LICENSE, lini-1.1.1/LICENSES/google-sans, lini-1.1.1/LICENSES/google-sans-code, lini-1.1.1/LICENSES/phosphor]

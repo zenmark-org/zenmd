@@ -136,6 +136,32 @@ step at a time (GitHub Project "Zenmark roadmap").
 `dialects:` lists the markdown dialects the app can read (specs/engine/dialects;
 missing means none). A folder turns one on in its `.zenmd.yml`.
 
+## Helpers
+
+`resources.yml` lists the helper programs bundled into `Contents/Helpers`
+(`build/darwin/resources`; `-validate` checks it). Each entry belongs to an
+add-on (`addon:`) and is fetched, checked and bundled only when that add-on is
+in the build. `task darwin:fetch:helpers` (run by `task package`) makes them:
+
+- a pinned binary (`sha256:` and `fetch:`) is downloaded from a tarball whose
+  sha256 is pinned, and the binary's sha256 is checked (Vale);
+- a `build:` entry is built from a pinned source tarball (`url`, `sha256`,
+  `dir`, `bin`, `targets`, `licenses`; Lini, whose crate is on crates.io and
+  has no binaries). The tarball is extracted under `build/darwin/helpers/src/`
+  (no member may leave it), then `cargo build --release --locked --target
+  <triple> --bin <bin>` runs with no shell and the binary is copied to the
+  entry's `path`. `--locked` keeps cargo on the crate's own `Cargo.lock`.
+  A stamp file `<path>.built` holds `<tarball sha256> <rust target>`; a
+  helper with a matching stamp is not built again, and bundling refuses a
+  stale or missing one. The licence files are joined into
+  `Resources/licenses/<name>.txt`.
+
+Packaging with the `lini` add-on needs Rust (rustup.rs), and
+`rustup target add x86_64-apple-darwin` (or `aarch64-apple-darwin`) for a
+universal build. To package without it: `ADDONS=vale task package`. Cargo
+also runs the build scripts of the crate's dependencies, at their pinned
+versions: the same trust as `cargo install lini`.
+
 ## Two zenmd builds
 
 - **The app's zenmd** is the Zenmark binary itself (root `main.go`): the

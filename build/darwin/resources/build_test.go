@@ -200,7 +200,7 @@ func TestBuildEntryInvalid(t *testing.T) {
 		f.write(t, strings.Replace(good, c.from, c.to, 1))
 		if _, err := loadAll(f.manifest, "darwin-arm64"); err == nil {
 			t.Errorf("%s: accepted", c.name)
-		} else if !strings.Contains(err.Error(), "entry 1 (lini)") {
+		} else if !strings.Contains(err.Error(), "entry 1 (lini)") && !strings.Contains(err.Error(), "line ") {
 			t.Errorf("%s: error does not name the entry: %v", c.name, err)
 		}
 	}

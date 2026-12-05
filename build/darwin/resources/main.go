@@ -81,12 +81,23 @@ type fetchSpec struct {
 	License string `yaml:"license"` // optional member copied to Resources/licenses/<name>.txt
 }
 
+// buildSpec says a helper is built from a pinned source tarball with cargo.
+type buildSpec struct {
+	URL      string            `yaml:"url"`
+	SHA256   string            `yaml:"sha256"`
+	Dir      string            `yaml:"dir"`      // folder of the crate in the tarball
+	Bin      string            `yaml:"bin"`      // cargo binary
+	Targets  map[string]string `yaml:"targets"`  // "darwin-arm64": "aarch64-apple-darwin"
+	Licenses []string          `yaml:"licenses"` // members of the tarball
+}
+
 type entry struct {
 	Name   string               `yaml:"name"`
 	Path   map[string]string    `yaml:"path"`
 	SHA256 shaSpec              `yaml:"sha256"`
 	Fetch  map[string]fetchSpec `yaml:"fetch"`
 	Addon  string               `yaml:"addon"` // optional: bundled only when this add-on is in the build
+	Build  *buildSpec           `yaml:"build"` // instead of sha256 and fetch: built from source
 }
 
 var (
@@ -245,6 +256,8 @@ func runUniversal(manifest string, targets []string, dest, licenses string, addo
 type item struct {
 	where, name, src, sha string
 	fetch                 *fetchSpec
+	build                 *buildSpec
+	triple, addon         string // Rust target of a build entry; its add-on
 }
 
 // load parses and validates the manifest for target without touching helper
@@ -306,9 +319,23 @@ func loadFor(manifest, target string, include func(addon string) bool) ([]item, 
 				return nil, fmt.Errorf("%s: fetch %s: %w", where, k, err)
 			}
 		}
-		sha := strings.ToLower(e.SHA256.forArch(target))
-		if !shaRE.MatchString(sha) {
-			return nil, fmt.Errorf("%s: sha256 for %s must be 64 hex digits", where, target)
+		var sha, triple string
+		if e.Build != nil {
+			if e.SHA256.all != "" || e.SHA256.byArch != nil || len(e.Fetch) > 0 {
+				return nil, fmt.Errorf("%s: build cannot be combined with sha256 or fetch", where)
+			}
+			if err := checkBuild(*e.Build); err != nil {
+				return nil, fmt.Errorf("%s: build: %w", where, err)
+			}
+			if triple = e.Build.Targets[target]; triple == "" {
+				return nil, fmt.Errorf("%s: build: no target for %s", where, target)
+			}
+			sha = strings.ToLower(e.Build.SHA256)
+		} else {
+			sha = strings.ToLower(e.SHA256.forArch(target))
+			if !shaRE.MatchString(sha) {
+				return nil, fmt.Errorf("%s: sha256 for %s must be 64 hex digits", where, target)
+			}
 		}
 		src := e.Path[target]
 		if src == "" {
@@ -320,7 +347,7 @@ func loadFor(manifest, target string, include func(addon string) bool) ([]item, 
 		if !include(e.Addon) {
 			continue
 		}
-		it := item{where: where, name: e.Name, src: src, sha: sha}
+		it := item{where: where, name: e.Name, src: src, sha: sha, build: e.Build, triple: triple, addon: e.Addon}
 		if f, ok := e.Fetch[target]; ok {
 			it.fetch = &f
 		}
@@ -349,6 +376,47 @@ func checkFetch(f fetchSpec) error {
 	return nil
 }
 
+var tripleRE = regexp.MustCompile(`^[a-z0-9_]+(-[a-z0-9_]+)+$`)
+
+func checkBuild(b buildSpec) error {
+	u, err := url.Parse(b.URL)
+	if err != nil {
+		return err
+	}
+	if u.Scheme != "https" && u.Scheme != "file" {
+		return fmt.Errorf("url %q must be https:// or file://", b.URL)
+	}
+	if !shaRE.MatchString(strings.ToLower(b.SHA256)) {
+		return errors.New("sha256 must be 64 hex digits")
+	}
+	if err := checkMember(b.Dir); err != nil {
+		return fmt.Errorf("dir: %w", err)
+	}
+	if !nameRE.MatchString(b.Bin) {
+		return fmt.Errorf("invalid bin %q", b.Bin)
+	}
+	if len(b.Targets) == 0 {
+		return errors.New("targets is required")
+	}
+	for k, v := range b.Targets {
+		if !archs[k] {
+			return fmt.Errorf("unknown targets key %s", k)
+		}
+		if !tripleRE.MatchString(v) {
+			return fmt.Errorf("invalid Rust target %q", v)
+		}
+	}
+	if len(b.Licenses) == 0 {
+		return errors.New("licenses is required")
+	}
+	for _, l := range b.Licenses {
+		if err := checkMember(l); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 // checkMember accepts a clean relative path inside the tarball.
 func checkMember(m string) error {
 	if m == "" || path.IsAbs(m) || path.Clean(m) != m || m == ".." || strings.HasPrefix(m, "../") {
@@ -368,6 +436,13 @@ func verify(manifest, target string, addons []string) ([]file, error) {
 	}
 	var files []file
 	for _, it := range items {
+		if it.build != nil {
+			if err := checkStamp(it); err != nil {
+				return nil, fmt.Errorf("%s: %w (run `task darwin:fetch:helpers`)", it.where, err)
+			}
+			files = append(files, file{name: it.name, src: it.src, license: licensePath(it.src)})
+			continue
+		}
 		got, err := sum(it.src)
 		if err != nil {
 			hint := ""
@@ -395,6 +470,12 @@ func fetchAll(manifest, target string, addons []string) error {
 		return err
 	}
 	for _, it := range items {
+		if it.build != nil {
+			if err := buildOne(it, filepath.Dir(manifest)); err != nil {
+				return fmt.Errorf("%s: %w", it.where, err)
+			}
+			continue
+		}
 		if it.fetch == nil {
 			if got, err := sum(it.src); err != nil || got != it.sha {
 				return fmt.Errorf("%s: no fetch block for %s and no verified file at %s", it.where, target, it.src)
