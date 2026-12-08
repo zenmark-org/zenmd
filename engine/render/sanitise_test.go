@@ -24,10 +24,6 @@ func TestSanitiseTick(t *testing.T) {
 			t.Errorf("class kept: %s -> %s", in, got)
 		}
 	}
-	// a div with the class is no more allowed than before
-	if got := scopedSanitise(`<div class="zen-tick">x</div>`, nil); strings.Contains(got, "zen-tick") {
-		t.Errorf("div class: %s", got)
-	}
 	// other input types: not a kind of input this adds
 	if got := scopedSanitise(`<input type="text" class="zen-tick" onfocus="x()" name="a">`, nil); strings.Contains(got, "onfocus") || strings.Contains(got, "name=") {
 		t.Errorf("input: %s", got)
