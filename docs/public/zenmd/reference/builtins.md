@@ -81,5 +81,5 @@ Each plugin has a page with its names, options and an example; the list is in
 
 | Dialect | What it adds |
 |---|---|
-| CommonMark and GFM | Always on: tables, task lists, strikethrough, autolinks. |
+| CommonMark and GFM | Always on: tables, task lists, strikethrough, autolinks. A `[x]` or `[ ]` is drawn as a check in a task list, at the start of a table cell and standing alone in text; in code, links and words it stays as written. |
 | `myst` | MyST directives and roles, when a folder turns it on. |

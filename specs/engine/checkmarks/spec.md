@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | specified |
+| Status | done |
 | Target version | 0.9.0 (MINOR: `[x]` and `[ ]` render as checks in tables and text; task lists get one drawn style) |
 | Branch | `feature/engine-checkmarks` |
 | Wave | 77 |

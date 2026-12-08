@@ -54,7 +54,7 @@ test("no animation", () => {
 
 test("the plugin kit keeps its choices", () => {
   // every rule of the page that names a tick leaves out what is under .zen-choice ...
-  const sel = [...page.matchAll(/([^{}\n]*\.zen-tick[^{}\n]*)\{/g)].map((m) => m[1].trim());
+  const sel = Array.from(page.matchAll(/([^{}\n]*\.zen-tick[^{}\n]*)\{/g)).map((m) => m[1].trim());
   expect(sel.length).toBeGreaterThan(0);
   for (const s of sel) expect(s, s).toContain(":not(.zen-choice");
   // ... and the kit's own choice rules are still there and do not mention the tick

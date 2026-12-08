@@ -6,8 +6,9 @@ import (
 )
 
 const (
-	tickOn  = `<input type="checkbox" class="zen-tick" disabled checked>`
-	tickOff = `<input type="checkbox" class="zen-tick" disabled>`
+	// as the page has them, after the sanitiser
+	tickOn  = `<input type="checkbox" class="zen-tick" disabled="" checked="">`
+	tickOff = `<input type="checkbox" class="zen-tick" disabled="">`
 )
 
 // count is how many checks (of either kind) the html has.
@@ -28,7 +29,10 @@ func TestCheckMarkup(t *testing.T) {
 }
 
 func TestTableCellChecks(t *testing.T) {
-	cases := []struct{ name, src string; want []string }{
+	cases := []struct {
+		name, src string
+		want      []string
+	}{
 		{"whole cell", "| a | b |\n|---|---|\n| x | [x] |\n| y | [ ] |\n", []string{"<td>" + tickOn + "</td>", "<td>" + tickOff + "</td>"}},
 		{"capital", "| a |\n|---|\n| [X] |\n", []string{"<td>" + tickOn + "</td>"}},
 		{"starts the cell", "| a |\n|---|\n| [x] Done |\n", []string{"<td>" + tickOn + " Done</td>"}},
@@ -44,7 +48,10 @@ func TestTableCellChecks(t *testing.T) {
 }
 
 func TestInlineChecks(t *testing.T) {
-	cases := []struct{ name, src string; want []string }{
+	cases := []struct {
+		name, src string
+		want      []string
+	}{
 		{"paragraph", "Status [x] done\n", []string{"Status " + tickOn + " done"}},
 		{"start", "[x] first\n", []string{"<p>" + tickOn + " first</p>"}},
 		{"end", "last [ ]\n", []string{"<p>last " + tickOff + "</p>"}},
@@ -104,7 +111,7 @@ func TestCheckPlainText(t *testing.T) {
 	if p.Title != "Plan [x] and [ ]" {
 		t.Errorf("title %q", p.Title)
 	}
-	contains(t, p.HTML, `id="plan-x-and-"`)
+	contains(t, p.HTML, `id="plan-x-and--"`)
 	if got := New(nil, nil, nil).Title("a.md", []byte("# Plan [x] and [ ]\n")); got != "Plan [x] and [ ]" {
 		t.Errorf("Title() %q", got)
 	}
