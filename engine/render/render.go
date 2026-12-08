@@ -126,7 +126,7 @@ func (r *Renderer) resolve(from, href string) workspace.Link {
 // parserOptions are shared by rendering and link extraction.
 func newMarkdown(extra ...goldmark.Option) goldmark.Markdown {
 	opts := append([]goldmark.Option{
-		goldmark.WithExtensions(extension.GFM, extension.Footnote),
+		goldmark.WithExtensions(extension.GFM, checkmarks{}, extension.Footnote),
 		goldmark.WithParserOptions(parser.WithAutoHeadingID()),
 		// Raw HTML passes goldmark and is sanitised at the end.
 		goldmark.WithRendererOptions(html.WithUnsafe()),
@@ -568,6 +568,9 @@ func nodeText(n ast.Node, src []byte) string {
 			}
 		case *ast.String:
 			b.Write(c.Value)
+		case *checkNode:
+			// the title keeps the source characters, as for a task list
+			b.WriteString(c.source)
 		case *ast.AutoLink:
 			b.Write(c.Label(src))
 		case *ast.RawHTML:

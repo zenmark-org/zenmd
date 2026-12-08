@@ -54,6 +54,7 @@ func newPolicy(allow []plugins.AllowRule) *bluemonday.Policy {
 	p.AllowAttrs("class").Matching(bluemonday.SpaceSeparatedTokens).OnElements("code", "pre", "div", "span", "li", "ul", "ol", "section", "sup", "a", "strong", "b", "i")
 	p.AllowAttrs("start").Matching(regexp.MustCompile(`^[0-9]{1,9}$`)).OnElements("ol")
 	p.AllowAttrs("type", "checked", "disabled").OnElements("input")
+	p.AllowAttrs("class").Matching(regexp.MustCompile(`^zen-tick$`)).OnElements("input")
 	p.AllowElements("input", "section")
 	p.AllowAttrs("data-zen-link").Matching(regexp.MustCompile(`^(internal|external|broken)$`)).OnElements("a")
 	p.AllowAttrs("data-path", "data-anchor").OnElements("a")

@@ -29,6 +29,19 @@ Angle brackets stay visible in titles and text: `List<T>`, 3 &lt; 4.
 | a | b | 1 |
 | longer cell | c | 22 |
 
+## Checks
+
+A `[x]` or `[ ]` is a check wherever it stands: in a task list, in a table
+cell, or alone in a sentence, like this one: [x] done, [ ] to do.
+
+- [x] Write the page
+- [ ] Read it again
+
+| Feature | Ready |
+|:---|:---:|
+| Reader | [x] |
+| Editor | [ ] |
+
 ## Images
 
 ![The zen mark](../images/zen-mark.svg)
