@@ -104,7 +104,7 @@ func TestSpecHeader(t *testing.T) {
 		t.Errorf("warnings %v", p.Warnings)
 	}
 	for _, w := range []string{
-		`<dl`, `zen-status zen-status-in-progress`, `>in-progress<`,
+		`<dl`, `zen-status zen-status-in-progress`, `>In progress<`,
 		`>Wave<`, `>80<`, `>Target<`, `>0.9.0<`, `>Branch<`, `>feature/plugins-specs<`,
 		`>Depends on<`, `engine/page-query`, `>Owns<`, `builtins/plugins/specs/**`,
 		`data-zen-layout="spec"`, `class="zen-block`,
@@ -123,7 +123,7 @@ func TestSpecHeader(t *testing.T) {
 
 	// nothing set: the card still shows, status draft, the other keys left out
 	bare := specRender(t, "specs/x/spec.md", "---\nlayout: spec\n---\n# x\n")
-	if !strings.Contains(bare.HTML, `zen-status zen-status-draft`) || !strings.Contains(bare.HTML, ">draft<") {
+	if !strings.Contains(bare.HTML, `zen-status zen-status-draft`) || !strings.Contains(bare.HTML, ">Draft<") {
 		t.Errorf("a missing status is draft: %s", bare.HTML)
 	}
 	for _, w := range []string{">Wave<", ">Target<", ">Branch<", ">Depends on<", ">Owns<"} {
@@ -142,9 +142,13 @@ func TestSpecHeader(t *testing.T) {
 	if !strings.Contains(up.HTML, "zen-status-other") || strings.Contains(up.HTML, "zen-status-done") || !strings.Contains(up.HTML, ">Done<") {
 		t.Errorf("Done is Other: %s", up.HTML)
 	}
+	labels := map[string]string{"draft": "Draft", "specified": "Specified", "in-progress": "In progress", "done": "Done"}
+	if odd := specRender(t, "specs/x/spec.md", "---\nlayout: spec\nstatus: someday\n---\n# x\n"); !strings.Contains(odd.HTML, ">someday<") || !strings.Contains(odd.HTML, "zen-status-other") {
+		t.Errorf("an unknown status shows as written: %s", odd.HTML)
+	}
 	for _, s := range []string{"draft", "specified", "in-progress", "done"} {
 		q := specRender(t, "specs/x/spec.md", "---\nlayout: spec\nstatus: "+s+"\n---\n# x\n")
-		if !strings.Contains(q.HTML, "zen-status-"+s+`"`) {
+		if !strings.Contains(q.HTML, "zen-status-"+s+`"`) || !strings.Contains(q.HTML, ">"+labels[s]+"<") {
 			t.Errorf("status %s: %s", s, q.HTML)
 		}
 	}

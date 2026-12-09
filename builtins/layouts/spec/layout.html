@@ -3,7 +3,7 @@
 <div class="zl-spec">
   <header class="zen-block zen-card zl-spec-head">
     <dl class="zl-spec-facts">
-      <div class="zl-spec-fact zl-spec-status"><dt>Status</dt><dd><span class="zen-status {{if or (eq $status "draft") (eq $status "specified") (eq $status "in-progress") (eq $status "done")}}zen-status-{{$status}}{{else}}zen-status-other{{end}}">{{$status}}</span></dd></div>
+      <div class="zl-spec-fact zl-spec-status"><dt>Status</dt><dd><span class="zen-status {{if or (eq $status "draft") (eq $status "specified") (eq $status "in-progress") (eq $status "done")}}zen-status-{{$status}}{{else}}zen-status-other{{end}}">{{if eq $status "draft"}}Draft{{else if eq $status "specified"}}Specified{{else if eq $status "in-progress"}}In progress{{else if eq $status "done"}}Done{{else}}{{$status}}{{end}}</span></dd></div>
       {{with .Field "wave"}}<div class="zl-spec-fact"><dt>Wave</dt><dd>{{.}}</dd></div>{{end}}
       {{with .Field "target"}}<div class="zl-spec-fact"><dt>Target</dt><dd>{{.}}</dd></div>{{end}}
       {{with .Field "branch"}}<div class="zl-spec-fact"><dt>Branch</dt><dd><code>{{.}}</code></dd></div>{{end}}
