@@ -52,7 +52,7 @@ func assemblyPlugins() *plugins.Registry {
 // assemblyLayouts is the registry of the built-in layouts this app includes
 // (article, the fallback, is always there).
 func assemblyLayouts(version string) *enginelayouts.Registry {
-	return layouts.Registry(version, "article", "docs", "post", "landing", "wide", "handout", "term", "glossary", "release", "troubleshooting", "slides", "course")
+	return layouts.Registry(version, "article", "docs", "post", "landing", "wide", "handout", "term", "glossary", "release", "troubleshooting", "spec", "slides", "course")
 }
 
 // assemblyTemplates holds the built-in blueprints this app includes.
@@ -79,7 +79,7 @@ var assemblyInfo = session.BuildInfo{
 	App:       "zenmark",
 	Features:  []string{"reader", "nav", "inspector", "developer", "find", "editor", "print", "export", "newsite"},
 	Plugins:   []string{"codeblock", "diagram", "check", "quiz", "sandbox", "rating", "callout", "figure", "table", "math", "tabs", "dropdown", "cards", "text", "quote", "aside", "include", "terms", "xref", "lini", "steps", "openapi", "specs"},
-	Layouts:   []string{"article", "docs", "post", "landing", "wide", "handout", "term", "glossary", "release", "troubleshooting", "slides", "course"},
+	Layouts:   []string{"article", "docs", "post", "landing", "wide", "handout", "term", "glossary", "release", "troubleshooting", "spec", "slides", "course"},
 	Templates: []string{"techdocs", "learning", "planner"},
 	Dialects:  []string{"myst", "comment"},
 	Theme:     "default",

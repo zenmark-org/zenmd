@@ -651,7 +651,7 @@ func TestPageTemplatesService(t *testing.T) {
 	cfg := t.TempDir()
 	z, dir := zenWith(t, cfg, map[string]string{"README.md": "# Home\n", ".zenmd.yml": "templates:\n  \"how-tos/**\": how-to\n  \"guides/**\": how-to\n"})
 	list, err := z.PageTemplates()
-	if err != nil || len(list) != 9 { // the built-in page templates
+	if err != nil || len(list) != 10 { // the built-in page templates
 		t.Fatalf("list: %d %v", len(list), err)
 	}
 	by := map[string]PageTemplate{}
@@ -793,7 +793,7 @@ func TestTemplatesCommand(t *testing.T) {
 		t.Fatal(err)
 	}
 	lines := strings.Split(strings.TrimSpace(out), "\n")
-	if len(lines) != 10 || !strings.HasPrefix(lines[0], "lesson") || !strings.Contains(lines[0], "this folder") {
+	if len(lines) != 11 || !strings.HasPrefix(lines[0], "lesson") || !strings.Contains(lines[0], "this folder") {
 		t.Errorf("list:\n%s", out)
 	}
 	if !strings.Contains(out, "how-to") || !strings.Contains(out, "built-in") || strings.Contains(out, "yours") || !strings.Contains(out, "1.0.1") {
