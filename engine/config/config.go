@@ -41,15 +41,16 @@ type Config struct {
 	// wins over global). Each one also produces a warning.
 	Extra map[string]any
 
-	theme    string
-	plugins  map[string]plugin
-	warnings []string
-	notices  []string // the old names still in use: the settings file, the old build: key (Notices)
-	limits   Limits
-	layouts  LayoutDefaults
-	dialects []string        // markdown.dialects of the folder's .zenmd.yml
-	logo     string          // logo: a folder-relative image path (the folder's, else the global one)
-	checks   map[string]bool // check: the switches the files set (spelling, structure, links, lini); a missing one is on
+	theme      string
+	plugins    map[string]plugin
+	warnings   []string
+	notices    []string // the old names still in use: the settings file, the old build: key (Notices)
+	limits     Limits
+	layouts    LayoutDefaults
+	dialects   []string        // markdown.dialects of the folder's .zenmd.yml
+	logo       string          // logo: a folder-relative image path (the folder's, else the global one)
+	navFolders string          // nav.folders: "off" turns folder groups in the sidebar off; "" and "auto" leave them on
+	checks     map[string]bool // check: the switches the files set (spelling, structure, links, lini); a missing one is on
 
 	templates     any            // the global templates: key ({ dir }), read by TemplatesDir
 	templateRules []TemplateRule // the folder's templates: path rules (pattern to page template)
@@ -210,6 +211,40 @@ func (c *Config) parseCheck(v any, warn func(string, ...any)) {
 		}
 	}
 }
+
+// parseNav reads the nav: key (nav.folders: auto or off). A bad value counts as auto.
+func (c *Config) parseNav(v any, warn func(string, ...any)) {
+	if v == nil {
+		return
+	}
+	m, ok := v.(map[string]any)
+	if !ok {
+		warn("nav must be a mapping (folders: off)")
+		c.navFolders = "auto"
+		return
+	}
+	keys := make([]string, 0, len(m))
+	for k := range m {
+		keys = append(keys, k)
+	}
+	sort.Strings(keys)
+	for _, k := range keys {
+		if k != "folders" {
+			warn("nav.%s is not a known key (folders)", k)
+			continue
+		}
+		if s, ok := m[k].(string); ok && (s == "auto" || s == "off") {
+			c.navFolders = s
+		} else if m[k] != nil {
+			warn("nav.folders must be auto or off")
+			c.navFolders = "auto"
+		}
+	}
+}
+
+// NavFolders reports nav.folders: true for auto (the default), false for off. The folder's .zenmd.yml wins over
+// the global config.
+func (c *Config) NavFolders() bool { return c == nil || c.navFolders != "off" }
 
 // Logo returns the folder's logo as a clean, slash-separated path inside the
 // folder ("" for none): the folder's .zenmd.yml wins over the global config.
@@ -594,6 +629,8 @@ func (c *Config) loadFile(path string, global bool) {
 			c.dialects = parseMarkdown(v, warn)
 		case "check":
 			c.parseCheck(v, warn)
+		case "nav":
+			c.parseNav(v, warn)
 		case "logo":
 			if l, ok := parseLogo(v); ok {
 				c.logo = l

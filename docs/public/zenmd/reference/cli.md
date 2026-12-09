@@ -105,16 +105,17 @@ is wrong. The app's search (⇧⌘F) gives the same results.
 ## zenmd tree
 
 ```sh
-zenmd tree [folder] [--files] [--json]
+zenmd tree [folder] [--files] [--json] [--nav-folders auto|off]
 ```
 
 It prints the tree the app's sidebar shows for the folder:
 
 - Without options, the Pages tree that the links build: each page's title, then its path in parentheses, two spaces deeper per level, with the pages no link reaches under "Other pages".
 - With `--files`, the folder as it is on disk: its folders (with a trailing `/`), markdown pages and images. A page the Pages tree puts under Other pages ends in `(other)`, and one it hides ends in `(hidden)`. Past 5000 entries the last line says how many more were left out.
-- With `--json`, either tree as JSON.
+- With `--json`, either tree as JSON. A folder group is a node with `"kind": "group"` and no page.
+- With `--nav-folders auto|off`, the Pages tree with folder groups (`auto`) or without (`off`) for this run, whatever `nav.folders` says in `.zenmd.yml`. Use `off` to compare with the plain link tree. Any other value exits with 2.
 
-The choice between the two views is the app's, per machine, so there is no `tree:` key in `.zenmd.yml`. It exits with 1 when the folder cannot be opened and 2 when the command line is wrong.
+The choice between the two views is the app's, per machine, so there is no `tree:` key in `.zenmd.yml`; the folder's `nav.folders` key is read as it is for the app. It exits with 1 when the folder cannot be opened and 2 when the command line is wrong.
 
 ## Options for every command
 

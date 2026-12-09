@@ -13,7 +13,7 @@ func fb(files []string, links map[string][]string, meta map[string]Meta) *Index 
 	return BuildWithOptions(files, "README.md", graph(links), title, metas(meta), Options{Folders: true})
 }
 
-func grp(name, path string, children ...Node) Node {
+func gnode(name, path string, children ...Node) Node {
 	return Node{Title: name, Path: path, Kind: "group", Children: children}
 }
 
@@ -41,8 +41,8 @@ func TestFoldersGroupLinkedPages(t *testing.T) {
 	links := map[string][]string{"README.md": {"guides/install.md", "guides/setup.md", "guides/advanced/tuning.md", "api/users.md", "api/orders.md"}}
 	got := fb(files, links, nil).Tree()
 	want := []Node{page("README.md",
-		grp("Guides", "guides", page("guides/install.md"), page("guides/setup.md"), page("guides/advanced/tuning.md")),
-		grp("Api", "api", page("api/users.md"), page("api/orders.md")),
+		gnode("Guides", "guides", page("guides/install.md"), page("guides/setup.md"), page("guides/advanced/tuning.md")),
+		gnode("Api", "api", page("api/users.md"), page("api/orders.md")),
 	)}
 	eq(t, got, want)
 }
@@ -60,7 +60,7 @@ func TestFoldersLoneAndSameFolderStayFlat(t *testing.T) {
 	want := []Node{page("README.md",
 		page("a.md"), page("lone/x.md"),
 		page("b.md", page("docs/x.md", page("docs/y.md"), page("docs/sub/z.md"))),
-		grp("Pair", "pair", page("pair/p.md"), page("pair/q.md")),
+		gnode("Pair", "pair", page("pair/p.md"), page("pair/q.md")),
 	)}
 	eq(t, got, want)
 
@@ -110,10 +110,10 @@ func TestFoldersNested(t *testing.T) {
 	links := map[string][]string{"README.md": {"guides/a.md", "guides/adv/x.md", "guides/adv/y.md", "guides/solo/s.md", "ref/p.md", "ref/deep/q.md"}}
 	got := fb(files, links, nil).Tree()
 	want := []Node{page("README.md",
-		grp("Guides", "guides", page("guides/a.md"),
-			grp("Adv", "guides/adv", page("guides/adv/x.md"), page("guides/adv/y.md")),
+		gnode("Guides", "guides", page("guides/a.md"),
+			gnode("Adv", "guides/adv", page("guides/adv/x.md"), page("guides/adv/y.md")),
 			page("guides/solo/s.md")),
-		grp("Ref", "ref", page("ref/p.md"), page("ref/deep/q.md")),
+		gnode("Ref", "ref", page("ref/p.md"), page("ref/deep/q.md")),
 	)}
 	eq(t, got, want)
 }
@@ -128,7 +128,7 @@ func TestFoldersIndexHeadsGroup(t *testing.T) {
 	want := []Node{page("README.md",
 		page("guides/index.md",
 			page("guides/own.md"), page("guides/a.md"), page("guides/b.md"),
-			grp("Adv", "guides/adv", page("guides/adv/x.md"), page("guides/adv/y.md"))),
+			gnode("Adv", "guides/adv", page("guides/adv/x.md"), page("guides/adv/y.md"))),
 	)}
 	eq(t, ix.Tree(), want)
 	bc := ix.Breadcrumb("guides/a.md")
@@ -164,14 +164,14 @@ func TestFoldersHiddenDoNotCount(t *testing.T) {
 	files := []string{"README.md", "g/a.md", "g/b.md", "h/a.md", "h/b.md", "h/c.md"}
 	links := map[string][]string{"README.md": {"g/a.md", "g/b.md", "h/a.md", "h/b.md", "h/c.md"}}
 	got := fb(files, links, map[string]Meta{"g/b.md": {Hidden: true}, "h/a.md": {Hidden: true}}).Tree()
-	want := []Node{page("README.md", page("g/a.md"), grp("H", "h", page("h/b.md"), page("h/c.md")))}
+	want := []Node{page("README.md", page("g/a.md"), gnode("H", "h", page("h/b.md"), page("h/c.md")))}
 	eq(t, got, want)
 
 	// a hidden index does not head the group
 	files = []string{"README.md", "g/index.md", "g/a.md", "g/b.md"}
 	links = map[string][]string{"README.md": {"g/index.md", "g/a.md", "g/b.md"}}
 	got = fb(files, links, map[string]Meta{"g/index.md": {Hidden: true}}).Tree()
-	eq(t, got, []Node{page("README.md", grp("G", "g", page("g/a.md"), page("g/b.md")))})
+	eq(t, got, []Node{page("README.md", gnode("G", "g", page("g/a.md"), page("g/b.md")))})
 }
 
 func TestOtherPagesFolderTitles(t *testing.T) {
@@ -270,18 +270,18 @@ func TestFoldersEdgeCases(t *testing.T) {
 	files = []string{"README.md", "x.md", "g/a.md", "g/b.md"}
 	links := map[string][]string{"README.md": {"x.md", "g/a.md"}}
 	got = fb(files, links, map[string]Meta{"g/b.md": {Parent: "README.md"}}).Tree()
-	eq(t, got, []Node{page("README.md", page("x.md"), grp("G", "g", page("g/a.md"), page("g/b.md")))})
+	eq(t, got, []Node{page("README.md", page("x.md"), gnode("G", "g", page("g/a.md"), page("g/b.md")))})
 
 	// P's own folder is a subfolder
 	files = []string{"README.md", "guides/index.md", "guides/adv/x.md", "guides/adv/y.md"}
 	links = map[string][]string{"README.md": {"guides/index.md"}, "guides/index.md": {"guides/adv/x.md", "guides/adv/y.md"}}
 	got = fb(files, links, nil).Tree()
-	eq(t, got, []Node{page("README.md", page("guides/index.md", grp("Adv", "guides/adv", page("guides/adv/x.md"), page("guides/adv/y.md"))))})
+	eq(t, got, []Node{page("README.md", page("guides/index.md", gnode("Adv", "guides/adv", page("guides/adv/x.md"), page("guides/adv/y.md"))))})
 
 	// a folder whose name looks like a page
 	files = []string{"README.md", "notes.md/a.md", "notes.md/b.md"}
 	got = fb(files, map[string][]string{"README.md": {"notes.md/a.md", "notes.md/b.md"}}, nil).Tree()
-	eq(t, got, []Node{page("README.md", grp("Notes.md", "notes.md", page("notes.md/a.md"), page("notes.md/b.md")))})
+	eq(t, got, []Node{page("README.md", gnode("Notes.md", "notes.md", page("notes.md/a.md"), page("notes.md/b.md")))})
 }
 
 func TestFoldersLargeFolder(t *testing.T) {

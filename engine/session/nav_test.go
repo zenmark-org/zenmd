@@ -71,7 +71,7 @@ func changedEvents(ev *sink) int {
 
 func TestReorderNav(t *testing.T) {
 	dir := tree(t, navDocs)
-	z, ev, _, _ := newTestZen(t, dir, "", "")
+	z, ev := folderSession(t, dir, "off") // the flat link tree: sub/ is not a folder group here
 	if got := childrenOf(t, z, "README.md"); !reflect.DeepEqual(got, []string{"a.md", "b.md", "c.md", "sub/s.md", "sub/t.md"}) {
 		t.Fatalf("start: %v", got)
 	}
@@ -254,7 +254,7 @@ func TestReorderNavKeepsBytesAndRefusesOdd(t *testing.T) {
 
 func TestSetNavHidden(t *testing.T) {
 	dir := tree(t, navDocs)
-	z, ev, _, _ := newTestZen(t, dir, "", "")
+	z, ev := folderSession(t, dir, "off") // the flat link tree: sub/ is not a folder group here
 	ev.reset()
 	if err := z.SetNavHidden("c.md", true); err != nil {
 		t.Fatal(err)

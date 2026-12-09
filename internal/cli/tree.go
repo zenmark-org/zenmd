@@ -13,7 +13,7 @@ import (
 	"github.com/zenmark-org/zenmd/engine/session"
 )
 
-const treeUsage = `Usage: zenmd tree [folder] [--files] [--json]
+const treeUsage = `Usage: zenmd tree [folder] [--files] [--json] [--nav-folders auto|off]
 
 Print the sidebar's trees of a folder (the current folder by default).
 
@@ -23,16 +23,22 @@ Print the sidebar's trees of a folder (the current folder by default).
                         are on disk, with (other) or (hidden) after a page the
                         Pages tree puts under Other pages or leaves out
   --json                print either tree as JSON
+  --nav-folders auto|off
+                        group the pages a page links to by their subfolder (auto, the
+                        default) or not (off), for this run; the folder's setting is
+                        nav.folders in .zenmd.yml
 `
 
-// runTree is `zenmd tree [folder] [--files] [--json]`: the Pages tree, or with --files the Files listing, of
-// the folder, the same trees as the app's sidebar (Pages | Files). It has no config key: the view is a choice
-// of the person looking, not of the folder.
+// runTree is `zenmd tree [folder] [--files] [--json] [--nav-folders auto|off]`: the Pages tree, or with --files the Files listing, of
+// the folder, the same trees as the app's sidebar (Pages | Files). --nav-folders overrides the nav.folders key of the
+// folder for the run.
 func runTree(args []string, cwd string, stdout, stderr io.Writer) int {
 	var files, asJSON bool
 	var paths []string
 	var perr error
-	for _, arg := range args {
+	navFolders := ""
+	for k := 0; k < len(args); k++ {
+		arg := args[k]
 		switch {
 		case arg == "-h" || arg == "--help":
 			fmt.Fprint(stdout, treeUsage)
@@ -41,6 +47,18 @@ func runTree(args []string, cwd string, stdout, stderr io.Writer) int {
 			files = true
 		case arg == "--json":
 			asJSON = true
+		case arg == "--nav-folders" || strings.HasPrefix(arg, "--nav-folders="):
+			v, hasVal := strings.CutPrefix(arg, "--nav-folders=")
+			if arg == "--nav-folders" {
+				if k+1 < len(args) {
+					k++
+					v, hasVal = args[k], true
+				}
+			}
+			if !hasVal || (v != "auto" && v != "off") {
+				perr = usageError("--nav-folders takes auto or off")
+			}
+			navFolders = v
 		case strings.HasPrefix(arg, "-") && arg != "-":
 			perr = usageError("unknown option " + arg)
 		default:
@@ -70,7 +88,7 @@ func runTree(args []string, cwd string, stdout, stderr io.Writer) int {
 
 	printNotices(stderr, loadConfig(dir))
 	globalPath, _ := config.GlobalPath()
-	s := session.New(session.Options{GlobalPath: globalPath, Version: Version})
+	s := session.New(session.Options{GlobalPath: globalPath, Version: Version, NavFolders: navFolders})
 	defer s.Close()
 	if err := s.Open(dir); err != nil {
 		return fail(stderr, err)

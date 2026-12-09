@@ -40,7 +40,7 @@ func insert(n *Node, parts []string, depth int, page Node) {
 			}
 		}
 		if next == nil {
-			n.Children = append(n.Children, Node{Title: parts[depth], Path: dir, Kind: "group"})
+			n.Children = append(n.Children, Node{Title: FolderTitle(parts[depth]), Path: dir, Kind: "group"})
 			next = &n.Children[len(n.Children)-1]
 		}
 		n, depth = next, depth+1

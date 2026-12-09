@@ -30,12 +30,12 @@ func folderSession(t *testing.T, dir, navFolders string) (*Session, *sink) {
 	return s, ev
 }
 
-func nodeAt(ns []NavNode, path string) *NavNode {
+func navNodeAt(ns []NavNode, path string) *NavNode {
 	for i := range ns {
 		if ns[i].Path == path {
 			return &ns[i]
 		}
-		if r := nodeAt(ns[i].Children, path); r != nil {
+		if r := navNodeAt(ns[i].Children, path); r != nil {
 			return r
 		}
 	}
@@ -45,7 +45,7 @@ func nodeAt(ns []NavNode, path string) *NavNode {
 func TestNavFoldersOff(t *testing.T) {
 	dir := tree(t, folderDocs)
 	on, _ := folderSession(t, dir, "")
-	if g := nodeAt(on.Workspace().Tree, "guides"); g == nil || g.Kind != "group" || g.Title != "Guides" || len(g.Children) != 2 {
+	if g := navNodeAt(on.Workspace().Tree, "guides"); g == nil || g.Kind != "group" || g.Title != "Guides" || len(g.Children) != 2 {
 		t.Fatalf("default is auto: %+v", on.Workspace().Tree)
 	}
 	off, _ := folderSession(t, dir, "off")
@@ -57,11 +57,11 @@ func TestNavFoldersOff(t *testing.T) {
 		t.Fatal(err)
 	}
 	cfgOff, _ := folderSession(t, dir, "")
-	if nodeAt(cfgOff.Workspace().Tree, "guides") != nil {
+	if navNodeAt(cfgOff.Workspace().Tree, "guides") != nil {
 		t.Fatal("nav.folders: off in .zenmd.yml")
 	}
 	forced, _ := folderSession(t, dir, "auto")
-	if nodeAt(forced.Workspace().Tree, "guides") == nil {
+	if navNodeAt(forced.Workspace().Tree, "guides") == nil {
 		t.Fatal("NavFolders auto overrides the config")
 	}
 }
@@ -131,19 +131,19 @@ func TestFileTreeMarksGroupedPages(t *testing.T) {
 func TestNavFoldersLiveChange(t *testing.T) {
 	dir := tree(t, folderDocs)
 	s, ev := folderSession(t, dir, "")
-	if nodeAt(s.Workspace().Tree, "guides") == nil {
+	if navNodeAt(s.Workspace().Tree, "guides") == nil {
 		t.Fatal("start grouped")
 	}
 	ev.reset()
 	if err := os.WriteFile(filepath.Join(dir, ".zenmd.yml"), []byte("nav:\n  folders: off\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	waitFor(t, "the workspace change", func() bool { return changedEvents(ev) > 0 && nodeAt(s.Workspace().Tree, "guides") == nil })
+	waitFor(t, "the workspace change", func() bool { return changedEvents(ev) > 0 && navNodeAt(s.Workspace().Tree, "guides") == nil })
 	ev.reset()
 	if err := os.WriteFile(filepath.Join(dir, ".zenmd.yml"), []byte("nav:\n  folders: auto\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	waitFor(t, "the grouped tree back", func() bool { return changedEvents(ev) > 0 && nodeAt(s.Workspace().Tree, "guides") != nil })
+	waitFor(t, "the grouped tree back", func() bool { return changedEvents(ev) > 0 && navNodeAt(s.Workspace().Tree, "guides") != nil })
 }
 
 func TestFolderGroupTitleEscaped(t *testing.T) {
