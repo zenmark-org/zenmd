@@ -1,0 +1,54 @@
+id: spec
+name: Spec
+description: "A feature spec: its facts in the frontmatter, then Purpose, Behaviour, Architecture, Interfaces, Tests, UI, Security, Notes and Prompt"
+version: 1.0.0
+layout: spec
+fields:
+  title:  { required: true }
+  status: { type: string, default: draft }
+skeleton: |
+  # {{title}}
+
+  ## Purpose
+
+  One or two sentences: what the user can do once this exists.
+
+  ## Behaviour
+
+  Numbered, testable statements.
+
+  1. ...
+
+  ## Architecture
+
+  Where the code lives, what it imports, what imports it, data flow. Point to the plan instead of repeating it.
+
+  ## Interfaces
+
+  Public Go types and functions, service methods, events, TS modules or plugin hooks this feature adds. Signatures, not prose.
+
+  ## Tests
+
+  Written first and committed failing. Each behaviour maps to at least one test.
+
+  | # | Behaviour | Test |
+  |---|---|---|
+  | 1 | ... | `path/to/file_test.go: TestName` |
+
+  ## UI
+
+  States, keyboard, accessibility, and the existing pattern each view reuses. "None" for non-visual features.
+
+  ## Security
+
+  Risks, the mitigation, and the test that proves each. "None" needs a reason.
+
+  ## Notes
+
+  - **Out of scope:** ...
+  - **Integration (done by the lead at merge):** exact lines to add to shared files.
+  - **Changelog:** the line to add under Unreleased.
+
+  ## Prompt
+
+  > The prompt handed to the subagent that builds this feature.

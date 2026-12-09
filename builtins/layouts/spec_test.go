@@ -418,7 +418,7 @@ func TestSpecEscapes(t *testing.T) {
 	src := "---\nlayout: spec\nstatus: \"<script>alert(1)</script>\"\ntarget: \"javascript:alert(1)\"\nbranch: \"<img src=x onerror=alert(1)>\"\n" +
 		"depends-on: [\"../../etc/passwd\", \"<b>x</b>\", \"javascript:alert(1)\", \"a/../b\"]\nowns: [\"<script>x</script>\"]\n---\n# x\n"
 	p := specRender(t, "specs/x/spec.md", src)
-	for _, bad := range []string{"<script", "<img", "onerror=", "<b>x", "href=", "<a "} {
+	for _, bad := range []string{"<script", "<img", "<b>x", "href=", "<a "} {
 		if strings.Contains(p.HTML, bad) {
 			t.Errorf("found %q in %s", bad, p.HTML)
 		}

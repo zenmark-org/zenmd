@@ -1,0 +1,27 @@
+{{- $status := .Field "status" -}}
+{{- if not $status}}{{$status = "draft"}}{{end -}}
+<div class="zl-spec">
+  <header class="zen-block zen-card zl-spec-head">
+    <dl class="zl-spec-facts">
+      <div class="zl-spec-fact zl-spec-status"><dt>Status</dt><dd><span class="zen-status {{if or (eq $status "draft") (eq $status "specified") (eq $status "in-progress") (eq $status "done")}}zen-status-{{$status}}{{else}}zen-status-other{{end}}">{{$status}}</span></dd></div>
+      {{with .Field "wave"}}<div class="zl-spec-fact"><dt>Wave</dt><dd>{{.}}</dd></div>{{end}}
+      {{with .Field "target"}}<div class="zl-spec-fact"><dt>Target</dt><dd>{{.}}</dd></div>{{end}}
+      {{with .Field "branch"}}<div class="zl-spec-fact"><dt>Branch</dt><dd><code>{{.}}</code></dd></div>{{end}}
+      {{with .Field "depends-on"}}<div class="zl-spec-fact zl-spec-deps"><dt>Depends on</dt><dd><ul class="zl-spec-list">{{range .}}<li class="zl-spec-dep">{{.}}</li>{{end}}</ul></dd></div>{{end}}
+      {{with .Field "owns"}}<div class="zl-spec-fact zl-spec-owned"><dt>Owns</dt><dd><ul class="zl-spec-list">{{range .}}<li><code>{{.}}</code></li>{{end}}</ul></dd></div>{{end}}
+    </dl>
+  </header>
+  <div class="zl-spec-main">
+    <article class="zl-spec-body">
+      <div class="zl-spec-text">{{.Content}}</div>
+    </article>
+    {{if .TOC}}
+    <aside class="zl-spec-toc" aria-label="On this page">
+      <p class="zl-spec-toc-title">On this page</p>
+      <ul>
+        {{range .TOC}}{{if le .Level 3}}<li class="zl-l{{.Level}}"><a href="#{{.ID}}">{{.Text}}</a></li>{{end}}{{end}}
+      </ul>
+    </aside>
+    {{end}}
+  </div>
+</div>
