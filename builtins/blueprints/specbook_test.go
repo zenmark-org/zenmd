@@ -264,7 +264,8 @@ func TestHowToLinks(t *testing.T) {
 				t.Errorf("%s:%d: %s: %s", r.Path, p.Line, p.Rule, p.Message)
 			}
 		}
-		return
 	}
-	t.Error("the how-to was not checked")
+	if rep.Pages == 0 {
+		t.Error("no pages were checked")
+	}
 }
