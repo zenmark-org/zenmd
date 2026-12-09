@@ -104,7 +104,7 @@ async function go(s: SettingsView, id: string, item?: string): Promise<void> {
 // ---- 1: the section list per build
 
 /** The left column of a section: its items, or its empty text. */
-const leftCol = (v: { el: HTMLElement }, id: string) => v.el.querySelector<HTMLElement>(`[data-section="${id}"] [role=listbox]`)!;
+const leftCol = (v: { el: HTMLElement }, id: string) => v.el.querySelector<HTMLElement>(`[data-section="${id}"] .zen-settings-list`)!;
 
 test("section list per build", () => {
   const list = (features?: string[]) => {
