@@ -107,16 +107,16 @@ func check(src string) []plugins.Problem {
 }
 
 func TestCheckForms(t *testing.T) {
-	src := "---\ntitle: x\n---\n# T\n\n" + // line 6 is blank
-		"```todo\nWrite the intro.\nMore.\n```\n\n" + // fence at 7
-		":::todo\nAdd a diagram.\n:::\n\n" + // 13
-		"```{todo}\n:class: x\nMyST fence.\n```\n\n" + // 17
+	src := "---\ntitle: x\n---\n# T\n\n" +
+		"```todo\nWrite the intro.\nMore.\n```\n\n" +
+		":::todo\nAdd a diagram.\n:::\n\n" +
+		"```{todo}\n:class: x\nMyST fence.\n```\n\n" +
 		":::{todo}\nMyST colons.\n:::\n"
 	ps := check(src)
 	want := []struct {
 		line int
 		msg  string
-	}{{7, "todo: Write the intro."}, {13, "todo: Add a diagram."}, {17, "todo: MyST fence."}, {22, "todo: MyST colons."}}
+	}{{6, "todo: Write the intro."}, {11, "todo: Add a diagram."}, {15, "todo: MyST fence."}, {20, "todo: MyST colons."}}
 	if len(ps) != len(want) {
 		t.Fatalf("got %+v", ps)
 	}
