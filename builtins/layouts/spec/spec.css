@@ -1,0 +1,116 @@
+/* spec layout: a header card of the spec's facts above a docs-like reading column with a rail. Tokens only.
+   The frame and the button are the plugin kit's; the status badge is plugins/specs' and is not defined here. */
+[data-zen-layout="spec"] .zl-spec {
+  padding: var(--space-6) var(--space-6) 96px;
+  box-sizing: border-box;
+}
+[data-zen-layout="spec"] .zl-spec-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-3) var(--space-5);
+  max-width: calc(68ch + 200px + var(--space-7));
+  margin: 0 auto var(--space-6);
+  padding: var(--space-3) var(--space-4);
+}
+[data-zen-layout="spec"] .zl-spec-facts {
+  display: flex;
+  flex-wrap: wrap;
+  flex: 1 1 24em;
+  gap: var(--space-2) var(--space-5);
+  min-width: 0;
+  margin: 0;
+}
+[data-zen-layout="spec"] .zl-spec-fact { min-width: 0; }
+[data-zen-layout="spec"] .zl-spec-fact dt {
+  margin: 0 0 2px;
+  color: var(--fg-muted);
+  font-size: 11px;
+  letter-spacing: .06em;
+  text-transform: uppercase;
+}
+[data-zen-layout="spec"] .zl-spec-fact dd { margin: 0; overflow-wrap: anywhere; }
+[data-zen-layout="spec"] .zl-spec-fact code { font: 13px/1.4 var(--font-mono); background: none; padding: 0; }
+[data-zen-layout="spec"] .zl-spec-deps,
+[data-zen-layout="spec"] .zl-spec-owned { flex: 1 1 100%; }
+[data-zen-layout="spec"] .zl-spec-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px var(--space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+[data-zen-layout="spec"] .zl-spec-list li { margin: 0; overflow-wrap: anywhere; }
+[data-zen-layout="spec"] .zl-spec-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin-left: auto;
+}
+[data-zen-layout="spec"] .zl-spec-copy { transition: none; }
+[data-zen-layout="spec"] .zl-spec-live {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* the body reads as the docs layout does */
+[data-zen-layout="spec"] .zl-spec-main {
+  display: grid;
+  grid-template-columns: minmax(0, 68ch) 200px;
+  justify-content: center;
+  gap: var(--space-7);
+  align-items: start;
+}
+[data-zen-layout="spec"] .zl-spec-body { min-width: 0; }
+[data-zen-layout="spec"] .zl-spec-text > :first-child { margin-top: 0; }
+[data-zen-layout="spec"] .zl-spec-toc {
+  position: sticky;
+  top: var(--space-5);
+  font: 13px/1.45 var(--font-ui);
+  border-left: 1px solid var(--rule);
+  padding-left: var(--space-4);
+}
+[data-zen-layout="spec"] .zl-spec-toc-title {
+  margin: 0 0 var(--space-2);
+  color: var(--fg-muted);
+  font-size: 11px;
+  letter-spacing: .06em;
+  text-transform: uppercase;
+}
+[data-zen-layout="spec"] .zl-spec-toc ul { list-style: none; margin: 0; padding: 0; }
+[data-zen-layout="spec"] .zl-spec-toc li { margin: 0; }
+[data-zen-layout="spec"] .zl-spec-toc li a {
+  display: block;
+  padding: 3px 0;
+  color: var(--fg-muted);
+  text-decoration: none;
+}
+[data-zen-layout="spec"] .zl-spec-toc li a:hover { color: var(--fg); }
+[data-zen-layout="spec"] .zl-spec-toc li.zl-l3 a { padding-left: var(--space-3); }
+
+@media (max-width: 900px) {
+  [data-zen-layout="spec"] .zl-spec-main { grid-template-columns: minmax(0, 1fr); }
+  [data-zen-layout="spec"] .zl-spec-toc { display: none; }
+}
+@media (max-width: 600px) {
+  [data-zen-layout="spec"] .zl-spec { padding: var(--space-4) var(--space-4) 64px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-zen-layout="spec"] .zl-spec-copy { transition: none; }
+}
+@media (forced-colors: active) {
+  [data-zen-layout="spec"] .zl-spec-head { border: 1px solid CanvasText; }
+}
+@media print {
+  [data-zen-layout="spec"] .zl-spec-actions { display: none; }
+  [data-zen-layout="spec"] .zl-spec-head { border: 1px solid var(--fg); background: none; border-radius: 0; break-inside: avoid; }
+  [data-zen-layout="spec"] .zl-spec { padding: 0; }
+  [data-zen-layout="spec"] .zl-spec-main { display: block; }
+  [data-zen-layout="spec"] .zl-spec-toc { display: none; }
+}

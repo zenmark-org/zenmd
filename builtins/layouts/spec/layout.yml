@@ -1,0 +1,39 @@
+id: spec
+version: 1.0.0
+description: "A spec page: a header with its status, wave, target, branch, dependencies and owned paths, a Copy Prompt button, and the sections a spec has"
+template: layout.html
+css: [spec.css]
+js: [spec.js]
+requires: [specs]
+fields:
+  status:     { type: string, description: "draft, specified, in-progress or done" }
+  wave:       { type: int, description: "The wave the spec is built in" }
+  depends-on: { type: list, description: "Spec ids this spec needs first, such as engine/page-query" }
+  owns:       { type: list, description: "The paths only this spec may create or edit" }
+  target:     { type: string, description: "The version it ships in, such as 0.9.0" }
+  branch:     { type: string, description: "The branch it is built on" }
+options:
+  root: { type: string, default: specs, description: "The folder the specs are in; each depends-on id links to <root>/<id>/spec.md" }
+structure:
+  fields:
+    status:     { type: string, enum: [draft, specified, in-progress, done], severity: warning }
+    wave:       { type: int }
+    depends-on: { type: list }
+    owns:       { type: list }
+    target:     { type: string }
+    branch:     { type: string }
+  body:
+    - section: { heading: Purpose, severity: warning }
+    - section: { heading: Behaviour, severity: warning }
+    - section: { heading: Architecture, severity: warning }
+    - section: { heading: Interfaces, severity: warning }
+    - section: { heading: Tests, severity: warning, contains: [ { table: { severity: warning } } ] }
+    - section: { heading: UI, severity: warning }
+    - section: { heading: Security, severity: warning }
+    - section: { heading: Notes, severity: warning }
+    - section: { heading: Prompt, severity: warning }
+help:
+  summary: "A spec page: a header card with its status, wave, target, branch, depends-on (links) and owns, and a Copy Prompt button for the Prompt section. Frontmatter: status (draft, specified, in-progress, done), wave (number), depends-on and owns (lists), target, branch. Sections in order: Purpose, Behaviour, Architecture, Interfaces, Tests (a table), UI, Security, Notes, Prompt; a missing one is a warning. Option: root, the specs folder (default specs)."
+  snippets:
+    - title: A small spec
+      markdown: "---\nlayout: spec\nstatus: draft\nwave: 1\ndepends-on: []\nowns: [\"src/feature/**\"]\ntarget: 0.1.0\nbranch: feature/scope-feature\n---\n# scope/feature\n\n## Purpose\n\nWhat the user can do once this exists.\n\n## Behaviour\n\n1. The first testable statement.\n\n## Architecture\n\nWhere the code lives.\n\n## Interfaces\n\nThe public types, functions and events.\n\n## Tests\n\n| # | Behaviour | Test |\n|---|---|---|\n| 1 | The first statement | `src/feature/feature_test.go: TestFirst` |\n\n## UI\n\nNone.\n\n## Security\n\nNone, with a reason.\n\n## Notes\n\n- **Out of scope:** what this leaves out.\n\n## Prompt\n\n> Implement `specs/scope/feature/spec.md`.\n"
