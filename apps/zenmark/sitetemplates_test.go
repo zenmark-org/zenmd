@@ -128,7 +128,7 @@ func TestUnwritableTemplatesDir(t *testing.T) {
 	if err := initSite(env.api(), cli.Init{Dir: target, Template: "planner", Values: map[string]string{}}, &out, &errOut); err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(errOut.String(), "cannot be written to") || !strings.Contains(out.String(), "Created 8 files") {
+	if !strings.Contains(errOut.String(), "cannot be written to") || !strings.Contains(out.String(), "Created 12 files") {
 		t.Errorf("out %q err %q", out.String(), errOut.String())
 	}
 }
@@ -312,7 +312,7 @@ func TestInitSite(t *testing.T) {
 	t.Cleanup(func() { os.RemoveAll(target) })
 	rel := filepath.Base(target)
 	out, _, err = run(cli.Init{Dir: target, Template: "techdocs", Values: map[string]string{"title": "T"}})
-	if err != nil || out != "Created 26 files in "+rel+" (Technical documentation). Open it with: zenmd "+rel+"\n" {
+	if err != nil || out != "Created 30 files in "+rel+" (Technical documentation). Open it with: zenmd "+rel+"\n" {
 		t.Fatalf("create: %q %v", out, err)
 	}
 	// A clash is an error that lists the files; nothing is overwritten.
@@ -322,7 +322,7 @@ func TestInitSite(t *testing.T) {
 	// A folder with a space is quoted in the hint, and one outside the current folder is shown in full.
 	spaced := filepath.Join(t.TempDir(), "my docs")
 	out, _, err = run(cli.Init{Dir: spaced, Template: "planner"})
-	if err != nil || !strings.Contains(out, "Created 8 files in "+spaced+" (Planner). Open it with: zenmd '"+spaced+"'") {
+	if err != nil || !strings.Contains(out, "Created 12 files in "+spaced+" (Planner). Open it with: zenmd '"+spaced+"'") {
 		t.Errorf("spaced: %q %v", out, err)
 	}
 	// An unknown template is a usage error naming the choices; the templates folder is not a target.
@@ -394,6 +394,8 @@ func presetFiles(id, date string) []string {
 		"planner": {".zenmd.yml", "index.md", "decisions/0001-record-decisions.md", "decisions/template.md", "ideas.md", "meetings/template.md", "roadmap.md",
 			"weeks/" + date + ".md"},
 	}[id]
+	// Every blueprint has an assets/ folder: a note in it and in each of its subfolders (text files, not pages).
+	files = append(files, "assets/README.txt", "assets/diagrams/README.txt", "assets/files/README.txt", "assets/images/README.txt")
 	sort.Strings(files)
 	return files
 }
@@ -477,7 +479,7 @@ func TestPresets(t *testing.T) {
 				}
 				return nil
 			})
-			if want := len(presetFiles(id, date)) - map[string]int{"techdocs": 10, "learning": 1, "planner": 1}[id]; len(files) != want { // the .zenmd.yml and the page templates are not pages
+			if want := len(presetFiles(id, date)) - map[string]int{"techdocs": 14, "learning": 5, "planner": 5}[id]; len(files) != want { // the .zenmd.yml and the page templates are not pages
 				t.Errorf("pages: %v", files)
 			}
 			for _, p := range files {
@@ -659,7 +661,7 @@ func TestPageTemplatesService(t *testing.T) {
 		by[p.ID] = p
 	}
 	h := by["how-to"]
-	if h.Source != "builtin" || h.Edited || h.Path != filepath.Join(cfg, "templates", "pages", "how-to.yml") || h.Version != "1.0.1" || h.Layout != "docs" || len(h.Fields) != 1 || h.Fields[0].Name != "title" || !h.Fields[0].Required || !strings.Contains(h.Skeleton, "## Steps") {
+	if h.Source != "builtin" || h.Edited || h.Path != filepath.Join(cfg, "templates", "pages", "how-to.yml") || h.Version != "1.1.0" || h.Layout != "docs" || len(h.Fields) != 1 || h.Fields[0].Name != "title" || !h.Fields[0].Required || !strings.Contains(h.Skeleton, "## Steps") {
 		t.Errorf("how-to: %+v", h)
 	}
 	if strings.Join(h.Rules, ",") != "how-tos/**,guides/**" || len(by["term"].Rules) != 0 {
