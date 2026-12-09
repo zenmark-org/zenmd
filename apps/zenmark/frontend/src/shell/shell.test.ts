@@ -631,6 +631,8 @@ test("welcome has two buttons: Open folder (primary, first) and Create one, each
   expect(buttons.map((b) => b.textContent)).toEqual(["Open folder", "Create one"]);
   expect(buttons[0].classList.contains("primary")).toBe(true);
   expect(buttons[1].classList.contains("primary")).toBe(false);
+  // Both sit in .zen-welcome-choice, which sizes every button alike (shell.css).
+  expect(buttons.every((b) => b.parentElement!.classList.contains("zen-welcome-choice"))).toBe(true);
   const hints = Array.from(root.querySelectorAll(".zen-welcome-open .zen-hint")).map((h) => h.textContent);
   expect(hints).toEqual(["⌘O", "⇧⌘N"]);
   expect(root.querySelector(".zen-welcome-templates")).toBeNull();

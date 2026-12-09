@@ -27,7 +27,7 @@
   margin: 0 0 18px;
 }
 
-.zen-welcome .primary,
+.zen-welcome-choice button,
 .zen-error .primary {
   padding: 12px 28px;
   font-size: 15px;
@@ -353,9 +353,12 @@ h4.zen-plugin-help-title { font-size: 14px; }
 .zen-welcome-logo { width: 112px; height: 112px; margin-bottom: var(--space-4); user-select: none; }
 .zen-welcome h1 { margin: 0; letter-spacing: 0.01em; }
 .zen-welcome .zen-welcome-tagline { margin: var(--space-2) 0 var(--space-5); font: 15px/1.5 var(--font-body); }
-.zen-welcome-open { display: flex; flex-direction: row; align-items: flex-start; justify-content: center; gap: var(--space-4); }
+.zen-welcome-open { display: flex; flex-direction: row; align-items: flex-start; justify-content: center; flex-wrap: wrap; gap: var(--space-4); }
+.zen-welcome-choice button { min-width: 9rem; line-height: 1.2; }
+.zen-welcome-choice .zen-hint { margin: 6px 0 0; }
+@media (max-width: 420px) { .zen-welcome-open { flex-direction: column; align-items: center; } }
 .zen-welcome-choice { display: flex; flex-direction: column; align-items: center; }
-.zen-welcome .primary:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.zen-welcome-choice button:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 .zen-welcome-status { margin-top: var(--space-3); }
 .zen-welcome .zen-welcome-menuhint { position: absolute; top: var(--space-3); left: var(--space-4); margin: 0; color: var(--fg-muted); font: 12px/1.4 var(--font-ui); }
 
