@@ -7,21 +7,59 @@ import (
 	"regexp"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
+	"github.com/zenmark-org/zenmd/engine/pagesetup"
 )
 
 // ErrPDFUnsupported is what SavePDF returns where macOS printing is not available.
 var ErrPDFUnsupported = errors.New("PDF export needs macOS")
 
+// stampFile is the second pass; tests replace it.
+var stampFile = nativeStampPDF
+
 // SavePDF writes w's web view to path as a PDF through macOS printing as a
-// save job: no print panel and no progress panel, portrait, the system's
-// default paper, half-inch margins, fitted to the page width (the setup of
-// NativePrint). The file is written next to path and moved into place, so an
-// existing file is replaced only by a complete one. It returns the page count.
-func SavePDF(w application.Window, path, title string) (pages int, err error) {
+// save job: no print panel and no progress panel, portrait, fitted to the page
+// width, on the paper and with the margins of setup (the zero Setup is the system's
+// default paper and half-inch margins, the setup of NativePrint). The file is
+// written next to path and moved into place, so an existing file is replaced only
+// by a complete one. With a header or a footer in setup, a second pass copies the
+// pages into a new file with the text drawn (see finishPDF). It returns the page
+// count; vars.Pages is filled in from it.
+func SavePDF(w application.Window, path, title string, setup pagesetup.Setup, vars pagesetup.Vars) (pages int, err error) {
 	if err := checkPDFTarget(path); err != nil {
 		return 0, err
 	}
-	return nativeSavePDF(w, path, title)
+	setup = setup.Normal()
+	pages, err = nativeSavePDF(w, path, title, setup)
+	if err != nil {
+		return 0, err
+	}
+	if err := finishPDF(path, pages, setup, vars); err != nil {
+		return 0, err
+	}
+	return pages, nil
+}
+
+// finishPDF draws the header and the footer on the PDF at path, which has pages pages: the text of each page is
+// expanded (vars.Page and vars.Pages are set here; with vars.Cover the first page has none). A setup without a header
+// and a footer does nothing and does not touch the file. A failure leaves the first file as it was.
+func finishPDF(path string, pages int, setup pagesetup.Setup, vars pagesetup.Vars) error {
+	if setup.Header == "" && setup.Footer == "" {
+		return nil
+	}
+	headers, footers := make([]string, pages), make([]string, pages)
+	vars.Pages = pages
+	for i := range pages {
+		if i == 0 && vars.Cover {
+			continue
+		}
+		vars.Page = i + 1
+		headers[i] = pagesetup.Expand(setup.Header, vars)
+		footers[i] = pagesetup.Expand(setup.Footer, vars)
+	}
+	if err := stampFile(path, headers, footers, setup.Margins[0], setup.Margins[2]); err != nil {
+		return err
+	}
+	return nil
 }
 
 // checkPDFTarget refuses a path SavePDF cannot write: empty, a folder, or in a folder that does not exist.

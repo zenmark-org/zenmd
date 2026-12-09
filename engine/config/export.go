@@ -47,6 +47,12 @@ type PDF struct {
 	Drafts bool   // include pages with draft: true
 	Cover  *bool  // cover sheet and contents (nil: on)
 	Open   *bool  // open the file when done (nil: on)
+	// The page setup as text, checked by engine/pagesetup (Parse); empty is not set: the system's paper, 0.5in
+	// margins, no header or footer.
+	PageSize string // export.pdf.page-size
+	Margins  string // export.pdf.margins
+	Header   string // export.pdf.header
+	Footer   string // export.pdf.footer
 }
 
 // CoverOn reports whether the cover and contents are written (the default).
@@ -106,6 +112,15 @@ func (c *Config) PDF() (PDF, error) {
 	}
 	if p.Open, err = flag("open"); err != nil {
 		return p, err
+	}
+	for k, dst := range map[string]*string{"page-size": &p.PageSize, "margins": &p.Margins, "header": &p.Header, "footer": &p.Footer} {
+		if x, ok := m[k]; ok {
+			t, ok := x.(string)
+			if !ok {
+				return p, fmt.Errorf("export.pdf.%s must be text", k)
+			}
+			*dst = t
+		}
 	}
 	return p, nil
 }

@@ -27,6 +27,10 @@ wins over the folder's `export:` settings, which win over `config.yml`.
 | `--drafts` / `--no-drafts` | `export.pdf.drafts` | off | Include pages with "draft: true". |
 | `--section <page>` / `--all` | none | all | Only this page and the pages under it; --all is the whole folder (the default). |
 | `--cover` / `--no-cover` | `export.pdf.cover` | on | The cover and the contents (on by default). |
+| `--page-size <auto, a4, a5, letter or legal>` | `export.pdf.page-size` | auto | The paper: auto is the system's default paper, the others are A4, A5, Letter and Legal; pages are always portrait. |
+| `--margins <lengths>` | `export.pdf.margins` | 0.5in | The page margins, one to four lengths as in CSS (all sides; top-bottom left-right; top left-right bottom; top right bottom left), in mm, cm, in or pt, such as 20mm or "25mm 20mm". |
+| `--header <text>` | `export.pdf.header` |  | One line of text centred above every page but the cover, up to 200 characters; {title}, {folder}, {page}, {pages} and {date} are filled in, {{ writes a {; needs a top margin of 10 mm. |
+| `--footer <text>` | `export.pdf.footer` |  | One line of text centred below every page but the cover, like --header; needs a bottom margin of 10 mm. |
 | `--open` / `--no-open` | `export.pdf.open` | off in the CLI, on in the app | Open the PDF when it is written (off here, on in the app). |
 | `--save-defaults` | none | off | Write the options given here into the folder's .zenmd.yml under export.pdf, then export. |
 | `--dry-run` | none | off | With --save-defaults: show the change, write nothing and export nothing. |

@@ -228,7 +228,12 @@ function buildOptions(o: Raw): BuildOptions {
 }
 
 function pdfOptions(o: Raw): PdfOptions {
-  return { out: String(o?.out ?? ""), drafts: o?.drafts === true, cover: o?.cover !== false, open: o?.open !== false };
+  return { out: String(o?.out ?? ""), drafts: o?.drafts === true, cover: o?.cover !== false, open: o?.open !== false, pageSize: String(o?.pageSize || "auto"), margins: String(o?.margins || "0.5in"), header: String(o?.header ?? ""), footer: String(o?.footer ?? "") };
+}
+
+/** The page setup the Go side takes as text: the form's values, or today's defaults. */
+function withSetup<T extends PdfOptions>(o: T) {
+  return { ...o, pageSize: o.pageSize || "auto", margins: o.margins ?? "0.5in", header: o.header ?? "", footer: o.footer ?? "" };
 }
 
 const api: Api = {
@@ -353,16 +358,16 @@ const api: Api = {
     return pdfOptions((await call(Zen.PDFDefaults())) as Raw);
   },
   async savePdfDefaults(o, confirm) {
-    return String((await call(Zen.SavePDFDefaults(o, confirm))) ?? "");
+    return String((await call(Zen.SavePDFDefaults(withSetup(o), confirm))) ?? "");
   },
   async pickPdfFile() {
     return String((await call(Zen.PickPDFFile())) ?? "");
   },
   async runPdfExport(o) {
-    await call(Zen.RunPDFExport(o));
+    await call(Zen.RunPDFExport(withSetup(o)));
   },
   async previewPdf(o) {
-    await call(Zen.PreviewPDF(o));
+    await call(Zen.PreviewPDF(withSetup(o)));
   },
   async openExport() {
     await call(Zen.OpenExport());
