@@ -17,15 +17,15 @@ import (
 )
 
 type updRig struct {
-	t                         *testing.T
-	deps                      updateDeps
-	latest                    updates.Manifest
-	priv                      ed25519.PrivateKey
-	fetchErr                  error
-	downloads, verifies       int
-	installed                 [][2]string
-	out, errb                 bytes.Buffer
-	dir                       string
+	t                   *testing.T
+	deps                updateDeps
+	latest              updates.Manifest
+	priv                ed25519.PrivateKey
+	fetchErr            error
+	downloads, verifies int
+	installed           [][2]string
+	out, errb           bytes.Buffer
+	dir                 string
 }
 
 func newUpdRig(t *testing.T) *updRig {
@@ -61,7 +61,10 @@ func newUpdRig(t *testing.T) *updRig {
 		Identity: func(string) (updates.Identity, error) {
 			return updates.Identity{TeamID: "ABCDE12345", BundleID: "org.zenmark.zenmark", Version: "0.9.0"}, nil
 		},
-		Install: func(staged, target string) error { r.installed = append(r.installed, [2]string{staged, target}); return nil },
+		Install: func(staged, target string) error {
+			r.installed = append(r.installed, [2]string{staged, target})
+			return nil
+		},
 		Writable: func(string) bool { return true },
 	}
 	return r

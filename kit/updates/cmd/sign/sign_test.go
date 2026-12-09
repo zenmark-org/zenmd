@@ -32,7 +32,7 @@ func TestSignRoundTrip(t *testing.T) {
 	}
 	pubText := strings.TrimSpace(string(readKey(t, keys, "update-key.public")))
 	pubBytes, err := base64.StdEncoding.DecodeString(pubText)
-	if err != nil || len(pubBytes) != ed25519.PublicSize {
+	if err != nil || len(pubBytes) != ed25519.PublicKeySize {
 		t.Fatalf("public key: %q %v", pubText, err)
 	}
 	if strings.Contains(out.String(), strings.TrimSpace(string(readKey(t, keys, "update-key.private")))) {

@@ -56,11 +56,13 @@ func TestParseManifest(t *testing.T) {
 	}
 
 	bad := map[string]func() ([]byte, []byte, []ed25519.PublicKey){
-		"no keys built in":   func() ([]byte, []byte, []ed25519.PublicKey) { return data, sig, nil },
-		"wrong key":          func() ([]byte, []byte, []ed25519.PublicKey) { return data, sig, []ed25519.PublicKey{other} },
-		"missing signature":  func() ([]byte, []byte, []ed25519.PublicKey) { return data, nil, []ed25519.PublicKey{pub} },
-		"garbage signature":  func() ([]byte, []byte, []ed25519.PublicKey) { return data, []byte("!!!"), []ed25519.PublicKey{pub} },
-		"changed byte":       func() ([]byte, []byte, []ed25519.PublicKey) { return []byte(strings.Replace(string(data), "0.9.1", "0.9.2", 1)), sig, []ed25519.PublicKey{pub} },
+		"no keys built in":  func() ([]byte, []byte, []ed25519.PublicKey) { return data, sig, nil },
+		"wrong key":         func() ([]byte, []byte, []ed25519.PublicKey) { return data, sig, []ed25519.PublicKey{other} },
+		"missing signature": func() ([]byte, []byte, []ed25519.PublicKey) { return data, nil, []ed25519.PublicKey{pub} },
+		"garbage signature": func() ([]byte, []byte, []ed25519.PublicKey) { return data, []byte("!!!"), []ed25519.PublicKey{pub} },
+		"changed byte": func() ([]byte, []byte, []ed25519.PublicKey) {
+			return []byte(strings.Replace(string(data), "0.9.1", "0.9.2", 1)), sig, []ed25519.PublicKey{pub}
+		},
 		"manifest and signature of different releases": func() ([]byte, []byte, []ed25519.PublicKey) {
 			m := goodManifest()
 			m.Version = "0.9.0"
@@ -78,20 +80,20 @@ func TestParseManifest(t *testing.T) {
 
 	// Signed but with a bad field: each is rejected.
 	fields := map[string]func(*Manifest){
-		"not semver":        func(m *Manifest) { m.Version = "latest" },
-		"semver with slash": func(m *Manifest) { m.Version = "1.0.0/../x" },
-		"two parts":         func(m *Manifest) { m.Version = "1.2" },
-		"url elsewhere":     func(m *Manifest) { m.URL = "https://example.com/Zenmark.dmg" },
-		"url http":          func(m *Manifest) { m.URL = strings.Replace(goodURL, "https", "http", 1) },
-		"url dotdot":        func(m *Manifest) { m.URL = "https://github.com/zenmark-org/zenmd/releases/download/../../x.dmg" },
+		"not semver":         func(m *Manifest) { m.Version = "latest" },
+		"semver with slash":  func(m *Manifest) { m.Version = "1.0.0/../x" },
+		"two parts":          func(m *Manifest) { m.Version = "1.2" },
+		"url elsewhere":      func(m *Manifest) { m.URL = "https://example.com/Zenmark.dmg" },
+		"url http":           func(m *Manifest) { m.URL = strings.Replace(goodURL, "https", "http", 1) },
+		"url dotdot":         func(m *Manifest) { m.URL = "https://github.com/zenmark-org/zenmd/releases/download/../../x.dmg" },
 		"url encoded dotdot": func(m *Manifest) { m.URL = "https://github.com/zenmark-org/zenmd/releases/download/%2e%2e/x.dmg" },
-		"url other repo":    func(m *Manifest) { m.URL = "https://github.com/zenmark-org/zenmd-evil/releases/download/v1/x.dmg" },
-		"url userinfo":      func(m *Manifest) { m.URL = "https://github.com/zenmark-org/zenmd/releases/download/@evil.com/x.dmg" },
-		"size over 1 GB":    func(m *Manifest) { m.Size = 1<<30 + 1 },
-		"size zero":         func(m *Manifest) { m.Size = 0 },
-		"sha not hex":       func(m *Manifest) { m.SHA256 = "xyz" },
-		"notes over 4 KB":   func(m *Manifest) { m.Notes = strings.Repeat("a", 4097) },
-		"bad system":        func(m *Manifest) { m.MinimumSystem = "new" },
+		"url other repo":     func(m *Manifest) { m.URL = "https://github.com/zenmark-org/zenmd-evil/releases/download/v1/x.dmg" },
+		"url query":          func(m *Manifest) { m.URL = goodURL + "?token=1" },
+		"size over 1 GB":     func(m *Manifest) { m.Size = 1<<30 + 1 },
+		"size zero":          func(m *Manifest) { m.Size = 0 },
+		"sha not hex":        func(m *Manifest) { m.SHA256 = "xyz" },
+		"notes over 4 KB":    func(m *Manifest) { m.Notes = strings.Repeat("a", 4097) },
+		"bad system":         func(m *Manifest) { m.MinimumSystem = "new" },
 	}
 	for name, f := range fields {
 		m := goodManifest()
@@ -177,9 +179,9 @@ func TestNewer(t *testing.T) {
 		want                  bool
 	}{
 		{"0.9.1", "0.9.0", "", true},
-		{"0.9.0", "0.9.0", "", false},   // the same: up to date
-		{"0.8.9", "0.9.0", "", false},   // a downgrade
-		{"0.10.0", "0.9.0", "", true},   // numeric, not text, order
+		{"0.9.0", "0.9.0", "", false}, // the same: up to date
+		{"0.8.9", "0.9.0", "", false}, // a downgrade
+		{"0.10.0", "0.9.0", "", true}, // numeric, not text, order
 		{"1.0.0", "1.0.0-rc.1", "", true},
 		{"1.0.0-rc.1", "1.0.0", "", false},
 		{"0.9.1", "0.9.0", "0.9.2", false}, // below the newest ever seen: a replay

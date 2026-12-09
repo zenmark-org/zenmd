@@ -27,11 +27,11 @@ func TestCannotInstall(t *testing.T) {
 
 func TestAppBundle(t *testing.T) {
 	for exe, want := range map[string]string{
-		"/Applications/Zenmark.app/Contents/MacOS/zenmd":               "/Applications/Zenmark.app",
-		"/Users/me/My Apps/Zenmark.app/Contents/MacOS/zenmd":           "/Users/me/My Apps/Zenmark.app",
-		"/usr/local/bin/zenmd":                                         "",
-		"/Applications/Zenmark.app/Contents/Helpers/vale":              "/Applications/Zenmark.app",
-		"/x/Zenmark.app.old/Contents/MacOS/zenmd":                      "",
+		"/Applications/Zenmark.app/Contents/MacOS/zenmd":     "/Applications/Zenmark.app",
+		"/Users/me/My Apps/Zenmark.app/Contents/MacOS/zenmd": "/Users/me/My Apps/Zenmark.app",
+		"/usr/local/bin/zenmd":                               "",
+		"/Applications/Zenmark.app/Contents/Helpers/vale":    "/Applications/Zenmark.app",
+		"/x/Zenmark.app.old/Contents/MacOS/zenmd":            "",
 	} {
 		if got := AppBundle(exe); got != want {
 			t.Errorf("AppBundle(%q) = %q, want %q", exe, got, want)

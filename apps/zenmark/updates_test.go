@@ -12,6 +12,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -66,24 +67,24 @@ func (c *fakeClock) Advance(d time.Duration) {
 // ---- the rig
 
 type updRig struct {
-	t        *testing.T
-	u        *Updates
-	ev       *sink
-	clock    *fakeClock
-	priv     ed25519.PrivateKey
-	pub      ed25519.PublicKey
-	latest   updates.Manifest
-	fetches  int
-	fetchErr error
+	t                   *testing.T
+	u                   *Updates
+	ev                  *sink
+	clock               *fakeClock
+	priv                ed25519.PrivateKey
+	pub                 ed25519.PublicKey
+	latest              updates.Manifest
+	fetches             int
+	fetchErr            error
 	downloads, verifies int
-	downloadErr error
-	verifyErr   error
-	spawned  [][]string
-	opened   []string
-	quits    int
-	writable bool
-	dir      string
-	opts     updatesOptions
+	downloadErr         error
+	verifyErr           error
+	spawned             [][]string
+	opened              []string
+	quits               int
+	writable            bool
+	dir                 string
+	opts                updatesOptions
 }
 
 func withUpdatesFeature(t *testing.T, on bool) {
@@ -102,6 +103,10 @@ func newUpdRig(t *testing.T, mut ...func(*updRig)) *updRig {
 	t.Helper()
 	withUpdatesFeature(t, true)
 	r := &updRig{t: t, ev: &sink{}, clock: &fakeClock{now: time.Date(2026, 12, 9, 9, 0, 0, 0, time.UTC)}, writable: true, dir: t.TempDir()}
+	noteFile := filepath.Join(r.dir, "note.txt") // never the user's real one
+	oldNote := updates.NotePath
+	updates.NotePath = func() string { return noteFile }
+	t.Cleanup(func() { updates.NotePath = oldNote })
 	r.pub, r.priv, _ = ed25519.GenerateKey(rand.Reader)
 	r.latest = updates.Manifest{Version: "0.9.1", Date: "2026-12-20", Notes: "Fixes.", SHA256: strings.Repeat("ab", 32), Size: 10, MinimumSystem: "13.0",
 		URL: "https://github.com/zenmark-org/zenmd/releases/download/v0.9.1/Zenmark-0.9.1.dmg"}
@@ -146,7 +151,10 @@ func newUpdRig(t *testing.T, mut ...func(*updRig)) *updRig {
 		Identity: func(string) (updates.Identity, error) {
 			return updates.Identity{TeamID: "ABCDE12345", BundleID: "org.zenmark.zenmark", Version: "0.9.0"}, nil
 		},
-		Spawn:    func(name string, args ...string) error { r.spawned = append(r.spawned, append([]string{name}, args...)); return nil },
+		Spawn: func(name string, args ...string) error {
+			r.spawned = append(r.spawned, append([]string{name}, args...))
+			return nil
+		},
 		Open:     func(target string) error { r.opened = append(r.opened, target); return nil },
 		Quit:     func() { r.quits++ },
 		Writable: func(string) bool { return r.writable },
@@ -491,14 +499,14 @@ func TestQuitHook(t *testing.T) {
 	r = newUpdRig(t)
 	started := make(chan struct{})
 	release := make(chan struct{})
-	var cancelled bool
+	var cancelled atomic.Bool
 	r.opts.Go = func(f func()) { go f() }
 	u = r.start(func(o *updatesOptions) {
 		o.Download = func(ctx context.Context, m updates.Manifest, _ string, _ func(int64, int64)) (string, error) {
 			close(started)
 			select {
 			case <-ctx.Done():
-				cancelled = true
+				cancelled.Store(true)
 			case <-release:
 			}
 			return "", ctx.Err()
@@ -510,7 +518,7 @@ func TestQuitHook(t *testing.T) {
 		t.Error("installed while downloading")
 	}
 	time.Sleep(50 * time.Millisecond)
-	if !cancelled {
+	if !cancelled.Load() {
 		t.Error("the download was not cancelled by the quit")
 	}
 	close(release)
@@ -663,7 +671,7 @@ func TestConfigKeys(t *testing.T) {
 
 func TestAdoptsReadyFromCLI(t *testing.T) {
 	r := newUpdRig(t)
-	u := r.start()
+	u := r.start(func(o *updatesOptions) { o.Pid = os.Getpid() })
 	u.Start()
 	// zenmd update, run while the app is open, checked and staged the update and says so.
 	app := filepath.Join(r.opts.CacheDir, "0.9.1", "Zenmark.app")

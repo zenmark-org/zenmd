@@ -11,7 +11,7 @@ func TestStateFile(t *testing.T) {
 	if s := LoadState(p); s.Seen != "" || s.Installing != nil {
 		t.Errorf("missing file: %+v", s)
 	}
-	want := State{Seen: "0.9.1", Installing: &Pending{Version: "0.9.1", Notes: "Fixes."}}
+	want := Saved{Seen: "0.9.1", Installing: &Pending{Version: "0.9.1", Notes: "Fixes."}}
 	if err := SaveState(p, want); err != nil {
 		t.Fatal(err)
 	}
@@ -30,7 +30,8 @@ func TestStateFile(t *testing.T) {
 
 func TestInstallNote(t *testing.T) {
 	old := NotePath
-	NotePath = func() string { return filepath.Join(t.TempDir(), "note.txt") }
+	noteFile := filepath.Join(t.TempDir(), "note.txt")
+	NotePath = func() string { return noteFile }
 	t.Cleanup(func() { NotePath = old })
 	if ReadNote() != "" {
 		t.Error("a note from nowhere")

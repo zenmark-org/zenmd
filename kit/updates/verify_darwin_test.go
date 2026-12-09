@@ -17,16 +17,16 @@ var good = Identity{TeamID: "ABCDE12345", BundleID: "org.zenmark.zenmark", Versi
 
 // mountRig is a fake DMG: a folder the fake hdiutil "mounts".
 type mountRig struct {
-	mount    string
-	team     string
-	bundle   string
-	version  string
-	verify   error // codesign --verify
-	spctl    error
-	attach   error
-	detached int
+	mount      string
+	team       string
+	bundle     string
+	version    string
+	verify     error // codesign --verify
+	spctl      error
+	attach     error
+	detached   int
 	attachArgs []string
-	runner   *fakeRunner
+	runner     *fakeRunner
 }
 
 func newMountRig(t *testing.T) *mountRig {

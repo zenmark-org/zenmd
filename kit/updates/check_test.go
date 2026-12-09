@@ -38,7 +38,9 @@ func TestCheck(t *testing.T) {
 		t.Errorf("replay: %+v %v", r, err)
 	}
 	// Failures read the same to the user.
-	_, err = Check(context.Background(), func(context.Context) ([]byte, []byte, error) { return nil, nil, errors.New("dial tcp 10.0.0.1: refused") }, keys, "14.2", "0.9.0", "")
+	_, err = Check(context.Background(), func(context.Context) ([]byte, []byte, error) {
+		return nil, nil, errors.New("dial tcp 10.0.0.1: refused")
+	}, keys, "14.2", "0.9.0", "")
 	if !errors.As(err, &ce) || ce.Error() != "The update could not be checked." {
 		t.Errorf("network: %v", err)
 	}
