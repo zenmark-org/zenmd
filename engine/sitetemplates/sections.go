@@ -43,8 +43,13 @@ type Index struct {
 // Page is a starting page of a section.
 type Page struct {
 	File, Title, Layout string
-	Set                 []KV // frontmatter fields, in file order
+	Set                 []KV   // frontmatter fields, in file order
+	When                string // the key of a boolean ask: the page is made, and linked, only when it is true
+	Example             bool   // an example page: example: true in its frontmatter and a first line that says so
 }
+
+// ExampleNote is the first line of an example page: a comment in its frontmatter.
+const ExampleNote = "# This is an example page. Replace it with your own, or delete it."
 
 // KV is one frontmatter field.
 type KV struct{ Key, Value string }
@@ -210,6 +215,19 @@ func parsePages(what string, v *yaml.Node) ([]Page, error) {
 				p.Title, err = text("page title", x)
 			case "layout":
 				p.Layout, err = text("page layout", x)
+			case "when":
+				p.When, err = text("page when", x)
+				if err == nil && !askKeyRE.MatchString(p.When) {
+					err = fmt.Errorf("%s page when: must be the key of a boolean ask", what)
+				}
+			case "example":
+				var v string
+				if v, err = text("page example", x); err == nil {
+					var ok bool
+					if p.Example, ok = parseBool(v); !ok {
+						err = fmt.Errorf("%s page example: must be true or false", what)
+					}
+				}
 			case "set":
 				err = mapping(x, "page set", func(sk string, sx *yaml.Node) error {
 					val, err := text("set "+sk, sx)
@@ -287,6 +305,33 @@ func (t Template) activeSections(vals map[string]string) []Section {
 		out = append(out, s)
 	}
 	return out
+}
+
+// activePages are the pages to make: those without a when:, and those whose boolean ask is true.
+func activePages(pages []Page, vals map[string]string) []Page {
+	var out []Page
+	for _, p := range pages {
+		if p.When != "" {
+			if on, _ := parseBool(vals[p.When]); !on {
+				continue
+			}
+		}
+		out = append(out, p)
+	}
+	return out
+}
+
+// markExample makes a page an example: its frontmatter starts with the note, as a YAML comment, and ends with
+// example: true. The note is not in the body, because a layout reads the first paragraph after the title (the
+// definition of a term, the summary of a how-to) and a line above it would hide that paragraph.
+func markExample(content string) string {
+	fields, body := "", content
+	if strings.HasPrefix(content, "---\n") {
+		if i := strings.Index(content[4:], "\n---\n"); i >= 0 {
+			fields, body = content[4:4+i+1], content[4+i+5:]
+		}
+	}
+	return "---\n" + ExampleNote + "\n" + fields + "example: true\n---\n" + body
 }
 
 // inactive reports whether dest is a file of a section that is not made: its
@@ -543,7 +588,7 @@ func (t Template) generate(vals map[string]string) ([]generated, string, error) 
 		} else {
 			text = "# " + title + "\n\nStart here. Each section below has its own folder.\n\n" + sectionLinks(secs, "", "")
 		}
-		for _, p := range hpages { // extra root pages, linked after the sections
+		for _, p := range activePages(hpages, vals) { // extra root pages, linked after the sections
 			ptitle := replace(p.Title, vals)
 			text += fmt.Sprintf("\n- [%s](%s)", ptitle, replace(p.File, vals))
 			set := make([]KV, 0, len(p.Set))
@@ -559,6 +604,9 @@ func (t Template) generate(vals map[string]string) ([]generated, string, error) 
 				content = frontmatter(pfm) + layoutBody(p.Layout, ptitle)
 			} else {
 				content = frontmatter(append([]KV(nil), set...)) + "# " + ptitle + "\n"
+			}
+			if p.Example {
+				content = markExample(content)
 			}
 			out = append(out, generated{dest: replace(p.File, vals), data: content})
 		}
@@ -614,9 +662,9 @@ func (t Template) generate(vals map[string]string) ([]generated, string, error) 
 			}
 			text = "# " + stitle + "\n"
 		}
-		if len(s.Pages) > 0 && s.Index.Layout != "glossary" { // the sidebar is built from links
+		if pages := activePages(s.Pages, vals); len(pages) > 0 && s.Index.Layout != "glossary" { // the sidebar is built from links
 			var links []string
-			for _, p := range s.Pages {
+			for _, p := range pages {
 				links = append(links, fmt.Sprintf("- [%s](%s)", replace(p.Title, vals), replace(p.File, vals)))
 			}
 			if s.Index.Template != "" {
@@ -635,7 +683,7 @@ func (t Template) generate(vals map[string]string) ([]generated, string, error) 
 			rules = append(rules, fmt.Sprintf("  %q: %s", folder+"/**", s.Template))
 		}
 		// The starting pages.
-		for _, p := range s.Pages {
+		for _, p := range activePages(s.Pages, vals) {
 			ptitle := replace(p.Title, vals)
 			set := make([]KV, 0, len(p.Set))
 			for _, kv := range p.Set {
@@ -656,6 +704,9 @@ func (t Template) generate(vals map[string]string) ([]generated, string, error) 
 				if s.Template != "" {
 					// the layout comes from the folder's default unless the template differs (sectionPage)
 				}
+			}
+			if p.Example {
+				content = markExample(content)
 			}
 			out = append(out, generated{dest: path.Join(folder, replace(p.File, vals)), data: content})
 		}

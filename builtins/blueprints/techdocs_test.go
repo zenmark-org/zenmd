@@ -99,7 +99,8 @@ func TestTechdocsPagesAndRules(t *testing.T) {
 			t.Errorf("first release lacks %q:\n%s", w, rel)
 		}
 	}
-	if strings.Contains(rel, "title:") || strings.Contains(rel, "\n# ") {
+	relBody := rel[strings.Index(rel[4:], "\n---\n")+8:] // after the frontmatter, which has the example note as a comment
+	if strings.Contains(rel, "title:") || strings.Contains("\n"+relBody, "\n# ") {
 		t.Errorf("a release has no title: and no H1; the version is the title:\n%s", rel)
 	}
 	if _, err := os.Stat(filepath.Join(root, "releases", "0.1.0.md")); err == nil {

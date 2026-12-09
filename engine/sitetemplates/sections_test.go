@@ -443,7 +443,7 @@ func TestBooleanAsk(t *testing.T) {
 }
 
 // A page with `when: <ask key>` is made only when that boolean ask is true, and the index does not link it.
-// A page with `example: true` says so in frontmatter and in the line after its title.
+// A page with `example: true` says so in frontmatter and in a comment on the first line of its frontmatter.
 const pageWhenManifest = `id: docs
 name: Docs
 version: 1.0.0
@@ -513,15 +513,11 @@ func TestPageWhenExamplesOn(t *testing.T) {
 	for _, vals := range []map[string]string{nil, {"examples": "true"}} {
 		target := buildPageWhen(t, vals)
 		ex := read(t, target, "how-tos/example-task.md")
-		if !strings.Contains(ex, "---\nexample: true\n---\n# Do one task\n\n"+ExampleNote+"\n") && !strings.Contains(ex, "example: true\n") {
+		if !strings.HasPrefix(ex, "---\n"+ExampleNote+"\nexample: true\n---\n# Do one task\n") {
 			t.Errorf("example page:\n%s", ex)
 		}
-		if !strings.Contains(ex, "# Do one task\n\n"+ExampleNote+"\n") {
-			t.Errorf("the line after the title says it is an example:\n%s", ex)
-		}
-		// no H1 in the skeleton (a release): the note is the first line of the body
 		rel := read(t, target, "releases/v0.1.0.md")
-		if !strings.Contains(rel, "example: true\n") || !strings.Contains(rel, "---\n"+ExampleNote+"\n") {
+		if !strings.Contains(rel, "---\n"+ExampleNote+"\nlayout: release\n") {
 			t.Errorf("release example:\n%s", rel)
 		}
 		if real := read(t, target, "how-tos/real.md"); strings.Contains(real, "example") {

@@ -21,7 +21,7 @@ import (
 // Ask is a value asked when a site is created. Default may hold {{folder}}, {{date}} and
 // {{key}} of an ask before it. Type is "" (text) or "boolean": a yes/no whose value is
 // "true" or "false", set with --set key=true (the app shows a checkbox). A section may be
-// made only when a boolean ask is true (Section.When).
+// made only when a boolean ask is true (Section.When, Page.When).
 type Ask struct{ Key, Label, Default, Type string }
 
 // AskBoolean is the Type of a yes/no ask.
@@ -170,16 +170,29 @@ func ParseManifest(data []byte) (Template, error) {
 			return Template{}, fmt.Errorf("blueprint.yml: %v", err)
 		}
 	}
-	for _, sec := range t.Sections {
-		if sec.When == "" {
-			continue
-		}
-		ok := false
+	boolean := func(key string) bool {
 		for _, a := range t.Ask {
-			ok = ok || a.Key == sec.When && a.Type == AskBoolean
+			if a.Key == key && a.Type == AskBoolean {
+				return true
+			}
 		}
-		if !ok {
+		return false
+	}
+	for _, sec := range t.Sections {
+		if sec.When != "" && !boolean(sec.When) {
 			return Template{}, fmt.Errorf("blueprint.yml: section %s: when: %q must name a boolean ask (type: boolean)", sec.ID, sec.When)
+		}
+		for _, p := range sec.Pages {
+			if p.When != "" && !boolean(p.When) {
+				return Template{}, fmt.Errorf("blueprint.yml: section %s: page %s: when: %q must name a boolean ask (type: boolean)", sec.ID, p.File, p.When)
+			}
+		}
+	}
+	if t.Home != nil {
+		for _, p := range t.Home.Pages {
+			if p.When != "" && !boolean(p.When) {
+				return Template{}, fmt.Errorf("blueprint.yml: home: page %s: when: %q must name a boolean ask (type: boolean)", p.File, p.When)
+			}
 		}
 	}
 	switch {

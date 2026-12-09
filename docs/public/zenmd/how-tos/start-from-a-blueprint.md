@@ -13,7 +13,14 @@ already in place.
    ```sh
    zenmd init --blueprint techdocs ~/Docs/acme --title "Acme" --author "Docs team" --set product=Acme
    ```
-3. Open it with `zenmd ~/Docs/acme`, or choose **File › New from Blueprint…** (⇧⌘N) in Zenmark to do steps 1 and 2 in a dialog.
+3. To start without the example pages, add `--no-examples`. You get the sections and their index pages, and no links to examples:
+   ```sh
+   zenmd init --blueprint techdocs ~/Docs/acme --no-examples
+   ```
+   In the dialog, clear **Include example pages**.
+4. Open it with `zenmd ~/Docs/acme`, or choose **File › New from Blueprint…** (⇧⌘N) in Zenmark to do the steps above in a dialog.
+
+With the examples on, each example page says so in its first line and has `example: true` in its frontmatter. `zenmd check --severity suggestion` lists the pages that still have it. Replace the page or delete it.
 
 Each section's new pages follow its page template: **New Page** in `how-tos/`
 starts as a how-to. The rules are under `templates:` in the folder's

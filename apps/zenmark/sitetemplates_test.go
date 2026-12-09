@@ -61,7 +61,7 @@ func TestSiteTemplatesService(t *testing.T) {
 	if len(got) != 4 || got[0].ID != "techdocs" || got[1].ID != "learning" || got[2].ID != "planner" || got[3].ID != "specbook" {
 		t.Fatalf("templates: %+v", got)
 	}
-	if got[0].Name != "Technical documentation" || len(got[0].Ask) != 4 || got[0].Ask[0].Key != "title" || got[0].Ask[0].Default != "{{folder}}" || !got[0].Builtin || got[0].Error != "" {
+	if got[0].Name != "Technical documentation" || len(got[0].Ask) != 5 || got[0].Ask[0].Key != "title" || got[0].Ask[0].Default != "{{folder}}" || !got[0].Builtin || got[0].Error != "" {
 		t.Errorf("techdocs: %+v", got[0])
 	}
 	// They were installed for editing, next to config.yml.

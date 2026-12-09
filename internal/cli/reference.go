@@ -75,6 +75,7 @@ var optionGroups = []optionGroup{
 		{"--title <text>", "the site title"},
 		{"--author <text>", "the author"},
 		{"--set <key=value>", "answer a question of the blueprint"},
+		{"--no-examples", "do not make the blueprint's example pages (the same as --set examples=false); only a blueprint with an examples question has any"},
 		{"--list", "list the blueprints"},
 		{"--update <id>", "update a blueprint"},
 		{"--dir", "print the blueprints folder"},
