@@ -48,6 +48,7 @@ var commands = []command{
 	{`zenmd glossary add "<Term>" [--folder <folder>] [--definition <text>] [--open]`, "add a term: <folder>/<slug>.md from the term template (the folder is found when there is one glossary)"},
 	{"zenmd glossary list [folder]", "list the terms A to Z with their definitions"},
 	{"zenmd release import [changelog] [--folder <dir>] [--force] [--dry-run]", "write a release page for each version of a Keep a Changelog file (releases.changelog, default CHANGELOG.md) into releases.folder (default releases), and a draft for the unreleased changes; pages edited by hand are kept"},
+	{"zenmd update [--check] [--yes]", "check for a new version of Zenmark; --check only reports (exit 0 up to date, 10 an update is available, 1 an error); without it, download, check and install it, or tell the running app to install it when it quits; --yes skips the question; macOS app only"},
 	{"zenmd help [--markdown]", "show this help; --markdown prints the commands and options as a markdown reference"},
 	{"zenmd version [--verbose]", "show the version; --verbose adds what the build includes"},
 }

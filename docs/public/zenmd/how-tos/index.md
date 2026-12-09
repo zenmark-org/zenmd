@@ -12,3 +12,4 @@ tagline: Steps for one real task
 - [Add a glossary term](add-a-glossary-term.md)
 - [Publish release notes](publish-release-notes.md)
 - [Build docs in CI](build-docs-in-ci.md)
+- [Update Zenmark](update-zenmark.md)

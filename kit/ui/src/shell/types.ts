@@ -25,6 +25,6 @@ export type Ctx = {
   findOnPage?(query: string, nth: number, o: { case: boolean; word: boolean }): void;
 };
 /** The features an app can have (kit/assembly's catalog, in its order). `reader`, `nav` and `editor` are mounted as features; the others are gated where they act. */
-export const FEATURE_IDS = ["reader", "nav", "find", "editor", "inspector", "print", "export", "newsite", "developer"] as const;
+export const FEATURE_IDS = ["reader", "nav", "find", "editor", "inspector", "print", "export", "newsite", "developer", "updates"] as const;
 export type FeatureId = (typeof FEATURE_IDS)[number];
 export type Feature = { id: FeatureId; mount(slots: Slots, ctx: Ctx): () => void }; // returns unmount

@@ -141,6 +141,25 @@ Actions. Paste the values there only, never in an issue, a commit or a chat.
 The workflow imports the certificate into a throwaway keychain and deletes it,
 and the `.p8`, at the end. Without the secrets it stops with "Missing signing inputs".
 
+### Update key (once)
+
+Zenmark updates itself from a manifest signed with its own Ed25519 key (specs/app/updates), a key that is
+not the Developer ID. Make the pair once, on a Mac you trust:
+
+```sh
+go run ./kit/updates/cmd/sign -keygen ~/zenmark-update-key
+```
+
+- Put the public line in `build/update-keys.txt` (one key per line, `#` for comments) and commit it. The Taskfile
+  embeds it with `-ldflags` into every build. With no key in the file the build says "updates are not set up in
+  this build", and nothing can be installed.
+- Add the private key as the repository secret `ZEN_UPDATE_KEY` (paste the file's content), and keep a backup
+  off the repository. Never commit it or paste it in an issue or a chat.
+- To rotate, add the new public line next to the old one, release, and drop the old one in a later release.
+- The release workflow runs `task release:update`: `update.json` from the DMG and the CHANGELOG section, signed into
+  `update.json.sig`, both attached to the release. A manual run is a dry run and signs nothing. A tag without
+  `ZEN_UPDATE_KEY` warns and publishes no manifest, so no one is offered the release.
+
 ## Mac App Store
 
 ```sh

@@ -38,6 +38,11 @@ type Options struct {
 	// OpenedEvent, or nil to emit nothing (cancelled by the user).
 	OpenWith    func(path string) (any, error)
 	OpenedEvent string
+	// OnShutdown runs when the application is about to terminate, after the main window and every editor
+	// settled (unsaved changes asked about). The updates feature starts its installer here.
+	OnShutdown func()
+	// OnQuitCancelled runs when the user cancels a quit at an unsaved-changes prompt.
+	OnQuitCancelled func()
 }
 
 // launchArg reports whether an "open file" event only repeats one of the
@@ -99,6 +104,7 @@ func Run(o Options) error {
 		},
 		// Quitting goes through the main window's close: editors first.
 		ShouldQuit: func() bool { return windows == nil || windows.ShouldQuit() },
+		OnShutdown: o.OnShutdown,
 	})
 	o.Sink.attach(a)
 	o.Dialogs.app = a
@@ -125,7 +131,13 @@ func Run(o Options) error {
 	wireWindow(win, MainWindowName, windows)
 	a.Event.On(eventClose, replyHandler(windows, ReplyClose))
 	a.Event.On(eventClosePending, replyHandler(windows, ReplyPending))
-	a.Event.On(eventCloseCancel, replyHandler(windows, ReplyCancel))
+	cancel := replyHandler(windows, ReplyCancel)
+	a.Event.On(eventCloseCancel, func(e *application.CustomEvent) {
+		cancel(e)
+		if o.OnQuitCancelled != nil {
+			o.OnQuitCancelled()
+		}
+	})
 	if o.OnCreated != nil {
 		o.OnCreated(a, win)
 	}

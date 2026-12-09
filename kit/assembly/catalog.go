@@ -12,7 +12,7 @@ import (
 
 // knownFeatures are the optional pieces of the app itself (specs/kit/features,
 // specs/kit/shell-features), in the order Settings › This build lists them.
-var knownFeatures = []string{"reader", "nav", "find", "editor", "inspector", "print", "export", "newsite", "developer"}
+var knownFeatures = []string{"reader", "nav", "find", "editor", "inspector", "print", "export", "newsite", "developer", "updates"}
 
 // featureNeeds says which features a feature requires. newsite needs templates
 // and the PDF items of export need print; Check and the app handle those.

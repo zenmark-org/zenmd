@@ -14,5 +14,6 @@ What this build of Zenmark can do, one page each, in the order of the build.
 | [Export](export.md) | turns the folder into a website or one PDF |
 | [Blueprints](blueprints.md) | starts a new folder from a ready-made structure |
 | [Developer](developer.md) | adds the Console and Build tabs to the Inspector |
+| [Updates](updates.md) | keeps Zenmark up to date, and installs the new version when you quit |
 
 Keyboard keys for all of them are in [Keyboard shortcuts](../intro/shortcuts.md).

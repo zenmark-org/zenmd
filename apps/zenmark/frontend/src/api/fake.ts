@@ -2,6 +2,7 @@
 // sample workspace, emit() to simulate Go events, and a record of every call.
 import { FEATURE_IDS, findSpans, type LogEntry } from "@zenmd/kit";
 import type { AddonInfo, Api, CheckInfo, FileNode, FileTree, SearchOptions, SearchPage, SearchResult, BuildInfo, BuildProgress, Crumb, DialectInfo, Draft, SiteTemplate, PageTemplate, TemplateUpdate, LayoutInfo, LintResult, NavNode, OpenProgress, Page, PdfExported, PdfOptions, PluginInfo, PluginStreamEvent, Startup, Workspace } from "./index";
+import type { UpdateStatus } from "../shell/updates";
 
 type Method = "startup" | "appReady" | "pickFolder" | "cancelOpen" | "closeFolder" | "openEnclosingFolder" | "reload"
   | "siteTemplates" | "pickSiteFolder" | "createSite" | "revealTemplates" | "templatesDir"
@@ -10,8 +11,9 @@ type Method = "startup" | "appReady" | "pickFolder" | "cancelOpen" | "closeFolde
   | "printPage" | "printSite" | "printWindow" | "exportPdf" | "revealExport" | "printReady" | "printFailed" | "pdfDefaults" | "savePdfDefaults" | "pickPdfFile" | "runPdfExport" | "previewPdf" | "openExport" | "pdfExportFailed" | "page" | "source" | "preview" | "save" | "openExternal" | "openEditor" | "lint" | "pageInfo" | "revealInFinder" | "openConfig" | "createPage" | "suggestPageName" | "newTerm" | "glossaryFolders"
   | "plugins" | "pluginTrust" | "pluginStorageGet" | "pluginStorageSet" | "pluginInvoke" | "pluginStream" | "pluginCancel" | "pluginStorageKeys"
   | "reorderNav" | "setNavHidden" | "fileTree" | "search" | "dialects" | "setDialect" | "dialectHint" | "dismissDialectHint" | "checks" | "setCheck"
+  | "updateStatus" | "checkForUpdates" | "downloadUpdate" | "restartToUpdate" | "openReleasePage" | "setUpdatePrefs"
   | "logs" | "layouts" | "layoutTrust" | "layoutStorageGet" | "layoutStorageSet" | "layoutStorageKeys";
-type Events = { "workspace:changed": Workspace; "page:changed": { path: string; dependent?: boolean }; "workspace:opened": Startup; "page:draft": Draft; "plugin:stream": PluginStreamEvent; "plugins:changed": undefined; "layouts:changed": undefined; "menu:new-page": undefined; "menu:settings": undefined; "menu:close-folder": undefined; "workspace:opening": OpenProgress; "menu:new-site": undefined; "menu:build-website": undefined; "build:progress": BuildProgress; "pdf:export": PdfExported; "menu:print-page": undefined; "menu:find": undefined; "menu:find-next": undefined; "menu:find-previous": undefined; "menu:zoom-in": undefined; "menu:zoom-out": undefined; "menu:zoom-reset": undefined; "menu:search-folder": undefined };
+type Events = { "workspace:changed": Workspace; "page:changed": { path: string; dependent?: boolean }; "workspace:opened": Startup; "page:draft": Draft; "plugin:stream": PluginStreamEvent; "plugins:changed": undefined; "layouts:changed": undefined; "menu:new-page": undefined; "menu:settings": undefined; "menu:close-folder": undefined; "workspace:opening": OpenProgress; "menu:new-site": undefined; "menu:build-website": undefined; "build:progress": BuildProgress; "pdf:export": PdfExported; "menu:print-page": undefined; "menu:find": undefined; "menu:find-next": undefined; "menu:find-previous": undefined; "menu:zoom-in": undefined; "menu:zoom-out": undefined; "menu:zoom-reset": undefined; "menu:search-folder": undefined; "menu:updates": undefined; "updates:changed": UpdateStatus };
 
 /** A plugin as tests write it: the help and what it adds default to nothing. */
 export type PluginSeed = Omit<PluginInfo, "help" | "blocks" | "inlines" | "layouts" | "options" | "category" | "categoryLabel"> & Partial<Pick<PluginInfo, "help" | "blocks" | "inlines" | "layouts" | "options" | "category" | "categoryLabel">>;
@@ -157,6 +159,10 @@ export type FakeApi = Api & {
   layoutList: LayoutInfo[];
   /** What updateTemplate() resolves to. Default: an in-place update. */
   updateResult: TemplateUpdate;
+  /** The update state updateStatus() gives (a copy); the calls below change it and send "updates:changed". Assignable. */
+  updatesState: UpdateStatus;
+  /** What checkForUpdates() sets on updatesState (default: up to date). */
+  updatesOnCheck: Partial<UpdateStatus>;
   /** What pluginInvoke() answers: a JSON value, or a function of the plugin id and the parsed payload. Default null. */
   invokeResult: unknown | ((id: string, payload: unknown, page: string) => unknown);
   /** Shapes every page() and preview() result, e.g. to add plugin wrappers or a layout. */
@@ -274,6 +280,8 @@ export function createFakeApi(options: FakeOptions = {}): FakeApi {
     "menu:zoom-out": new Set(),
     "menu:zoom-reset": new Set(),
     "menu:search-folder": new Set(),
+    "menu:updates": new Set(),
+    "updates:changed": new Set(),
   };
   const logListeners = new Set<(e: LogEntry[]) => void>();
   const t0 = Date.now() - 60_000;
@@ -335,6 +343,11 @@ export function createFakeApi(options: FakeOptions = {}): FakeApi {
     pluginList: (options.plugins ?? []).map(plugin),
     layoutList: (options.layouts ?? []).map(layoutInfo),
     invokeResult: null,
+    updatesState: {
+      current: "0.9.0", latest: "", state: "idle", notes: "", date: "", error: "", why: "", checkedAt: "", progress: 0, note: "", updated: "", updatedNotes: "",
+      prefs: { check: "daily", download: "auto", install: "on-quit" },
+    },
+    updatesOnCheck: { state: "up-to-date" },
     logList: [
       { seq: 1, time: t0, level: "info", source: "app", message: "opened folder=docs" },
       { seq: 2, time: t0 + 1200, level: "debug", source: "app", message: "watching 12 pages" },
@@ -501,6 +514,22 @@ export function createFakeApi(options: FakeOptions = {}): FakeApi {
       modTime: Date.UTC(2026, 10, 18, 9, 30), birthTime: Date.UTC(2026, 10, 1, 8, 0),
     })),
     plugins: () => call("plugins", [], () => api.pluginList.map(plugin)),
+    updateStatus: () => call("updateStatus", [], () => ({ ...api.updatesState, prefs: { ...api.updatesState.prefs } })),
+    checkForUpdates: () => call("checkForUpdates", [], () => {
+      api.updatesState = { ...api.updatesState, ...api.updatesOnCheck, checkedAt: new Date().toISOString() };
+      api.emit("updates:changed", { ...api.updatesState });
+      return { ...api.updatesState };
+    }),
+    downloadUpdate: () => call("downloadUpdate", [], () => {
+      api.updatesState = { ...api.updatesState, state: "ready", progress: 100 };
+      api.emit("updates:changed", { ...api.updatesState });
+    }),
+    restartToUpdate: () => call("restartToUpdate", [], () => undefined),
+    openReleasePage: () => call("openReleasePage", [], () => undefined),
+    setUpdatePrefs: (p) => call("setUpdatePrefs", [p], () => {
+      api.updatesState = { ...api.updatesState, prefs: { ...p } };
+      return { ...api.updatesState };
+    }),
     pluginTrust: (id, allow) => call("pluginTrust", [id, allow], () => {
       const p = api.pluginList.find((x) => x.id === id);
       if (!p || p.source === "builtin") throw new Error(`plugin "${id}" is not an external plugin`);

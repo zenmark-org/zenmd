@@ -272,6 +272,8 @@ func Run(args []string, cwd string, stdout, stderr io.Writer, launch Launcher, b
 			return runRelease(args[i+1:], cwd, stdout, stderr, ReleaseConfig{Changelog: r.Changelog, Folder: r.Folder})
 		case flags && first && arg == "glossary":
 			return runGlossary(args[i+1:], cwd, stdout, stderr, launch)
+		case flags && first && arg == "update":
+			return RunUpdate(args[i+1:], os.Stdin, stdout, stderr)
 		case flags && first && arg == "edit":
 			mode = "edit"
 		default:

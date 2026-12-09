@@ -13,6 +13,7 @@ import (
 	"github.com/zenmark-org/zenmd/engine/plugins"
 	"github.com/zenmark-org/zenmd/engine/session"
 	"github.com/zenmark-org/zenmd/internal/cli"
+	"github.com/zenmark-org/zenmd/kit/assembly"
 	"github.com/zenmark-org/zenmd/kit/desktop"
 )
 
@@ -140,7 +141,7 @@ var assemblyInfo = cliset.Info
 
 // allFeatures are the features of a full build, in catalog order (a test
 // compares them with kit/assembly's catalog).
-var allFeatures = []string{"reader", "nav", "find", "editor", "inspector", "print", "export", "newsite", "developer"}
+var allFeatures = []string{"reader", "nav", "find", "editor", "inspector", "print", "export", "newsite", "developer", "updates"}
 
 // featureMissing is the error of a binding whose feature this build leaves out.
 type featureMissing struct{ id string }
@@ -152,7 +153,13 @@ func (e featureMissing) Error() string { return "this app is built without " + e
 func ErrFeatureMissing(id string) error { return featureMissing{id} }
 
 // hasFeature reports whether this build has the feature (app-assembly.yml).
-func hasFeature(id string) bool { return slices.Contains(assemblyInfo.Features, id) }
+func hasFeature(id string) bool { return slices.Contains(activeFeatures(), id) }
+
+// activeFeatures are the features this binary has: the assembly's, less what the release channel removes
+// (the App Store build has no updates).
+func activeFeatures() []string {
+	return assembly.FeaturesFor(assemblyInfo.Features, desktop.Channel())
+}
 
 // requireFeature is the check at the top of every service method that belongs
 // to a feature: a page script cannot call what the build does not have.

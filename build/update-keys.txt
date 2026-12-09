@@ -1,0 +1,4 @@
+# The public keys Zenmark's updates trust: one base64 Ed25519 public key per line (more than one lets a key be
+# rotated). Make a pair once with `go run ./kit/updates/cmd/sign -keygen <dir>`, put the .public line here and
+# keep the private key as the repository secret ZEN_UPDATE_KEY (docs/wiki/DISTRIBUTION.md). With no key here the
+# build says "updates are not set up in this build".

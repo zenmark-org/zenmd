@@ -128,7 +128,7 @@ export function appearanceSection(doc: () => Document, extra: HTMLElement[] = []
 const percent = (z: number) => `${Math.round(z * 100)}%`;
 
 /** A labelled row of the right column: the label, the control and what the default is. */
-function a11yRow(label: string, control: HTMLElement, def: string): HTMLElement {
+export function a11yRow(label: string, control: HTMLElement, def: string): HTMLElement {
   const row = el("div", "zen-a11y-row");
   const name = el("span", "zen-a11y-label", label);
   const note = el("span", "zen-a11y-default", `Default: ${def}`);
@@ -137,7 +137,7 @@ function a11yRow(label: string, control: HTMLElement, def: string): HTMLElement 
 }
 
 /** A group of radio buttons (role radiogroup) with the arrow keys: the zen-settings-segment of the page. */
-function segment<T extends string>(label: string, options: { value: T; label: string }[], get: () => T, set: (v: T) => void): { el: HTMLElement; sync(): void } {
+export function segment<T extends string>(label: string, options: { value: T; label: string }[], get: () => T, set: (v: T) => void): { el: HTMLElement; sync(): void } {
   const group = el("div", "zen-settings-segment");
   group.setAttribute("role", "radiogroup");
   group.setAttribute("aria-label", label);

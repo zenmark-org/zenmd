@@ -666,3 +666,24 @@ func TestReleasesKey(t *testing.T) {
 		t.Error("nil config")
 	}
 }
+
+// updates: is known in config.yml and a warning in a folder's .zenmd.yml.
+func TestUpdatesKey(t *testing.T) {
+	dir := t.TempDir()
+	g := filepath.Join(t.TempDir(), "config.yml")
+	os.WriteFile(g, []byte("updates:\n  check: weekly\n"), 0o644)
+	os.WriteFile(filepath.Join(dir, ".zenmd.yml"), []byte("version: 1\nupdates:\n  check: off\n"), 0o644)
+	c := Load(g, dir)
+	n := 0
+	for _, w := range c.Warnings() {
+		if strings.Contains(w, "updates") {
+			n++
+		}
+	}
+	if n != 1 {
+		t.Errorf("want one updates warning (the folder's), got %v", c.Warnings())
+	}
+	if _, ok := c.Extra["updates"]; ok {
+		t.Error("updates must not be an unknown key")
+	}
+}

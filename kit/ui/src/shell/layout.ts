@@ -120,6 +120,12 @@ export type Layout = {
    * (Settings › Export shows). The Inspector also follows the page's INSPECTOR_STATE events.
    */
   setActive(button: "settings" | "export" | "inspector" | (string & {}), on: boolean): void;
+  /**
+   * Puts a notice on a view button: a small dot with `description` as its accessible description (Settings: "Update
+   * ready"); null takes it away. This is the only badge the view buttons have, so a later notice for anything else
+   * reuses it.
+   */
+  setNotice(button: "settings" | "export" | "inspector" | (string & {}), description: string | null): void;
   /** Adds a button to the one-at-a-time view group of Settings, Export and the Inspector, in the footer or the top bar (`place`). */
   addViewButton(b: ViewButton): HTMLButtonElement;
   /** Adds a plain icon button to the top bar's action group, before the Inspector, after the page's own actions. */
@@ -338,6 +344,20 @@ export function createLayout(handlers: LayoutHandlers = {}): Layout {
     },
     setActive(which, on) {
       activate(which, on);
+    },
+    setNotice(which, description) {
+      const btn = footer.get(which)?.el;
+      if (!btn) return;
+      btn.querySelector(".zen-notice-dot")?.remove();
+      if (description === null) {
+        btn.removeAttribute("aria-description");
+        return;
+      }
+      const dot = doc.createElement("span");
+      dot.className = "zen-notice-dot";
+      dot.setAttribute("aria-hidden", "true");
+      btn.append(dot);
+      btn.setAttribute("aria-description", description);
     },
     addViewButton(b) {
       const btn = button(b.label, () => b.onClick(btn), { className: "ghost zen-settings-button", text: b.icon ? "" : b.label, title: b.title });

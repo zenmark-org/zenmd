@@ -127,6 +127,7 @@ item, shortcut, button or Settings section, and its service methods refuse
 | `export` | Export › Website (and PDF with `print`), `zenmd export` | `reader` |
 | `newsite` | New from Blueprint | a blueprint |
 | `developer` | the Developer panel, Settings › Developer | – |
+| `updates` | Settings › Updates, Zenmark › Check for Updates…, `zenmd update`; off in the App Store build | the signed update manifest |
 
 Plugins, layouts, dialects and the `vale` add-on need `reader`. `features: []` is a
 bare shell: the window, home, Open/Close Folder and Settings (Appearance, Accessibility), View › Zoom and About. Zenmark is being

@@ -275,6 +275,7 @@ func TestConfigImportOnce(t *testing.T) {
 // execAllowed lists every non-test file of internal/, apps/, kit/, engine/ and builtins/ that starts a process,
 // and why that is fine in the App Store build.
 var execAllowed = map[string]string{
+	"kit/updates/runner.go":               "the updates feature: removed in the App Store build; runs hdiutil, ditto, codesign, spctl, plutil and open for updates",
 	"engine/lint/lint.go":                 "Vale, the helper inside Contents/Helpers",
 	"engine/scriptplugins/pool.go":        "zen's own executable as the Tengo helper (Contents/MacOS/zenmd)",
 	"engine/extplugins/exec.go":           "program backends: refused by extplugins.Available(\"program\") in the App Store build",

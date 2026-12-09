@@ -316,7 +316,7 @@ func TestDemoFolder(t *testing.T) {
 		t.Errorf("README children = %s\nwant %s", got, want)
 	}
 	sub := map[string]string{
-		"features/index.md":         "features/reader.md,features/open-a-file.md,features/navigation.md,features/find.md,features/editor.md,features/inspector.md,features/printing.md,features/export.md,features/blueprints.md,features/developer.md",
+		"features/index.md":         "features/reader.md,features/open-a-file.md,features/navigation.md,features/find.md,features/editor.md,features/inspector.md,features/printing.md,features/export.md,features/blueprints.md,features/developer.md,features/updates.md",
 		"features/reader.md":        "features/markdown.md,features/myst.md",
 		"plugins/index.md":          "plugins/aside.md,plugins/callout.md,plugins/quote.md,plugins/text.md,plugins/todo.md,plugins/cards.md,plugins/dropdown.md,plugins/tabs.md,plugins/diagram.md,plugins/figure.md,plugins/lini.md,plugins/math.md,plugins/steps.md,plugins/table.md,plugins/codeblock.md,plugins/openapi.md,plugins/sandbox.md,plugins/include.md,plugins/specs.md,plugins/terms.md,plugins/xref.md,plugins/check.md,plugins/quiz.md,plugins/rating.md", // by category, as the index lists them
 		"layouts/index.md":          "layouts/article.md,layouts/docs.md,layouts/post.md,layouts/landing.md,layouts/wide.md,layouts/handout.md,layouts/slides.md,layouts/course.md,layouts/glossary/index.md",
@@ -440,7 +440,7 @@ func TestDemoFeaturesMatchAssembly(t *testing.T) {
 		t.Fatal(err)
 	}
 	page := map[string]string{"reader": "reader.md", "nav": "navigation.md", "find": "find.md", "editor": "editor.md",
-		"inspector": "inspector.md", "print": "printing.md", "export": "export.md", "newsite": "blueprints.md", "developer": "developer.md"}
+		"inspector": "inspector.md", "print": "printing.md", "export": "export.md", "newsite": "blueprints.md", "developer": "developer.md", "updates": "updates.md"}
 	have := assemblyIDs(t, a.Features)
 	if have == nil { // `all`
 		have = map[string]bool{}

@@ -164,7 +164,7 @@ describe("wails api", () => {
   it("a build that does not list its features has them all; an empty list is the bare shell", async () => {
     const api = (await import("./wails")).default;
     results.Startup = { workspace: null, page: "", mode: "read", build: { app: "old", plugins: [], layouts: [], templates: [], theme: "default" } };
-    expect((await api.startup()).build?.features).toEqual(["reader", "nav", "find", "editor", "inspector", "print", "export", "newsite", "developer"]);
+    expect((await api.startup()).build?.features).toEqual(["reader", "nav", "find", "editor", "inspector", "print", "export", "newsite", "developer", "updates"]);
     results.Startup = { workspace: null, page: "", mode: "read", build: { app: "bare", features: [], plugins: [], layouts: [], templates: [], theme: "default" } };
     expect((await api.startup()).build?.features).toEqual([]);
   });

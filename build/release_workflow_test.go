@@ -69,3 +69,27 @@ func TestReleaseUsesAddons(t *testing.T) {
 		t.Error("release:notes does not add the add-ons of the build to the notes")
 	}
 }
+
+// The dmg job makes and signs update.json with the secret ZEN_UPDATE_KEY, as a dry run unless a tag started it,
+// and publishes nothing from a manual run (specs/app/updates).
+func TestReleaseSignsUpdateManifest(t *testing.T) {
+	b, err := os.ReadFile("../.github/workflows/release.yml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := string(b)
+	for _, want := range []string{"secrets.ZEN_UPDATE_KEY", "release:update", "startsWith(github.ref, 'refs/tags/') && '0' || '1'", "bin/update.json.sig"} {
+		if !strings.Contains(s, want) {
+			t.Errorf("release.yml lacks %q", want)
+		}
+	}
+	keys, err := os.ReadFile("update-keys.txt")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, l := range strings.Split(string(keys), "\n") {
+		if l = strings.TrimSpace(l); l != "" && !strings.HasPrefix(l, "#") && len(l) < 40 {
+			t.Errorf("update-keys.txt has a line that is not a key: %q", l)
+		}
+	}
+}

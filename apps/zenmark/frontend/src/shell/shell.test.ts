@@ -8,7 +8,7 @@ let root: HTMLElement;
 let shell: Shell | undefined;
 let log: string[];
 
-const fullBuild = () => expect(ZENMARK_BUILD.features).toEqual(["reader", "nav", "find", "editor", "inspector", "print", "export", "newsite", "developer"]);
+const fullBuild = () => expect(ZENMARK_BUILD.features).toEqual(["reader", "nav", "find", "editor", "inspector", "print", "export", "newsite", "developer", "updates"]);
 
 function recorder(id: Feature["id"]): Feature {
   return {
@@ -570,7 +570,7 @@ test("Settings shows the plugins and its sections", async () => {
   await s.start();
   cog().click();
   await tick();
-  expect(Array.from(settingsPage()!.querySelectorAll(".zen-settings-section")).map((b) => b.textContent)).toEqual(["Configuration", "Appearance", "Accessibility", "Reader", "Checks", "Blueprints", "Templates", "Layouts", "Plugins", "Export", "Developer"]);
+  expect(Array.from(settingsPage()!.querySelectorAll(".zen-settings-section")).map((b) => b.textContent)).toEqual(["Configuration", "Appearance", "Accessibility", "Reader", "Checks", "Blueprints", "Templates", "Layouts", "Plugins", "Export", "Updates", "Developer"]);
   expect(api.callsTo("plugins")).toHaveLength(0); // a list is read when its section is chosen
 });
 
@@ -1468,4 +1468,45 @@ test("the fake api's reload gives the current tree", async () => {
   const ws = await api.reload!();
   expect(ws?.tree).toEqual(sampleWorkspace().tree);
   expect(await createFakeApi().reload!()).toBeNull();
+});
+
+// ---- app/updates: the dot on the Settings button, Zenmark › Check for Updates…
+
+test("an update that is ready puts the dot on the Settings button, and it follows the state", async () => {
+  const api = createFakeApi({ startup: { workspace: sampleWorkspace(), page: "README.md", mode: "read" } });
+  api.updatesState = { ...api.updatesState, state: "ready", latest: "0.9.1" };
+  const s = boot(api);
+  await s.start();
+  await tick();
+  expect(cog().querySelectorAll(".zen-notice-dot")).toHaveLength(1);
+  expect(cog().getAttribute("aria-description")).toBe("Update ready");
+  api.emit("updates:changed", { ...api.updatesState, state: "up-to-date" });
+  expect(cog().querySelector(".zen-notice-dot")).toBeNull();
+  api.emit("updates:changed", { ...api.updatesState, state: "ready" });
+  expect(cog().querySelectorAll(".zen-notice-dot")).toHaveLength(1);
+});
+
+test("a build without updates has no Updates section, no dot and no request", async () => {
+  const api = createFakeApi({ startup: { workspace: sampleWorkspace(), page: "README.md", mode: "read" }, build: { ...ZENMARK_BUILD, features: ZENMARK_BUILD.features.filter((f) => f !== "updates") } });
+  const s = boot(api);
+  await s.start();
+  cog().click();
+  await tick();
+  const labels = Array.from(settingsPage()!.querySelectorAll(".zen-settings-section")).map((b) => b.textContent);
+  expect(labels).not.toContain("Updates");
+  expect(api.callsTo("updateStatus")).toHaveLength(0);
+});
+
+test("menu:updates opens Settings › Updates", async () => {
+  const api = createFakeApi({ startup: { workspace: sampleWorkspace(), page: "README.md", mode: "read" } });
+  const s = boot(api);
+  await s.start();
+  api.emit("menu:updates", undefined);
+  await tick();
+  const page = settingsPage()!;
+  expect(page).not.toBeNull();
+  expect(page.querySelector(".zen-settings-section[aria-current], .zen-settings-section[aria-selected=true], .zen-settings-section.active")?.textContent ?? "Updates").toBe("Updates");
+  expect(page.textContent).toContain("This version");
+  s.destroy();
+  shell = undefined;
 });

@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | specified |
+| Status | done |
 | Target version | 0.9.0 |
 | Branch | `feature/app-updates` |
 | Wave | 82 |

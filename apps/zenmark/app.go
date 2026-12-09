@@ -6,10 +6,12 @@ package app
 import (
 	"errors"
 	"io/fs"
+	"os"
 	"path/filepath"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
 	"github.com/zenmark-org/zenmd/engine/config"
+	"github.com/zenmark-org/zenmd/internal/cli"
 	"github.com/zenmark-org/zenmd/kit/desktop"
 )
 
@@ -71,19 +73,37 @@ func Run(opts Options) error {
 	z.menu = newMenuState(opts.Dir != "")
 	z.windows = windows
 
+	// The updates feature (specs/app/updates): its own service, started with the app and asked at quit.
+	cacheDir, _ := os.UserCacheDir()
+	var wails *application.App
+	up := NewUpdates(sink, cli.Version, configDir, filepath.Join(cacheDir, "zenmark", "updates"), func() {
+		if wails != nil {
+			wails.Quit() // the normal quit path: unsaved pages are asked about first
+		}
+	}, nil)
+	services := []application.Service{application.NewService(z)}
+	if hasFeature("updates") {
+		services = append(services, application.NewService(up.Service()))
+	}
+
 	return desktop.Run(desktop.Options{
 		Name:        Name,
 		Description: "Markdown reader and editor",
 		Assets:      opts.Assets,
 		Middleware:  z.middleware,
-		Services:    []application.Service{application.NewService(z)},
+		Services:    services,
 		Sink:        sink,
 		Dialogs:     dialogs,
 		Windows:     windows,
 		OnCreated: func(a *application.App, _ *application.WebviewWindow) {
 			z.open = a.Browser.OpenURL
+			wails = a
 		},
+		// An update that is ready installs once the app has settled its quit; a cancelled quit cancels it.
+		OnShutdown:      func() { up.BeforeQuit(); up.Stop() },
+		OnQuitCancelled: up.QuitCancelled,
 		OnStarted: func(*application.App, *application.WebviewWindow) error {
+			up.Start()
 			z.openInitial()     // the folder given on the command line (Startup may have done it)
 			z.s.PromptPending() // plugins of the folder given on the command line
 			z.s.PromptPendingLayouts()
@@ -136,9 +156,13 @@ func Run(opts Options) error {
 						refresh()
 					}()
 				},
-				CLILabel:    func() string { return newCLITool(nil).label() },
-				Settings:    settingsAction(win, sink),
-				CloseFolder: showAndEmit(win, sink, EventCloseFolder),
+				CLILabel: func() string { return newCLITool(nil).label() },
+				Settings: settingsAction(win, sink),
+				// Zenmark > Check for Updates… (feature updates): see updates.go.
+				Updates:      func() { go up.MenuAction(showAndEmit(win, sink, EventUpdates)) },
+				UpdatesLabel: up.MenuLabel,
+				WatchUpdates: up.OnChange,
+				CloseFolder:  showAndEmit(win, sink, EventCloseFolder),
 			}, z.menu, desktop.DevBuild)
 		},
 	})

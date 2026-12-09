@@ -707,6 +707,12 @@ func (c *Config) loadFile(path string, global bool) {
 			for _, r := range rules {
 				c.templateRules = append(c.templateRules, TemplateRule{r.Pattern, r.Name})
 			}
+		case "updates":
+			// Zenmark's own updates (apps/zenmark, the updates feature) read check, download and install from
+			// config.yml themselves; the key is a setting of this Mac, not of a folder.
+			if !global {
+				warn("updates: is a setting of this Mac (config.yml); the key in .zenmd.yml is ignored")
+			}
 		case "limits":
 			if !global {
 				warn("limits can only be set in the global config")
