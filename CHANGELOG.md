@@ -7,6 +7,8 @@ follows [Semantic Versioning](https://semver.org) (see docs/wiki/VERSIONING.md).
 ## [Unreleased]
 
 ### Added
+- A `specs` built-in: `:::spec-board` shows every spec of the folder by status or wave from their frontmatter, and Problems and `zenmd check` report owns that overlap within a wave, missing or late dependencies, cycles and missing test files (plugins/specs).
+- A `spec` layout and page template: a header with the spec's status, wave, dependencies and owned paths, a Copy Prompt button for Claude Code, and a structure check for the spec's sections (plugins/spec-layout).
 - Built-in plugins can list the folder's pages with their frontmatter and report problems about a page as a whole, shown in Problems and `zenmd check` with the structure problems; pages that list others are shown again when any frontmatter changes (engine/page-query).
 - The sidebar groups the pages one page links to by their subfolder, under the folder's `index.md` or `README.md` when it has one, so a README that links into several folders no longer gives one flat list. `nav.folders: off` in `.zenmd.yml` turns it off, and `zenmd tree --nav-folders auto|off` compares the two (engine/nav-folders).
 - `[x]` and `[ ]` now show as checks in table cells and standing alone in text, not only in task lists, and every check is drawn as one black-and-white box that follows dark mode and prints (engine/checkmarks).

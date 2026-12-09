@@ -465,6 +465,9 @@ func (r *Renderer) applyLayout(st *state, pagePath, title string, meta map[strin
 		return article
 	}
 	st.warnings = append(st.warnings, res.Warnings...)
+	for _, id := range l.Manifest().Requires {
+		st.used[id] = true // the layout relies on its styles (e.g. the specs badge)
+	}
 	ver := ""
 	if r.layouts != nil {
 		ver = r.layouts.AssetVersion()

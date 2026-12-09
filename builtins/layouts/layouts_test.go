@@ -230,7 +230,7 @@ func TestPatternAppliesLayout(t *testing.T) {
 var blockRE = regexp.MustCompile(`data-zen-name="([a-z][a-z0-9-]*)"|:::([a-z][a-z0-9-]*)`)
 
 func TestLayoutNeeds(t *testing.T) {
-	want := map[string][]string{"course": {"check"}}
+	want := map[string][]string{"course": {"check"}, "spec": {"specs"}}
 	plugin := map[string]string{"check": "check", "quiz": "quiz", "quiz-results": "quiz", "mermaid": "diagram", "diagram": "diagram", "sandbox": "sandbox"}
 	for _, l := range All() {
 		m := l.Manifest()

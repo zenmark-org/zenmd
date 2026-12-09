@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | specified |
+| Status | done |
 | Target version | 0.9.0 |
 | Branch | `feature/plugins-spec-layout` |
 | Wave | 80 |
@@ -168,6 +168,10 @@ Edge cases to cover:
 
 ## Notes
 
+- **As built:**
+  - a section out of the template's order is a warning, not a suggestion;
+  - the page template writes no `depends-on`, `owns` or `wave`: the New Page writer quotes each default as one string, so it cannot write a list. The header leaves them out until they are added by hand;
+  - a layout's `requires:` plugins now count as used on its pages (engine/render), so spec pages load the specs badge styles without a board.
 - **Out of scope:**
   - editing frontmatter from the header;
   - a Copy Prompt with the rules page appended (the prompt names the rules
