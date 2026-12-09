@@ -73,13 +73,37 @@ func runExport(args []string, cwd string, stdout, stderr io.Writer, build Builde
 			return code
 		}
 		return runBuild(args[1:], cwd, stdout, stderr, build)
+	case "options":
+		return runExportOptions(args[1:], stdout, stderr)
 	case "pdf":
 		if code, ok := needBuilt(stderr, "export", "print"); !ok {
 			return code
 		}
 		return runExportPDF(args[1:], cwd, stdout, stderr, pdf)
 	}
-	return fail(stderr, usageError("unknown export target "+args[0]+"; try: zenmd export site, zenmd export pdf"))
+	return fail(stderr, usageError("unknown export target "+args[0]+"; try: zenmd export site, zenmd export pdf, zenmd export options"))
+}
+
+// runExportOptions prints the export options: as text, or with --markdown as the tables of the reference page.
+func runExportOptions(args []string, stdout, stderr io.Writer) int {
+	md := false
+	for _, a := range args {
+		switch a {
+		case "--markdown":
+			md = true
+		case "-h", "--help":
+			fmt.Fprint(stdout, usage)
+			return 0
+		default:
+			return fail(stderr, usageError("unknown option "+a+" for zenmd export options"))
+		}
+	}
+	if md {
+		fmt.Fprint(stdout, exportOptionsMarkdown())
+	} else {
+		fmt.Fprint(stdout, exportOptionsText())
+	}
+	return 0
 }
 
 // runExportPDF parses the arguments after `zenmd export pdf` and calls the exporter.

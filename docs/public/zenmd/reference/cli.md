@@ -1,32 +1,88 @@
 # The zenmd command
 
-Every `zenmd` command and what it does. `zenmd help` prints the same.
+Every `zenmd` command and what it does. `zenmd help` prints the same, and `zenmd help --markdown` prints the tables below.
 
+<!-- generated: zenmd help --markdown -->
 ## Commands
 
 | Command | What it does |
 |---|---|
-| `zenmd [path]` | Open a folder or markdown file in Zenmark (default: the current folder). A file outside a project folder (no `.zenmd.yml` or `.git` above it) opens alone; `--file` forces one file, `--folder` the folder. macOS app only. |
-| `zenmd edit [path]` | Open a page in the editor; a new `.md` file is created on save. macOS app only. |
-| `zenmd export site [folder]` | Write a static website. See [export options](export-options.md). `--lini auto\|static\|browser` says how [Lini figures](plugins/lini.md) are drawn (with the `lini` add-on, `auto` and `static` write them as SVG images). |
-| `zenmd export pdf [folder] [-o file.pdf]` | Write the whole folder as one PDF. macOS app only. |
-| `zenmd build [folder]` | The same as `export site`. |
-| `zenmd init --blueprint <id> [folder]` | Start a folder from a blueprint. `--title`, `--author` and `--set key=value` answer its questions. |
-| `zenmd init --list` | List the blueprints. `--update <id>` updates one; `--dir` prints their folder. |
+| `zenmd [path]` | Open a folder or markdown file in Zenmark (default: the current folder); a file outside a project folder (no .zenmd.yml or .git above it) opens alone; macOS app only. |
+| `zenmd edit [path]` | Open a page in the editor; a new .md file is created on save; macOS app only. |
+| `zenmd export site [folder]` | Write a static website (zenmd export options lists its options). |
+| `zenmd export pdf [folder] [-o file.pdf]` | Write the whole folder as one PDF file; macOS app only. |
+| `zenmd export options [--markdown]` | List the export options with their config keys and defaults; --markdown prints them as markdown tables. |
+| `zenmd build [folder]` | Same as export site. |
+| `zenmd init --blueprint <id> [folder]` | Start a folder from a blueprint (zenmd init site --techdocs works too). |
+| `zenmd init --list` | List the blueprints; --update <id> updates one; --dir prints their folder. |
 | `zenmd blueprint list` | List the blueprints. |
 | `zenmd blueprint new <id> [--from <id>]` | Write a new blueprint into the blueprints folder. |
 | `zenmd templates list` | List the page templates, where each comes from, and its version. |
 | `zenmd templates show <id>` | Print a page template's fields, structure and skeleton. |
-| `zenmd templates update <id>` | Bring a built-in page template to its newer version. |
-| `zenmd templates --dir` | Print the templates folder (`blueprints/`, `pages/`). |
-| `zenmd check [folder]` | Check every page against its page template and its layout's structure, as Problems › Structure does. [Details below](#zenmd-check). |
-| `zenmd search <text> [folder]` | Find text in every page of the folder, one line per match. [Details below](#zenmd-search). |
-| `zenmd tree [folder]` | Print the sidebar's Pages tree, or with `--files` the folder as it is on disk. [Details below](#zenmd-tree). |
-| `zenmd plugins [folder]` | List the plugins the folder renders with, grouped by category, with whether each is on and where it comes from. `--json` for the same as JSON. |
-| `zenmd glossary add "<Term>"` | Add a term from the term template. `--folder`, `--definition`, `--open`. |
+| `zenmd templates update <id>` | Bring a built-in page template to its newer version (zenmd init --update <id> does it for a blueprint). |
+| `zenmd templates --dir` | Print the templates folder (blueprints/, pages/). |
+| `zenmd check [folder] [--no-structure] [--no-links] [--no-spelling] [--no-lini]` | Check every page against its page template and its layout's structure, and that its links and images lead to files of the folder; one line per problem, <page>:<line>: <severity>: <message>; exits 1 on errors. |
+| `zenmd search <text> [folder] [--case] [--word] [--hidden] [--json]` | Find text in every page of the folder, one line per match, <page>:<line>:<col>: <line>; exits 1 when nothing is found. |
+| `zenmd tree [folder] [--files] [--json] [--nav-folders auto\|off]` | Print the Pages tree (titles, paths in parentheses), or with --files the folder as it is on disk, with (other) or (hidden) after pages; --json for either. |
+| `zenmd plugins [folder] [--json]` | List the plugins a folder renders with, grouped by category, with whether each is on and where it comes from. |
+| `zenmd glossary add "<Term>" [--folder <folder>] [--definition <text>] [--open]` | Add a term: <folder>/<slug>.md from the term template (the folder is found when there is one glossary). |
 | `zenmd glossary list [folder]` | List the terms A to Z with their definitions. |
-| `zenmd version` | Print the version; `--verbose` adds what the build includes, and for an add-on that has one, a status line such as the `lini` tool it will run. |
-| `zenmd help` | Show the help. |
+| `zenmd help [--markdown]` | Show this help; --markdown prints the commands and options as a markdown reference. |
+| `zenmd version [--verbose]` | Show the version; --verbose adds what the build includes. |
+
+## Options for every command
+
+| Option | What it does |
+|---|---|
+| `-h`, `--help` | Show this help. |
+| `-v`, `--version` | Show the version. |
+| `--` | Treat the following arguments as paths. |
+
+## Opening
+
+| Option | What it does |
+|---|---|
+| `--file` | Open one markdown file on its own, without its folder (the default for a file with no .zenmd.yml or .git in a folder above it); with a folder it is an error. |
+| `--folder` | Open the file's project folder at that page, even when no folder above it has a marker. |
+
+## Check options
+
+| Option | What it does |
+|---|---|
+| `--format <f>` | Text (the default) is one line per problem on stdout; json is one JSON document. |
+| `--severity <s>` | The lowest to show: error, warning (the default) or suggestion; errors are always shown. |
+| `--template <id>` | Check every page against this page template, whatever the pages and path rules say. |
+| `--no-structure` | Do not compare pages with their template or layout (check.structure: false). |
+| `--no-links` | Do not report links and images whose target is missing from the folder (check.links: false). |
+| `--no-spelling` | Do not check spelling and style (check.spelling: false); accepted, and does nothing yet. |
+| `--no-lini` | Do not report the lini tool's errors for Lini figures (check.lini: false). |
+
+## Init options
+
+| Option | What it does |
+|---|---|
+| `--blueprint <id>` | The blueprint (--template <id> and --<id> work too). |
+| `--title <text>` | The site title. |
+| `--author <text>` | The author. |
+| `--set <key=value>` | Answer a question of the blueprint. |
+| `--list` | List the blueprints. |
+| `--update <id>` | Update a blueprint. |
+| `--dir` | Print the blueprints folder. |
+
+The export options are in the export options reference, and `zenmd export options` lists them.
+<!-- end generated -->
+
+The table and the option lists above are made by `zenmd help --markdown`.
+Do not edit them here: change the command's help in `internal/cli/reference.go`, then
+run the command and paste its output between the markers.
+
+### Notes on the commands
+
+- `zenmd export site` takes `--lini auto|static|browser` to say how [Lini figures](plugins/lini.md) are drawn. With the `lini` add-on, `auto` and `static` write them as SVG images. See [export options](export-options.md).
+- `zenmd init --blueprint <id>` takes `--title`, `--author` and `--set key=value` to answer the blueprint's questions.
+- `zenmd glossary add` takes `--folder`, `--definition` and `--open`.
+- `zenmd plugins --json` prints the list as JSON.
+- `zenmd version --verbose` adds a status line for an add-on that has one, such as the `lini` tool it will run.
 
 ## zenmd check
 
@@ -41,16 +97,7 @@ It reads every page of the folder and checks it against:
 
 It also lists what the page's render notes, such as a `title:` that an H1 makes useless, and the links and images whose target is missing. Nothing is written.
 
-| Option | What it does |
-|---|---|
-| `--format text` | One line per problem on stdout (the default). |
-| `--format json` | One JSON document: `{ "pages": 12, "problems": [ { "page", "line", "severity", "rule", "message", "fix", "source" } ] }`. |
-| `--severity <s>` | The lowest severity shown: `error`, `warning` (the default) or `suggestion`. Errors are always shown. |
-| `--template <id>` | Check every page against this page template, whatever the pages and path rules say. |
-| `--no-structure` | Do not compare pages with their template or layout (`check.structure: false`). |
-| `--no-links` | Do not report links and images whose target is missing from the folder (`check: { links: false }` in `.zenmd.yml`). |
-| `--no-spelling` | Do not check spelling and style (`check.spelling: false`). Accepted, and does nothing yet: `zenmd check` does not run Vale. |
-| `--no-lini` | Do not report the `lini` tool's errors for Lini figures (`check.lini: false`). |
+`--format json` prints one JSON document: `{ "pages": 12, "problems": [ { "page", "line", "severity", "rule", "message", "fix", "source" } ] }`. The options are in the table above.
 
 A flag wins over the `check:` keys of `config.yml` and `.zenmd.yml`.
 
@@ -116,14 +163,6 @@ It prints the tree the app's sidebar shows for the folder:
 - With `--nav-folders auto|off`, the Pages tree with folder groups (`auto`) or without (`off`) for this run, whatever `nav.folders` says in `.zenmd.yml`. Use `off` to compare with the plain link tree. Any other value exits with 2.
 
 The choice between the two views is the app's, per machine, so there is no `tree:` key in `.zenmd.yml`; the folder's `nav.folders` key is read as it is for the app. It exits with 1 when the folder cannot be opened and 2 when the command line is wrong.
-
-## Options for every command
-
-| Option | What it does |
-|---|---|
-| `-h`, `--help` | Show the help. |
-| `-v`, `--version` | Show the version. |
-| `--` | Treat the arguments after it as paths. |
 
 ## The command-line build
 
