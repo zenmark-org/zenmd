@@ -338,6 +338,10 @@ type Pane = {
   list: HTMLElement;
   detail: HTMLElement;
   items: SettingsItem[];
+  /** The groups that are open (null until the list is first drawn), kept for as long as the frame lives. */
+  open: Set<string> | null;
+  /** The next load opens the group of the chosen item (open() with an item: a link or a search hit). */
+  reveal: boolean;
   selected: string;
   cleanup: (() => void) | null;
   seq: number;
@@ -391,10 +395,16 @@ export function createSettingsFrame(sections: SettingsSection[]): SettingsView {
       const detail = el("div", "zen-settings-detail");
       cols.append(list, detail);
       p.append(cols);
-      const pane: Pane = { section, list, detail, items: [], selected: "", cleanup: null, seq: 0 };
+      const pane: Pane = { section, list, detail, items: [], open: null, reveal: false, selected: "", cleanup: null, seq: 0 };
       panes.set(section.id, pane);
       list.addEventListener("keydown", (e) => keys(pane, e));
+      list.addEventListener("keyup", (e) => {
+        // Space on a group heading folds it on keydown; keep the browser from also clicking it on keyup.
+        if (e.key === " " && (e.target as Element).closest(".zen-settings-list-heading[aria-controls]")) e.preventDefault();
+      });
       list.addEventListener("click", (e) => {
+        const head = (e.target as Element).closest<HTMLElement>(".zen-settings-list-heading[aria-controls]");
+        if (head) { toggle(pane, head.dataset.group ?? ""); return; }
         const row = (e.target as Element).closest<HTMLElement>("[role=option]");
         if (row?.dataset.item !== undefined) select(pane, row.dataset.item, true);
       });
@@ -418,11 +428,16 @@ export function createSettingsFrame(sections: SettingsSection[]): SettingsView {
 
   // ---- the lists
 
-  const rowOf = (pane: Pane, id: string) => Array.from(pane.list.querySelectorAll<HTMLElement>("[role=option]")).find((r) => r.dataset.item === id);
   const enabled = (pane: Pane) => pane.items.filter((i) => !i.disabled);
+  /** The group of each item: its own, else the last one before it (rows before the first group have none). */
+  const groupsOf = (items: SettingsItem[]) => { let g: string | undefined; return items.map((i) => (g = i.group ?? g)); };
+  const headOf = (pane: Pane, group: string) => Array.from(pane.list.querySelectorAll<HTMLElement>(".zen-settings-list-heading[aria-controls]")).find((h) => h.dataset.group === group);
+  let groupSeq = 0;
 
   function drawList(pane: Pane): void {
     // Nothing to list: the empty text stands where the items would be, in every section alike.
+    pane.list.setAttribute("role", "listbox");
+    pane.list.setAttribute("aria-label", pane.section.label);
     if (!pane.items.length) {
       const empty = pane.section.empty;
       const text = empty ? (typeof empty === "function" ? empty() : empty) : "";
@@ -430,11 +445,8 @@ export function createSettingsFrame(sections: SettingsSection[]): SettingsView {
       return;
     }
     const heading = (text: string) => Object.assign(el("div", "zen-settings-list-heading", text), { role: "presentation" });
-    let group: string | undefined;
-    pane.list.replaceChildren(...(pane.section.heading ? [heading(pane.section.heading)] : []), ...pane.items.flatMap((it) => {
-      const out: HTMLElement[] = [];
-      if (it.group && it.group !== group) out.push(heading(it.group));
-      if (it.group) group = it.group;
+    const sectionHeading = pane.section.heading ? [heading(pane.section.heading)] : [];
+    const row = (it: SettingsItem) => {
       const r = el("div", "zen-settings-item");
       r.setAttribute("role", "option");
       r.dataset.item = it.id;
@@ -446,17 +458,81 @@ export function createSettingsFrame(sections: SettingsSection[]): SettingsView {
       }
       r.append(el("span", "zen-settings-item-label", it.label));
       if (it.note) r.append(el("span", "zen-settings-item-note", it.note));
-      out.push(r);
-      return out;
-    }));
+      return r;
+    };
+    if (!pane.items.some((i) => i.group)) { // no groups: the listbox holds the rows
+      pane.list.replaceChildren(...sectionHeading, ...pane.items.map(row));
+      return;
+    }
+    // Groups: a listbox may hold only options, so the frame is a plain box of group headings (buttons) and, under each,
+    // a listbox of its rows that the heading folds. Rows before the first group stay in a listbox of their own.
+    pane.list.removeAttribute("role");
+    pane.list.removeAttribute("aria-label");
+    const open = pane.open ?? new Set<string>();
+    const gs = groupsOf(pane.items);
+    const parts: HTMLElement[] = [];
+    let box: HTMLElement | null = null;
+    let last: string | undefined = "";
+    pane.items.forEach((it, i) => {
+      const g = gs[i];
+      if (!box || g !== last) {
+        last = g;
+        box = el("div", "zen-settings-group");
+        box.setAttribute("role", "listbox");
+        if (g === undefined) {
+          box.setAttribute("aria-label", pane.section.label);
+        } else {
+          const n = gs.filter((x) => x === g).length;
+          const id = `zen-settings-group-${++groupSeq}`;
+          box.id = id;
+          box.setAttribute("aria-label", g);
+          box.hidden = !open.has(g);
+          const head = el("button", "zen-settings-list-heading");
+          head.type = "button";
+          head.dataset.group = g;
+          head.tabIndex = -1;
+          head.setAttribute("aria-expanded", String(open.has(g)));
+          head.setAttribute("aria-controls", id);
+          const chevron = el("span", "zen-settings-group-chevron");
+          chevron.setAttribute("aria-hidden", "true");
+          head.append(chevron, el("span", "zen-settings-group-name", `${g} (${n})`));
+          parts.push(head);
+        }
+        parts.push(box);
+      }
+      box.append(row(it));
+    });
+    pane.list.replaceChildren(...sectionHeading, ...parts);
+  }
+
+  /** Folds or opens a group; a fold that hides the focus moves it to the heading, and the selection stays. */
+  function toggle(pane: Pane, group: string, to?: boolean): void {
+    const head = headOf(pane, group);
+    if (!head) return;
+    const want = to ?? !(pane.open ?? new Set()).has(group);
+    pane.open ??= new Set();
+    if (want) pane.open.add(group);
+    else pane.open.delete(group);
+    head.setAttribute("aria-expanded", String(want));
+    const body = head.ownerDocument.getElementById(head.getAttribute("aria-controls")!);
+    if (body) {
+      body.hidden = !want;
+      if (!want && body.contains(head.ownerDocument.activeElement)) head.focus();
+    }
+    mark(pane);
   }
 
   function mark(pane: Pane): void {
+    const gs = groupsOf(pane.items);
+    const at = pane.items.findIndex((i) => i.id === pane.selected);
+    const folded = at >= 0 && gs[at] !== undefined && !(pane.open ?? new Set()).has(gs[at]!) ? gs[at] : undefined;
     for (const r of Array.from(pane.list.querySelectorAll<HTMLElement>("[role=option]"))) {
       const on = r.dataset.item === pane.selected;
       r.setAttribute("aria-selected", String(on));
-      r.tabIndex = on ? 0 : -1;
+      r.tabIndex = on && folded === undefined ? 0 : -1;
     }
+    // The list keeps one tab stop: the selected row, or the heading of its group when that is folded.
+    for (const h of Array.from(pane.list.querySelectorAll<HTMLElement>(".zen-settings-list-heading[aria-controls]"))) h.tabIndex = h.dataset.group === folded ? 0 : -1;
   }
 
   function renderDetail(pane: Pane): void {
@@ -476,6 +552,8 @@ export function createSettingsFrame(sections: SettingsSection[]): SettingsView {
     const it = pane.items.find((i) => i.id === id);
     if (!it || it.disabled) return;
     pane.selected = id;
+    const g = groupsOf(pane.items)[pane.items.indexOf(it)];
+    if (g !== undefined && !(pane.open ?? new Set()).has(g)) toggle(pane, g, true); // chosen by a link or a search: its group opens
     if (byReader) pane.section.onPick?.(it);
     mark(pane);
     renderDetail(pane);
@@ -492,31 +570,55 @@ export function createSettingsFrame(sections: SettingsSection[]): SettingsView {
     }
     if (mine !== pane.seq) return;
     pane.items = got;
-    drawList(pane);
     const want = pane.section.current?.() ?? pane.selected;
     pane.selected = got.some((i) => i.id === want && !i.disabled) ? want : (enabled(pane)[0]?.id ?? "");
+    // Groups start folded, except the one holding the selection; a link or a search that chose an item opens its group.
+    const sel = groupsOf(got)[got.findIndex((i) => i.id === pane.selected)];
+    if (pane.open === null || pane.reveal) {
+      pane.open ??= new Set();
+      if (sel !== undefined) pane.open.add(sel);
+    }
+    pane.reveal = false;
+    drawList(pane);
     mark(pane);
     renderDetail(pane);
     if (failed) pane.detail.textContent = failed;
   }
 
+  /** What the arrow keys visit, in order: the group headings and the rows that are shown and enabled (folded rows are skipped). */
+  const stops = (pane: Pane) => Array.from(pane.list.querySelectorAll<HTMLElement>(".zen-settings-list-heading[aria-controls], [role=option]"))
+    .filter((e) => e.getAttribute("aria-disabled") !== "true" && !e.closest("[hidden]"));
+
   function keys(pane: Pane, e: KeyboardEvent): void {
-    const rows = enabled(pane);
-    if (rows.length === 0) return;
-    const at = rows.findIndex((i) => rowOf(pane, i.id) === pane.list.ownerDocument.activeElement);
-    if ((e.key === "Enter" || e.key === " ") && at >= 0) {
+    const all = stops(pane);
+    if (all.length === 0) return;
+    const active = pane.list.ownerDocument.activeElement as HTMLElement | null;
+    const at = active ? all.indexOf(active) : -1;
+    const onHead = at >= 0 && all[at].hasAttribute("aria-controls");
+    if (onHead) {
+      const g = all[at].dataset.group ?? "";
+      const isOpen = all[at].getAttribute("aria-expanded") === "true";
+      if (e.key === "Enter" || e.key === " ") { e.preventDefault(); toggle(pane, g); return; }
+      if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
+        e.preventDefault();
+        e.stopPropagation();
+        if (isOpen === (e.key === "ArrowLeft")) toggle(pane, g);
+        return;
+      }
+    } else if ((e.key === "Enter" || e.key === " ") && at >= 0) {
       e.preventDefault();
-      select(pane, rows[at].id, true);
+      select(pane, all[at].dataset.item!, true);
       return;
     }
-    const from = at >= 0 ? at : Math.max(0, rows.findIndex((i) => i.id === pane.selected));
-    const to = ({ ArrowDown: from + 1, ArrowUp: from - 1, Home: 0, End: rows.length - 1 } as Record<string, number>)[e.key];
+    const sel = all.findIndex((r) => r.dataset.item === pane.selected);
+    const from = at >= 0 ? at : Math.max(0, sel);
+    const to = ({ ArrowDown: from + 1, ArrowUp: from - 1, Home: 0, End: all.length - 1 } as Record<string, number>)[e.key];
     if (to === undefined) return;
     e.preventDefault();
     e.stopPropagation();
-    const next = rows[Math.min(rows.length - 1, Math.max(0, to))];
-    select(pane, next.id, true);
-    rowOf(pane, next.id)?.focus();
+    const next = all[Math.min(all.length - 1, Math.max(0, to))];
+    if (next.dataset.item !== undefined) select(pane, next.dataset.item, true); // a heading takes the focus but is not chosen
+    next.focus();
   }
 
   // ---- choosing a section
@@ -557,7 +659,7 @@ export function createSettingsFrame(sections: SettingsSection[]): SettingsView {
     current: () => current,
     open(sectionId, itemId) {
       const pane = panes.get(sectionId);
-      if (pane && itemId !== undefined) pane.selected = itemId;
+      if (pane && itemId !== undefined) { pane.selected = itemId; pane.reveal = true; }
       choose(sectionId);
     },
     destroy() {

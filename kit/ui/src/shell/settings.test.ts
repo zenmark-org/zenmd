@@ -56,9 +56,9 @@ const GROUPED = () => [grouped("Alpha", "One"), grouped("Beta", "One"), grouped(
 const groupedFrame = (items: () => SettingsItem[] = GROUPED, extra: Partial<SettingsSection> = {}) => frame({ id: "g", label: "g", items, render: () => {}, ...extra });
 
 test("group headings are disclosure buttons that carry the number of rows", async () => {
-  const v = groupedFrame(() => [...GROUPED(), { id: "zeta", label: "Zeta" }]);
+  const v = groupedFrame(() => [...GROUPED(), { id: "zeta", label: "Zeta", group: "Four" }]);
   await settle();
-  expect(headings(v, "g").map((h) => h.textContent)).toEqual(["One (2)", "Two (2)", "Three (1)"]);
+  expect(headings(v, "g").map((h) => h.textContent)).toEqual(["One (2)", "Two (2)", "Three (1)", "Four (1)"]);
   for (const h of headings(v, "g")) {
     expect(h.getAttribute("role") === "button" || h.tagName === "BUTTON").toBe(true);
     const body = v.el.querySelector<HTMLElement>(`#${h.getAttribute("aria-controls")}`)!;
@@ -66,6 +66,10 @@ test("group headings are disclosure buttons that carry the number of rows", asyn
     expect(body.getAttribute("aria-label")).toBe(h.textContent!.replace(/ \(\d+\)$/, ""));
   }
   expect(rows(v, "g")).toHaveLength(6);
+  // a row without a group carries on the last one
+  const w = groupedFrame(() => [...GROUPED(), { id: "zeta", label: "Zeta" }]);
+  await settle();
+  expect(w.el.querySelectorAll(".zen-settings-list-heading")[2].textContent).toBe("Three (2)");
   // a listbox holds only options and groups: no button inside one
   expect(v.el.querySelector('[role=listbox] button, [role=listbox] .zen-settings-list-heading')).toBeNull();
 });

@@ -18,6 +18,15 @@
 .zen-settings-item-note { font-size: 11px; font-weight: 400; color: var(--fg-muted); }
 /* A group name over the rows: the muted small text of the notes. */
 .zen-settings-list-heading { padding: var(--space-1) var(--space-2); font: 11px/1.4 var(--font-ui); color: var(--fg-muted); }
+/* A group heading is a button that folds its rows: the same small muted text, with a chevron (as the nav tree's) and the row count. */
+.zen-settings-group { display: flex; flex-direction: column; gap: 2px; }
+.zen-settings-group[hidden] { display: none; }
+button.zen-settings-list-heading { display: flex; align-items: center; gap: var(--space-1); width: 100%; margin: 0; border: 0; border-radius: var(--radius); background: none; text-align: left; cursor: pointer; }
+button.zen-settings-list-heading:hover { color: var(--fg); }
+button.zen-settings-list-heading:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.zen-settings-group-chevron { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 10px; height: 10px; }
+.zen-settings-group-chevron::before { content: ""; width: 5px; height: 5px; margin-left: -2px; border-right: 1.5px solid currentColor; border-bottom: 1.5px solid currentColor; transform: rotate(-45deg); transition: transform 0.12s ease; }
+.zen-settings-list-heading[aria-expanded="true"] > .zen-settings-group-chevron::before { margin-left: 0; margin-top: -2px; transform: rotate(45deg); }
 /* A section with nothing to list says so in the left column, where the items would be. */
 .zen-settings-empty { margin: 0; padding: var(--space-1) var(--space-2); color: var(--fg-muted); font: 13px/1.4 var(--font-ui); }
 /* Below 720 px the right column goes under the left one. */
@@ -59,7 +68,7 @@
 .zen-a11y-contrast-sample { max-width: 46ch; }
 .zen-a11y-contrast-sample p { margin: 0 0 var(--space-2); }
 .zen-a11y-muted { color: var(--fg-muted); padding-top: var(--space-2); border-top: 1px solid var(--rule); }
-@media (prefers-reduced-motion: reduce) { .zen-settings-item { transition: none; } }
-:root[data-reduce-motion="on"] .zen-settings-item { transition: none; }
+@media (prefers-reduced-motion: reduce) { .zen-settings-item, .zen-settings-group-chevron::before { transition: none; } }
+:root[data-reduce-motion="on"] .zen-settings-item, :root[data-reduce-motion="on"] .zen-settings-group-chevron::before { transition: none; }
 .zen-settings-detail .zen-navside-title { display: none; } /* the item is already the title */
 /* Markdown › Dialects: each dialect with its switch; the chosen one opens its summary, sample and preview. */
