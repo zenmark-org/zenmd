@@ -182,3 +182,58 @@ func TestTreeOptionHint(t *testing.T) {
 		t.Errorf("--bogus got a hint: %q", errOut.String())
 	}
 }
+
+func TestTreeNavFolders(t *testing.T) {
+	dir := treeFolder(t)
+	code, out, errOut := runTreeCmd(dir)
+	if code != 0 {
+		t.Fatalf("code %d, err %q", code, errOut)
+	}
+	for _, want := range []string{"Specs (README.md)\n", "  Engine\n", "    Index (engine/index/spec.md)\n", "    Session (engine/session/spec.md)\n", "  Files view (ui/files-view/spec.md)\n"} {
+		if !strings.Contains(out, want) {
+			t.Errorf("auto: missing %q in:\n%s", want, out)
+		}
+	}
+	for _, flag := range []string{"--nav-folders=off", "--nav-folders"} {
+		args := []string{flag}
+		if flag == "--nav-folders" {
+			args = append(args, "off")
+		}
+		code, off, errOut := runTreeCmd(dir, args...)
+		if code != 0 {
+			t.Fatalf("%v: code %d, err %q", args, code, errOut)
+		}
+		if strings.Contains(off, "Engine") || !strings.Contains(off, "  Index (engine/index/spec.md)\n") {
+			t.Errorf("%v: the link tree:\n%s", args, off)
+		}
+	}
+	if code, same, _ := runTreeCmd(dir, "--nav-folders", "auto"); code != 0 || same != out {
+		t.Errorf("auto is the default:\n%s", same)
+	}
+	// the flag beats the config key
+	if err := os.WriteFile(filepath.Join(dir, ".zenmd.yml"), []byte("nav:\n  folders: off\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, cfg, _ := runTreeCmd(dir); strings.Contains(cfg, "Engine") {
+		t.Errorf("config off:\n%s", cfg)
+	}
+	if _, forced, _ := runTreeCmd(dir, "--nav-folders", "auto"); !strings.Contains(forced, "  Engine\n") {
+		t.Errorf("flag auto over config off:\n%s", forced)
+	}
+	_ = os.Remove(filepath.Join(dir, ".zenmd.yml"))
+	// JSON shows the group nodes
+	code, js, _ := runTreeCmd(dir, "--json")
+	if code != 0 || !strings.Contains(js, `"kind": "group"`) || !strings.Contains(js, `"title": "Engine"`) {
+		t.Errorf("json:\n%s", js)
+	}
+	// usage errors
+	for _, args := range [][]string{{"--nav-folders"}, {"--nav-folders", "maybe"}, {"--nav-folders="}, {"--nav-folders=on"}} {
+		if code, _, errOut := runTreeCmd(dir, args...); code != 2 || !strings.Contains(errOut, "nav-folders") {
+			t.Errorf("%v: code %d err %q", args, code, errOut)
+		}
+	}
+	// --help lists it
+	if _, help, _ := runTreeCmd(dir, "--help"); !strings.Contains(help, "--nav-folders auto|off") {
+		t.Errorf("help:\n%s", help)
+	}
+}
