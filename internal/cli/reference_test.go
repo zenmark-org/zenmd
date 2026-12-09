@@ -222,3 +222,11 @@ func TestReferenceMarkersAreComments(t *testing.T) {
 		}
 	}
 }
+
+func TestHelpListsNoExamples(t *testing.T) {
+	for _, text := range []string{usage, helpMarkdown()} {
+		if !strings.Contains(text, "--no-examples") {
+			t.Error("--no-examples is not in the help")
+		}
+	}
+}

@@ -13,6 +13,7 @@ import (
 	"github.com/zenmark-org/zenmd/builtins/pagetemplates"
 	"github.com/zenmark-org/zenmd/engine/config"
 	"github.com/zenmark-org/zenmd/engine/index"
+	"github.com/zenmark-org/zenmd/engine/session"
 	enginetemplates "github.com/zenmark-org/zenmd/engine/sitetemplates"
 	"gopkg.in/yaml.v3"
 )
@@ -223,6 +224,84 @@ func TestTechdocsNewTermAppearsUnderGlossary(t *testing.T) {
 	for _, f := range []string{"glossary/aardvark.md", "glossary/example-term.md"} {
 		if !metas[f].Hidden {
 			t.Errorf("%s is not hidden from the sidebar", f)
+		}
+	}
+}
+
+var examplePages = []string{"how-tos/example-task.md", "glossary/example-term.md", "releases/v0.1.0.md", "troubleshooting/example-problem.md"}
+
+// zenmd init --blueprint techdocs --no-examples (examples=false): the sections and their index pages, no example pages, no links to them.
+func TestTechdocsWithoutExamples(t *testing.T) {
+	root := freshWith(t, map[string]string{"examples": "false"})
+	for _, f := range examplePages {
+		if exists(root, f) {
+			t.Errorf("%s was made", f)
+		}
+	}
+	for _, f := range []string{"how-tos/index.md", "glossary/index.md", "releases/index.md", "troubleshooting/index.md", "getting-started/installation.md", "explanation/architecture.md", "reference/configuration.md"} {
+		if !exists(root, f) {
+			t.Errorf("%s missing", f)
+		}
+	}
+	for _, idx := range []string{"how-tos/index.md", "releases/index.md", "troubleshooting/index.md"} {
+		if b := readFile(t, root, idx); strings.Contains(b, "example") || strings.Contains(b, "v0.1.0") || strings.Contains(b, "](") {
+			t.Errorf("%s links a page that is not made:\n%s", idx, b)
+		}
+	}
+}
+
+// With examples on (the default) each example page is marked, in frontmatter and in the line after its title.
+func TestTechdocsExamplesAreMarked(t *testing.T) {
+	root := fresh(t, "techdocs")
+	for _, f := range examplePages {
+		b := readFile(t, root, f)
+		if !strings.Contains(b, "\nexample: true\n") && !strings.HasPrefix(b, "example: true\n") {
+			t.Errorf("%s has no example: true:\n%s", f, b)
+		}
+		if !strings.Contains(b, enginetemplates.ExampleNote) {
+			t.Errorf("%s does not say it is an example:\n%s", f, b)
+		}
+	}
+	for _, f := range []string{"getting-started/installation.md", "explanation/architecture.md", "reference/configuration.md"} {
+		if strings.Contains(readFile(t, root, f), "example: true") {
+			t.Errorf("%s is a structure page, not an example", f)
+		}
+	}
+}
+
+// zenmd check --severity suggestion lists the pages still marked as examples; none with examples off.
+func TestTechdocsCheckListsExamples(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("XDG_CONFIG_HOME", filepath.Join(home, ".config"))
+	env := session.SiteEnv{GlobalPath: filepath.Join(home, "config.yml")}
+	rep, err := session.CheckFolder(env, session.CheckOptions{Dir: fresh(t, "techdocs")})
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := map[string]bool{}
+	for _, r := range rep.Results {
+		for _, p := range r.Problems {
+			if p.Rule == "example" {
+				got[r.Path] = true
+				if p.Severity != "suggestion" || !strings.Contains(p.Message, "example") {
+					t.Errorf("%s: %+v", r.Path, p)
+				}
+			}
+		}
+	}
+	for _, f := range examplePages {
+		if !got[f] {
+			t.Errorf("%s is not listed as an example: %v", f, got)
+		}
+	}
+	rep, err = session.CheckFolder(env, session.CheckOptions{Dir: freshWith(t, map[string]string{"examples": "false"})})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, r := range rep.Results {
+		for _, p := range r.Problems {
+			t.Errorf("a folder without examples has a problem: %s: %s %s", r.Path, p.Severity, p.Message)
 		}
 	}
 }
