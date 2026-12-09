@@ -155,7 +155,11 @@ func runCheck(args []string, cwd string, stdout, stderr io.Writer) int {
 		fmt.Fprintln(stdout, string(b))
 	} else {
 		for _, p := range shown {
-			fmt.Fprintf(stdout, "%s:%d: %s: %s\n", p.Page, p.Line, p.Severity, p.Message)
+			if p.Line > 0 {
+				fmt.Fprintf(stdout, "%s:%d: %s: %s\n", p.Page, p.Line, p.Severity, p.Message)
+			} else { // about the page as a whole
+				fmt.Fprintf(stdout, "%s: %s: %s\n", p.Page, p.Severity, p.Message)
+			}
 		}
 	}
 	fmt.Fprintf(stderr, "Checked %d %s: %s, %s, %s\n", rep.Pages, plural(rep.Pages, "page", "pages"),

@@ -344,7 +344,7 @@ func TestCheckPluginProblems(t *testing.T) {
 	if r.code != 1 {
 		t.Fatalf("a CheckPage error exits with 1, got %d\nout %q err %q", r.code, r.stdout, r.stderr)
 	}
-	for _, want := range []string{`a.md:2: error: plugin "fk": paths clash with b.md`, `b.md:0: warning: plugin "fk": no owner`} {
+	for _, want := range []string{`a.md:2: error: plugin "fk": paths clash with b.md`, `b.md: warning: plugin "fk": no owner`} {
 		if !strings.Contains(r.stdout, want+"\n") {
 			t.Errorf("want the line %q in:\n%s", want, r.stdout)
 		}
@@ -378,7 +378,7 @@ func TestCheckPluginProblems(t *testing.T) {
 
 	// a warning alone does not fail the run, and the check being off keeps the hook quiet
 	withCheckPlugin(t, &fkPlugin{problems: map[string][]plugins.Problem{"b.md": {{Severity: "warning", Message: "no owner"}}}})
-	if r := run(t, dir, nil, "check"); r.code != 0 || !strings.Contains(r.stdout, `b.md:0: warning: plugin "fk"`) {
+	if r := run(t, dir, nil, "check"); r.code != 0 || !strings.Contains(r.stdout, `b.md: warning: plugin "fk"`) {
 		t.Errorf("warning only: code %d\n%s", r.code, r.stdout)
 	}
 	if r := run(t, dir, nil, "check", "--no-structure"); r.code != 0 || strings.Contains(r.stdout, "plugin") {
