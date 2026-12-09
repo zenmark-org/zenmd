@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"github.com/zenmark-org/zenmd/builtins/plugins/lini"
+	"github.com/zenmark-org/zenmd/engine/plugins"
 )
 
 // checkFolder has a template of its own and a path rule: guides/a.md lacks the section (an error),
@@ -307,5 +308,80 @@ func TestCheckNoSpellingAccepted(t *testing.T) {
 	}
 	if !strings.Contains(usage, "--no-structure") || !strings.Contains(usage, "--no-spelling") || !strings.Contains(usage, "--no-lini") {
 		t.Error("the usage does not list the flags")
+	}
+}
+
+// fkPlugin is a built-in plugin whose CheckPage reports a problem for a page of the folder.
+type fkPlugin struct{ problems map[string][]plugins.Problem }
+
+func (p *fkPlugin) Manifest() plugins.Manifest {
+	return plugins.Manifest{ID: "fk", Version: "1.0.0", APIVersion: plugins.APIVersion, Default: true}
+}
+
+func (p *fkPlugin) CheckPage(c plugins.Context, fm map[string]any, src []byte) []plugins.Problem {
+	return p.problems[c.Path]
+}
+
+func withCheckPlugin(t *testing.T, p *fkPlugin) {
+	t.Helper()
+	reg := plugins.NewRegistry()
+	if err := reg.Register(p); err != nil {
+		t.Fatal(err)
+	}
+	checkRegistry = reg
+	t.Cleanup(func() { checkRegistry = nil })
+}
+
+func TestCheckPluginProblems(t *testing.T) {
+	home(t)
+	dir := glossaryDir(t, map[string]string{"a.md": "# A\n\ntext\n", "b.md": "# B\n", "c.md": "# C\n"})
+	withCheckPlugin(t, &fkPlugin{problems: map[string][]plugins.Problem{
+		"a.md": {{Line: 2, Severity: "error", Message: "paths clash with b.md"}},
+		"b.md": {{Line: 0, Severity: "warning", Message: "no owner"}},
+	}})
+
+	r := run(t, dir, nil, "check")
+	if r.code != 1 {
+		t.Fatalf("a CheckPage error exits with 1, got %d\nout %q err %q", r.code, r.stdout, r.stderr)
+	}
+	for _, want := range []string{`a.md:2: error: plugin "fk": paths clash with b.md`, `b.md:0: warning: plugin "fk": no owner`} {
+		if !strings.Contains(r.stdout, want+"\n") {
+			t.Errorf("want the line %q in:\n%s", want, r.stdout)
+		}
+	}
+	if !strings.Contains(r.stderr, "1 error") || !strings.Contains(r.stderr, "1 warning") {
+		t.Errorf("the summary counts them: %q", r.stderr)
+	}
+
+	j := run(t, dir, nil, "check", "--format", "json")
+	var out struct {
+		Problems []struct {
+			Page, Severity, Message, Check, Plugin string
+			Line                                   int
+		}
+	}
+	if err := json.Unmarshal([]byte(j.stdout), &out); err != nil {
+		t.Fatalf("%v\n%s", err, j.stdout)
+	}
+	found := 0
+	for _, p := range out.Problems {
+		if strings.HasPrefix(p.Message, `plugin "fk": `) {
+			found++
+			if p.Check != "structure" || p.Plugin != "fk" {
+				t.Errorf("JSON carries check and plugin: %+v", p)
+			}
+		}
+	}
+	if found != 2 {
+		t.Errorf("JSON has %d plugin problems: %s", found, j.stdout)
+	}
+
+	// a warning alone does not fail the run, and the check being off keeps the hook quiet
+	withCheckPlugin(t, &fkPlugin{problems: map[string][]plugins.Problem{"b.md": {{Severity: "warning", Message: "no owner"}}}})
+	if r := run(t, dir, nil, "check"); r.code != 0 || !strings.Contains(r.stdout, `b.md:0: warning: plugin "fk"`) {
+		t.Errorf("warning only: code %d\n%s", r.code, r.stdout)
+	}
+	if r := run(t, dir, nil, "check", "--no-structure"); r.code != 0 || strings.Contains(r.stdout, "plugin") {
+		t.Errorf("--no-structure: code %d\n%s", r.code, r.stdout)
 	}
 }
