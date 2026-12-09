@@ -83,6 +83,7 @@ type Context struct {
     Markdown  func(src string) (string, error) // renders markdown through the page's own pipeline (nested plugins, at most 8 levels deep); nil without a page pipeline
     PageTitle func(path string) (title string, ok bool) // the title of a page of the folder; nil without a folder
     ReadFile  func(path string) ([]byte, error) // a text file of the open folder; "/x" from its root, "x" from the page's folder; nil without a folder
+    Pages     func(glob string) []PageInfo        // the folder's pages that match glob, with their frontmatter; built-ins only; nil without a folder
     Output    string            // what the page is for: "site" (zenmd export site), "print" (print and PDF), "" (the app's reading view, zenmd check)
     Export    map[string]string // the export options of this render, by key without "export." ("lini": "static", "scheme": "dark"); nil when Output is ""
 }
@@ -95,6 +96,11 @@ type BlockHook     interface{ RenderBlock(ctx Context, b Block) (string, error) 
 type InlineHook    interface{ RenderInline(ctx Context, i Inline) (string, error) }
 type HTMLHook      interface{ HTML(ctx Context, html string) (string, error) }
 type AssetProvider interface{ Assets() fs.FS; Entry() Assets } // Assets{CSS, JS []string}
+
+// Built-ins only (engine/page-query): a page's problems for Problems and zenmd check.
+type PageInfo      struct{ Path, Title string; Frontmatter map[string]any }
+type Problem       struct{ Line int; Severity, Message string } // Severity: error, warning or suggestion
+type PageCheckHook interface{ CheckPage(ctx Context, frontmatter map[string]any, src []byte) []Problem }
 
 // For the plugin's frontend (see "Frontend" below). Built-in plugins use the same ctx as external ones.
 type ActionHook interface {
@@ -140,6 +146,20 @@ it, never the place on disk. It is set for block and inline hooks while a page r
 nil without a folder. `plugins.FileRef(b)` finds the path a block names: `Attrs["file"]` (`{file=…}`
 or MyST's `:file:`), else a leading `:file: <path>` line of the body, else `Attrs["arg"]` (the
 words after a fence's language, as MyST passes a directive's argument) (plugins/diagram-files).
+
+`Context.Pages` lists the pages of the open folder whose workspace path matches `glob` (`*` within a
+folder, `**` across folders; `""` is every page), in path order, each with its title (the same
+rule as `PageTitle`) and a copy of its frontmatter. Hidden pages are included; the list stops at
+5000 pages. It reads what the session's index already holds and runs no plugin. It is set for
+block and inline hooks and for `CheckPage`, and only for built-in plugins: external and script
+plugins never see it. A page whose blocks called it is shown again when any page's frontmatter
+changes (engine/page-query).
+
+`PageCheckHook.CheckPage` lets a built-in report problems about a page as a whole, such as one
+spec's paths clashing with another's. It runs for every page when Problems is computed and in
+`zenmd check`, with the page's frontmatter and source and a `Context` that has `Pages`,
+`PageTitle` and `ReadFile`. Its problems show under the `structure` check, as
+`plugin "<id>": <message>`, and a check that is off does not run it.
 
 `Context.Workspace` is also set for block and inline hooks while a page renders: the open
 folder's root, or "" when the renderer has no folder (a lone file, `render.HTML`). A built-in
