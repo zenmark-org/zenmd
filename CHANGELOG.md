@@ -7,6 +7,7 @@ follows [Semantic Versioning](https://semver.org) (see docs/wiki/VERSIONING.md).
 ## [Unreleased]
 
 ### Added
+- Built-in plugins can list the folder's pages with their frontmatter and report problems about a page as a whole, shown in Problems and `zenmd check` with the structure problems; pages that list others are shown again when any frontmatter changes (engine/page-query).
 - The sidebar groups the pages one page links to by their subfolder, under the folder's `index.md` or `README.md` when it has one, so a README that links into several folders no longer gives one flat list. `nav.folders: off` in `.zenmd.yml` turns it off, and `zenmd tree --nav-folders auto|off` compares the two (engine/nav-folders).
 - `[x]` and `[ ]` now show as checks in table cells and standing alone in text, not only in task lists, and every check is drawn as one black-and-white box that follows dark mode and prints (engine/checkmarks).
 - Zenmark bundles `lini` 1.1.1 in the app, built from its pinned crates.io source while packaging, so Lini figures export as images without installing the tool (packaging/lini-helper).

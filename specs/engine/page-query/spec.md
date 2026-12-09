@@ -2,12 +2,12 @@
 
 | | |
 |---|---|
-| Status | specified |
+| Status | done |
 | Target version | 0.9.0 |
 | Branch | `feature/engine-page-query` |
 | Wave | 79 |
 | Depends on | core/plugins, engine/session, ui/check-settings |
-| Owns | `engine/plugins/{plugins.go,pages.go,pages_test.go}`, `engine/render/{plugins.go,pagequery_test.go}`, `engine/session/{pagecheck.go,pagecheck_test.go}`, the call into it from `engine/session/structure.go`, the re-render hook in `engine/session/session.go`, `internal/cli/{check.go,check_test.go}` |
+| Owns | `engine/plugins/{plugins.go,pages.go,pages_test.go}`, `engine/render/{plugins.go,pagequery_test.go}` (and two `Renderer` fields in `render.go`), `engine/session/slugs.go` (`slugResolver.Read`, which makes `Context.PageTitle` work in sessions), `engine/session/{pagecheck.go,pagecheck_test.go}`, the call into it from `engine/session/structure.go`, the re-render hook in `engine/session/session.go`, `internal/cli/{check.go,check_test.go}` |
 
 ## Purpose
 
