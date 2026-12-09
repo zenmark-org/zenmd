@@ -117,10 +117,10 @@ func TestShowcaseFolder(t *testing.T) {
 		}
 		return out
 	}
+	// (a folder with two or more linked pages is a group, named by its path)
 	want := []string{
-		"getting-started/install.md", "getting-started/opening-folders.md", "reading/navigation.md",
-		"reading/frontmatter.md", "editing/editor.md", "editing/linting.md",
-		"plugins/index.md", "layouts/index.md", "configuration/settings.md", "reference/shortcuts.md", "reference/markdown.md", "blog/index.md", "build/index.md",
+		"getting-started", "reading", "editing",
+		"plugins/index.md", "layouts/index.md", "configuration/settings.md", "reference", "blog/index.md", "build/index.md",
 	}
 	if got := paths(tree[0].Children); strings.Join(got, ",") != strings.Join(want, ",") {
 		t.Errorf("README children = %v", got)
@@ -310,7 +310,7 @@ func TestDemoFolder(t *testing.T) {
 		t.Fatalf("top level = %s", paths(tree))
 	}
 	// Intro is the README and its pages; then Features, Plugins, Layouts, Templates and Configuration.
-	want := "intro/opening-folders.md,intro/frontmatter.md,intro/shortcuts.md,features/index.md," +
+	want := "intro,features/index.md," +
 		"plugins/index.md,layouts/index.md,templates/index.md,configuration/settings.md"
 	if got := paths(tree[0].Children); got != want {
 		t.Errorf("README children = %s\nwant %s", got, want)
@@ -342,7 +342,7 @@ func TestDemoFolder(t *testing.T) {
 		t.Errorf("sections missing from the sidebar: %v", sub)
 	}
 	// Other pages groups the unlinked page by its folder.
-	if len(tree[1].Children) != 1 || tree[1].Children[0].Title != "notes" || paths(tree[1].Children[0].Children) != "notes/scratch.md" {
+	if len(tree[1].Children) != 1 || tree[1].Children[0].Title != "Notes" || paths(tree[1].Children[0].Children) != "notes/scratch.md" {
 		t.Errorf("Other pages = %+v", tree[1].Children)
 	}
 	var all []string

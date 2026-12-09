@@ -182,6 +182,7 @@ type Session struct {
 	reg        *plugins.Registry // base plus the allowed plugins of the open folder (guarded by mu)
 	globalPath string
 	output     string            // Options.Output
+	navFolders string            // Options.NavFolders
 	export     map[string]string // Options.Export
 	readOnly   bool              // Options.ReadOnly: writes return ErrReadOnly
 	configDir  string            // settings folder: user plugins, trust, plugin data; "" for none
@@ -260,6 +261,8 @@ type Options struct {
 	// neither, so its pages never carry what an export asked for.
 	Output string
 	Export map[string]string
+	// NavFolders overrides the nav.folders config key: "auto" or "off"; "" follows the config.
+	NavFolders string
 }
 
 // New creates a session with no folder open. Call Close when done.
@@ -302,7 +305,7 @@ func New(o Options) *Session {
 		events: o.Events, prompter: o.Prompter,
 		version: version, runtime: o.Runtime, presets: presets, pagePre: pagePre, now: time.Now,
 		trust: extplugins.LoadTrust(""), life: life, stop: stop,
-		noWatch: !o.Watch, readOnly: o.ReadOnly, output: o.Output, export: o.Export,
+		noWatch: !o.Watch, readOnly: o.ReadOnly, output: o.Output, export: o.Export, navFolders: o.NavFolders,
 	}
 	if configDir != "" {
 		s.trust = extplugins.LoadTrust(filepath.Join(configDir, "trusted-plugins.yml"))
@@ -464,7 +467,14 @@ func (s *Session) reindexLocked() bool {
 		}
 		return s.r.Title(p, read(p))
 	}
-	idx := index.BuildWithMeta(files, s.ws.Home(), links, titles, meta)
+	folders := s.cfg.NavFolders()
+	switch s.navFolders {
+	case "auto":
+		folders = true
+	case "off":
+		folders = false
+	}
+	idx := index.BuildWithOptions(files, s.ws.Home(), links, titles, meta, index.Options{Folders: folders})
 	if s.indexStoppedLocked() {
 		return false
 	}

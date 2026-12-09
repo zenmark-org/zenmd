@@ -39,6 +39,18 @@ const (
 // overrides (in path order) move pages, nav.order sorts siblings and hidden
 // pages are left out of Tree but keep their breadcrumbs.
 func BuildWithMeta(files []string, home string, links func(path string) []string, titles func(path string) string, meta func(path string) Meta) *Index {
+	return BuildWithOptions(files, home, links, titles, meta, Options{})
+}
+
+// Options tune BuildWithOptions. The zero value is BuildWithMeta's tree.
+type Options struct {
+	// Folders groups a page's linked children by subfolder (nav.folders: auto).
+	Folders bool
+}
+
+// BuildWithOptions is BuildWithMeta with options: link placement, nav.parent, ordering and titles are the same;
+// with Folders set, the children of each page that share a subfolder are then grouped (groupFolders).
+func BuildWithOptions(files []string, home string, links func(path string) []string, titles func(path string) string, meta func(path string) Meta, o Options) *Index {
 	canon := make(map[string]string, len(files))
 	for _, f := range files {
 		k := strings.ToLower(f)
@@ -191,13 +203,6 @@ func BuildWithMeta(files []string, home string, links func(path string) []string
 		}
 		sort.SliceStable(children[p], func(a, b int) bool { return at(children[p][a]) < at(children[p][b]) })
 	}
-	byOrder := func(ids []int) {
-		sort.SliceStable(ids, func(a, b int) bool { return less(metaOf[ids[a]].Order, metaOf[ids[b]].Order) })
-	}
-	byOrder(roots)
-	for _, c := range children {
-		byOrder(c)
-	}
 	titleOf := make([]string, n)
 	for i, p := range seq {
 		switch {
@@ -210,19 +215,49 @@ func BuildWithMeta(files []string, home string, links func(path string) []string
 			titleOf[i] = titles(p)
 		}
 	}
-	for i, c := range children {
-		switch metaOf[i].Sort {
+	// arrange orders the children ids of page p in place: by nav.order, then by p's nav.sort, which wins over it.
+	// Pages in skip count as having no nav.order (folder grouping keeps a group in place when its members are
+	// reordered).
+	arrange := func(p int, ids []int, skip map[int]bool) {
+		sort.SliceStable(ids, func(a, b int) bool {
+			var oa, ob *int
+			if !skip[ids[a]] {
+				oa = metaOf[ids[a]].Order
+			}
+			if !skip[ids[b]] {
+				ob = metaOf[ids[b]].Order
+			}
+			return less(oa, ob)
+		})
+		switch metaOf[p].Sort {
 		case "title":
-			sort.SliceStable(c, func(a, b int) bool {
-				ka, kb := Fold(titleOf[c[a]]), Fold(titleOf[c[b]])
+			sort.SliceStable(ids, func(a, b int) bool {
+				ka, kb := Fold(titleOf[ids[a]]), Fold(titleOf[ids[b]])
 				if ka != kb {
 					return ka < kb
 				}
-				return seq[c[a]] < seq[c[b]]
+				return seq[ids[a]] < seq[ids[b]]
 			})
 		case "newest-first":
-			sort.SliceStable(c, func(a, b int) bool { return newer(metaOf[c[a]], seq[c[a]], metaOf[c[b]], seq[c[b]]) })
+			sort.SliceStable(ids, func(a, b int) bool { return newer(metaOf[ids[a]], seq[ids[a]], metaOf[ids[b]], seq[ids[b]]) })
 		}
+	}
+	var raw [][]int // the children before nav.order, for groupFolders
+	if o.Folders {
+		raw = make([][]int, n)
+		for i, c := range children {
+			raw[i] = append([]int(nil), c...)
+		}
+	}
+	sort.SliceStable(roots, func(a, b int) bool { return less(metaOf[roots[a]].Order, metaOf[roots[b]].Order) })
+	for i, c := range children {
+		arrange(i, c, nil)
+	}
+
+	// 3b folder groups: the children of a page that share a subfolder.
+	var layout [][]ent
+	if o.Folders {
+		layout = groupFolders(&folderPass{seq: seq, par: par, children: children, raw: raw, metas: metaOf, arrange: arrange}, roots, others)
 	}
 
 	// 4 parents before children: titles, hidden and breadcrumbs.
@@ -249,9 +284,13 @@ func BuildWithMeta(files []string, home string, links func(path string) []string
 	for q := len(topo) - 1; q >= 0; q-- {
 		i := topo[q]
 		nd := Node{Title: titleOf[i], Path: seq[i], Kind: "page"}
-		for _, c := range children[i] {
-			if !hidden[c] {
-				nd.Children = append(nd.Children, built[c])
+		if layout != nil {
+			nd.Children = entNodes(layout[i], built, hidden)
+		} else {
+			for _, c := range children[i] {
+				if !hidden[c] {
+					nd.Children = append(nd.Children, built[c])
+				}
 			}
 		}
 		built[i] = nd

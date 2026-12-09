@@ -76,7 +76,7 @@ func TestNoHome(t *testing.T) {
 		page("b.md", page("sub/x.md")),
 		page("z.md"),
 		{Title: "Other pages", Kind: "group", Children: []Node{
-			{Title: "sub", Path: "sub", Kind: "group", Children: []Node{
+			{Title: "Sub", Path: "sub", Kind: "group", Children: []Node{
 				{Title: "y", Path: "sub/y.md", Kind: "page"},
 			}},
 		}},
@@ -92,8 +92,8 @@ func TestOtherPages(t *testing.T) {
 	want := []Node{
 		page("README.md"),
 		{Title: "Other pages", Kind: "group", Children: []Node{
-			{Title: "a", Path: "a", Kind: "group", Children: []Node{
-				{Title: "b", Path: "a/b", Kind: "group", Children: []Node{
+			{Title: "A", Path: "a", Kind: "group", Children: []Node{
+				{Title: "B", Path: "a/b", Kind: "group", Children: []Node{
 					{Title: "c", Path: "a/b/c.md", Kind: "page"},
 				}},
 				{Title: "d", Path: "a/d.md", Kind: "page"},
