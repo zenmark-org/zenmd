@@ -113,3 +113,23 @@ func TestAPIReferenceTemplate(t *testing.T) {
 		t.Errorf("a missing block: %+v", ps)
 	}
 }
+
+// The skeletons of the pages that often show something carry an example image line
+// inside an HTML comment: it shows the convention (assets/images/<section>/<page>-<n>.png
+// and alt text) without a broken reference in a fresh page.
+func TestSkeletonsShowImageExample(t *testing.T) {
+	for _, id := range []string{"overview", "tutorial", "how-to", "explanation"} {
+		data, err := fs.ReadFile(FS, id+".yml")
+		if err != nil {
+			t.Fatal(err)
+		}
+		var p struct{ Skeleton string }
+		if err := yaml.Unmarshal(data, &p); err != nil {
+			t.Fatal(err)
+		}
+		re := regexp.MustCompile(`(?m)^<!--.*!\[[^\]]+\]\([./]*assets/images/[^)]*-1\.png\).*-->$`)
+		if !re.MatchString(p.Skeleton) {
+			t.Errorf("%s: no example image line in a comment, with alt text and assets/images/<section>/<page>-1.png", id)
+		}
+	}
+}
