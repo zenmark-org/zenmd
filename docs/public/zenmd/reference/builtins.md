@@ -16,6 +16,7 @@ Each plugin has a page with its names, options and an example; the list is in
 | [`callout`](plugins/callout.md) | Notes, tips, warnings and version notes, which can fold. | `:::note` | `note`, `tip`, `hint`, `important`, `seealso`, `warning`, `caution`, `attention`, `danger`, `error`, `admonition`, `versionadded`, `versionchanged`, `deprecated` |
 | [`quote`](plugins/quote.md) | Epigraphs, pull quotes and highlights. | `:::epigraph` | `epigraph`, `pull-quote`, `highlights` |
 | [`text`](plugins/text.md) | Small marks in a line: keys, abbreviations, subscripts and superscripts. | `:kbd[Ctrl+C]` | roles `{kbd}`, `{abbr}`, `{sub}`, `{sup}` |
+| [`todo`](plugins/todo.md) | A marked gap still to write; Problems and `zenmd check` list every todo, and exports leave them out unless drafts are on. | `:::todo` | `todo` |
 
 ### Layout
 

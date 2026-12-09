@@ -28,7 +28,8 @@ so a reader of the result never sees an unfinished page. The export option
 
 Every todo is one suggestion, at the line where the todo starts, with the first
 line of its text: `todo: Explain how the cache is cleared.` Problems lists them
-under the structure check, and `zenmd check` prints them. A todo inside a code
+under the structure check. `zenmd check` shows errors and warnings by default;
+`zenmd check --severity suggestion` prints the todos too. A todo inside a code
 block is only code and is not counted.
 
 ## Example

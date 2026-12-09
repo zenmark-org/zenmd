@@ -3,6 +3,7 @@ package session
 import (
 	"errors"
 	"net/http"
+	"strconv"
 	"strings"
 
 	"github.com/zenmark-org/zenmd/engine/site"
@@ -36,7 +37,7 @@ func (s *Session) PrintDocument(o PrintOptions) (string, error) {
 	if bc, _, err := cfg.Build(); err == nil && bc.Lini != "" {
 		mode = bc.Lini
 	}
-	in := &buildInput{s: s, output: "print", export: map[string]string{"lini": mode, "scheme": "light"}}
+	in := &buildInput{s: s, output: "print", export: map[string]string{"lini": mode, "scheme": "light", "drafts": strconv.FormatBool(o.Drafts)}}
 	doc, _, err := site.PrintDocument(in, site.PrintOptions{
 		Drafts:  o.Drafts,
 		Section: o.Section,

@@ -36,6 +36,7 @@ var pluginPackages = map[string]string{
 	"include":   "builtins/plugins/include",
 	"terms":     "builtins/plugins/terms",
 	"specs":     "builtins/plugins/specs",
+	"todo":      "builtins/plugins/todo",
 }
 
 // dialectPackages maps a built-in dialect id to its package.

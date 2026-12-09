@@ -15,6 +15,7 @@ page can never inject scripts into it.
 | [callout](callout.md) | notes, tips, warnings and version notes | yes |
 | [quote](quote.md) | epigraph, pull quote and highlights | yes |
 | [text](text.md) | key caps, abbreviations, subscript and superscript | yes |
+| [todo](todo.md) | a gap still to write, listed in Problems and zenmd check | yes |
 
 ## Layout
 

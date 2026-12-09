@@ -23,6 +23,7 @@ them in one table, with the MyST names each one owns.
 | [text](text.md) | Keys, abbreviations, subscripts and superscripts. |
 | [quote](quote.md) | Epigraphs, pull quotes and highlights. |
 | [aside](aside.md) | Sidebars, margin notes and topics. |
+| [todo](todo.md) | A gap still to write, listed in Problems. |
 | [include](include.md) | Another file of the folder. |
 | [terms](terms.md) | A glossary and links to its terms. |
 | [specs](specs.md) | A board of the folder's specs, and checks for overlapping work. |

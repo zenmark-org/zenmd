@@ -10,6 +10,7 @@ import (
 	"path"
 	"path/filepath"
 	"sort"
+	"strconv"
 	"strings"
 
 	"github.com/zenmark-org/zenmd/builtins/plugins/lini"
@@ -90,11 +91,12 @@ func WriteSite(env SiteEnv, b SiteOptions, stdout, stderr io.Writer) error {
 	if liniMode == "" {
 		liniMode = "auto"
 	}
+	drafts := (bc.Drafts || b.Drafts) && !b.NoDrafts
 	// A headless session that renders for a site: plugins learn it (Context.Output and Export), and the app's own
 	// reading session never does. No events, no watcher, no prompter, so nothing can ask and the trust file is only read.
 	st := New(Options{
 		GlobalPath: env.GlobalPath, Registry: env.Registry, Layouts: env.Layouts, Dialects: env.Dialects, Version: env.Version,
-		Output: "site", Export: map[string]string{"lini": liniMode, "scheme": scheme},
+		Output: "site", Export: map[string]string{"lini": liniMode, "scheme": scheme, "drafts": strconv.FormatBool(drafts)},
 	})
 	defer st.Close()
 	if err := st.Open(root); err != nil {
@@ -141,7 +143,6 @@ func WriteSite(env SiteEnv, b SiteOptions, stdout, stderr io.Writer) error {
 	if b.Hosted {
 		portable = false
 	}
-	drafts := (bc.Drafts || b.Drafts) && !b.NoDrafts
 	var input site.Input = in
 	if env.Wrap != nil {
 		input = env.Wrap(in)

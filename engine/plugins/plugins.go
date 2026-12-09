@@ -173,7 +173,8 @@ type Context struct {
 	// set for block and inline hooks.
 	Output string
 	// Export holds the export options that apply to this render, by key
-	// without the "export." prefix ("lini": "static", "scheme": "dark"). It is
+	// without the "export." prefix ("lini": "static", "scheme": "dark", "drafts":
+	// "true" when the export includes pages and blocks marked as drafts). It is
 	// nil when Output is "". It is a copy made for each hook call: a plugin may
 	// read it and must not rely on changes to it.
 	Export map[string]string

@@ -314,6 +314,7 @@ Unknown plugin ids and unknown options produce a warning in the page
 | `codeblock` | alpha | none (HTML hook over every `pre > code`) | syntax colouring in Go (chroma, CSS classes only), plus Copy and Wrap buttons in each block |
 | `diagram` | alpha | `mermaid`, `diagram` | emits a placeholder; a vendored mermaid script renders it in the page |
 | `steps` | alpha | `steps` | a container: the step list as a numbered list and the figure; its script hides later steps' parts (`data-id`/`id`) and animates them in with the Web Animations API |
+| `todo` | 0.1 | `todo` | a marked gap still to write: a quiet dashed box in the reader, left out of exports unless drafts are on (`Context.Export["drafts"]`); a page check lists every todo as a suggestion |
 | `specs` | 0.1 | `spec-board` | the spec book: a board of the specs under `specs/` by status or wave, from their frontmatter (static HTML); a page check reports unknown, late or circular dependencies, `owns` overlapping within a wave and missing test files. Uses `Context.Pages` and `PageCheckHook`; `specs.css` defines the shared `.zen-status` badge |
 | `lini` | alpha | `lini` | emits a placeholder; the vendored lini-wasm compiler draws it in the page (needs `'wasm-unsafe-eval'`) |
 | `polls` | 0.2 | `poll` | renders a list as a poll |

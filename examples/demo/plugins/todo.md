@@ -1,7 +1,7 @@
 # Todo
 
 A todo block marks a gap in a page. It shows as a quiet box with a dashed edge.
-Problems and `zenmd check` list every todo of the folder.
+Problems and `zenmd check --severity suggestion` list every todo of the folder.
 
 ## Syntax
 
