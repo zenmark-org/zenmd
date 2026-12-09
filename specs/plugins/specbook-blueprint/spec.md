@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | specified |
+| Status | done |
 | Target version | 0.9.0 |
 | Branch | `feature/plugins-specbook-blueprint` |
 | Wave | 81 |
@@ -111,7 +111,7 @@ The blueprint id is `specbook`.
 
 | Risk | Mitigation | Test |
 |---|---|---|
-| Placeholders inject markup into the pages | The existing blueprint placeholder escaping (values are YAML-quoted in frontmatter and text in markdown) | 2, with a title containing `"` and `<` |
+| Placeholders inject markup into the pages | Blueprints insert values as typed (no escaping), so the blueprint puts `{{title}}` and `{{author}}` only in the home page's markdown text, never in frontmatter or `.zenmd.yml`; the renderer's sanitiser strips markup there | 2, with a title containing `"` and `<` |
 
 ## Notes
 

@@ -7,6 +7,7 @@ follows [Semantic Versioning](https://semver.org) (see docs/wiki/VERSIONING.md).
 ## [Unreleased]
 
 ### Added
+- A Spec book blueprint (New Site, `zenmd init site --specbook`): a status board, waves, rules for agents and an example spec, and a how-to on planning work with specs (plugins/specbook-blueprint).
 - A `specs` built-in: `:::spec-board` shows every spec of the folder by status or wave from their frontmatter, and Problems and `zenmd check` report owns that overlap within a wave, missing or late dependencies, cycles and missing test files (plugins/specs).
 - A `spec` layout and page template: a header with the spec's status, wave, dependencies and owned paths, a Copy Prompt button for Claude Code, and a structure check for the spec's sections (plugins/spec-layout).
 - Built-in plugins can list the folder's pages with their frontmatter and report problems about a page as a whole, shown in Problems and `zenmd check` with the structure problems; pages that list others are shown again when any frontmatter changes (engine/page-query).

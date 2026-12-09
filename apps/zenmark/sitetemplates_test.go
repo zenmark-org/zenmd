@@ -58,7 +58,7 @@ func TestSiteTemplatesService(t *testing.T) {
 	}
 	t.Cleanup(z.close)
 	got, _ := z.SiteTemplates()
-	if len(got) != 3 || got[0].ID != "techdocs" || got[1].ID != "learning" || got[2].ID != "planner" {
+	if len(got) != 4 || got[0].ID != "techdocs" || got[1].ID != "learning" || got[2].ID != "planner" || got[3].ID != "specbook" {
 		t.Fatalf("templates: %+v", got)
 	}
 	if got[0].Name != "Technical documentation" || len(got[0].Ask) != 4 || got[0].Ask[0].Key != "title" || got[0].Ask[0].Default != "{{folder}}" || !got[0].Builtin || got[0].Error != "" {
@@ -88,7 +88,7 @@ func TestSiteTemplatesService(t *testing.T) {
 	}
 	// No settings folder at all: the presets come straight from zen.
 	z2, _, _, _ := newTestZen(t, "", "", "")
-	if l, _ := z2.SiteTemplates(); len(l) != 3 {
+	if l, _ := z2.SiteTemplates(); len(l) != 4 {
 		t.Errorf("without settings folder: %+v", l)
 	}
 }
@@ -97,7 +97,7 @@ func TestTemplatesDirFromConfig(t *testing.T) {
 	custom := filepath.Join(t.TempDir(), "my templates")
 	env, cfg := siteRig(t, "templates:\n  dir: "+custom+"\n")
 	l := env.list()
-	if l.Dir != custom || len(l.Templates) != 3 || l.Note != "" {
+	if l.Dir != custom || len(l.Templates) != 4 || l.Note != "" {
 		t.Fatalf("custom dir: %+v", l)
 	}
 	if _, err := os.Stat(filepath.Join(custom, "blueprints", "learning", "blueprint.yml")); err != nil {
@@ -119,7 +119,7 @@ func TestUnwritableTemplatesDir(t *testing.T) {
 	defer os.Chmod(base, 0o700)
 	env := siteEnv{globalPath: filepath.Join(base, "config.yml"), builtins: siteBuiltins}
 	l := env.list()
-	if idsOf(l.Templates) != "techdocs,learning,planner" || !strings.Contains(l.Note, "cannot be written to") {
+	if idsOf(l.Templates) != "techdocs,learning,planner,specbook" || !strings.Contains(l.Note, "cannot be written to") {
 		t.Errorf("fallback: %s %q", idsOf(l.Templates), l.Note)
 	}
 	// And they work.
@@ -271,7 +271,7 @@ func TestInitSite(t *testing.T) {
 
 	out, _, err := run(cli.Init{List: true})
 	lines := strings.Split(strings.TrimSpace(out), "\n")
-	if err != nil || len(lines) != 3 || !strings.HasPrefix(lines[0], "techdocs  Technical documentation — ") || !strings.HasPrefix(lines[1], "learning  Learning path — ") {
+	if err != nil || len(lines) != 4 || !strings.HasPrefix(lines[0], "techdocs  Technical documentation — ") || !strings.HasPrefix(lines[1], "learning  Learning path — ") {
 		t.Fatalf("list: %q %v", out, err)
 	}
 	if out, _, err := run(cli.Init{ShowDir: true}); err != nil || out != filepath.Join(cfg, "templates", "blueprints")+"\n" {
@@ -618,7 +618,7 @@ func TestSitesFolderMovesOnFirstUse(t *testing.T) {
 	}
 	z, _ := zenWith(t, cfg, docs)
 	got, err := z.SiteTemplates()
-	if err != nil || len(got) != 4 {
+	if err != nil || len(got) != 5 {
 		t.Fatalf("list: %+v %v", got, err)
 	}
 	if _, err := os.Stat(filepath.Join(cfg, "templates", "blueprints", "mine", "blueprint.yml")); err != nil {

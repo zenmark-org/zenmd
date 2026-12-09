@@ -343,6 +343,7 @@ func TestInitCommand(t *testing.T) {
 	initd(run(t, h, nil, "init", "site", "--techdocs"), Init{Dir: h, Template: "techdocs", Values: vals()})
 	initd(run(t, h, nil, "init", "site", "--learning", "my docs"), Init{Dir: filepath.Join(h, "my docs"), Template: "learning", Values: vals()})
 	initd(run(t, h, nil, "init", "site", "docs", "--planner"), Init{Dir: filepath.Join(h, "docs"), Template: "planner", Values: vals()})
+	initd(run(t, h, nil, "init", "site", "--specbook", "plans"), Init{Dir: filepath.Join(h, "plans"), Template: "specbook", Values: vals()})
 	initd(run(t, h, nil, "init", "site", "/abs/path", "--template", "mine"), Init{Dir: "/abs/path", Template: "mine", Values: vals()})
 	initd(run(t, h, nil, "init", "site", "--template=mine", "x"), Init{Dir: filepath.Join(h, "x"), Template: "mine", Values: vals()})
 	// --<id> works for any template name, including ones zen does not ship.

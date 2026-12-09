@@ -202,7 +202,7 @@ func TestBuiltinCatalog(t *testing.T) {
 	if !reflect.DeepEqual(c.Layouts, []string{"article", "docs", "post", "landing", "wide", "handout", "term", "glossary", "release", "troubleshooting", "spec", "slides", "course"}) {
 		t.Errorf("layouts %v", c.Layouts)
 	}
-	if !reflect.DeepEqual(c.Templates, []string{"techdocs", "learning", "planner"}) {
+	if !reflect.DeepEqual(c.Templates, []string{"techdocs", "learning", "planner", "specbook"}) {
 		t.Errorf("templates %v", c.Templates)
 	}
 	if !reflect.DeepEqual(c.Dialects, []string{"myst", "comment"}) {
