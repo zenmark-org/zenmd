@@ -7,6 +7,7 @@ follows [Semantic Versioning](https://semver.org) (see docs/wiki/VERSIONING.md).
 ## [Unreleased]
 
 ### Added
+- The sidebar groups the pages one page links to by their subfolder, under the folder's `index.md` or `README.md` when it has one, so a README that links into several folders no longer gives one flat list. `nav.folders: off` in `.zenmd.yml` turns it off, and `zenmd tree --nav-folders auto|off` compares the two (engine/nav-folders).
 - `[x]` and `[ ]` now show as checks in table cells and standing alone in text, not only in task lists, and every check is drawn as one black-and-white box that follows dark mode and prints (engine/checkmarks).
 - Zenmark bundles `lini` 1.1.1 in the app, built from its pinned crates.io source while packaging, so Lini figures export as images without installing the tool (packaging/lini-helper).
 - Zenmark includes the Lini add-on: with the `lini` tool installed, exported sites carry Lini figures as SVG images and Problems shows Lini's errors; Settings › Add-ons shows the tool's version or how to install it.
@@ -28,6 +29,7 @@ follows [Semantic Versioning](https://semver.org) (see docs/wiki/VERSIONING.md).
 - A figure's picture (`figure`, `{image}`) opens over the whole window on a click, as a page image does, also inside a grid card or a tab; a figure that links somewhere still follows the link.
 
 ### Changed
+- Folder groups under Other pages get tidied titles: `getting-started` shows as "Getting started" (engine/nav-folders).
 - Find in page ignores accents as well as case, as folder search does: `cafe` finds `Café`; Match case still ignores accents.
 
 ### Fixed

@@ -2,12 +2,12 @@
 
 | | |
 |---|---|
-| Status | specified |
+| Status | done |
 | Target version | 0.9.0 |
 | Branch | `feature/engine-nav-folders` |
 | Wave | 78 |
 | Depends on | core/navmeta, ui/sidebar-menu, engine/session |
-| Owns | `engine/index/{meta.go,index.go,folders.go,folders_test.go}`, the folder-title expectations in `engine/index/*_test.go`, `engine/config/config.go` (the `nav` key) and `engine/config/navfolders_test.go`, `engine/session/session.go` (`Options.NavFolders`, `reindexLocked`) and `engine/session/navfolders_test.go`, `engine/session/testdata/demo-build.golden`, `internal/cli/{tree.go,tree_test.go}`, `docs/public/zenmd/reference/{configuration.md,cli.md}`, `docs/public/zenmd/explanation/the-sidebar.md` (a "How the sidebar is built" section) |
+| Owns | `engine/index/{meta.go,index.go,folders.go,folders_test.go}`, the folder-title expectations in `engine/index/*_test.go`, `engine/config/config.go` (the `nav` key) and `engine/config/navfolders_test.go`, `engine/session/session.go` (`Options.NavFolders`, `reindexLocked`) and `engine/session/navfolders_test.go`, `engine/session/testdata/demo-build.golden`, the expectations in `engine/session/{demo_test.go,nav_test.go}`, `internal/cli/{tree.go,tree_test.go}`, `docs/public/zenmd/reference/{configuration.md,cli.md}`, `docs/public/zenmd/explanation/the-sidebar.md` (a "How the sidebar is built" section) |
 
 ## Purpose
 
