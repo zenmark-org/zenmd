@@ -483,6 +483,8 @@ func runInit(args []string, cwd string, stdout, stderr io.Writer, initer Initer)
 				perr = usageError("--set needs key=value, not " + kv)
 			}
 			set[k] = v
+		case flags && !hasVal && arg == "--no-examples":
+			set["examples"] = "false" // --set examples=false: the blueprint's example pages are not made
 		case flags && !hasVal && initFlagRE.MatchString(arg):
 			pickTemplate(arg[2:]) // --techdocs, --learning, --planner, --<id>
 		case flags && strings.HasPrefix(arg, "-") && arg != "-":

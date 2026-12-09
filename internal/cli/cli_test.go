@@ -351,6 +351,9 @@ func TestInitCommand(t *testing.T) {
 	// Values: --title and --author, --set key=value; --title wins over --set title= in any order.
 	initd(run(t, h, nil, "init", "site", "--techdocs", "--title", "My docs", "--author=Ana", "--set", "team=Docs", "--set", "tagline=a=b"),
 		Init{Dir: h, Template: "techdocs", Values: vals("title", "My docs", "author", "Ana", "team", "Docs", "tagline", "a=b")})
+	// --no-examples is --set examples=false; it is not a blueprint named no-examples.
+	initd(run(t, h, nil, "init", "site", "--techdocs", "--no-examples"), Init{Dir: h, Template: "techdocs", Values: vals("examples", "false")})
+	initd(run(t, h, nil, "init", "--no-examples", "--blueprint", "learning", "x"), Init{Dir: filepath.Join(h, "x"), Template: "learning", Values: vals("examples", "false")})
 	initd(run(t, h, nil, "init", "site", "--techdocs", "--title", "A", "--set", "title=B"), Init{Dir: h, Template: "techdocs", Values: vals("title", "A")})
 	initd(run(t, h, nil, "init", "site", "--techdocs", "--set", "title=B", "--title=A"), Init{Dir: h, Template: "techdocs", Values: vals("title", "A")})
 	initd(run(t, h, nil, "init", "site", "--techdocs", "--set", "author=x", "--set", "author=y"), Init{Dir: h, Template: "techdocs", Values: vals("author", "y")})

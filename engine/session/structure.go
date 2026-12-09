@@ -60,7 +60,20 @@ func (s *Session) structEnvLocked() structEnv {
 // check reads the page's template (frontmatter template:, else the folder's path rule for it) and
 // its layout's structure, and checks the page source against both. A page with neither has none.
 func (e structEnv) check(path string, src []byte) []StructureProblem {
-	return append(e.templateProblems(path, src), e.pluginProblems(path, src)...)
+	return append(append(e.templateProblems(path, src), e.exampleProblems(src)...), e.pluginProblems(path, src)...)
+}
+
+// exampleProblems is a suggestion for a page marked example: true, which a blueprint writes into its
+// example pages (zenmd init --no-examples leaves them out). It follows the structure switch.
+func (e structEnv) exampleProblems(src []byte) []StructureProblem {
+	if !e.cfg.Check("structure") {
+		return nil // check.structure: false, or --no-structure
+	}
+	meta, _, _ := config.SplitFrontmatter(src)
+	if v, _ := meta["example"].(bool); !v {
+		return nil
+	}
+	return []StructureProblem{{Rule: "example", Message: "This is an example page: replace it or delete it", Fix: "Replace the text with your own and remove example: true from the frontmatter, or delete the page", Severity: structure.SevSuggestion, Line: 1}}
 }
 
 // templateProblems is check without the plugins' CheckPage hooks.

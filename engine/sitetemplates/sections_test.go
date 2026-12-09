@@ -441,3 +441,111 @@ func TestBooleanAsk(t *testing.T) {
 		}
 	}
 }
+
+// A page with `when: <ask key>` is made only when that boolean ask is true, and the index does not link it.
+// A page with `example: true` says so in frontmatter and in a comment on the first line of its frontmatter.
+const pageWhenManifest = `id: docs
+name: Docs
+version: 1.0.0
+ask:
+  title:    { label: Site title, default: "{{folder}}" }
+  examples: { label: "Include example pages", type: boolean, default: true }
+layout: docs
+home:
+  title: "{{title}}"
+  template: overview
+sections:
+  - id: how-tos
+    title: How-tos
+    folder: how-tos
+    template: how-to
+    index: { layout: landing }
+    pages:
+      - { file: real.md, title: A real page }
+      - { file: example-task.md, title: Do one task, when: examples, example: true }
+  - id: releases
+    title: Releases
+    folder: releases
+    template: release-notes
+    pages:
+      - { file: v0.1.0.md, title: v0.1.0, when: examples, example: true, set: { version: 0.1.0 } }
+templates: [overview, how-to, release-notes]
+`
+
+func buildPageWhen(t *testing.T, vals map[string]string) string {
+	t.Helper()
+	fixedDate(t)
+	tp := tmpl(t, t.TempDir(), "docs", pageWhenManifest, map[string]string{})
+	tp.PageSource = pageTemplates()
+	target := filepath.Join(t.TempDir(), "My Docs")
+	v := map[string]string{"title": "My Docs"}
+	for k, x := range vals {
+		v[k] = x
+	}
+	if _, err := Create(tp, target, v); err != nil {
+		t.Fatal(err)
+	}
+	return target
+}
+
+func TestPageWhenExamplesOff(t *testing.T) {
+	target := buildPageWhen(t, map[string]string{"examples": "false"})
+	got := "\n" + strings.Join(walk(t, target), "\n") + "\n"
+	for _, gone := range []string{"how-tos/example-task.md", "releases/v0.1.0.md"} {
+		if strings.Contains(got, "\n"+gone+"\n") {
+			t.Errorf("%s was made:%s", gone, got)
+		}
+	}
+	for _, want := range []string{"how-tos/real.md", "how-tos/index.md", "releases/index.md"} {
+		if !strings.Contains(got, "\n"+want+"\n") {
+			t.Errorf("%s missing:%s", want, got)
+		}
+	}
+	if idx := read(t, target, "how-tos/index.md"); strings.Contains(idx, "example-task") || !strings.Contains(idx, "(real.md)") {
+		t.Errorf("how-tos index:\n%s", idx)
+	}
+	if idx := read(t, target, "releases/index.md"); strings.Contains(idx, "v0.1.0") {
+		t.Errorf("releases index links a page that is not made:\n%s", idx)
+	}
+}
+
+func TestPageWhenExamplesOn(t *testing.T) {
+	for _, vals := range []map[string]string{nil, {"examples": "true"}} {
+		target := buildPageWhen(t, vals)
+		ex := read(t, target, "how-tos/example-task.md")
+		if !strings.HasPrefix(ex, "---\n"+ExampleNote+"\nexample: true\n---\n# Do one task\n") {
+			t.Errorf("example page:\n%s", ex)
+		}
+		rel := read(t, target, "releases/v0.1.0.md")
+		if !strings.Contains(rel, "---\n"+ExampleNote+"\nlayout: release\n") {
+			t.Errorf("release example:\n%s", rel)
+		}
+		if real := read(t, target, "how-tos/real.md"); strings.Contains(real, "example") {
+			t.Errorf("a real page is marked:\n%s", real)
+		}
+		if idx := read(t, target, "how-tos/index.md"); !strings.Contains(idx, "(example-task.md)") {
+			t.Errorf("index:\n%s", idx)
+		}
+	}
+}
+
+func TestPageWhenParse(t *testing.T) {
+	m, err := ParseManifest([]byte(pageWhenManifest))
+	if err != nil {
+		t.Fatal(err)
+	}
+	p := m.Sections[0].Pages
+	if p[0].When != "" || p[0].Example || p[1].When != "examples" || !p[1].Example {
+		t.Errorf("pages: %+v", p)
+	}
+	for name, src := range map[string]string{
+		"page when unknown":     "id: a\nname: A\nsections:\n  - { id: s, title: S, folder: s, pages: [ { file: a.md, when: nope } ] }\n",
+		"page when not boolean": "id: a\nname: A\nask:\n  x: { label: X }\nsections:\n  - { id: s, title: S, folder: s, pages: [ { file: a.md, when: x } ] }\n",
+		"page when bad key":     "id: a\nname: A\nask:\n  x: { type: boolean }\nsections:\n  - { id: s, title: S, folder: s, pages: [ { file: a.md, when: \"../x\" } ] }\n",
+		"example not boolean":   "id: a\nname: A\nsections:\n  - { id: s, title: S, folder: s, pages: [ { file: a.md, example: maybe } ] }\n",
+	} {
+		if _, err := ParseManifest([]byte(src)); err == nil {
+			t.Errorf("%s: no error", name)
+		}
+	}
+}

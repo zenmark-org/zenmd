@@ -1,13 +1,14 @@
 id: techdocs
 name: Technical documentation
 description: Overview, getting started, how-tos, explanation, reference, troubleshooting, releases and glossary
-version: 2.8.0
+version: 2.9.0
 order: 10
 requires: { layouts: [docs, landing, term, glossary, release, troubleshooting], plugins: [codeblock, diagram, openapi] }
 ask:
   title: { label: Site title, default: "{{folder}}" }
   author: { label: Author, default: "the team" }
   product: { label: Product name, default: "{{title}}" }
+  examples: { label: "Include example pages", type: boolean, default: true }
   api: { label: "Add an API reference (OpenAPI)", type: boolean, default: false }
 ignore: [".DS_Store"]
 layout: docs
@@ -29,7 +30,7 @@ sections:
     template: how-to
     index: { layout: landing, tagline: "Steps for one real task" }
     pages:
-      - { file: example-task.md, title: Do one task }
+      - { file: example-task.md, title: Do one task, when: examples, example: true }
   - id: explanation
     title: Explanation
     folder: explanation
@@ -58,7 +59,7 @@ sections:
     template: troubleshooting
     index: { layout: landing, tagline: "When something goes wrong" }
     pages:
-      - { file: example-problem.md, title: Something does not work }
+      - { file: example-problem.md, title: Something does not work, when: examples, example: true }
   - id: releases
     title: Releases
     folder: releases
@@ -66,12 +67,12 @@ sections:
     index: { layout: landing, tagline: "What changed, newest first" }
     order: newest-first
     pages:
-      - { file: v0.1.0.md, title: v0.1.0, set: { version: 0.1.0, name: First release } }
+      - { file: v0.1.0.md, title: v0.1.0, when: examples, example: true, set: { version: 0.1.0, name: First release } }
   - id: glossary
     title: Glossary
     folder: glossary
     template: term
     index: { layout: glossary }
     pages:
-      - { file: example-term.md, title: Example term }
+      - { file: example-term.md, title: Example term, when: examples, example: true }
 templates: [overview, tutorial, how-to, explanation, reference, api-reference, troubleshooting, term, release-notes]

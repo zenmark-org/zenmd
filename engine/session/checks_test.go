@@ -335,3 +335,56 @@ func TestSetCheckRerenders(t *testing.T) {
 		t.Errorf("still warns: %v", p.Warnings)
 	}
 }
+
+// A page with example: true is a suggestion in Problems and in zenmd check, whatever check.structure says.
+func TestExamplePageProblem(t *testing.T) {
+	files := map[string]string{
+		"a.md": "---\nexample: true\n---\n# A\n\ntext\n",
+		"b.md": "---\nexample: false\n---\n# B\n",
+		"c.md": "# C\n",
+	}
+	s, _, _ := checkSession(t, tree(t, files), "", false)
+	p, err := s.Page("a.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var found []StructureProblem
+	for _, sp := range p.Structure {
+		if sp.Rule == "example" {
+			found = append(found, sp)
+		}
+	}
+	if len(found) != 1 || found[0].Severity != "suggestion" || found[0].Line != 1 || !strings.Contains(found[0].Message, "an example page: replace it or delete it") {
+		t.Fatalf("a.md: %+v", p.Structure)
+	}
+	for _, name := range []string{"b.md", "c.md"} {
+		if p, _ := s.Page(name); len(p.Structure) != 0 {
+			t.Errorf("%s: %+v", name, p.Structure)
+		}
+	}
+	env := SiteEnv{GlobalPath: t.TempDir() + "/config.yml", Registry: plugins.NewRegistry()}
+	rep, err := CheckFolder(env, CheckOptions{Dir: tree(t, files)})
+	if err != nil || len(rep.Results) != 1 || rep.Results[0].Path != "a.md" {
+		t.Fatalf("check: %+v %v", rep.Results, err)
+	}
+}
+
+// The example suggestion follows the structure switch: check.structure: false and --no-structure silence it.
+func TestExamplePageProblemStructureOff(t *testing.T) {
+	files := map[string]string{"a.md": "---\nexample: true\n---\n# A\n"}
+	off := map[string]string{"a.md": files["a.md"], ".zenmd.yml": "check:\n  structure: false\n"}
+	s, _, _ := checkSession(t, tree(t, off), "", false)
+	if p, _ := s.Page("a.md"); len(p.Structure) != 0 {
+		t.Errorf("check.structure: false: %+v", p.Structure)
+	}
+	env := SiteEnv{GlobalPath: t.TempDir() + "/config.yml", Registry: plugins.NewRegistry()}
+	if rep, err := CheckFolder(env, CheckOptions{Dir: tree(t, off)}); err != nil || len(rep.Results) != 0 {
+		t.Errorf("config off: %+v %v", rep.Results, err)
+	}
+	if rep, err := CheckFolder(env, CheckOptions{Dir: tree(t, files), NoStructure: true}); err != nil || len(rep.Results) != 0 {
+		t.Errorf("NoStructure: %+v %v", rep.Results, err)
+	}
+	if rep, err := CheckFolder(env, CheckOptions{Dir: tree(t, files)}); err != nil || len(rep.Results) != 1 {
+		t.Errorf("on: %+v %v", rep.Results, err)
+	}
+}

@@ -65,6 +65,7 @@ Every `zenmd` command and what it does. `zenmd help` prints the same, and `zenmd
 | `--title <text>` | The site title. |
 | `--author <text>` | The author. |
 | `--set <key=value>` | Answer a question of the blueprint. |
+| `--no-examples` | Do not make the blueprint's example pages (the same as --set examples=false); only a blueprint with an examples question has any. |
 | `--list` | List the blueprints. |
 | `--update <id>` | Update a blueprint. |
 | `--dir` | Print the blueprints folder. |
@@ -79,7 +80,7 @@ run the command and paste its output between the markers.
 ### Notes on the commands
 
 - `zenmd export site` takes `--lini auto|static|browser` to say how [Lini figures](plugins/lini.md) are drawn. With the `lini` add-on, `auto` and `static` write them as SVG images. See [export options](export-options.md).
-- `zenmd init --blueprint <id>` takes `--title`, `--author` and `--set key=value` to answer the blueprint's questions.
+- `zenmd init --blueprint <id>` takes `--title`, `--author` and `--set key=value` to answer the blueprint's questions. `--no-examples` is the same as `--set examples=false`: the blueprint makes its sections and their index pages, but no example pages.
 - `zenmd glossary add` takes `--folder`, `--definition` and `--open`.
 - `zenmd plugins --json` prints the list as JSON.
 - `zenmd version --verbose` adds a status line for an add-on that has one, such as the `lini` tool it will run.
