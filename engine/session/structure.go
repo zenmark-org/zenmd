@@ -64,8 +64,11 @@ func (e structEnv) check(path string, src []byte) []StructureProblem {
 }
 
 // exampleProblems is a suggestion for a page marked example: true, which a blueprint writes into its
-// example pages (zenmd init --no-examples leaves them out). It does not depend on check.structure.
+// example pages (zenmd init --no-examples leaves them out). It follows the structure switch.
 func (e structEnv) exampleProblems(src []byte) []StructureProblem {
+	if !e.cfg.Check("structure") {
+		return nil // check.structure: false, or --no-structure
+	}
 	meta, _, _ := config.SplitFrontmatter(src)
 	if v, _ := meta["example"].(bool); !v {
 		return nil
