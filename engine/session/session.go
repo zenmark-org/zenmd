@@ -165,7 +165,8 @@ type PageChanged struct {
 	Path string `json:"path"`
 	// Dependent is set when the page's file did not change but what it shows
 	// did: a glossary index or a term page whose folder gained, lost or
-	// changed a term. The page view re-renders; the editor has nothing to
+	// changed a term, or a page that lists the folder's pages (Context.Pages)
+	// whose list changed. The page view re-renders; the editor has nothing to
 	// reload.
 	Dependent bool `json:"dependent,omitempty"`
 }
@@ -218,6 +219,11 @@ type Session struct {
 	slugs   map[string]string   // frontmatter slug -> path
 	navWarn map[string][]string // lower-cased path -> duplicate slug warnings
 	current string              // last page served
+
+	pview      *pagesView // the folder's pages for Context.Pages (pagecheck.go; guarded by mu)
+	pagesStale bool       // the pages changed since the last page:changed round (guarded by mu)
+	usersMu    sync.Mutex
+	pageUsers  map[string]bool // pages whose last render called Context.Pages (guarded by usersMu)
 
 	noWatch bool // open does not start a watcher (the static build)
 
@@ -351,6 +357,7 @@ func (s *Session) stopWatch() {
 func (s *Session) rebuildLocked() bool {
 	if s.ws == nil {
 		s.cfg, s.r, s.idx, s.tree, s.slugs, s.navWarn = nil, nil, nil, nil, nil, nil
+		s.pview, s.pagesStale = nil, false
 		return true
 	}
 	s.cfg = config.Load(s.globalPath, s.configRootLocked())
@@ -412,6 +419,7 @@ func (s *Session) reindexLocked() bool {
 	}
 	// Frontmatter first: slugs decide which links are internal.
 	metas := make(map[string]index.Meta, len(files))
+	fms := make(map[string]map[string]any, len(files)) // the frontmatter of every page, for Context.Pages
 	slugOf := map[string]string{}
 	known := make(map[string]bool, len(files))
 	for i, p := range files {
@@ -422,6 +430,7 @@ func (s *Session) reindexLocked() bool {
 		fm, _, _ := config.SplitFrontmatter(read(p))
 		m, slug, _ := index.ParseMeta(fm) // warnings are added when the page renders
 		metas[p] = m
+		fms[p] = fm
 		if slug != "" {
 			slugOf[p] = slug
 		}
@@ -461,11 +470,14 @@ func (s *Session) reindexLocked() bool {
 		}
 		return out
 	}
+	ptitles := make(map[string]string, len(files))
 	titles := func(p string) string {
 		if s.indexStoppedLocked() {
 			return ""
 		}
-		return s.r.Title(p, read(p))
+		t := s.r.Title(p, read(p))
+		ptitles[p] = t
+		return t
 	}
 	folders := s.cfg.NavFolders()
 	switch s.navFolders {
@@ -482,7 +494,14 @@ func (s *Session) reindexLocked() bool {
 	s.idx = idx
 	s.tree = navNodes(idx.Tree())
 	s.site = newLayoutSite(s.ws, idx, s.tree, files, s.r.Title)
-	s.r = s.r.WithLayouts(s.lreg, s.site)
+	view := newPagesView(s.ws.Root(), files, fms, func(p string) string {
+		if t, ok := ptitles[p]; ok {
+			return t
+		}
+		return s.r.Title(p, read(p)) // the index did not ask for it; the source is already read
+	})
+	s.setPagesLocked(view)
+	s.r = s.r.WithLayouts(s.lreg, s.site).WithPages(view.list, s.pagesUsed)
 	return changed
 }
 
@@ -725,6 +744,7 @@ func (s *Session) Page(path string) (r0 Page, err error) {
 	sn := s.snapLocked(path)
 	s.mu.Unlock()
 
+	s.forgetPagesUser(path) // the render says again whether it uses Context.Pages
 	start := time.Now()
 	p, err := sn.render(path, src) // backends run here, not under the lock
 	if err == nil {
@@ -898,6 +918,16 @@ func (s *Session) handle(evs []watch.Event) {
 	if reindex && !seen[s.current] {
 		dependent = s.folderDependentLocked(pages)
 	}
+	// A page's frontmatter or title changed, or a page came or went: the pages that listed the folder show it again.
+	var listing []string
+	if s.pagesStale {
+		s.pagesStale = false
+		for _, p := range s.pagesUsersLocked() {
+			if !seen[p] && p != dependent {
+				listing = append(listing, p)
+			}
+		}
+	}
 	s.mu.Unlock()
 
 	if ws != nil {
@@ -908,6 +938,9 @@ func (s *Session) handle(evs []watch.Event) {
 	}
 	if dependent != "" {
 		s.emit(EventPageChanged, PageChanged{Path: dependent, Dependent: true})
+	}
+	for _, p := range listing {
+		s.emit(EventPageChanged, PageChanged{Path: p, Dependent: true})
 	}
 	if cfg {
 		s.reconcileStreams() // a plugin may have been switched off

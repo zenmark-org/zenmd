@@ -65,6 +65,9 @@ type Renderer struct {
 
 	output string            // what pages are rendered for: "site", "print" or "" (Context.Output)
 	export map[string]string // the export options of that output (Context.Export); nil when output is ""
+
+	pages     func(glob string) []plugins.PageInfo // the folder's pages for Context.Pages of built-ins (WithPages); nil without a folder
+	pagesUsed func(page string)                    // told which page called Pages, so it can be shown again when the pages change
 }
 
 // WithOutput returns a renderer whose plugin hooks learn what the page is for

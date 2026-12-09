@@ -431,7 +431,7 @@ func TestCheckPagePanic(t *testing.T) {
 }
 
 // waitChanged waits for page:changed events and returns the paths that came, by whether they were Dependent.
-func waitFor(t *testing.T, ev *sessiontest.Sink, want ...string) map[string]bool {
+func waitChanged(t *testing.T, ev *sessiontest.Sink, want ...string) map[string]bool {
 	t.Helper()
 	deadline := time.Now().Add(5 * time.Second)
 	for {
@@ -490,7 +490,7 @@ func TestPagesRerender(t *testing.T) {
 	// another page's frontmatter changes: the pages that used Pages are shown again
 	ev.Reset()
 	write("specs/a.md", "---\nstatus: done\n---\n# A\n")
-	got := waitFor(t, ev, "specs/a.md", "board.md", "board2.md")
+	got := waitChanged(t, ev, "specs/a.md", "board.md", "board2.md")
 	notPlain(got)
 	if !got["board.md"] || !got["board2.md"] {
 		t.Errorf("the others are dependent: the file did not change, what the page shows did: %v", got)
@@ -502,7 +502,7 @@ func TestPagesRerender(t *testing.T) {
 	// a body-only change touches nobody else
 	ev.Reset()
 	write("specs/a.md", "---\nstatus: done\n---\n# A\n\nmore text\n")
-	waitFor(t, ev, "specs/a.md")
+	waitChanged(t, ev, "specs/a.md")
 	time.Sleep(300 * time.Millisecond)
 	for _, e := range ev.All() {
 		if pc, ok := e.Data.(PageChanged); ok && (pc.Path == "board.md" || pc.Path == "board2.md") {
@@ -513,12 +513,12 @@ func TestPagesRerender(t *testing.T) {
 	// a page is added, then removed
 	ev.Reset()
 	write("specs/new.md", "# New\n")
-	notPlain(waitFor(t, ev, "specs/new.md", "board.md", "board2.md"))
+	notPlain(waitChanged(t, ev, "specs/new.md", "board.md", "board2.md"))
 	ev.Reset()
 	if err := os.Remove(filepath.Join(dir, "specs", "new.md")); err != nil {
 		t.Fatal(err)
 	}
-	notPlain(waitFor(t, ev, "board.md", "board2.md"))
+	notPlain(waitChanged(t, ev, "board.md", "board2.md"))
 }
 
 func TestPagesInExport(t *testing.T) {

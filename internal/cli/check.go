@@ -11,6 +11,7 @@ import (
 	"strings"
 
 	"github.com/zenmark-org/zenmd/engine/config"
+	"github.com/zenmark-org/zenmd/engine/plugins"
 	"github.com/zenmark-org/zenmd/engine/session"
 )
 
@@ -23,7 +24,12 @@ type checkProblem struct {
 	Message  string `json:"message"`
 	Fix      string `json:"fix"`
 	Source   string `json:"source"`
+	Check    string `json:"check,omitempty"`  // "structure" for what a plugin's CheckPage found
+	Plugin   string `json:"plugin,omitempty"` // the built-in plugin that found it
 }
+
+// checkRegistry is the built-in plugin set zenmd check uses; nil is the default set. Tests set it.
+var checkRegistry *plugins.Registry
 
 var severityRank = map[string]int{"error": 0, "warning": 1, "suggestion": 2}
 
@@ -113,7 +119,7 @@ func runCheck(args []string, cwd string, stdout, stderr io.Writer) int {
 	loaded := loadConfig(dir)
 	printNotices(stderr, loaded)
 	globalPath, _ := config.GlobalPath()
-	rep, err := session.CheckFolder(session.SiteEnv{GlobalPath: globalPath, Version: Version}, session.CheckOptions{Dir: dir, Template: template, NoLinks: noLinks, NoStructure: noStructure, NoSpelling: noSpelling, NoLini: noLini})
+	rep, err := session.CheckFolder(session.SiteEnv{GlobalPath: globalPath, Registry: checkRegistry, Version: Version}, session.CheckOptions{Dir: dir, Template: template, NoLinks: noLinks, NoStructure: noStructure, NoSpelling: noSpelling, NoLini: noLini})
 	if errors.Is(err, session.ErrNoPageTemplate) {
 		return fail(stderr, usageError(err.Error()+"; zenmd templates list shows them"))
 	}
@@ -130,7 +136,7 @@ func runCheck(args []string, cwd string, stdout, stderr io.Writer) int {
 			if severityRank[p.Severity] > limit {
 				continue
 			}
-			page = append(page, checkProblem{Page: r.Path, Line: p.Line, Severity: p.Severity, Rule: p.Rule, Message: oneLine(p.Message), Fix: p.Fix, Source: p.Source})
+			page = append(page, checkProblem{Page: r.Path, Line: p.Line, Severity: p.Severity, Rule: p.Rule, Message: oneLine(p.Message), Fix: p.Fix, Source: p.Source, Check: checkOf(p), Plugin: p.Plugin})
 			counts[p.Severity]++
 		}
 		sort.SliceStable(page, func(i, j int) bool { return page[i].Line < page[j].Line })
@@ -158,6 +164,14 @@ func runCheck(args []string, cwd string, stdout, stderr io.Writer) int {
 		return 1
 	}
 	return 0
+}
+
+// checkOf names the check a problem came from where that matters: a plugin's CheckPage is part of structure.
+func checkOf(p session.StructureProblem) string {
+	if p.Plugin != "" {
+		return "structure"
+	}
+	return ""
 }
 
 func paths0(p []string) string {
