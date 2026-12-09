@@ -80,7 +80,7 @@ test("shows welcome without workspace", async () => {
   await s.start();
   expect(root.querySelector(".zen-welcome")).not.toBeNull();
   expect(root.querySelector("h1")?.textContent).toBe("Zenmark");
-  expect(button("Open a folder")?.classList.contains("primary")).toBe(true);
+  expect(button("Open folder")?.classList.contains("primary")).toBe(true);
   expect(root.textContent).toContain("⌘O");
   expect(root.querySelector("nav")).toBeNull();
   expect(log).toEqual([]);
@@ -175,7 +175,7 @@ test("open folder", async () => {
   const s = boot(api);
   await s.start();
 
-  button("Open a folder")!.click();
+  button("Open folder")!.click();
   await tick();
   expect(api.callsTo("pickFolder")).toHaveLength(1);
   expect(root.querySelector(".zen-welcome")).not.toBeNull(); // cancelled: nothing changes
@@ -621,52 +621,40 @@ function withTemplates(api: FakeApi, templates: SiteTpl[]) {
   });
 }
 
-test("welcome lists templates: a card for each (six at most), invalid ones left out, and Show all…", async () => {
-  const many = ["a", "b", "c", "d", "e", "f", "g"].map((id) => siteTpl(id));
-  many.splice(2, 0, siteTpl("bad", { error: "broken" }));
-  const api = withTemplates(createFakeApi(), many);
+test("welcome has two buttons: Open folder (primary, first) and Create one, each with its shortcut; no blueprint cards", async () => {
+  const api = withTemplates(createFakeApi(), ["a", "b"].map((id) => siteTpl(id)));
   const s = boot(api);
   await s.start();
   await tick();
   await tick();
-  const section = root.querySelector(".zen-welcome-templates")!;
-  expect(section.querySelector("h2")?.textContent).toBe("Start from a blueprint");
-  const cards = Array.from(section.querySelectorAll<HTMLButtonElement>(".zen-welcome-card"));
-  expect(cards.map((c) => c.dataset.template)).toEqual(["a", "b", "c", "d", "e", "f"]);
-  expect(cards[0].querySelector(".zen-welcome-card-name")?.textContent).toBe("Name a");
-  expect(cards[0].querySelector(".zen-welcome-card-hint")?.textContent).toBe("About a");
-  // Open a folder stays first.
-  expect(root.querySelector(".zen-welcome .primary")?.textContent).toBe("Open a folder");
-  expect(root.querySelector(".zen-welcome")!.innerHTML.indexOf("Open a folder")).toBeLessThan(root.querySelector(".zen-welcome")!.innerHTML.indexOf("Start from a blueprint"));
-  // A card opens the New Site dialog with that template chosen.
-  cards[1].click();
+  const buttons = Array.from(root.querySelectorAll<HTMLButtonElement>(".zen-welcome-open button"));
+  expect(buttons.map((b) => b.textContent)).toEqual(["Open folder", "Create one"]);
+  expect(buttons[0].classList.contains("primary")).toBe(true);
+  expect(buttons[1].classList.contains("primary")).toBe(false);
+  // Both sit in .zen-welcome-choice, which sizes every button alike (shell.css).
+  expect(buttons.every((b) => b.parentElement!.classList.contains("zen-welcome-choice"))).toBe(true);
+  const hints = Array.from(root.querySelectorAll(".zen-welcome-open .zen-hint")).map((h) => h.textContent);
+  expect(hints).toEqual(["⌘O", "⇧⌘N"]);
+  expect(root.querySelector(".zen-welcome-templates")).toBeNull();
+  expect(root.querySelector(".zen-welcome-card")).toBeNull();
+  expect(root.querySelector(".zen-welcome")!.textContent).not.toContain("Start from a blueprint");
+  expect(root.querySelector(".zen-welcome")!.textContent).not.toContain("Show all");
+  expect(api.siteCalls.filter((c) => c[0] === "siteTemplates")).toHaveLength(0);
+  expect(root.querySelector(".zen-welcome-open")!.classList.contains("zen-welcome-later")).toBe(true);
+});
+
+test("Create one opens the New Site dialog with every blueprint listed", async () => {
+  const many = ["a", "b", "c", "d", "e", "f", "g"].map((id) => siteTpl(id));
+  const api = withTemplates(createFakeApi(), many);
+  const s = boot(api);
+  await s.start();
+  await tick();
+  Array.from(root.querySelectorAll("button")).find((b) => b.textContent === "Create one")!.click();
   await tick();
   await tick();
   expect(document.querySelector(".zen-newsite")).not.toBeNull();
-  expect(document.querySelector('.zen-newsite-template[aria-checked="true"]')?.getAttribute("data-template")).toBe("b");
+  expect(document.querySelectorAll(".zen-newsite-template")).toHaveLength(7);
   document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
-  // Show all… opens it with the first one chosen.
-  Array.from(section.querySelectorAll("button")).find((b) => b.textContent === "Show all…")!.click();
-  await tick();
-  await tick();
-  expect(document.querySelectorAll(".zen-newsite-template")).toHaveLength(8);
-  expect(document.querySelector('.zen-newsite-template[aria-checked="true"]')?.getAttribute("data-template")).toBe("a");
-  document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
-});
-
-test("welcome shows no template section when there are none or when listing fails", async () => {
-  let s = boot(withTemplates(createFakeApi(), []));
-  await s.start();
-  await tick();
-  expect(root.querySelector(".zen-welcome-templates")).toBeNull();
-  s.destroy();
-  const failing = withTemplates(createFakeApi(), []);
-  failing.siteTemplates = async () => { throw new Error("down"); };
-  s = boot(failing);
-  await s.start();
-  await tick();
-  expect(root.querySelector(".zen-welcome")).not.toBeNull();
-  expect(root.querySelector(".zen-welcome-templates")).toBeNull();
 });
 
 test("creating a site from the welcome screen opens it", async () => {
@@ -675,7 +663,7 @@ test("creating a site from the welcome screen opens it", async () => {
   await s.start();
   await tick();
   await tick();
-  root.querySelector<HTMLButtonElement>(".zen-welcome-card")!.click();
+  Array.from(root.querySelectorAll("button")).find((b) => b.textContent === "Create one")!.click();
   await tick();
   await tick();
   Array.from(document.querySelectorAll("button")).find((b) => b.textContent === "Choose folder…")!.click();
@@ -718,7 +706,7 @@ test("Console: there is no Developer button; the tab shows only with the setting
   await tick();
   expect(root.querySelector<HTMLElement>(".zen-inspector")!.hidden).toBe(false);
   expect(consoleTab().getAttribute("aria-selected")).toBe("true");
-  expect(root.querySelectorAll(".zen-dev-row").length).toBeGreaterThanOrEqual(4); // the fake's Go-side entries
+  expect(root.querySelectorAll(".zen-dev-row").length).toBeGreaterThanOrEqual(3); // the fake's Go-side entries
   jKey();
   expect(root.querySelector<HTMLElement>(".zen-inspector")!.hidden).toBe(true);
 });
@@ -757,8 +745,11 @@ test("bare shell", async () => {
   let s = boot(home, shipped);
   await s.start();
   await tick();
-  expect(button("Open a folder")).toBeDefined();
+  expect(button("Open folder")).toBeDefined();
   expect(root.querySelector(".zen-welcome-templates")).toBeNull();
+  expect(button("Create one")).toBeUndefined();
+  expect(root.querySelector(".zen-welcome-open .zen-hint")?.textContent).toBe("⌘O");
+  expect(root.querySelectorAll(".zen-welcome-open button")).toHaveLength(1);
   expect(root.querySelector(".zen-welcome-menuhint")!.textContent).not.toContain("New Site");
   expect(home.callsTo("siteTemplates")).toHaveLength(0);
   s.destroy();
@@ -827,7 +818,7 @@ test("developer alone in a bare shell gives an Inspector with the Console tab on
   const panel = root.querySelector<HTMLElement>(".zen-inspector")!;
   expect(panel.hidden).toBe(false);
   expect(Array.from(panel.querySelectorAll<HTMLElement>('[role="tab"]')).filter((t) => !t.hidden).map((t) => t.dataset.tab)).toEqual(["console", "build"]);
-  expect(root.querySelectorAll(".zen-dev-row").length).toBeGreaterThanOrEqual(4);
+  expect(root.querySelectorAll(".zen-dev-row").length).toBeGreaterThanOrEqual(3);
   mod("i", { altKey: true }); // ⌥⌘I: no Inspector in this build
   expect(panel.querySelector('[data-tab="info"]')).toBeNull();
   key(",");
