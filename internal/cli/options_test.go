@@ -51,6 +51,10 @@ func argFor(o tableOption) []string {
 		return []string{"outdir"}
 	case o.Arg == "<file>":
 		return []string{"x.pdf"}
+	case o.Arg == "<lengths>":
+		return []string{"10mm 15mm"}
+	case o.Arg == "<text>":
+		return []string{"Page {page}"}
 	case o.Arg != "":
 		return []string{"a.md"}
 	}

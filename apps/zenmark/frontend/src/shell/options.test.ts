@@ -78,11 +78,16 @@ test("the table is well-formed: a flag, a help line, and a key that names its ma
       flags.add(e.flag);
       expect(e.help.length).toBeGreaterThan(10);
       if (e.negative) expect(e.negative).toMatch(/^--[a-z][a-z-]*$/);
-      if (e.key !== null) expect(e.key).toMatch(target === "site" ? /^export\.(?!pdf\.)[a-z.]+$/ : /^export\.pdf\.[a-z]+$/);
+      if (e.key !== null) expect(e.key).toMatch(target === "site" ? /^export\.(?!pdf\.)[a-z.]+$/ : /^export\.pdf\.[a-z-]+$/);
     }
   }
   // The scheme is the website's, and --open's two defaults are recorded.
   expect(site.find((e) => e.key === "export.theme.scheme")?.default).toBe("auto");
   expect(site.find((e) => e.key === "export.lini")?.default).toBe("auto");
   expect(pdf.find((e) => e.flag === "--open")?.default).toEqual({ cli: false, app: true });
+  // The page setup: four options with a key each, and the defaults of today's PDF.
+  expect(pdf.filter((e) => ["--page-size", "--margins", "--header", "--footer"].includes(e.flag)).map((e) => [e.flag, e.key, e.default])).toEqual([
+    ["--page-size", "export.pdf.page-size", "auto"], ["--margins", "export.pdf.margins", "0.5in"],
+    ["--header", "export.pdf.header", ""], ["--footer", "export.pdf.footer", ""],
+  ]);
 });

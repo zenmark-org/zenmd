@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
+	"github.com/zenmark-org/zenmd/engine/pagesetup"
 	"github.com/zenmark-org/zenmd/kit/desktop"
 )
 
@@ -21,6 +22,8 @@ type fakePDF struct {
 	panelErr            error
 	saved               []string // paths SavePDF was given
 	titles              []string
+	setups              []pagesetup.Setup // what SavePDF was given (last of each call)
+	vars                []pagesetup.Vars
 	pages               int
 	saveErr             error
 	revealed            []string
@@ -37,9 +40,12 @@ func useFakePDF(t *testing.T, f *fakePDF) {
 			f.panelName, f.panelDir = name, dir
 			return f.chosen, f.panelErr
 		},
-		save: func(_ application.Window, path, title string) (int, error) {
+		globalPath: func() string { return "" },
+		save: func(_ application.Window, path, title string, setup pagesetup.Setup, vars pagesetup.Vars) (int, error) {
 			f.saved = append(f.saved, path)
 			f.titles = append(f.titles, title)
+			f.setups = append(f.setups, setup)
+			f.vars = append(f.vars, vars)
 			return f.pages, f.saveErr
 		},
 		reveal: func(path string) error { f.revealed = append(f.revealed, path); return nil },
@@ -307,5 +313,58 @@ func TestExportPDFPanelStartsAtFolderDefault(t *testing.T) {
 	}
 	if f.panelName != "Guide.pdf" || f.panelDir != filepath.Join(root, "books") {
 		t.Errorf("panel %q in %q", f.panelName, f.panelDir)
+	}
+}
+
+// The paper, margins, header and footer of the folder's export.pdf (flags > .zenmd.yml > config.yml are the CLI's;
+// here the folder's file) reach the native call with the title, the folder's name, the date and the cover (behaviour 8).
+func TestSetupPassed(t *testing.T) {
+	f := &fakePDF{pages: 3, chosen: filepath.Join(t.TempDir(), "S.pdf")}
+	useFakePDF(t, f)
+	files := map[string]string{}
+	for k, v := range docs {
+		files[k] = v
+	}
+	files[".zenmd.yml"] = "version: 1\nexport:\n  pdf:\n    page-size: a4\n    margins: 20mm 15mm\n    header: \"{title}\"\n    footer: Page {page} of {pages}\n    cover: false\n"
+	z, _, _, _ := newTestZen(t, tree(t, files), "", "")
+	if _, err := z.ExportPDF(context.Background(), "Café", false); err != nil {
+		t.Fatal(err)
+	}
+	if len(f.setups) != 1 {
+		t.Fatalf("saved %d times", len(f.setups))
+	}
+	s, v := f.setups[0], f.vars[0]
+	if s.Paper != "a4" || s.Width != 595 || s.Height != 842 || s.Header != "{title}" || s.Footer != "Page {page} of {pages}" || s.Margins[0] < 56 || s.Margins[0] > 57 || s.Margins[1] < 42 || s.Margins[1] > 43 {
+		t.Errorf("setup %+v", s)
+	}
+	if v.Title != "Café" || v.Folder != z.Startup().Workspace.Name || v.Date == "" || v.Cover {
+		t.Errorf("vars %+v", v)
+	}
+	// Without those keys: the default setup, so no second pass; the cover is on.
+	f2 := &fakePDF{pages: 1, chosen: filepath.Join(t.TempDir(), "D.pdf")}
+	useFakePDF(t, f2)
+	z2, _, _, _ := newTestZen(t, tree(t, docs), "", "")
+	if _, err := z2.ExportPDF(context.Background(), "t", false); err != nil {
+		t.Fatal(err)
+	}
+	if !f2.setups[0].Default() || !f2.vars[0].Cover {
+		t.Errorf("defaults: %+v %+v", f2.setups[0], f2.vars[0])
+	}
+}
+
+// A page setup the config cannot take is the export's error, before any window is asked.
+func TestSetupErrorIsTheExportError(t *testing.T) {
+	f := &fakePDF{pages: 1, chosen: filepath.Join(t.TempDir(), "E.pdf")}
+	useFakePDF(t, f)
+	files := map[string]string{".zenmd.yml": "version: 1\nexport:\n  pdf:\n    margins: 12\n"}
+	for k, v := range docs {
+		files[k] = v
+	}
+	z, _, _, _ := newTestZen(t, tree(t, files), "", "")
+	if _, err := z.ExportPDF(context.Background(), "t", false); err == nil || !strings.Contains(err.Error(), "export.pdf.margins") {
+		t.Fatalf("error %v", err)
+	}
+	if len(f.saved) != 0 {
+		t.Error("nothing is written")
 	}
 }

@@ -355,3 +355,123 @@ func TestLiniBadValue(t *testing.T) {
 		t.Errorf("export pdf --lini: %+v", r)
 	}
 }
+
+// The page setup flags reach the exporter, parsed: a flag wins over the folder's .zenmd.yml, which wins over config.yml.
+func TestPDFSetupPrecedence(t *testing.T) {
+	h, dir := pdfSetup(t)
+	do := func(args ...string) ExportPDF {
+		t.Helper()
+		r := run(t, h, nil, append([]string{"export", "pdf", "My Docs"}, args...)...)
+		if r.code != 0 || !r.pdfd {
+			t.Fatalf("%v: %+v", args, r)
+		}
+		return r.p
+	}
+	if p := do(); !p.Setup.Default() || p.Setup.Paper != "auto" || p.Setup.Margins != [4]float64{36, 36, 36, 36} {
+		t.Fatalf("defaults: %+v", p.Setup)
+	}
+	p := do("--page-size", "a4", "--margins", "20mm 10mm", "--header", "{title}", "--footer=Page {page} of {pages}")
+	if p.Setup.Paper != "a4" || p.Setup.Width != 595 || !near(p.Setup.Margins[0], 56.69) || !near(p.Setup.Margins[1], 28.35) ||
+		p.Setup.Header != "{title}" || p.Setup.Footer != "Page {page} of {pages}" {
+		t.Fatalf("flags: %+v", p.Setup)
+	}
+	// An option set only in config.yml, then overridden in .zenmd.yml, then by a flag.
+	writeGlobal(t, "export:\n  pdf:\n    page-size: legal\n    margins: 15mm\n    footer: Global {page}\n")
+	if p := do(); p.Setup.Paper != "legal" || !near(p.Setup.Margins[3], 42.52) || p.Setup.Footer != "Global {page}" {
+		t.Fatalf("config.yml: %+v", p.Setup)
+	}
+	writeFile(t, filepath.Join(dir, ".zenmd.yml"), "version: 1\nexport:\n  pdf:\n    page-size: a5\n    header: Folder\n")
+	if p := do(); p.Setup.Paper != "a5" || p.Setup.Header != "Folder" || p.Setup.Footer != "Global {page}" || !near(p.Setup.Margins[0], 42.52) {
+		t.Fatalf(".zenmd.yml over config.yml: %+v", p.Setup)
+	}
+	if p := do("--page-size", "letter", "--header", ""); p.Setup.Paper != "letter" || p.Setup.Header != "" {
+		t.Fatalf("flags over both (an empty --header turns the header off): %+v", p.Setup)
+	}
+}
+
+func near(a, b float64) bool { return a-b < 0.01 && b-a < 0.01 }
+
+// A wrong page setup is a usage error before any work: exit 2, naming the flag, or the key when it came from a config.
+func TestPDFSetupErrors(t *testing.T) {
+	h, dir := pdfSetup(t)
+	for _, c := range []struct {
+		args []string
+		want string
+	}{
+		{[]string{"--page-size", "tabloid"}, "--page-size"},
+		{[]string{"--margins", "20"}, "--margins"},
+		{[]string{"--margins", "1in 2in 3in 4in 5in"}, "--margins"},
+		{[]string{"--margins", "5in"}, "--margins"},
+		{[]string{"--header", "{nope}"}, "--header"},
+		{[]string{"--footer", "{title"}, "--footer"},
+		{[]string{"--header", strings.Repeat("x", 201)}, "--header"},
+		{[]string{"--margins", "5mm", "--header", "h"}, "--header"},
+		{[]string{"--margins", "20mm 20mm 5mm", "--footer", "f"}, "--footer"},
+	} {
+		r := run(t, h, nil, append([]string{"export", "pdf", "My Docs"}, c.args...)...)
+		if r.code != 2 || r.pdfd || !strings.Contains(r.stderr, c.want) {
+			t.Errorf("%v: %+v", c.args, r)
+		}
+	}
+	// Without a value.
+	for _, f := range []string{"--page-size", "--margins"} {
+		if r := run(t, h, nil, "export", "pdf", "My Docs", f); r.code != 2 || r.pdfd {
+			t.Errorf("%s alone: %+v", f, r)
+		}
+	}
+	// From a config file the error names the key.
+	for _, c := range []struct{ yml, want string }{
+		{"export:\n  pdf:\n    page-size: tabloid\n", "export.pdf.page-size"},
+		{"export:\n  pdf:\n    margins: 12\n", "export.pdf.margins"},
+		{"export:\n  pdf:\n    margins: 1in\n    header: \"{x}\"\n", "export.pdf.header"},
+		{"export:\n  pdf:\n    footer: [a]\n", "export.pdf.footer"},
+	} {
+		writeFile(t, filepath.Join(dir, ".zenmd.yml"), "version: 1\n"+c.yml)
+		if r := run(t, h, nil, "export", "pdf", "My Docs"); r.code != 2 || r.pdfd || !strings.Contains(r.stderr, c.want) {
+			t.Errorf("%q: %+v", c.yml, r)
+		}
+		// A flag that replaces the bad key makes the run valid, but --save-defaults would not hide it: not tested here.
+	}
+}
+
+// --save-defaults writes the new options like the others; --dry-run shows them.
+func TestPDFSaveDefaultsPageSetup(t *testing.T) {
+	h, dir := pdfSetup(t)
+	yml := filepath.Join(dir, ".zenmd.yml")
+	writeFile(t, yml, original)
+	args := []string{"export", "pdf", "My Docs", "--page-size", "a4", "--margins", "2cm", "--header", "{title}", "--footer", "{page} / {pages}"}
+	r := run(t, h, nil, append(args, "--save-defaults", "--dry-run")...)
+	if r.code != 0 || r.pdfd || readFile(t, yml) != original {
+		t.Fatalf("dry run: %+v", r)
+	}
+	for _, want := range []string{"export.pdf.page-size: a4", "export.pdf.margins: 2cm", "export.pdf.header: {title}", "export.pdf.footer: {page} / {pages}"} {
+		if !strings.Contains(r.stdout, want) {
+			t.Errorf("dry run lacks %q:\n%s", want, r.stdout)
+		}
+	}
+	r = run(t, h, nil, append(args, "--save-defaults")...)
+	if r.code != 0 || !r.pdfd || r.p.Setup.Paper != "a4" {
+		t.Fatalf("save: %+v", r)
+	}
+	got := readFile(t, yml)
+	for _, keep := range []string{"# mine", "# site", "page-size: a4", "margins: 2cm", "header:", "footer:"} {
+		if !strings.Contains(got, keep) {
+			t.Errorf("lacks %q:\n%s", keep, got)
+		}
+	}
+	// What was written is read back.
+	again := run(t, h, nil, "export", "pdf", "My Docs")
+	if again.code != 0 || again.p.Setup.Paper != "a4" || again.p.Setup.Header != "{title}" || again.p.Setup.Footer != "{page} / {pages}" || !near(again.p.Setup.Margins[0], 56.69) {
+		t.Errorf("round trip: %+v", again)
+	}
+	// Only the flags given are saved; an invalid one saves nothing and exports nothing.
+	writeFile(t, yml, original)
+	r = run(t, h, nil, "export", "pdf", "My Docs", "--page-size", "letter", "--save-defaults")
+	if after := readFile(t, yml); r.code != 0 || !strings.Contains(after, "page-size: letter") || strings.Contains(after, "margins") || strings.Contains(after, "header") {
+		t.Errorf("only the flags given:\n%s", after)
+	}
+	writeFile(t, yml, original)
+	if r = run(t, h, nil, "export", "pdf", "My Docs", "--margins", "9", "--save-defaults"); r.code != 2 || r.pdfd || readFile(t, yml) != original {
+		t.Errorf("invalid: %+v", r)
+	}
+}
