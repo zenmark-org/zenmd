@@ -166,3 +166,19 @@ func TestFolderGroupTitleEscaped(t *testing.T) {
 		t.Fatalf("the folder name is not escaped in the nav:\n%s", html)
 	}
 }
+
+// TestReorderNextToFolderGroup: Move Up/Down at a level that holds a folder group reorders the pages of that
+// level (the group is not a page sibling) and the group keeps its place after them.
+func TestReorderNextToFolderGroup(t *testing.T) {
+	dir := tree(t, navDocs)
+	z, _ := folderSession(t, dir, "auto")
+	if got := childrenOf(t, z, "README.md"); !reflect.DeepEqual(got, []string{"a.md", "b.md", "c.md", "sub"}) {
+		t.Fatalf("start: %v", got)
+	}
+	if err := z.ReorderNav("README.md", []string{"c.md", "a.md", "b.md"}); err != nil {
+		t.Fatal(err)
+	}
+	if got := childrenOf(t, z, "README.md"); !reflect.DeepEqual(got, []string{"c.md", "a.md", "b.md", "sub"}) {
+		t.Fatalf("after: %v", got)
+	}
+}
