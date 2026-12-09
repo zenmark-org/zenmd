@@ -7,6 +7,7 @@ follows [Semantic Versioning](https://semver.org) (see docs/wiki/VERSIONING.md).
 ## [Unreleased]
 
 ### Added
+- Start a blueprint without its example pages: `zenmd init --blueprint techdocs --no-examples` (or the "Include example pages" checkbox in New Site) makes the sections and their index pages with no example pages and no links to them. With examples on, each example page has `example: true`, and `zenmd check --severity suggestion` lists it; blueprint pages can carry `when:` and `example:` (#37).
 - Blueprints include an `assets/` folder (`images/`, `diagrams/`, `files/`) with a short note in each; the overview, tutorial, how-to and explanation page templates show an example image line and turn on the `image-alt` check (#36).
 - `zenmd help --markdown` and `zenmd export options [--markdown]` print the commands, flags and export options as markdown tables; the CLI and export-options reference pages are checked against them, so they no longer go stale (#39).
 - A `todo` block (`:::todo`, a `todo` fence, MyST `{todo}`) marks a gap in a page; Problems and `zenmd check --severity suggestion` list every todo, and exports leave them out unless drafts are included. Plugins learn whether an export includes drafts (`Context.Export["drafts"]`) (#40).
