@@ -47,6 +47,7 @@ var coverage = []row{
 	{5, "sidebar", "aside", false}, {5, "margin", "aside", false}, {5, "topic", "aside", false},
 	{5, "include", "include", false}, {5, "literalinclude", "include", false},
 	{5, "mermaid", "diagram", false},
+	{5, "todo", "todo", false},
 }
 
 // leftAsCode are directives no built-in may own: they stay code with a warning.
