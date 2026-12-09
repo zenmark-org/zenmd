@@ -292,3 +292,16 @@ func TestDollarMathUnclosedIsLinear(t *testing.T) {
 		t.Errorf("took %v", d)
 	}
 }
+
+// {todo} (sphinx.ext.todo) is a directive like any other: the dialect keeps its
+// body and options, and the todo built-in draws it.
+func TestTodoDirective(t *testing.T) {
+	sp := one(t, "```{todo}\n:class: x\nWrite the intro.\n```\n")
+	if sp.Name != "todo" || sp.Body != "Write the intro.\n" || sp.Code {
+		t.Errorf("fence: %+v", sp)
+	}
+	sp = one(t, ":::{todo}\nAdd a diagram.\n:::\n")
+	if sp.Name != "todo" || sp.Body != "Add a diagram.\n" || sp.Code {
+		t.Errorf("colons: %+v", sp)
+	}
+}
