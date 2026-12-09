@@ -448,7 +448,8 @@ const list = (s: SettingsView) => Array.from(leftCol(s, "plugins").querySelector
 
 test("plugins grouped by category", async () => {
   const { s } = await pluginView(CATEGORISED);
-  expect(list(s)).toEqual(["*", "#Code", "highlight", "#Figures and data", "diagram", "lini", "#Other", "calc"]);
+  // the first group is open (it holds the selection); the others are folded but their rows are still in the list
+  expect(list(s)).toEqual(["*", "#Code (1)", "highlight", "#Figures and data (2)", "diagram", "lini", "#Other (1)", "calc"]);
   // a category with no plugin has no heading
   expect(list(s).filter((x) => x?.startsWith("#"))).not.toContain("#Layout");
   // All plugins lists them grouped the same way

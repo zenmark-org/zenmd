@@ -50,27 +50,141 @@ test("a section heading stands over the items, outside the options, and not over
 
 const grouped = (label: string, group: string, id = label.toLowerCase()): SettingsItem => ({ id, label, group });
 const headings = (v: SettingsView, id: string) => Array.from(v.el.querySelectorAll<HTMLElement>(`.zen-settings-panel[data-section="${id}"] .zen-settings-list-heading`));
+const head = (v: SettingsView, id: string, name: string) => headings(v, id).find((h) => h.textContent!.startsWith(`${name} (`))!;
+const shown = (v: SettingsView, id: string) => rows(v, id).filter((r) => !r.closest("[hidden]")).map((r) => r.dataset.item);
+const GROUPED = () => [grouped("Alpha", "One"), grouped("Beta", "One"), grouped("Gamma", "Two"), grouped("Delta", "Two"), { id: "eps", label: "Eps", group: "Three" }];
+const groupedFrame = (items: () => SettingsItem[] = GROUPED, extra: Partial<SettingsSection> = {}) => frame({ id: "g", label: "g", items, render: () => {}, ...extra });
 
-test("group headings", async () => {
-  const items = [grouped("Alpha", "One"), grouped("Beta", "One"), grouped("Gamma", "Two"), { id: "delta", label: "Delta" }];
-  const v = frame({ id: "g", label: "g", items: () => items, render: () => {} }, { id: "e", label: "e", items: () => [], empty: "Nothing." });
+test("group headings are disclosure buttons that carry the number of rows", async () => {
+  const v = groupedFrame(() => [...GROUPED(), { id: "zeta", label: "Zeta" }]);
   await settle();
-  const list = v.el.querySelector<HTMLElement>('.zen-settings-panel[data-section="g"] [role=listbox]')!;
-  expect(Array.from(list.children).map((c) => (c.classList.contains("zen-settings-list-heading") ? `#${c.textContent}` : c.textContent))).toEqual(["#One", "Alpha", "Beta", "#Two", "Gamma", "Delta"]);
-  expect(headings(v, "g").every((h) => h.getAttribute("role") === "presentation")).toBe(true);
-  expect(rows(v, "g")).toHaveLength(4);
-  expect(headings(v, "e")).toHaveLength(0);
+  expect(headings(v, "g").map((h) => h.textContent)).toEqual(["One (2)", "Two (2)", "Three (1)"]);
+  for (const h of headings(v, "g")) {
+    expect(h.getAttribute("role") === "button" || h.tagName === "BUTTON").toBe(true);
+    const body = v.el.querySelector<HTMLElement>(`#${h.getAttribute("aria-controls")}`)!;
+    expect(body.getAttribute("role")).toBe("listbox");
+    expect(body.getAttribute("aria-label")).toBe(h.textContent!.replace(/ \(\d+\)$/, ""));
+  }
+  expect(rows(v, "g")).toHaveLength(6);
+  // a listbox holds only options and groups: no button inside one
+  expect(v.el.querySelector('[role=listbox] button, [role=listbox] .zen-settings-list-heading')).toBeNull();
 });
 
-test("arrow keys skip group headings", async () => {
-  const v = frame({ id: "g", label: "g", items: () => [grouped("Alpha", "One"), grouped("Beta", "Two")], render: () => {} });
+test("groups start folded except the one holding the selected item", async () => {
+  const v = groupedFrame();
   await settle();
-  rows(v, "g")[0].focus();
-  key(rows(v, "g")[0], "ArrowDown");
-  expect(document.activeElement).toBe(rows(v, "g")[1]);
-  expect(rows(v, "g")[1].getAttribute("aria-selected")).toBe("true");
-  key(rows(v, "g")[1], "ArrowUp");
-  expect(document.activeElement).toBe(rows(v, "g")[0]);
+  expect(head(v, "g", "One").getAttribute("aria-expanded")).toBe("true");
+  expect(head(v, "g", "Two").getAttribute("aria-expanded")).toBe("false");
+  expect(head(v, "g", "Three").getAttribute("aria-expanded")).toBe("false");
+  expect(shown(v, "g")).toEqual(["alpha", "beta"]);
+  expect(rows(v, "g").find((r) => r.dataset.item === "gamma")!.closest("[hidden]")).not.toBeNull();
+});
+
+test("a click, Enter or Space on a heading folds and opens the group", async () => {
+  const v = groupedFrame();
+  await settle();
+  head(v, "g", "Two").click();
+  expect(shown(v, "g")).toEqual(["alpha", "beta", "gamma", "delta"]);
+  expect(head(v, "g", "Two").getAttribute("aria-expanded")).toBe("true");
+  head(v, "g", "Two").focus();
+  key(head(v, "g", "Two"), "Enter");
+  expect(shown(v, "g")).toEqual(["alpha", "beta"]);
+  key(head(v, "g", "Two"), " ");
+  expect(shown(v, "g")).toEqual(["alpha", "beta", "gamma", "delta"]);
+  expect(rows(v, "g")[0].getAttribute("aria-selected")).toBe("true"); // folding and opening never select
+});
+
+test("left and right on a heading fold and open it", async () => {
+  const v = groupedFrame();
+  await settle();
+  const two = head(v, "g", "Two");
+  two.focus();
+  key(two, "ArrowRight");
+  expect(two.getAttribute("aria-expanded")).toBe("true");
+  key(two, "ArrowRight");
+  expect(two.getAttribute("aria-expanded")).toBe("true");
+  key(two, "ArrowLeft");
+  expect(two.getAttribute("aria-expanded")).toBe("false");
+  expect(document.activeElement).toBe(two);
+});
+
+test("the arrow keys skip folded rows and stop at headings", async () => {
+  const v = groupedFrame();
+  await settle();
+  const r = (id: string) => rows(v, "g").find((x) => x.dataset.item === id)!;
+  r("alpha").focus();
+  key(r("alpha"), "ArrowDown");
+  expect(document.activeElement).toBe(r("beta"));
+  key(r("beta"), "ArrowDown");
+  expect(document.activeElement).toBe(head(v, "g", "Two")); // Gamma and Delta are folded
+  expect(r("beta").getAttribute("aria-selected")).toBe("true"); // a heading is not selected
+  key(head(v, "g", "Two"), "ArrowDown");
+  expect(document.activeElement).toBe(head(v, "g", "Three"));
+  key(head(v, "g", "Three"), "ArrowUp");
+  key(head(v, "g", "Two"), "ArrowUp");
+  expect(document.activeElement).toBe(r("beta"));
+  head(v, "g", "Two").click(); // open it: its rows take part
+  key(r("beta"), "ArrowDown");
+  key(head(v, "g", "Two"), "ArrowDown");
+  expect(document.activeElement).toBe(r("gamma"));
+  expect(r("gamma").getAttribute("aria-selected")).toBe("true");
+});
+
+test("folding the group of the selected item keeps the selection and moves focus to the heading", async () => {
+  const v = groupedFrame();
+  await settle();
+  const alpha = rows(v, "g")[0];
+  alpha.focus();
+  head(v, "g", "One").click();
+  expect(alpha.getAttribute("aria-selected")).toBe("true");
+  expect(detail(v, "g").textContent).toContain("Alpha");
+  expect(document.activeElement).toBe(head(v, "g", "One"));
+  // the list keeps one tab stop: the heading of the folded group
+  expect(head(v, "g", "One").tabIndex).toBe(0);
+  expect(rows(v, "g").every((x) => x.tabIndex === -1)).toBe(true);
+});
+
+test("choosing an item by open() opens its group", async () => {
+  const v = groupedFrame();
+  await settle();
+  v.open("g", "eps");
+  await settle();
+  expect(head(v, "g", "Three").getAttribute("aria-expanded")).toBe("true");
+  expect(shown(v, "g")).toContain("eps");
+  expect(rows(v, "g").find((r) => r.dataset.item === "eps")!.getAttribute("aria-selected")).toBe("true");
+});
+
+test("which groups are open is kept while the frame lives, across redraws and section changes", async () => {
+  const v = groupedFrame(GROUPED, {});
+  await settle();
+  head(v, "g", "Two").click();
+  head(v, "g", "One").click();
+  const again = () => v.show();
+  again();
+  await settle();
+  expect(head(v, "g", "One").getAttribute("aria-expanded")).toBe("false");
+  expect(head(v, "g", "Two").getAttribute("aria-expanded")).toBe("true");
+  v.open("g");
+  await settle();
+  expect(head(v, "g", "One").getAttribute("aria-expanded")).toBe("false");
+  expect(head(v, "g", "Two").getAttribute("aria-expanded")).toBe("true");
+});
+
+test("a list without groups is unchanged", async () => {
+  const v = frame(listSection("plain", ["Alpha", "Beta"], { heading: "Group" }));
+  await settle();
+  const list = v.el.querySelector<HTMLElement>('.zen-settings-panel[data-section="plain"] .zen-settings-list')!;
+  expect(list.getAttribute("role")).toBe("listbox");
+  expect(list.querySelector("button")).toBeNull();
+  expect(Array.from(list.children).map((c) => c.getAttribute("role"))).toEqual(["presentation", "option", "option"]);
+  expect(rows(v, "plain").map((r) => r.closest("[hidden]"))).toEqual([null, null]);
+});
+
+test("rows before the first group sit outside any group and stay shown", async () => {
+  const v = groupedFrame(() => [{ id: "all", label: "All" }, ...GROUPED()]);
+  await settle();
+  expect(shown(v, "g")[0]).toBe("all");
+  expect(headings(v, "g").map((h) => h.textContent)).toEqual(["One (2)", "Two (2)", "Three (1)"]);
 });
 
 test("two-column frame", async () => {
