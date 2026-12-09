@@ -644,3 +644,25 @@ func TestCheckLinksKey(t *testing.T) {
 		t.Error("an unknown check key warns")
 	}
 }
+
+// The releases: key (changelog, folder) is read from the folder's file only.
+func TestReleasesKey(t *testing.T) {
+	dir := t.TempDir()
+	os.WriteFile(filepath.Join(dir, ".zenmd.yml"), []byte("version: 1\nreleases:\n  changelog: CHANGES.md\n  folder: notes\n  other: x\n"), 0o644)
+	c := Load("", dir)
+	if got := c.Releases(); got != (Releases{Changelog: "CHANGES.md", Folder: "notes"}) {
+		t.Errorf("Releases() = %+v", got)
+	}
+	found := false
+	for _, w := range c.Warnings() {
+		if strings.Contains(w, "releases.other") {
+			found = true
+		}
+	}
+	if !found {
+		t.Errorf("no warning for releases.other: %v", c.Warnings())
+	}
+	if (*Config)(nil).Releases() != (Releases{}) {
+		t.Error("nil config")
+	}
+}

@@ -17,6 +17,8 @@ it, and a page's frontmatter wins over both.
 | `check.links` | `true`/`false` | `true` | Links and images whose target is missing from the folder. |
 | `check.lini` | `true`/`false` | `true` | The errors and warnings of the `lini` tool for Lini figures (a build with the Lini add-on). |
 | `nav.folders` | `auto` or `off` | `auto` | Groups the pages one page links to by their subfolder in the sidebar (see [How the sidebar is built](../explanation/the-sidebar.md#how-the-sidebar-is-built)). `off` gives the plain link tree. The folder's `.zenmd.yml` wins over the global `config.yml`; `zenmd tree --nav-folders` overrides it for one run. Any other value is a warning and counts as `auto`. |
+| `releases.changelog` | path | `CHANGELOG.md` | The Keep a Changelog file `zenmd release import` reads, relative to the folder. |
+| `releases.folder` | path | `releases` | The folder `zenmd release import` writes release pages into. It must be inside the folder. |
 | `markdown.dialects` | list | `[]` | Dialects read besides CommonMark and GFM: `myst`, and `comment` (plugin blocks written as HTML comments). |
 | `templates` | map | none | Path rules: which page template new pages in a folder start from, such as `"how-tos/**": how-to`. |
 | `export` | map | see [export options](export-options.md) | Website and PDF export settings. |

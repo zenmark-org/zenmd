@@ -144,7 +144,7 @@ func TestReleaseVersionWarning(t *testing.T) {
 		}
 		return false
 	}
-	for _, v := range []string{`"0.2.0"`, "0.2.0", `"1.0.0-beta.1"`} {
+	for _, v := range []string{`"0.2.0"`, "0.2.0", `"1.0.0-beta.1"`, "Unreleased", "unreleased"} {
 		if has("---\nlayout: release\nversion: " + v + "\n---\n## Added\n") {
 			t.Errorf("version %s is fine but warned", v)
 		}

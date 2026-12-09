@@ -30,7 +30,7 @@ func TestPackageLayout(t *testing.T) {
 	public := []string{
 		"engine",
 		"engine/config", "engine/dialects", "engine/extplugins", "engine/index", "engine/layouts", "engine/lint",
-		"engine/plugins", "engine/render", "engine/scriptplugins", "engine/search", "engine/session",
+		"engine/plugins", "engine/releases", "engine/render", "engine/scriptplugins", "engine/search", "engine/session",
 		"engine/session/sessiontest", "engine/site", "engine/sitetemplates", "engine/structure", "engine/watch", "engine/workspace",
 		"builtins", "builtins/dialects/myst", "builtins/dialects/comment", "builtins/layouts", "builtins/blueprints", "builtins/pagetemplates",
 		"builtins/plugins/check", "builtins/plugins/codeblock", "builtins/plugins/diagram", "builtins/plugins/lini", "builtins/plugins/steps",

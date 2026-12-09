@@ -51,6 +51,7 @@ type Config struct {
 	logo       string          // logo: a folder-relative image path (the folder's, else the global one)
 	navFolders string          // nav.folders: "off" turns folder groups in the sidebar off; "" and "auto" leave them on
 	checks     map[string]bool // check: the switches the files set (spelling, structure, links, lini); a missing one is on
+	releases   Releases        // releases: the defaults of zenmd release import (the folder's .zenmd.yml)
 
 	templates     any            // the global templates: key ({ dir }), read by TemplatesDir
 	templateRules []TemplateRule // the folder's templates: path rules (pattern to page template)
@@ -240,6 +241,49 @@ func (c *Config) parseNav(v any, warn func(string, ...any)) {
 			c.navFolders = "auto"
 		}
 	}
+}
+
+// Releases holds the releases: key, the defaults of zenmd release import:
+// the changelog file and the folder of release pages, both relative to the
+// workspace ("" when not set).
+type Releases struct{ Changelog, Folder string }
+
+// parseReleases reads the releases: key (changelog, folder).
+func (c *Config) parseReleases(v any, warn func(string, ...any)) {
+	if v == nil {
+		return
+	}
+	m, ok := v.(map[string]any)
+	if !ok {
+		warn("releases must be a mapping (changelog, folder)")
+		return
+	}
+	keys := make([]string, 0, len(m))
+	for k := range m {
+		keys = append(keys, k)
+	}
+	sort.Strings(keys)
+	for _, k := range keys {
+		s, isStr := m[k].(string)
+		switch {
+		case k != "changelog" && k != "folder":
+			warn("releases.%s is not a known key (changelog, folder)", k)
+		case !isStr || strings.TrimSpace(s) == "":
+			warn("releases.%s must be a path inside the folder", k)
+		case k == "changelog":
+			c.releases.Changelog = s
+		default:
+			c.releases.Folder = s
+		}
+	}
+}
+
+// Releases returns the releases: key of the folder's .zenmd.yml.
+func (c *Config) Releases() Releases {
+	if c == nil {
+		return Releases{}
+	}
+	return c.releases
 }
 
 // NavFolders reports nav.folders: true for auto (the default), false for off. The folder's .zenmd.yml wins over
@@ -631,6 +675,12 @@ func (c *Config) loadFile(path string, global bool) {
 			c.parseCheck(v, warn)
 		case "nav":
 			c.parseNav(v, warn)
+		case "releases":
+			if global {
+				warn("releases can only be set in a folder's .zenmd.yml")
+				continue
+			}
+			c.parseReleases(v, warn)
 		case "logo":
 			if l, ok := parseLogo(v); ok {
 				c.logo = l

@@ -27,6 +27,7 @@ Every `zenmd` command and what it does. `zenmd help` prints the same, and `zenmd
 | `zenmd plugins [folder] [--json]` | List the plugins a folder renders with, grouped by category, with whether each is on and where it comes from. |
 | `zenmd glossary add "<Term>" [--folder <folder>] [--definition <text>] [--open]` | Add a term: <folder>/<slug>.md from the term template (the folder is found when there is one glossary). |
 | `zenmd glossary list [folder]` | List the terms A to Z with their definitions. |
+| `zenmd release import [changelog] [--folder <dir>] [--force] [--dry-run]` | Write a release page for each version of a Keep a Changelog file (releases.changelog, default CHANGELOG.md) into releases.folder (default releases), and a draft for the unreleased changes; pages edited by hand are kept. |
 | `zenmd help [--markdown]` | Show this help; --markdown prints the commands and options as a markdown reference. |
 | `zenmd version [--verbose]` | Show the version; --verbose adds what the build includes. |
 

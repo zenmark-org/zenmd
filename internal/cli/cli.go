@@ -267,6 +267,9 @@ func Run(args []string, cwd string, stdout, stderr io.Writer, launch Launcher, b
 			return runPlugins(args[i+1:], cwd, stdout, stderr)
 		case flags && first && arg == "tree":
 			return runTree(args[i+1:], cwd, stdout, stderr)
+		case flags && first && arg == "release":
+			r := loadConfig(root(cwd)).Releases()
+			return runRelease(args[i+1:], cwd, stdout, stderr, ReleaseConfig{Changelog: r.Changelog, Folder: r.Folder})
 		case flags && first && arg == "glossary":
 			return runGlossary(args[i+1:], cwd, stdout, stderr, launch)
 		case flags && first && arg == "edit":

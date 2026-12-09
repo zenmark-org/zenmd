@@ -346,8 +346,8 @@ func (r *Renderer) versionNote(pagePath string, meta map[string]any) string {
 	if layouts.Resolve(pagePath, meta, r.cfg.ForPage(meta).Layouts()).Name != "release" || r.layouts.Get("release") == nil {
 		return ""
 	}
-	if v, ok := meta["version"].(string); ok && plugins.ValidSemVer(strings.TrimSpace(v)) {
-		return ""
+	if v, ok := meta["version"].(string); ok && (plugins.ValidSemVer(strings.TrimSpace(v)) || strings.EqualFold(strings.TrimSpace(v), "unreleased")) {
+		return "" // Unreleased: the page of changes not released yet (zenmd release import)
 	}
 	return "version must be a semantic version such as 0.2.0"
 }

@@ -7,6 +7,7 @@ follows [Semantic Versioning](https://semver.org) (see docs/wiki/VERSIONING.md).
 ## [Unreleased]
 
 ### Added
+- `zenmd release import` writes a release page for each version in CHANGELOG.md and an unreleased draft, keeps pages edited by hand, and updates the releases index between markers; `releases.changelog` and `releases.folder` set the defaults (#38).
 - Start a blueprint without its example pages: `zenmd init --blueprint techdocs --no-examples` (or the "Include example pages" checkbox in New Site) makes the sections and their index pages with no example pages and no links to them. With examples on, each example page has `example: true`, and `zenmd check --severity suggestion` lists it; blueprint pages can carry `when:` and `example:` (#37).
 - Blueprints include an `assets/` folder (`images/`, `diagrams/`, `files/`) with a short note in each; the overview, tutorial, how-to and explanation page templates show an example image line and turn on the `image-alt` check (#36).
 - `zenmd help --markdown` and `zenmd export options [--markdown]` print the commands, flags and export options as markdown tables; the CLI and export-options reference pages are checked against them, so they no longer go stale (#39).

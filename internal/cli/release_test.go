@@ -269,10 +269,9 @@ func TestImportedPagesCheckClean(t *testing.T) {
 		t.Fatalf("%d %s", r.code, r.errOut)
 	}
 	r := run(t, dir, nil, "check", "--severity", "warning")
-	// The release layout warns that "Unreleased" is not a semantic version (engine/render, not ours to change here);
-	// every other line, and every version page, must be clean.
+	// Every line, the unreleased page's included, must be clean.
 	for _, l := range strings.Split(strings.TrimSpace(r.stdout), "\n") {
-		if l == "" || strings.HasPrefix(l, "Checked ") || strings.HasPrefix(l, "releases/unreleased.md:1: warning: version must be a semantic version") {
+		if l == "" || strings.HasPrefix(l, "Checked ") {
 			continue
 		}
 		t.Errorf("check: %s", l)
@@ -283,7 +282,6 @@ func TestImportedPagesCheckClean(t *testing.T) {
 }
 
 func TestInHelp(t *testing.T) {
-	t.Skip("needs the command row in reference.go (integration line); remove this line when it lands")
 	r := run(t, t.TempDir(), nil, "help")
 	if !strings.Contains(r.stdout, "zenmd release import") {
 		t.Errorf("help does not list zenmd release import:\n%s", r.stdout)
@@ -306,5 +304,20 @@ func TestOwnChangelog(t *testing.T) {
 	entries, _ := os.ReadDir(filepath.Join(dir, "releases"))
 	if len(entries) < 2 {
 		t.Errorf("only %d pages", len(entries))
+	}
+}
+
+// The releases: key of .zenmd.yml reaches the command through Run.
+func TestReleaseConfigKeys(t *testing.T) {
+	dir := t.TempDir()
+	os.WriteFile(filepath.Join(dir, ".zenmd.yml"), []byte("version: 1\nreleases:\n  changelog: notes/CHANGES.md\n  folder: docs/rel\n"), 0o644)
+	os.MkdirAll(filepath.Join(dir, "notes"), 0o755)
+	os.WriteFile(filepath.Join(dir, "notes", "CHANGES.md"), []byte("# Changelog\n\n## [1.0.0] - 2026-01-02\n\n### Added\n\n- First.\n"), 0o644)
+	r := run(t, dir, nil, "release", "import")
+	if r.code != 0 {
+		t.Fatalf("%d %s", r.code, r.stderr)
+	}
+	if _, err := os.Stat(filepath.Join(dir, "docs", "rel", "v1.0.0.md")); err != nil {
+		t.Fatalf("page not written where releases.folder says: %v\n%s", err, r.stdout)
 	}
 }
