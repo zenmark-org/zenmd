@@ -164,7 +164,7 @@ func runExportPDF(args []string, cwd string, stdout, stderr io.Writer, pdf PDFEx
 	e.NoCover = !pick("--cover", pc.CoverOn())
 	e.Open = pick("--open", pc.Open != nil && *pc.Open)
 	e.Section = f.val["--section"]
-	raw, setup, err := pageSetupOf(f, e.Dir)
+	values, setup, err := pageSetupOf(f, pc)
 	if err != nil {
 		return fail(stderr, err)
 	}
@@ -213,7 +213,7 @@ func runExportPDF(args []string, cwd string, stdout, stderr io.Writer, pdf PDFEx
 		}
 		for _, field := range pagesetup.Fields {
 			if f.on["--"+field] {
-				v := raw.Get(field)
+				v := values[field]
 				if field == pagesetup.FieldPageSize {
 					v = setup.Paper
 				}
@@ -237,25 +237,25 @@ func runExportPDF(args []string, cwd string, stdout, stderr io.Writer, pdf PDFEx
 	return 0
 }
 
-// pageSetupOf is the page setup of a run: a flag wins over the folder's export.pdf, which wins over config.yml, then the
-// built-in default. A wrong value is a usage error that names the flag, or the key when it came from a config file.
-func pageSetupOf(f flags, dir string) (pagesetup.Raw, pagesetup.Setup, error) {
-	gp, _ := config.GlobalPath()
-	raw, err := pagesetup.Load(gp, dir)
-	if err != nil {
-		return raw, pagesetup.Setup{}, usageError(err.Error())
+// pageSetupOf is the page setup of a run: a flag wins over the folder's export.pdf, which wins over config.yml (pc is
+// the merged mapping), then the built-in default. A wrong value is a usage error that names the flag, or the key when
+// it came from a config file. values are the texts as given, by option name.
+func pageSetupOf(f flags, pc config.PDF) (values map[string]string, setup pagesetup.Setup, err error) {
+	values = map[string]string{
+		pagesetup.FieldPageSize: pc.PageSize, pagesetup.FieldMargins: pc.Margins,
+		pagesetup.FieldHeader: pc.Header, pagesetup.FieldFooter: pc.Footer,
 	}
 	from := map[string]string{}
 	for _, field := range pagesetup.Fields {
 		switch {
 		case f.on["--"+field]:
-			raw.Set(field, f.val["--"+field])
+			values[field] = f.val["--"+field]
 			from[field] = "--" + field
-		case raw.Has(field):
+		case values[field] != "":
 			from[field] = "export.pdf." + field
 		}
 	}
-	setup, err := raw.Parse()
+	setup, err = pagesetup.Parse(values[pagesetup.FieldPageSize], values[pagesetup.FieldMargins], values[pagesetup.FieldHeader], values[pagesetup.FieldFooter])
 	if err != nil {
 		var pe *pagesetup.Error
 		if errors.As(err, &pe) {
@@ -263,9 +263,9 @@ func pageSetupOf(f flags, dir string) (pagesetup.Raw, pagesetup.Setup, error) {
 			if name == "" {
 				name = "--" + pe.Field
 			}
-			return raw, setup, usageError(name + ": " + pe.Msg)
+			return values, setup, usageError(name + ": " + pe.Msg)
 		}
-		return raw, setup, usageError(err.Error())
+		return values, setup, usageError(err.Error())
 	}
-	return raw, setup, nil
+	return values, setup, nil
 }

@@ -22,6 +22,7 @@ import (
 	"time"
 
 	"github.com/zenmark-org/zenmd/engine/config"
+	"github.com/zenmark-org/zenmd/engine/pagesetup"
 	"github.com/zenmark-org/zenmd/engine/site"
 )
 
@@ -405,6 +406,11 @@ type PDFOptions struct {
 	Drafts bool   `json:"drafts"`
 	Cover  bool   `json:"cover"` // the cover sheet and the table of contents
 	Open   bool   `json:"open"`  // open the file when done
+	// The page setup (engine/pagesetup): the paper, the margins, and the header and footer text.
+	PageSize string `json:"pageSize"` // auto, a4, a5, letter or legal
+	Margins  string `json:"margins"`  // one to four lengths, such as 0.5in
+	Header   string `json:"header"`
+	Footer   string `json:"footer"`
 }
 
 // PDFRun is a PDF export or preview of the form: the options, and whether it
@@ -430,7 +436,14 @@ func (s *Session) PDFDefaults() (r0 PDFOptions, err error) {
 	if err != nil {
 		return PDFOptions{}, err
 	}
-	return PDFOptions{Out: out, Drafts: p.Drafts, Cover: p.CoverOn(), Open: p.OpenOn()}, nil
+	o := PDFOptions{Out: out, Drafts: p.Drafts, Cover: p.CoverOn(), Open: p.OpenOn(), PageSize: p.PageSize, Margins: p.Margins, Header: p.Header, Footer: p.Footer}
+	if o.PageSize == "" {
+		o.PageSize = "auto"
+	}
+	if o.Margins == "" {
+		o.Margins = pagesetup.DefaultMargins
+	}
+	return o, nil
 }
 
 // SavePDFDefaults writes the options into export.pdf of the folder's
@@ -449,12 +462,27 @@ func (s *Session) SavePDFDefaults(o PDFOptions, confirm bool) (r0 string, err er
 	if err != nil {
 		return "", err
 	}
-	return config.SaveExportKeys(root, []config.ExportKey{
+	// A page setup that cannot be used is not saved.
+	if _, err := pagesetup.Parse(o.PageSize, o.Margins, o.Header, o.Footer); err != nil {
+		return "", err
+	}
+	keys := []config.ExportKey{
 		config.StrKey("pdf.out", out),
 		config.BoolKey("pdf.drafts", o.Drafts),
 		config.BoolKey("pdf.cover", o.Cover),
 		config.BoolKey("pdf.open", o.Open),
-	}, "Nothing to change: .zenmd.yml already has these PDF defaults.", confirm)
+	}
+	// Like the Lini choice: a page setup key is written when it is not the default, or the folder has a value.
+	had, _ := config.Load("", root).PDF()
+	for _, k := range []struct{ key, val, def, was string }{
+		{"pdf.page-size", o.PageSize, "auto", had.PageSize}, {"pdf.margins", o.Margins, pagesetup.DefaultMargins, had.Margins},
+		{"pdf.header", o.Header, "", had.Header}, {"pdf.footer", o.Footer, "", had.Footer},
+	} {
+		if k.val != "" && k.val != k.def || k.was != "" {
+			keys = append(keys, config.StrKey(k.key, k.val))
+		}
+	}
+	return config.SaveExportKeys(root, keys, "Nothing to change: .zenmd.yml already has these PDF defaults.", confirm)
 }
 
 // BuiltSite checks that out is the output of the last build of the open

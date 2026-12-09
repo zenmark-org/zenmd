@@ -72,7 +72,7 @@ export type PageTemplate = {
 export type TemplateUpdate = { path: string; inPlace: boolean };
 /** Build Website (ui/static-build). */
 /** The PDF form's options (apps/zenmark exportpdf.go); out is absolute from the app, and the form may send a path relative to the folder. */
-export type PdfOptions = { out: string; drafts: boolean; cover: boolean; open: boolean };
+export type PdfOptions = { out: string; drafts: boolean; cover: boolean; open: boolean; pageSize?: string; margins?: string; header?: string; footer?: string };
 /** A PDF export or preview of the form: the options, and whether it is only the open page and the pages under it. */
 export type PdfRun = PdfOptions & { section: boolean };
 /** How an Export PDF of the form ended (the pdf:export event): the file, or the error. */

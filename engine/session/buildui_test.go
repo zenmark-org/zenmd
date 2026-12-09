@@ -577,7 +577,7 @@ func TestSavePDFDefaults(t *testing.T) {
 	if err := os.WriteFile(yml, []byte(orig), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	o := PDFOptions{Out: filepath.Join(b.dir, "exports", "pdf", "guide.pdf"), Drafts: true, Cover: false, Open: true}
+	o := PDFOptions{Out: filepath.Join(b.dir, "exports", "pdf", "guide.pdf"), Drafts: true, Cover: false, Open: true, PageSize: "auto", Margins: "0.5in"}
 	prev, err := b.z.SavePDFDefaults(o, false)
 	if err != nil || !strings.Contains(prev, "export.pdf.out: exports/pdf/guide.pdf") || !strings.Contains(prev, "export.pdf.cover: false") {
 		t.Fatalf("preview: %q, %v", prev, err)
@@ -838,5 +838,47 @@ func TestSaveBuildDefaultsLini(t *testing.T) {
 	o.Lini = "svg"
 	if _, err := b.z.SaveBuildDefaults(o, false); err == nil {
 		t.Error("a wrong value is refused")
+	}
+}
+
+// The page setup of the form is saved with the other PDF defaults and read back; the defaults are not written, a wrong
+// setup is refused, and a key the folder has is kept up to date.
+func TestSavePDFDefaultsPageSetup(t *testing.T) {
+	b := newBuildZen(t, map[string]string{"README.md": "# Home\n"})
+	yml := filepath.Join(b.dir, ".zenmd.yml")
+	o, err := b.z.PDFDefaults()
+	if err != nil || o.PageSize != "auto" || o.Margins != "0.5in" || o.Header != "" || o.Footer != "" {
+		t.Fatalf("defaults: %+v, %v", o, err)
+	}
+	if _, err := b.z.SavePDFDefaults(o, true); err != nil {
+		t.Fatal(err)
+	}
+	if after, _ := os.ReadFile(yml); strings.Contains(string(after), "page-size") || strings.Contains(string(after), "margins") || strings.Contains(string(after), "header") {
+		t.Errorf("defaults are not written:\n%s", after)
+	}
+	o.PageSize, o.Margins, o.Header, o.Footer = "a4", "20mm 15mm", "{title}", "Page {page} of {pages}"
+	if _, err := b.z.SavePDFDefaults(o, true); err != nil {
+		t.Fatal(err)
+	}
+	got, err := b.z.PDFDefaults()
+	if err != nil || got.PageSize != "a4" || got.Margins != "20mm 15mm" || got.Header != "{title}" || got.Footer != "Page {page} of {pages}" {
+		t.Fatalf("round trip: %+v, %v", got, err)
+	}
+	before, _ := os.ReadFile(yml)
+	bad := o
+	bad.Margins = "20"
+	if _, err := b.z.SavePDFDefaults(bad, true); err == nil || !strings.Contains(err.Error(), "margins") {
+		t.Errorf("a wrong margin is refused: %v", err)
+	}
+	if after, _ := os.ReadFile(yml); string(after) != string(before) {
+		t.Error("a refused setup changed the file")
+	}
+	// Back to the defaults: the folder has the keys, so they are written as the defaults.
+	o.PageSize, o.Margins, o.Header, o.Footer = "auto", "0.5in", "", ""
+	if _, err := b.z.SavePDFDefaults(o, true); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := b.z.PDFDefaults(); err != nil || got.PageSize != "auto" || got.Margins != "0.5in" || got.Header != "" {
+		t.Errorf("reset: %+v, %v", got, err)
 	}
 }

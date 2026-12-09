@@ -82,3 +82,20 @@ func TestResolvePDFOut(t *testing.T) {
 		}
 	}
 }
+
+// The page setup keys are text; a value of another type names its key.
+func TestExportPDFPageSetupKeys(t *testing.T) {
+	p, err := loadKeys(t, "", "export:\n  pdf:\n    page-size: a4\n    margins: 20mm 10mm\n    header: \"{title}\"\n    footer: Page {page}\n").PDF()
+	if err != nil || p.PageSize != "a4" || p.Margins != "20mm 10mm" || p.Header != "{title}" || p.Footer != "Page {page}" {
+		t.Fatalf("%+v %v", p, err)
+	}
+	for _, k := range []string{"page-size", "margins", "header", "footer"} {
+		_, err := loadKeys(t, "", "export:\n  pdf:\n    "+k+": 12\n").PDF()
+		if err == nil || err.Error() != "export.pdf."+k+" must be text" {
+			t.Errorf("%s: %v", k, err)
+		}
+	}
+	if p, err := loadKeys(t, "", "version: 1\n").PDF(); err != nil || p.PageSize != "" || p.Margins != "" {
+		t.Errorf("unset: %+v %v", p, err)
+	}
+}

@@ -230,7 +230,7 @@ func ExportPDF(e cli.ExportPDF, stdout, stderr io.Writer) error {
 	}
 	var win application.Window
 	h := newHeadlessService(func(path, title string) (int, error) {
-		return desktop.SavePDF(win, path, title)
+		return desktop.SavePDF(win, path, title, e.Setup, pdfVars(title, ws.Name, !e.NoCover))
 	}, plan.Out, plan.Name, stdout, stderr)
 	a := application.New(plan.appOptions(headlessAssets(z, application.AssetFileServerFS(assets)), headlessServices(z, h)))
 	win = a.Window.NewWithOptions(plan.windowOptions())

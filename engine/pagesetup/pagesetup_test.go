@@ -1,9 +1,8 @@
 package pagesetup
 
 import (
+	"errors"
 	"math"
-	"os"
-	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -176,48 +175,12 @@ func TestRoomForText(t *testing.T) {
 	}
 }
 
-// Load reads export.pdf.* of config.yml and over it the folder's .zenmd.yml, key by key.
-func TestLoad(t *testing.T) {
-	dir := t.TempDir()
-	global := filepath.Join(dir, "config.yml")
-	root := filepath.Join(dir, "folder")
-	if err := os.MkdirAll(root, 0o755); err != nil {
-		t.Fatal(err)
-	}
-	r, err := Load(global, root)
-	if err != nil || r != (Raw{}) {
-		t.Fatalf("nothing: %+v %v", r, err)
-	}
-	os.WriteFile(global, []byte("export:\n  pdf:\n    page-size: letter\n    margins: 1in\n    header: Global\n"), 0o644)
-	os.WriteFile(filepath.Join(root, ".zenmd.yml"), []byte("version: 1\nexport:\n  pdf:\n    page-size: a5\n    footer: \"{page}\"\n"), 0o644)
-	r, err = Load(global, root)
-	if err != nil || r.PageSize != "a5" || r.Margins != "1in" || r.Header != "Global" || r.Footer != "{page}" {
-		t.Errorf("layers: %+v %v", r, err)
-	}
-	if !r.Has("page-size") || !r.Has("margins") {
-		t.Error("Has")
-	}
-	os.WriteFile(filepath.Join(root, ".zenmd.yml"), []byte("export:\n  pdf:\n    margins: 12\n"), 0o644)
-	if _, err = Load(global, root); err == nil || !strings.Contains(err.Error(), "export.pdf.margins") {
-		t.Errorf("wrong type names the key: %v", err)
-	}
-	os.WriteFile(filepath.Join(root, ".zenmd.yml"), []byte("export:\n  pdf:\n    header: [a]\n"), 0o644)
-	if _, err = Load(global, root); err == nil || !strings.Contains(err.Error(), "export.pdf.header") {
-		t.Errorf("list: %v", err)
-	}
-	// The empty header of the folder wins over the global one.
-	os.WriteFile(filepath.Join(root, ".zenmd.yml"), []byte("export:\n  pdf:\n    header: \"\"\n"), 0o644)
-	if r, err = Load(global, root); err != nil || r.Header != "" || !r.Has("header") {
-		t.Errorf("empty header: %+v %v", r, err)
-	}
-}
-
 func TestErrorField(t *testing.T) {
 	_, err := Parse("tabloid", "", "", "")
 	if f := Field(err); f != "page-size" {
 		t.Errorf("Field = %q", f)
 	}
-	if Field(os.ErrNotExist) != "" {
+	if Field(errors.New("x")) != "" {
 		t.Error("Field of another error")
 	}
 }

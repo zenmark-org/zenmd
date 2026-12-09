@@ -3,16 +3,11 @@ package pagesetup
 import (
 	"errors"
 	"fmt"
-	"io"
 	"math"
-	"os"
 	"regexp"
 	"strconv"
 	"strings"
 	"unicode"
-
-	"github.com/zenmark-org/zenmd/engine/config"
-	"gopkg.in/yaml.v3"
 )
 
 // The option names, as in `--page-size` and `export.pdf.page-size`.
@@ -311,111 +306,4 @@ func Expand(text string, v Vars) string {
 		out = string(r[:MaxText])
 	}
 	return out
-}
-
-// Raw is the four options as text, as the config files give them; Has tells which were set.
-type Raw struct {
-	PageSize, Margins, Header, Footer string
-	set                               uint8
-}
-
-func bit(field string) uint8 {
-	for i, f := range Fields {
-		if f == field {
-			return 1 << i
-		}
-	}
-	return 0
-}
-
-// Has reports whether the option was set (an empty header that was set still counts, to turn a header off).
-func (r Raw) Has(field string) bool { return r.set&bit(field) != 0 }
-
-// Set sets an option by its name.
-func (r *Raw) Set(field, value string) {
-	switch field {
-	case FieldPageSize:
-		r.PageSize = value
-	case FieldMargins:
-		r.Margins = value
-	case FieldHeader:
-		r.Header = value
-	case FieldFooter:
-		r.Footer = value
-	default:
-		return
-	}
-	r.set |= bit(field)
-}
-
-// Get returns an option by its name.
-func (r Raw) Get(field string) string {
-	switch field {
-	case FieldPageSize:
-		return r.PageSize
-	case FieldMargins:
-		return r.Margins
-	case FieldHeader:
-		return r.Header
-	case FieldFooter:
-		return r.Footer
-	}
-	return ""
-}
-
-// Parse checks the options.
-func (r Raw) Parse() (Setup, error) { return Parse(r.PageSize, r.Margins, r.Header, r.Footer) }
-
-// maxConfig bounds a config file that is read here.
-const maxConfig = 1 << 20
-
-// Load reads export.pdf.page-size, .margins, .header and .footer of the global config file and over it the folder's
-// .zenmd.yml, key by key. An empty path skips a layer; a file that is missing or is not valid YAML adds nothing
-// (engine/config reports those); a key of the wrong type is an error that names it.
-func Load(globalPath, root string) (Raw, error) {
-	var r Raw
-	paths := []string{globalPath}
-	if root != "" {
-		p, _, _ := config.WorkspaceConfigPath(root)
-		paths = append(paths, p)
-	}
-	for _, p := range paths {
-		if p == "" {
-			continue
-		}
-		if err := r.readFile(p); err != nil {
-			return r, err
-		}
-	}
-	return r, nil
-}
-
-func (r *Raw) readFile(path string) error {
-	f, err := os.Open(path)
-	if err != nil {
-		return nil
-	}
-	defer f.Close()
-	data, err := io.ReadAll(io.LimitReader(f, maxConfig))
-	if err != nil {
-		return nil
-	}
-	var doc map[string]any
-	if yaml.Unmarshal(data, &doc) != nil {
-		return nil
-	}
-	export, _ := doc["export"].(map[string]any)
-	pdf, _ := export["pdf"].(map[string]any)
-	for _, field := range Fields {
-		v, ok := pdf[field]
-		if !ok {
-			continue
-		}
-		s, ok := v.(string)
-		if !ok {
-			return &Error{"export.pdf." + field, "must be text"}
-		}
-		r.Set(field, s)
-	}
-	return nil
 }

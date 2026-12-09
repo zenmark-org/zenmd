@@ -327,7 +327,7 @@ export function createFakeApi(options: FakeOptions = {}): FakeApi {
     confirmExternal: true,
     updateResult: { path: "/Users/me/Library/Application Support/zenmark/templates/pages/how-to.yml", inPlace: true },
     exportPath: "/Users/me/Documents/sample-docs.pdf",
-    pdfDefaultsValue: { out: "/Users/me/sample-docs/exports/pdf/sample-docs.pdf", drafts: false, cover: true, open: true },
+    pdfDefaultsValue: { out: "/Users/me/sample-docs/exports/pdf/sample-docs.pdf", drafts: false, cover: true, open: true, pageSize: "auto", margins: "0.5in", header: "", footer: "" },
     broadcasts: [],
     addons,
     build: options.build === null ? undefined : { ...ZENMARK_BUILD, addons: addons.map((a) => ({ ...a })), ...options.build },

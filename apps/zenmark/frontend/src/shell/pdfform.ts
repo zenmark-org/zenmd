@@ -11,9 +11,9 @@ export type { PdfExported } from "../api";
 
 /** The page setup of the PDF (zenmd export pdf --page-size --margins --header --footer, export.pdf.page-size …). */
 export type PdfSetup = { pageSize: string; margins: string; header: string; footer: string };
-/** The form's options and what an export or a preview runs with: the api's, and the page setup. */
-export type PdfOptions = ApiPdfOptions & Partial<PdfSetup>;
-export type PdfRun = ApiPdfRun & Partial<PdfSetup>;
+/** The form's options and what an export or a preview runs with (the api's types carry the page setup). */
+export type PdfOptions = ApiPdfOptions;
+export type PdfRun = ApiPdfRun;
 
 export const DEFAULT_SETUP: PdfSetup = { pageSize: "auto", margins: "0.5in", header: "", footer: "" };
 

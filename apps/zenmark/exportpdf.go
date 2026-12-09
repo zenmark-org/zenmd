@@ -105,7 +105,7 @@ var pdfIO = pdfHooks{
 	panel: func(w application.Window, name, dir string) (string, error) {
 		return desktop.Dialogs(application.Get()).PickPDFPath(w, name, dir)
 	},
-	save: desktop.SavePDFSetup,
+	save: desktop.SavePDF,
 	globalPath: func() string {
 		p, _ := config.GlobalPath()
 		return p
@@ -222,26 +222,24 @@ func (z *Zen) pageSetup(ws *Workspace, job *pdfJob) (pagesetup.Setup, bool, erro
 	if pdfIO.globalPath != nil {
 		global = pdfIO.globalPath()
 	}
-	cover := true
-	if job != nil {
-		cover = job.cover
-	} else if pc, err := config.Load(global, ws.Root).PDF(); err == nil {
-		cover = pc.CoverOn()
-	}
-	if job != nil && job.setup != nil {
-		return *job.setup, cover, nil
-	}
-	raw, err := pagesetup.Load(global, ws.Root)
+	pc, err := config.Load(global, ws.Root).PDF()
 	if err != nil {
 		return pagesetup.Setup{}, false, err
 	}
-	setup, err := raw.Parse()
+	if job != nil && job.setup != nil {
+		return *job.setup, job.cover, nil
+	}
+	setup, err := pagesetup.Parse(pc.PageSize, pc.Margins, pc.Header, pc.Footer)
 	if err != nil {
 		var pe *pagesetup.Error
 		if errors.As(err, &pe) {
 			return setup, false, errors.New("export.pdf." + pe.Field + ": " + pe.Msg)
 		}
 		return setup, false, err
+	}
+	cover := pc.CoverOn()
+	if job != nil {
+		cover = job.cover
 	}
 	return setup, cover, nil
 }
@@ -250,7 +248,7 @@ func (z *Zen) pageSetup(ws *Workspace, job *pdfJob) (pagesetup.Setup, bool, erro
 const pdfDateFormat = "2 January 2006"
 
 // pdfVars are the values of the header and footer placeholders of an export: the title, the folder's name and the
-// date are known here; the page numbers are filled in by desktop.SavePDFSetup.
+// date are known here; the page numbers are filled in by desktop.SavePDF.
 func pdfVars(title, folder string, cover bool) pagesetup.Vars {
 	return pagesetup.Vars{Title: title, Folder: folder, Date: time.Now().Format(pdfDateFormat), Cover: cover}
 }
@@ -278,7 +276,12 @@ func (z *Zen) RunPDFExport(o PDFRun) (err error) {
 	if err != nil {
 		return err
 	}
-	z.export.setJob(&pdfJob{out: out, open: o.Open, cover: o.Cover})
+	// The form's page setup is checked before any window is opened.
+	setup, err := pagesetup.Parse(o.PageSize, o.Margins, o.Header, o.Footer)
+	if err != nil {
+		return err
+	}
+	z.export.setJob(&pdfJob{out: out, open: o.Open, cover: o.Cover, setup: &setup})
 	q := z.previewQuery(o)
 	q.Set("auto", "1")
 	n := z.export.next()

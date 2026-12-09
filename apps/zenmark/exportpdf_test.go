@@ -368,3 +368,46 @@ func TestSetupErrorIsTheExportError(t *testing.T) {
 		t.Error("nothing is written")
 	}
 }
+
+// A page setup saved by the form (Save as folder defaults) is what the next export hands to the native call, and the
+// values of a form run reach it too; a wrong setup of a run is refused before any window opens.
+func TestFormSetupReachesTheSaver(t *testing.T) {
+	f := &fakePDF{pages: 2, chosen: filepath.Join(t.TempDir(), "F.pdf")}
+	useFakePDF(t, f)
+	fakeJobWindow(t)
+	z, _, _, _ := newTestZen(t, tree(t, docs), "", "")
+	o, err := z.PDFDefaults()
+	if err != nil || o.PageSize != "auto" || o.Margins != "0.5in" {
+		t.Fatalf("defaults %+v %v", o, err)
+	}
+	o.PageSize, o.Margins, o.Header, o.Footer = "letter", "1in 20mm", "{folder}", "{page}/{pages}"
+	if _, err := z.SavePDFDefaults(o, true); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := z.ExportPDF(context.Background(), "T", false); err != nil {
+		t.Fatal(err)
+	}
+	s := f.setups[0]
+	if s.Paper != "letter" || s.Width != 612 || s.Margins != [4]float64{72, 56.692913385826771, 72, 56.692913385826771} || s.Header != "{folder}" || s.Footer != "{page}/{pages}" {
+		t.Errorf("saved defaults reach the call as %+v", s)
+	}
+	// The form's own values for a run win over the folder's, and arrive through the job.
+	run := PDFRun{PDFOptions: PDFOptions{Out: "o.pdf", Cover: true, PageSize: "a5", Margins: "10mm", Footer: "{page}"}}
+	if err := z.RunPDFExport(run); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := z.ExportPDF(context.Background(), "T", true); err != nil {
+		t.Fatal(err)
+	}
+	if s := f.setups[1]; s.Paper != "a5" || s.Width != 420 || s.Header != "" || s.Footer != "{page}" || !f.vars[1].Cover {
+		t.Errorf("run values: %+v %+v", s, f.vars[1])
+	}
+	// A wrong setup is the run's error before a preview window opens.
+	run.Margins = "5"
+	if err := z.RunPDFExport(run); err == nil || !strings.Contains(err.Error(), "margins") {
+		t.Errorf("wrong margins: %v", err)
+	}
+	if _, err := z.ExportPDF(context.Background(), "T", true); err == nil {
+		t.Error("no job was left behind")
+	}
+}

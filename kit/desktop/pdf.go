@@ -16,15 +16,7 @@ var ErrPDFUnsupported = errors.New("PDF export needs macOS")
 // stampFile is the second pass; tests replace it.
 var stampFile = nativeStampPDF
 
-// SavePDF is SavePDFSetup with the default setup (the system's paper, half-inch margins, no header or footer).
-//
-// Deprecated: kept only so that apps/zenmark/headless.go builds until it passes its setup; the lead replaces its call
-// with SavePDFSetup and deletes this wrapper.
-func SavePDF(w application.Window, path, title string) (pages int, err error) {
-	return SavePDFSetup(w, path, title, pagesetup.Setup{}, pagesetup.Vars{})
-}
-
-// SavePDFSetup writes w's web view to path as a PDF through macOS printing as a
+// SavePDF writes w's web view to path as a PDF through macOS printing as a
 // save job: no print panel and no progress panel, portrait, fitted to the page
 // width, on the paper and with the margins of setup (the zero Setup is the system's
 // default paper and half-inch margins, the setup of NativePrint). The file is
@@ -32,7 +24,7 @@ func SavePDF(w application.Window, path, title string) (pages int, err error) {
 // by a complete one. With a header or a footer in setup, a second pass copies the
 // pages into a new file with the text drawn (see finishPDF). It returns the page
 // count; vars.Pages is filled in from it.
-func SavePDFSetup(w application.Window, path, title string, setup pagesetup.Setup, vars pagesetup.Vars) (pages int, err error) {
+func SavePDF(w application.Window, path, title string, setup pagesetup.Setup, vars pagesetup.Vars) (pages int, err error) {
 	if err := checkPDFTarget(path); err != nil {
 		return 0, err
 	}

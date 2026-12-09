@@ -420,14 +420,18 @@ func TestPDFSetupErrors(t *testing.T) {
 		}
 	}
 	// From a config file the error names the key.
-	for _, c := range []struct{ yml, want string }{
-		{"export:\n  pdf:\n    page-size: tabloid\n", "export.pdf.page-size"},
-		{"export:\n  pdf:\n    margins: 12\n", "export.pdf.margins"},
-		{"export:\n  pdf:\n    margins: 1in\n    header: \"{x}\"\n", "export.pdf.header"},
-		{"export:\n  pdf:\n    footer: [a]\n", "export.pdf.footer"},
+	// A value that is not text is a config error (exit 1, like the other keys of the wrong type); a wrong text is a usage error.
+	for _, c := range []struct {
+		yml, want string
+		code      int
+	}{
+		{"export:\n  pdf:\n    page-size: tabloid\n", "export.pdf.page-size", 2},
+		{"export:\n  pdf:\n    margins: 12\n", "export.pdf.margins", 1},
+		{"export:\n  pdf:\n    margins: 1in\n    header: \"{x}\"\n", "export.pdf.header", 2},
+		{"export:\n  pdf:\n    footer: [a]\n", "export.pdf.footer", 1},
 	} {
 		writeFile(t, filepath.Join(dir, ".zenmd.yml"), "version: 1\n"+c.yml)
-		if r := run(t, h, nil, "export", "pdf", "My Docs"); r.code != 2 || r.pdfd || !strings.Contains(r.stderr, c.want) {
+		if r := run(t, h, nil, "export", "pdf", "My Docs"); r.code != c.code || r.pdfd || !strings.Contains(r.stderr, c.want) {
 			t.Errorf("%q: %+v", c.yml, r)
 		}
 		// A flag that replaces the bad key makes the run valid, but --save-defaults would not hide it: not tested here.
