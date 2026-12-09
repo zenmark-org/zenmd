@@ -29,7 +29,7 @@ func goList(t *testing.T, args ...string) []string {
 func TestPackageLayout(t *testing.T) {
 	public := []string{
 		"engine",
-		"engine/config", "engine/dialects", "engine/extplugins", "engine/index", "engine/layouts", "engine/lint",
+		"engine/config", "engine/dialects", "engine/extplugins", "engine/index", "engine/layouts", "engine/lint", "engine/pagesetup",
 		"engine/plugins", "engine/releases", "engine/render", "engine/scriptplugins", "engine/search", "engine/session",
 		"engine/session/sessiontest", "engine/site", "engine/sitetemplates", "engine/structure", "engine/watch", "engine/workspace",
 		"builtins", "builtins/dialects/myst", "builtins/dialects/comment", "builtins/layouts", "builtins/blueprints", "builtins/pagetemplates",

@@ -22,6 +22,10 @@ it, and a page's frontmatter wins over both.
 | `markdown.dialects` | list | `[]` | Dialects read besides CommonMark and GFM: `myst`, and `comment` (plugin blocks written as HTML comments). |
 | `templates` | map | none | Path rules: which page template new pages in a folder start from, such as `"how-tos/**": how-to`. |
 | `export` | map | see [export options](export-options.md) | Website and PDF export settings. |
+| `export.pdf.page-size` | `auto`, `a4`, `a5`, `letter`, `legal` | `auto` | The PDF's paper; `auto` is the system's default paper. Same as `zenmd export pdf --page-size`. |
+| `export.pdf.margins` | 1 to 4 lengths (`mm`, `cm`, `in`, `pt`) | `0.5in` | The PDF's margins, in CSS order. Same as `--margins`. |
+| `export.pdf.header` | text | none | One line at the top of each page but the cover, with `{title}`, `{folder}`, `{page}`, `{pages}`, `{date}`. Same as `--header`. |
+| `export.pdf.footer` | text | none | The same at the bottom of each page. Same as `--footer`. |
 | `limits.files` | number | `2000` | Markdown files a folder may have, up to 100000. Global `config.yml` only. |
 | `limits.entries` | number | `50000` | Files and folders scanned, up to 5000000. Global `config.yml` only. |
 | `limits.openTimeout` | seconds | `30` | How long opening a folder may take, up to 600. Global `config.yml` only. |
