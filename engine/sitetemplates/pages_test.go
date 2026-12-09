@@ -397,7 +397,11 @@ func TestListPagesEditedAndCustom(t *testing.T) {
 func TestBuiltinPagesDropDiataxisSuffix(t *testing.T) {
 	for _, id := range []string{"explanation", "how-to", "reference", "tutorial"} {
 		p, _, ok := builtinPage(realBuiltins(t), id)
-		if !ok || p.Version != "1.0.1" || strings.Contains(p.Description, "Diátaxis") {
+		want := "1.1.0" // the example image line of issue 36
+		if id == "reference" {
+			want = "1.0.1"
+		}
+		if !ok || p.Version != want || strings.Contains(p.Description, "Diátaxis") {
 			t.Errorf("%s: %+v", id, p)
 		}
 	}
@@ -416,7 +420,7 @@ func TestBuiltinPagesDropDiataxisSuffix(t *testing.T) {
 		t.Fatal(err)
 	}
 	got := read(t, dir, "pages/how-to.yml")
-	if !strings.Contains(got, "version: 1.0.1") || strings.Contains(got, "Diátaxis") {
+	if !strings.Contains(got, "version: 1.1.0") || strings.Contains(got, "Diátaxis") {
 		t.Errorf("unedited copy not updated:\n%s", got)
 	}
 	if read(t, dir, "pages/tutorial.yml") != edited {
@@ -426,7 +430,7 @@ func TestBuiltinPagesDropDiataxisSuffix(t *testing.T) {
 	for _, p := range list {
 		switch p.ID {
 		case "tutorial":
-			if p.Update != "1.0.1" || !p.Edited || p.Source != SourceBuiltin {
+			if p.Update != "1.1.0" || !p.Edited || p.Source != SourceBuiltin {
 				t.Errorf("tutorial: %+v", p)
 			}
 		case "how-to":

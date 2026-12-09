@@ -1,14 +1,18 @@
 id: how-to
 name: How-to guide
 description: "Steps that get the reader to one result"
-version: 1.0.1
+version: 1.1.0
 layout: docs
 fields:
   title: { required: true }
+rules:
+  image-alt: true
 skeleton: |
   # {{title}}
 
   One paragraph that names the task and what the reader will have done at the end.
+
+  <!-- Add an image: ![What the image shows](../assets/images/<section>/<page>-1.png) -->
 
   ## Steps
 

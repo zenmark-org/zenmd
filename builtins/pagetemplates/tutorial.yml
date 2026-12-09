@@ -1,15 +1,19 @@
 id: tutorial
 name: Tutorial
 description: "Learn by doing: a guided lesson that always works"
-version: 1.0.1
+version: 1.1.0
 layout: docs
 fields:
   title: { required: true }
+rules:
+  image-alt: true
 skeleton: |
   # {{title}}
 
   In this tutorial you will … (the goal: what the reader will have at the end).
   It takes about … minutes and needs no earlier experience.
+
+  <!-- Add an image: ![What the image shows](../assets/images/<section>/<page>-1.png) -->
 
   ## Before you start
 
