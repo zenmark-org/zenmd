@@ -1,0 +1,46 @@
+/* :::spec-board and the status badge: only what is theirs. The card frame is the plugin kit's .zen-block, the table
+   is the table plugin's look, and the type is the UI font at 14px (docs/wiki/PLUGIN-UI.md). Colours are tokens only;
+   state is shown by outline and fill, never by hue. No script, no animation. */
+.zen-spec-board { margin: 1em 0; font: 14px/1.4 var(--font-ui); color: var(--fg); }
+.zen-spec-cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px; align-items: start; }
+.zen-spec-col { min-width: 0; }
+.zen-spec-col-head, .zen-spec-wave-head { display: flex; align-items: center; gap: 8px; margin: 0 0 8px; padding: 0; font: 600 14px/1.4 var(--font-ui); color: var(--fg); border: 0; }
+.zen-spec-count { font-weight: 400; font-size: 13px; color: var(--fg-muted); }
+.zen-spec-cards { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.zen-spec-card.zen-block { margin: 0; padding: 8px 12px; }
+.zen-spec-card a, .zen-spec-table a { color: var(--fg); font-weight: 600; text-decoration: none; overflow-wrap: anywhere; }
+.zen-spec-card a:hover, .zen-spec-table a:hover { text-decoration: underline; }
+.zen-spec-card a:focus-visible, .zen-spec-table a:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.zen-spec-meta { margin-top: 2px; font-size: 13px; color: var(--fg-muted); overflow-wrap: anywhere; }
+.zen-spec-meta code, .zen-spec-table code { font: 13px var(--font-mono); background: transparent; padding: 0; }
+.zen-spec-none, .zen-spec-empty { margin: 0; font-size: 13px; color: var(--fg-muted); }
+.zen-spec-wave { margin: 0 0 16px; }
+.zen-spec-table { overflow-x: auto; }
+.zen-spec-table table { border-collapse: collapse; margin: 0; font: 14px/1.4 var(--font-ui); color: var(--fg); }
+.zen-spec-table th, .zen-spec-table td { padding: 6px 12px; border: 0; border-bottom: 1px solid var(--rule); text-align: left; vertical-align: top; font: inherit; background: transparent; }
+.zen-spec-table th { font-weight: 600; }
+.zen-spec-table tbody tr:last-child > td { border-bottom: 0; }
+
+/* The one status badge, also used by the spec layout's header. A marker (outline, dashed, half, filled) and the
+   status as text. */
+.zen-status { display: inline-flex; align-items: center; gap: 6px; box-sizing: border-box; padding: 0 8px 0 6px; border: 1px solid var(--rule); border-radius: var(--radius); background: transparent; color: var(--fg); font: 600 12px/1.6 var(--font-ui); white-space: nowrap; vertical-align: baseline; }
+.zen-status::before { content: ""; flex: none; box-sizing: border-box; width: 9px; height: 9px; border-radius: 50%; border: 1.5px solid currentColor; background: transparent; }
+.zen-status-draft::before { background: transparent; }
+.zen-status-specified::before { border-style: dashed; background: transparent; }
+.zen-status-in-progress::before { background: linear-gradient(90deg, currentColor 50%, transparent 50%); }
+.zen-status-done::before { background: currentColor; }
+.zen-status-other { border-style: dotted; color: var(--fg-muted); }
+.zen-status-other::before { border-style: dotted; }
+.zen-spec-col-head .zen-status { font-size: 13px; }
+
+@media (forced-colors: active) {
+  .zen-status { border-color: CanvasText; }
+  .zen-status-in-progress::before { background: transparent; border-style: double; border-width: 3px; }
+  .zen-status-done::before { background: CanvasText; }
+}
+/* Narrow widths wrap by themselves (auto-fit); print puts the columns under each other. */
+@media print {
+  .zen-spec-cols { grid-template-columns: 1fr; }
+  .zen-spec-col, .zen-spec-card { break-inside: avoid; }
+  .zen-spec-table { overflow: visible; }
+}

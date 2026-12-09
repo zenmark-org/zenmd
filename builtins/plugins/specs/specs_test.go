@@ -32,9 +32,6 @@ func TestManifest(t *testing.T) {
 	if _, ok := p.(plugins.PageCheckHook); !ok {
 		t.Fatal("page check hook")
 	}
-	if _, ok := p.(interface{ Assets() any }); ok {
-		_ = ok
-	}
 	reg := plugins.NewRegistry()
 	if err := reg.Register(p); err != nil {
 		t.Fatal(err)
