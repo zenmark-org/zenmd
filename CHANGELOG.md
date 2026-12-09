@@ -7,6 +7,9 @@ follows [Semantic Versioning](https://semver.org) (see docs/wiki/VERSIONING.md).
 ## [Unreleased]
 
 ### Added
+- Blueprints include an `assets/` folder (`images/`, `diagrams/`, `files/`) with a short note in each; the overview, tutorial, how-to and explanation page templates show an example image line and turn on the `image-alt` check (#36).
+- `zenmd help --markdown` and `zenmd export options [--markdown]` print the commands, flags and export options as markdown tables; the CLI and export-options reference pages are checked against them, so they no longer go stale (#39).
+- A `todo` block (`:::todo`, a `todo` fence, MyST `{todo}`) marks a gap in a page; Problems and `zenmd check --severity suggestion` list every todo, and exports leave them out unless drafts are included. Plugins learn whether an export includes drafts (`Context.Export["drafts"]`) (#40).
 - A Spec book blueprint (New Site, `zenmd init site --specbook`): a status board, waves, rules for agents and an example spec, and a how-to on planning work with specs (plugins/specbook-blueprint).
 - A `specs` built-in: `:::spec-board` shows every spec of the folder by status or wave from their frontmatter, and Problems and `zenmd check` report owns that overlap within a wave, missing or late dependencies, cycles and missing test files (plugins/specs).
 - A `spec` layout and page template: a header with the spec's status, wave, dependencies and owned paths, a Copy Prompt button for Claude Code, and a structure check for the spec's sections (plugins/spec-layout).
@@ -33,6 +36,8 @@ follows [Semantic Versioning](https://semver.org) (see docs/wiki/VERSIONING.md).
 - A figure's picture (`figure`, `{image}`) opens over the whole window on a click, as a page image does, also inside a grid card or a tab; a figure that links somewhere still follows the link.
 
 ### Changed
+- The home screen offers two buttons, Open folder (⌘O) and Create one (⇧⌘N, the New Site dialog), instead of the blueprint cards and Show all… (#61).
+- Settings: group headings in a list (Plugins by category) fold and open, show how many rows they hold, start folded except the group of the selected item, and are remembered while the app runs (#62).
 - Folder groups under Other pages get tidied titles: `getting-started` shows as "Getting started" (engine/nav-folders).
 - Find in page ignores accents as well as case, as folder search does: `cafe` finds `Café`; Match case still ignores accents.
 
