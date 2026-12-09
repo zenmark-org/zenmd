@@ -54,7 +54,7 @@ func savePDFHelper(out string) int {
 				a.Quit()
 				return
 			}
-			n, err := SavePDF(w, out, "Test", setup, pagesetup.Vars{Title: "Test", Folder: "f", Date: "1 January 2026"})
+			n, err := SavePDFSetup(w, out, "Test", setup, pagesetup.Vars{Title: "Test", Folder: "f", Date: "1 January 2026"})
 			if err != nil {
 				fmt.Println("error=" + err.Error())
 			} else {
@@ -72,7 +72,7 @@ func savePDFHelper(out string) int {
 
 func TestSavePDF(t *testing.T) {
 	if runtime.GOOS != "darwin" {
-		if _, err := SavePDF(nil, "x.pdf", "x", pagesetup.Setup{}, pagesetup.Vars{}); !errors.Is(err, ErrPDFUnsupported) {
+		if _, err := SavePDFSetup(nil, "x.pdf", "x", pagesetup.Setup{}, pagesetup.Vars{}); !errors.Is(err, ErrPDFUnsupported) {
 			t.Fatalf("SavePDF off macOS = %v, want ErrPDFUnsupported", err)
 		}
 		return
@@ -211,12 +211,6 @@ func TestStampPDF(t *testing.T) {
 	if _, w, h, err := pdfPageInfo(path, 1); err != nil || int(w) != 595 || int(h) != 842 {
 		t.Errorf("size after stamping: %v x %v %v", w, h, err)
 	}
-	if sample := os.Getenv("ZEN_PDF_SAMPLE"); sample != "" { // a sample to look at: ZEN_PDF_SAMPLE=bin/stamped-sample.pdf
-		data, _ := os.ReadFile(path)
-		if err := os.MkdirAll(filepath.Dir(sample), 0o755); err != nil || os.WriteFile(sample, data, 0o644) != nil {
-			t.Errorf("could not write the sample %s", sample)
-		}
-	}
 	// Without a cover page 1 is stamped too; {pages} on a one-page PDF.
 	one := filepath.Join(t.TempDir(), "o.pdf")
 	samplePDF(t, one, 1)
@@ -225,6 +219,12 @@ func TestStampPDF(t *testing.T) {
 	}
 	if got := pageText(t, one, 0); !strings.Contains(got, "1/1 d") {
 		t.Errorf("one page: %q", got)
+	}
+	if sample := os.Getenv("ZEN_PDF_SAMPLE"); sample != "" { // a stamped one-page sample to look at: ZEN_PDF_SAMPLE=bin/stamped-sample.pdf
+		data, _ := os.ReadFile(one)
+		if err := os.MkdirAll(filepath.Dir(sample), 0o755); err != nil || os.WriteFile(sample, data, 0o644) != nil {
+			t.Errorf("could not write the sample %s", sample)
+		}
 	}
 }
 
@@ -256,7 +256,7 @@ func TestStampFailureKeepsPDF(t *testing.T) {
 func TestDefaultNoStamp(t *testing.T) {
 	calls := 0
 	old := stampFile
-	stampFile = func(path string, headers, footers []string) error { calls++; return nil }
+	stampFile = func(path string, headers, footers []string, top, bottom float64) error { calls++; return nil }
 	t.Cleanup(func() { stampFile = old })
 	def, _ := pagesetup.Parse("", "", "", "")
 	if err := finishPDF("nonexistent.pdf", 3, def, pagesetup.Vars{}); err != nil || calls != 0 {
@@ -269,7 +269,11 @@ func TestDefaultNoStamp(t *testing.T) {
 	}
 	// A header does, with the text of each page expanded and none for the cover.
 	var gotH, gotF []string
-	stampFile = func(path string, headers, footers []string) error { calls++; gotH, gotF = headers, footers; return nil }
+	stampFile = func(path string, headers, footers []string, top, bottom float64) error {
+		calls++
+		gotH, gotF = headers, footers
+		return nil
+	}
 	hs, _ := pagesetup.Parse("", "", "{title}", "{page} of {pages}")
 	if err := finishPDF("x.pdf", 3, hs, pagesetup.Vars{Title: "T", Cover: true}); err != nil || calls != 1 {
 		t.Fatalf("header: %d calls, %v", calls, err)
@@ -280,7 +284,7 @@ func TestDefaultNoStamp(t *testing.T) {
 	if err := finishPDF("x.pdf", 2, hs, pagesetup.Vars{Title: "T"}); err != nil || strings.Join(gotF, "|") != "1 of 2|2 of 2" {
 		t.Errorf("no cover: %q %v", gotF, err)
 	}
-	stampFile = func(string, []string, []string) error { return errors.New("boom") }
+	stampFile = func(string, []string, []string, float64, float64) error { return errors.New("boom") }
 	if err := finishPDF("x.pdf", 2, hs, pagesetup.Vars{}); err == nil || !strings.Contains(err.Error(), "boom") {
 		t.Errorf("the error is the export's: %v", err)
 	}
@@ -299,13 +303,16 @@ func TestCountPDFPages(t *testing.T) {
 
 // SavePDF refuses what it cannot write before any window is touched.
 func TestSavePDFChecksTarget(t *testing.T) {
-	if _, err := SavePDF(nil, "", "t", pagesetup.Setup{}, pagesetup.Vars{}); err == nil {
+	if _, err := SavePDFSetup(nil, "", "t", pagesetup.Setup{}, pagesetup.Vars{}); err == nil {
 		t.Error("an empty path is an error")
 	}
-	if _, err := SavePDF(nil, filepath.Join(t.TempDir(), "nosuch", "x.pdf"), "t", pagesetup.Setup{}, pagesetup.Vars{}); err == nil {
+	if _, err := SavePDFSetup(nil, filepath.Join(t.TempDir(), "nosuch", "x.pdf"), "t", pagesetup.Setup{}, pagesetup.Vars{}); err == nil {
 		t.Error("a missing folder is an error")
 	}
-	if _, err := SavePDF(nil, t.TempDir(), "t", pagesetup.Setup{}, pagesetup.Vars{}); err == nil {
+	if _, err := SavePDFSetup(nil, t.TempDir(), "t", pagesetup.Setup{}, pagesetup.Vars{}); err == nil {
 		t.Error("a folder is not a file")
+	}
+	if _, err := SavePDF(nil, "", "t"); err == nil {
+		t.Error("the default-setup wrapper checks the target too")
 	}
 }

@@ -48,7 +48,7 @@ test("the fields and their defaults, shown folder-relative", async () => {
   const { q, box, btn, d } = await open();
   expect(q<HTMLInputElement>(".zen-buildsite-out").value).toBe("exports/pdf/Guide.pdf");
   expect(d.el.querySelector("label.zen-buildsite-label")!.textContent).toBe("Output file");
-  expect(Array.from(d.el.querySelectorAll<HTMLInputElement>("input[type=radio]")).map((r) => [r.value, r.checked, r.disabled])).toEqual([["all", true, false], ["section", false, false]]);
+  expect(Array.from(d.el.querySelectorAll<HTMLInputElement>('[data-field="pages"] input[type=radio]')).map((r) => [r.value, r.checked, r.disabled])).toEqual([["all", true, false], ["section", false, false]]);
   expect(Array.from(d.el.querySelectorAll<HTMLInputElement>("input[type=checkbox]")).map((b) => [b.name, b.checked])).toEqual([["drafts", false], ["cover", true], ["open", true]]);
   expect(box("cover").parentElement!.textContent).toContain("Cover and contents");
   expect(box("open").parentElement!.textContent).toContain("Open when done");
@@ -102,14 +102,14 @@ test("a failure shows in the status line and the form stays", async () => {
   await settle();
   f.emit({ error: "disk full" });
   await settle();
-  expect(q(".zen-buildsite-error").textContent).toContain("disk full");
+  expect(q("form > .zen-buildsite-error").textContent).toContain("disk full");
   expect(d.busy()).toBe(false);
   expect(btn("Export PDF").disabled).toBe(false);
   // The call itself failing (a path outside the folder) shows too.
   const g = await open({ runPdfExport: () => Promise.reject(new Error("../x.pdf is outside the folder")) });
   g.btn("Export PDF").click();
   await settle();
-  expect(g.q(".zen-buildsite-error").textContent).toContain("outside the folder");
+  expect(g.q("form > .zen-buildsite-error").textContent).toContain("outside the folder");
   expect(g.d.busy()).toBe(false);
 });
 
@@ -118,7 +118,7 @@ test("Preview… opens the print preview with the same options", async () => {
   box("drafts").checked = true;
   btn("Preview…").click();
   await settle();
-  expect(f.to("previewPdf")[0].args).toEqual([{ out: "exports/pdf/Guide.pdf", drafts: true, cover: true, open: true, section: false }]);
+  expect(f.to("previewPdf")[0].args).toEqual([{ out: "exports/pdf/Guide.pdf", drafts: true, cover: true, open: true, section: false, ...SETUP }]);
   expect(f.to("runPdfExport")).toHaveLength(0);
 });
 
@@ -139,7 +139,7 @@ test("Save as folder defaults previews, then writes; an editor with unsaved .zen
   box("cover").checked = false;
   btn("Save as folder defaults").click();
   await settle();
-  expect(f.to("savePdfDefaults")[0].args).toEqual([{ out: "exports/pdf/Guide.pdf", drafts: false, cover: false, open: true }, false]);
+  expect(f.to("savePdfDefaults")[0].args).toEqual([{ out: "exports/pdf/Guide.pdf", drafts: false, cover: false, open: true, ...SETUP }, false]);
   expect(q(".zen-buildsite-preview").textContent).toContain("export.pdf.cover");
   btn("Write .zenmd.yml").click();
   await settle();
@@ -149,7 +149,7 @@ test("Save as folder defaults previews, then writes; an editor with unsaved .zen
   g.btn("Save as folder defaults").click();
   await settle();
   expect(g.f.to("savePdfDefaults")).toHaveLength(0);
-  expect(g.q(".zen-buildsite-error").textContent).toContain("unsaved");
+  expect(g.q("form > .zen-buildsite-error").textContent).toContain("unsaved");
 });
 
 test("a read-only build has no Save as folder defaults", async () => {

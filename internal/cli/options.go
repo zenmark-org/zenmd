@@ -17,9 +17,11 @@ type option struct {
 	Negative string   // "--no-drafts": the opposite flag, when there is one
 	Arg      string   // "<dir>": the argument it takes, when it takes one
 	Values   []string // the values of an argument that has a fixed set
-	Help     string
-	Key      string // "export.out": the config key, when there is one
-	Default  string // as the reference shows it: "off", "exports/html"
+	// AllowEmpty: the argument may be empty (--header "" turns a header that the config sets off).
+	AllowEmpty bool
+	Help       string
+	Key        string // "export.out": the config key, when there is one
+	Default    string // as the reference shows it: "off", "exports/html"
 }
 
 // perRun options are never saved by --save-defaults.
@@ -49,6 +51,10 @@ var pdfOptions = []option{
 	{Flag: "--drafts", Negative: "--no-drafts", Help: `include pages with "draft: true"`, Key: "export.pdf.drafts", Default: "off"},
 	{Flag: "--section", Arg: "<page>", Negative: "--all", Help: "only this page and the pages under it; --all is the whole folder (the default)", Default: "all"},
 	{Flag: "--cover", Negative: "--no-cover", Help: "the cover and the contents (on by default)", Key: "export.pdf.cover", Default: "on"},
+	{Flag: "--page-size", Values: []string{"auto", "a4", "a5", "letter", "legal"}, Help: "the paper: auto is the system's default paper, the others are A4, A5, Letter and Legal; pages are always portrait", Key: "export.pdf.page-size", Default: "auto"},
+	{Flag: "--margins", Arg: "<lengths>", Help: `the page margins, one to four lengths as in CSS (all sides; top-bottom left-right; top left-right bottom; top right bottom left), in mm, cm, in or pt, such as 20mm or "25mm 20mm"`, Key: "export.pdf.margins", Default: "0.5in"},
+	{Flag: "--header", Arg: "<text>", AllowEmpty: true, Help: "one line of text centred above every page but the cover, up to 200 characters; {title}, {folder}, {page}, {pages} and {date} are filled in, {{ writes a {; needs a top margin of 10 mm", Key: "export.pdf.header", Default: ""},
+	{Flag: "--footer", Arg: "<text>", AllowEmpty: true, Help: "one line of text centred below every page but the cover, like --header; needs a bottom margin of 10 mm", Key: "export.pdf.footer", Default: ""},
 	{Flag: "--open", Negative: "--no-open", Help: "open the PDF when it is written (off here, on in the app)", Key: "export.pdf.open", Default: "off in the CLI, on in the app"},
 	{Flag: flagSaveDefaults, Help: "write the options given here into the folder's .zenmd.yml under export.pdf, then export", Default: "off"},
 	saveOptions[0],
@@ -203,7 +209,7 @@ func parseOptions(args []string, opts []option) (flags, error) {
 			i++
 			value = args[i]
 		}
-		if value == "" {
+		if value == "" && !o.AllowEmpty {
 			return f, usageError(name + " needs " + noun(o))
 		}
 		if len(o.Values) > 0 && !slices.Contains(o.Values, value) {

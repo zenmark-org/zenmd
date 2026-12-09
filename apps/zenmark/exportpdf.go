@@ -17,6 +17,7 @@ import (
 
 	"github.com/wailsapp/wails/v3/pkg/application"
 	"github.com/zenmark-org/zenmd/engine/config"
+	"github.com/zenmark-org/zenmd/engine/pagesetup"
 	"github.com/zenmark-org/zenmd/internal/cli"
 	"github.com/zenmark-org/zenmd/kit/desktop"
 )
@@ -32,8 +33,11 @@ type pdfExported struct {
 
 // pdfJob is an Export PDF of the form that waits for its preview window to lay the document out.
 type pdfJob struct {
-	out  string // the resolved file
-	open bool   // open it when done
+	out   string // the resolved file
+	open  bool   // open it when done
+	cover bool   // the PDF has a cover page, which has no header or footer
+	// setup is the form's page setup, checked; nil takes the folder's export.pdf keys (flags > .zenmd.yml > config.yml).
+	setup *pagesetup.Setup
 }
 
 // exportState is what a service remembers of its PDF exports (one field of Zen).
@@ -83,9 +87,11 @@ func (e *exportState) takeJob() *pdfJob {
 type pdfHooks struct {
 	window func(ctx context.Context) (application.Window, error)
 	panel  func(w application.Window, name, dir string) (string, error)
-	save   func(w application.Window, path, title string) (int, error)
-	reveal func(path string) error
-	open   func(path string) error
+	save   func(w application.Window, path, title string, setup pagesetup.Setup, vars pagesetup.Vars) (int, error)
+	// globalPath is the global config.yml, read for the page setup ("" for none).
+	globalPath func() string
+	reveal     func(path string) error
+	open       func(path string) error
 }
 
 var pdfIO = pdfHooks{
@@ -99,7 +105,11 @@ var pdfIO = pdfHooks{
 	panel: func(w application.Window, name, dir string) (string, error) {
 		return desktop.Dialogs(application.Get()).PickPDFPath(w, name, dir)
 	},
-	save:   desktop.SavePDF,
+	save: desktop.SavePDFSetup,
+	globalPath: func() string {
+		p, _ := config.GlobalPath()
+		return p
+	},
 	reveal: func(path string) error { return desktop.OpenFile("-R", path) },
 	open:   func(path string) error { return desktop.OpenFile(path) },
 }
@@ -165,6 +175,11 @@ func (z *Zen) ExportPDF(ctx context.Context, title string, auto bool) (r0 string
 
 // writePDF asks for the file (a job knows it) and saves the PDF there.
 func (z *Zen) writePDF(ctx context.Context, ws *Workspace, title string, job *pdfJob) (string, error) {
+	// A page setup that cannot be used is the export's error, before a window or a file is asked for.
+	setup, cover, err := z.pageSetup(ws, job)
+	if err != nil {
+		return "", err
+	}
 	w, err := pdfIO.window(ctx)
 	if err != nil {
 		return "", err
@@ -187,7 +202,7 @@ func (z *Zen) writePDF(ctx context.Context, ws *Workspace, title string, job *pd
 	}
 	desktop.LogApp(slog.LevelInfo, "export started", "format", "pdf", "name", filepath.Base(path))
 	start := time.Now()
-	if _, err := pdfIO.save(w, path, title); err != nil {
+	if _, err := pdfIO.save(w, path, title, setup, pdfVars(title, ws.Name, cover)); err != nil {
 		return "", err
 	}
 	desktop.LogApp(slog.LevelInfo, "export finished", "format", "pdf", "name", filepath.Base(path), "ms", time.Since(start).Milliseconds())
@@ -198,6 +213,46 @@ func (z *Zen) writePDF(ctx context.Context, ws *Workspace, title string, job *pd
 		}
 	}
 	return path, nil
+}
+
+// pageSetup is the page setup of an export and whether it has a cover page: the form's, when a job brings it, else the
+// folder's export.pdf keys (a .zenmd.yml key wins over config.yml, as for the other options).
+func (z *Zen) pageSetup(ws *Workspace, job *pdfJob) (pagesetup.Setup, bool, error) {
+	global := ""
+	if pdfIO.globalPath != nil {
+		global = pdfIO.globalPath()
+	}
+	cover := true
+	if job != nil {
+		cover = job.cover
+	} else if pc, err := config.Load(global, ws.Root).PDF(); err == nil {
+		cover = pc.CoverOn()
+	}
+	if job != nil && job.setup != nil {
+		return *job.setup, cover, nil
+	}
+	raw, err := pagesetup.Load(global, ws.Root)
+	if err != nil {
+		return pagesetup.Setup{}, false, err
+	}
+	setup, err := raw.Parse()
+	if err != nil {
+		var pe *pagesetup.Error
+		if errors.As(err, &pe) {
+			return setup, false, errors.New("export.pdf." + pe.Field + ": " + pe.Msg)
+		}
+		return setup, false, err
+	}
+	return setup, cover, nil
+}
+
+// pdfDateFormat is the date of the cover and of {date}.
+const pdfDateFormat = "2 January 2006"
+
+// pdfVars are the values of the header and footer placeholders of an export: the title, the folder's name and the
+// date are known here; the page numbers are filled in by desktop.SavePDFSetup.
+func pdfVars(title, folder string, cover bool) pagesetup.Vars {
+	return pagesetup.Vars{Title: title, Folder: folder, Date: time.Now().Format(pdfDateFormat), Cover: cover}
 }
 
 func (z *Zen) emitExport(e pdfExported) {
@@ -223,7 +278,7 @@ func (z *Zen) RunPDFExport(o PDFRun) (err error) {
 	if err != nil {
 		return err
 	}
-	z.export.setJob(&pdfJob{out: out, open: o.Open})
+	z.export.setJob(&pdfJob{out: out, open: o.Open, cover: o.Cover})
 	q := z.previewQuery(o)
 	q.Set("auto", "1")
 	n := z.export.next()

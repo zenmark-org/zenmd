@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/zenmark-org/zenmd/engine/config"
+	"github.com/zenmark-org/zenmd/engine/pagesetup"
 )
 
 // ExportPDF describes `zenmd export pdf`: the whole folder as one PDF file.
@@ -23,6 +24,9 @@ type ExportPDF struct {
 	// Open: the exporter opens the PDF with the system once it is written (export.pdf.open, --open). It is off on
 	// the command line unless the config says so; the app's form starts on.
 	Open bool
+	// Setup is the page size, margins, header and footer (--page-size, --margins, --header, --footer, export.pdf.page-size,
+	// .margins, .header, .footer), checked; Setup.Default() is today's PDF.
+	Setup pagesetup.Setup
 	// MakeDir: the output folder is made when missing (the default, or export.pdf.out); with -o it is the user's to make.
 	MakeDir bool
 }
@@ -160,6 +164,11 @@ func runExportPDF(args []string, cwd string, stdout, stderr io.Writer, pdf PDFEx
 	e.NoCover = !pick("--cover", pc.CoverOn())
 	e.Open = pick("--open", pc.Open != nil && *pc.Open)
 	e.Section = f.val["--section"]
+	raw, setup, err := pageSetupOf(f, e.Dir)
+	if err != nil {
+		return fail(stderr, err)
+	}
+	e.Setup = setup
 	e.MakeDir = !hasOut
 	e.Out = DefaultPDFOut(e.Dir)
 	if !hasOut && pc.Out != "" {
@@ -202,6 +211,15 @@ func runExportPDF(args []string, cwd string, stdout, stderr io.Writer, pdf PDFEx
 			}
 			keys = append(keys, config.StrKey("pdf.out", v))
 		}
+		for _, field := range pagesetup.Fields {
+			if f.on["--"+field] {
+				v := raw.Get(field)
+				if field == pagesetup.FieldPageSize {
+					v = setup.Paper
+				}
+				keys = append(keys, config.StrKey("pdf."+field, v))
+			}
+		}
 		for _, k := range []struct{ flag, key string }{{"--drafts", "pdf.drafts"}, {"--cover", "pdf.cover"}, {"--open", "pdf.open"}} {
 			if f.given(k.flag) {
 				keys = append(keys, config.BoolKey(k.key, f.on[k.flag]))
@@ -217,4 +235,37 @@ func runExportPDF(args []string, cwd string, stdout, stderr io.Writer, pdf PDFEx
 		return fail(stderr, err)
 	}
 	return 0
+}
+
+// pageSetupOf is the page setup of a run: a flag wins over the folder's export.pdf, which wins over config.yml, then the
+// built-in default. A wrong value is a usage error that names the flag, or the key when it came from a config file.
+func pageSetupOf(f flags, dir string) (pagesetup.Raw, pagesetup.Setup, error) {
+	gp, _ := config.GlobalPath()
+	raw, err := pagesetup.Load(gp, dir)
+	if err != nil {
+		return raw, pagesetup.Setup{}, usageError(err.Error())
+	}
+	from := map[string]string{}
+	for _, field := range pagesetup.Fields {
+		switch {
+		case f.on["--"+field]:
+			raw.Set(field, f.val["--"+field])
+			from[field] = "--" + field
+		case raw.Has(field):
+			from[field] = "export.pdf." + field
+		}
+	}
+	setup, err := raw.Parse()
+	if err != nil {
+		var pe *pagesetup.Error
+		if errors.As(err, &pe) {
+			name := from[pe.Field]
+			if name == "" {
+				name = "--" + pe.Field
+			}
+			return raw, setup, usageError(name + ": " + pe.Msg)
+		}
+		return raw, setup, usageError(err.Error())
+	}
+	return raw, setup, nil
 }

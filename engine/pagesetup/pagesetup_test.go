@@ -101,13 +101,13 @@ func TestMargins(t *testing.T) {
 func TestExpand(t *testing.T) {
 	v := Vars{Title: "Café", Folder: "docs", Date: "2 January 2006", Page: 2, Pages: 7}
 	for in, want := range map[string]string{
-		"":                                    "",
-		"plain":                               "plain",
-		"{title} — {page}/{pages}":            "Café — 2/7",
-		"{folder} {date}":                     "docs 2 January 2006",
-		"{{title}":                            "{title}",
-		"a {{ b":                              "a { b",
-		"100% %@ %s %d {page}":                "100% %@ %s %d 2",
+		"":                                     "",
+		"plain":                                "plain",
+		"{title} — {page}/{pages}":             "Café — 2/7",
+		"{folder} {date}":                      "docs 2 January 2006",
+		"{{title}":                             "{title}",
+		"a {{ b":                               "a { b",
+		"100% %@ %s %d {page}":                 "100% %@ %s %d 2",
 		"tab\there\nnewline\x00nul\x1b[0m end": "tabherenewlinenul[0m end",
 	} {
 		if got := Expand(in, v); got != want {

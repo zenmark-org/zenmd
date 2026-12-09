@@ -4,10 +4,13 @@ package desktop
 
 /*
 #cgo CFLAGS: -x objective-c -fobjc-arc
-#cgo LDFLAGS: -framework Cocoa -framework WebKit -framework ApplicationServices
+#cgo LDFLAGS: -framework Cocoa -framework WebKit -framework ApplicationServices -framework CoreGraphics -framework CoreText -framework PDFKit
 #import <Cocoa/Cocoa.h>
 #import <WebKit/WebKit.h>
+#import <PDFKit/PDFKit.h>
 #import <ApplicationServices/ApplicationServices.h>
+#import <CoreGraphics/CoreGraphics.h>
+#import <CoreText/CoreText.h>
 
 // zenFindWebView finds the first web view below v.
 WKWebView *zenFindWebView(NSView *v) {
@@ -19,22 +22,27 @@ WKWebView *zenFindWebView(NSView *v) {
 	return nil;
 }
 
-// zenNewPrintInfo is the paper setup of Print and Export PDF: portrait, the
-// system's default paper, half-inch margins, fitted to the page width.
+// zenNewPrintInfoSized is the paper setup of Export PDF: portrait, fitted to the page width, with the paper
+// w by h points (0 for the system's default paper) and the margins in points.
 // window.print() does nothing in WKWebView, and Wails' own Print() forces landscape.
-NSPrintInfo *zenNewPrintInfo(void) {
+NSPrintInfo *zenNewPrintInfoSized(double w, double h, double top, double right, double bottom, double left) {
 	NSPrintInfo *info = [[NSPrintInfo sharedPrintInfo] copy];
 	info.orientation = NSPaperOrientationPortrait;
+	if (w > 0 && h > 0) info.paperSize = NSMakeSize(w, h);
 	info.horizontalPagination = NSPrintingPaginationModeFit;
 	info.verticalPagination = NSPrintingPaginationModeAutomatic;
 	info.horizontallyCentered = NO;
 	info.verticallyCentered = NO;
-	info.leftMargin = 36;
-	info.rightMargin = 36;
-	info.topMargin = 36;
-	info.bottomMargin = 36;
+	info.leftMargin = left;
+	info.rightMargin = right;
+	info.topMargin = top;
+	info.bottomMargin = bottom;
 	return info;
 }
+
+// zenNewPrintInfo is the setup of Print (the system's default paper, half-inch margins), which Export PDF
+// has by default too.
+NSPrintInfo *zenNewPrintInfo(void) { return zenNewPrintInfoSized(0, 0, 36, 36, 36, 36); }
 
 @interface ZenPDFJob : NSObject
 @property (atomic) int state; // 0 running, 1 written, 2 failed
@@ -59,11 +67,11 @@ static ZenPDFJob *zenJob;
 
 // zenSavePDF runs a save job (no panels) for the window's web view into path.
 // 0: written; 1: no web view; 2: the operation failed.
-static int zenSavePDF(void *window, const char *path, const char *title) {
+static int zenSavePDF(void *window, const char *path, const char *title, double pw, double ph, double top, double right, double bottom, double left) {
 	NSWindow *w = (__bridge NSWindow *)window;
 	WKWebView *wv = zenFindWebView(w.contentView);
 	if (wv == nil) return 1;
-	NSPrintInfo *info = zenNewPrintInfo();
+	NSPrintInfo *info = zenNewPrintInfoSized(pw, ph, top, right, bottom, left);
 	info.jobDisposition = NSPrintSaveJob;
 	NSURL *url = [NSURL fileURLWithPath:[NSString stringWithUTF8String:path]];
 	[info.dictionary setObject:url forKey:NSPrintJobSavingURL];
@@ -102,6 +110,88 @@ static int zenPDFPages(const char *path) {
 	return n;
 }
 
+// zenDrawCentred draws one line of text in black at 60%, 9 pt in the system font, centred on the page, with its
+// middle at centreY. A line wider than the page is cut with an ellipsis.
+static void zenDrawCentred(CGContextRef ctx, NSString *s, CTFontRef font, CGColorRef color, CGFloat pageW, CGFloat centreY) {
+	if (s.length == 0) return;
+	NSDictionary *attrs = @{ (__bridge id)kCTFontAttributeName: (__bridge id)font, (__bridge id)kCTForegroundColorAttributeName: (__bridge id)color };
+	NSAttributedString *as = [[NSAttributedString alloc] initWithString:s attributes:attrs]; // plain text, never a format
+	CTLineRef line = CTLineCreateWithAttributedString((__bridge CFAttributedStringRef)as);
+	if (line == NULL) return;
+	CGFloat maxW = pageW - 36;
+	if (maxW > 0 && CTLineGetTypographicBounds(line, NULL, NULL, NULL) > maxW) {
+		NSAttributedString *dots = [[NSAttributedString alloc] initWithString:@"\u2026" attributes:attrs];
+		CTLineRef token = CTLineCreateWithAttributedString((__bridge CFAttributedStringRef)dots);
+		CTLineRef cut = CTLineCreateTruncatedLine(line, maxW, kCTLineTruncationEnd, token);
+		CFRelease(token);
+		if (cut != NULL) { CFRelease(line); line = cut; }
+	}
+	CGFloat asc = 0, desc = 0;
+	double w = CTLineGetTypographicBounds(line, &asc, &desc, NULL);
+	CGContextSetTextPosition(ctx, (pageW - w) / 2, centreY - (asc - desc) / 2);
+	CTLineDraw(line, ctx);
+	CFRelease(line);
+}
+
+// zenStampPDF copies every page of the PDF at in into a new PDF at out and draws the header and the footer of the
+// page (headers and footers are the texts of the pages joined by 0x1f, "" for none) centred in the top and bottom
+// margin. 0: written; 1: in is not a PDF this can read; 2: out could not be made.
+static int zenStampPDF(const char *in, const char *out, const char *headers, const char *footers, double top, double bottom) {
+	@autoreleasepool {
+		NSURL *inURL = [NSURL fileURLWithPath:[NSString stringWithUTF8String:in]];
+		CGPDFDocumentRef doc = CGPDFDocumentCreateWithURL((__bridge CFURLRef)inURL);
+		if (doc == NULL) return 1;
+		if (CGPDFDocumentIsEncrypted(doc) && !CGPDFDocumentIsUnlocked(doc)) { CGPDFDocumentRelease(doc); return 1; }
+		size_t n = CGPDFDocumentGetNumberOfPages(doc);
+		if (n == 0) { CGPDFDocumentRelease(doc); return 1; }
+		NSArray *hs = [[NSString stringWithUTF8String:headers] componentsSeparatedByString:@"\x1f"];
+		NSArray *fs = [[NSString stringWithUTF8String:footers] componentsSeparatedByString:@"\x1f"];
+		NSURL *outURL = [NSURL fileURLWithPath:[NSString stringWithUTF8String:out]];
+		CGContextRef ctx = CGPDFContextCreateWithURL((__bridge CFURLRef)outURL, NULL, NULL);
+		if (ctx == NULL) { CGPDFDocumentRelease(doc); return 2; }
+		CTFontRef font = CTFontCreateUIFontForLanguage(kCTFontUIFontSystem, 9.0, NULL);
+		CGColorRef color = CGColorCreateGenericGray(0, 0.6);
+		for (size_t i = 1; i <= n; i++) {
+			CGPDFPageRef page = CGPDFDocumentGetPage(doc, i);
+			if (page == NULL) continue;
+			CGRect box = CGPDFPageGetBoxRect(page, kCGPDFMediaBox);
+			CGRect media = CGRectMake(0, 0, box.size.width, box.size.height);
+			NSDictionary *info = @{ (__bridge id)kCGPDFContextMediaBox: [NSData dataWithBytes:&media length:sizeof media] };
+			CGPDFContextBeginPage(ctx, (__bridge CFDictionaryRef)info);
+			CGContextSaveGState(ctx);
+			CGContextTranslateCTM(ctx, -box.origin.x, -box.origin.y);
+			CGContextDrawPDFPage(ctx, page);
+			CGContextRestoreGState(ctx);
+			if (font != NULL) {
+				if (i - 1 < hs.count) zenDrawCentred(ctx, hs[i - 1], font, color, media.size.width, media.size.height - top / 2);
+				if (i - 1 < fs.count) zenDrawCentred(ctx, fs[i - 1], font, color, media.size.width, bottom / 2);
+			}
+			CGPDFContextEndPage(ctx);
+		}
+		CGPDFContextClose(ctx);
+		CGContextRelease(ctx);
+		if (font != NULL) CFRelease(font);
+		CGColorRelease(color);
+		CGPDFDocumentRelease(doc);
+		return 0;
+	}
+}
+
+// zenPDFInfo reads page idx (from 0) of the PDF at path with PDFKit: its text (malloc'ed, the caller frees it) and
+// its size. 0: read; 1: no such PDF or page. It is for the tests, which check what was drawn.
+static int zenPDFInfo(const char *path, int idx, char **text, double *w, double *h) {
+	@autoreleasepool {
+		PDFDocument *d = [[PDFDocument alloc] initWithURL:[NSURL fileURLWithPath:[NSString stringWithUTF8String:path]]];
+		if (d == nil || idx < 0 || idx >= (int)d.pageCount) return 1;
+		PDFPage *p = [d pageAtIndex:idx];
+		CGRect r = [p boundsForBox:kPDFDisplayBoxMediaBox];
+		*w = r.size.width;
+		*h = r.size.height;
+		*text = strdup([(p.string ?: @"") UTF8String]);
+		return 0;
+	}
+}
+
 static int zenHasWindowServer(void) {
 	CFDictionaryRef d = CGSessionCopyCurrentDictionary();
 	if (d == NULL) return 0;
@@ -116,10 +206,12 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 	"time"
 	"unsafe"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
+	"github.com/zenmark-org/zenmd/engine/pagesetup"
 )
 
 // pdfJobTimeout bounds one save job.
@@ -128,7 +220,8 @@ const pdfJobTimeout = 60 * time.Second
 func hasWindowServer() bool { return C.zenHasWindowServer() != 0 }
 
 // nativeSavePDF runs the save job on the main thread, into a temporary file next to path.
-func nativeSavePDF(w application.Window, path, title string) (int, error) {
+// The paper and the margins are the setup's.
+func nativeSavePDF(w application.Window, path, title string, setup pagesetup.Setup) (int, error) {
 	if w == nil {
 		return 0, errors.New("no window to export")
 	}
@@ -143,7 +236,10 @@ func nativeSavePDF(w application.Window, path, title string) (int, error) {
 	defer C.free(unsafe.Pointer(cp))
 	defer C.free(unsafe.Pointer(ct))
 	var code C.int
-	application.InvokeSync(func() { code = C.zenSavePDF(ptr, cp, ct) })
+	m := setup.Margins
+	application.InvokeSync(func() {
+		code = C.zenSavePDF(ptr, cp, ct, C.double(setup.Width), C.double(setup.Height), C.double(m[0]), C.double(m[1]), C.double(m[2]), C.double(m[3]))
+	})
 	if code == 1 {
 		return 0, errors.New("this window has nothing to export")
 	}
@@ -178,4 +274,54 @@ func nativeSavePDF(w application.Window, path, title string) (int, error) {
 		return 0, fmt.Errorf("cannot write %s: %v", filepath.Base(path), err)
 	}
 	return pages, nil
+}
+
+// nativeStampPDF is the second pass: it copies every page of the PDF at path into a new file next to it, draws the
+// header and the footer of each page (headers[i], footers[i], "" for none) centred in the top and bottom margin
+// (top, bottom in points), and moves the new file over path. On any failure path is left as it was.
+func nativeStampPDF(path string, headers, footers []string, top, bottom float64) error {
+	tmp := filepath.Join(filepath.Dir(path), "."+filepath.Base(path)+".zenmd-stamp.pdf")
+	_ = os.Remove(tmp)
+	defer os.Remove(tmp)
+	cin, cout := C.CString(path), C.CString(tmp)
+	ch, cf := C.CString(strings.Join(headers, "\x1f")), C.CString(strings.Join(footers, "\x1f"))
+	defer C.free(unsafe.Pointer(cin))
+	defer C.free(unsafe.Pointer(cout))
+	defer C.free(unsafe.Pointer(ch))
+	defer C.free(unsafe.Pointer(cf))
+	switch C.zenStampPDF(cin, cout, ch, cf, C.double(top), C.double(bottom)) {
+	case 0:
+	case 1:
+		return errors.New("could not read the PDF to add the header and footer")
+	default:
+		return errors.New("could not write the PDF with the header and footer")
+	}
+	if fi, err := os.Stat(tmp); err != nil || fi.Size() == 0 {
+		return errors.New("macOS wrote no PDF with the header and footer")
+	}
+	if err := os.Rename(tmp, path); err != nil {
+		return fmt.Errorf("cannot write %s: %v", filepath.Base(path), err)
+	}
+	return nil
+}
+
+// pdfPageCount is the number of pages of the PDF at path, 0 when it cannot be read.
+func pdfPageCount(path string) int {
+	cp := C.CString(path)
+	defer C.free(unsafe.Pointer(cp))
+	return int(C.zenPDFPages(cp))
+}
+
+// pdfPageInfo is the text and the size in points of page i (from 0) of the PDF at path, read with PDFKit. The tests
+// use it to check what the second pass drew.
+func pdfPageInfo(path string, i int) (text string, w, h float64, err error) {
+	cp := C.CString(path)
+	defer C.free(unsafe.Pointer(cp))
+	var ct *C.char
+	var cw, ch C.double
+	if C.zenPDFInfo(cp, C.int(i), &ct, &cw, &ch) != 0 {
+		return "", 0, 0, fmt.Errorf("cannot read page %d of %s", i+1, filepath.Base(path))
+	}
+	defer C.free(unsafe.Pointer(ct))
+	return C.GoString(ct), float64(cw), float64(ch), nil
 }
