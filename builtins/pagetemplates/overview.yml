@@ -1,14 +1,18 @@
 id: overview
 name: Overview
 description: "What the product is, who it is for, its key features and where to go next"
-version: 1.0.0
+version: 1.1.0
 layout: docs
 fields:
   title: { required: true }
+rules:
+  image-alt: true
 skeleton: |
   # {{title}}
 
   {{product}} is … (one paragraph: what it is, and who it is for.)
+
+  <!-- Add an image: ![What the image shows](assets/images/home/<page>-1.png) -->
 
   ## Key features
 

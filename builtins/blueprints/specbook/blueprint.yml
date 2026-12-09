@@ -1,7 +1,7 @@
 id: specbook
 name: Spec book
 description: "Specs for planned work: a status board, waves, rules for agents and a spec template"
-version: 1.0.0
+version: 1.1.0
 order: 40
 requires: { layouts: [landing, spec, docs], plugins: [specs] }
 ask:

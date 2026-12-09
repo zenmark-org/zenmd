@@ -1,14 +1,18 @@
 id: explanation
 name: Explanation
 description: "Understanding: background, reasons and trade-offs"
-version: 1.0.1
+version: 1.1.0
 layout: docs
 fields:
   title: { required: true }
+rules:
+  image-alt: true
 skeleton: |
   # {{title}}
 
   One paragraph that says what this page helps the reader understand.
+
+  <!-- Add an image: ![What the image shows](../assets/images/<section>/<page>-1.png) -->
 
   ## The idea
 

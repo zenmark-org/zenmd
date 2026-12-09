@@ -19,7 +19,14 @@ Each section's new pages follow its page template: **New Page** in `how-tos/`
 starts as a how-to. The rules are under `templates:` in the folder's
 `.zenmd.yml`.
 
-## Troubleshooting
+Every blueprint also makes an `assets/` folder for the site's static files:
+`images/` (name a screenshot `images/<section>/<page>-<n>.png`), `diagrams/`
+(`.svg`, `.mmd`, `.lini`) and `files/` for downloads. Link to them from a page,
+for example `![The home page](../assets/images/how-tos/example-task-1.png)`. Give
+every image alt text: `zenmd check` warns when it is missing. An export copies
+the files your pages use, at the same paths. The notes in the folder are text
+files, so they are not pages.
+
 
 - **"already exists":** the target folder must be empty or new. zenmd never overwrites.
 - **"update available" in the list:** your copy of a built-in blueprint is older. `zenmd init --update techdocs` updates it, or writes `techdocs.new` beside it if you edited yours.
