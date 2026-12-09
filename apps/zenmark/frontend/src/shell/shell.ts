@@ -22,6 +22,7 @@ import { openNewPage, type NewPageDialog } from "./newpage";
 import { openNewTerm, type NewTermDialog } from "./newterm";
 import { openNewSite, type NewSiteDialog, type SiteApi } from "./newsite";
 import { createSettingsView, type SettingsView } from "./settings";
+import { createUpdatesSection, UPDATE_DOT_DESCRIPTION, type UpdatesSection } from "./updates";
 
 export type ShellOptions = {
   api: Api;
@@ -300,12 +301,27 @@ export function createShell(root: HTMLElement, { api, features, search, random =
   }
 
   let settings: SettingsView | null = null;
+  /**
+   * Settings › Updates (feature updates), made once for the window so the dot on the Settings button follows the update
+   * while Settings is closed. Settings views only show it.
+   */
+  let updates: UpdatesSection | null = null;
+  function updatesSection(): UpdatesSection | undefined {
+    if (kind.kind !== "main" || !has("updates")) return undefined;
+    if (!updates) {
+      updates = createUpdatesSection({ api });
+      updates.onReady((r) => layout?.setNotice("settings", r ? UPDATE_DOT_DESCRIPTION : null));
+      void updates.start();
+    }
+    return updates;
+  }
   /** What Settings asks of the shell: Developer › Open Console (the Inspector's Console tab), a page named by a build warning, unsaved pages. */
   const settingsWiring = {
     openConsole: () => doc.dispatchEvent(new CustomEvent(INSPECTOR_CONSOLE)),
     onOpenPage: (p: string) => navigate(p),
     unsaved: () => Array.from(drafts),
     currentPage: () => store.get().path,
+    get updates() { return updatesSection(); },
   };
   /**
    * The cog at the bottom of the sidebar (and ⌘,) shows Settings in the main pane, in the place of
@@ -410,6 +426,7 @@ export function createShell(root: HTMLElement, { api, features, search, random =
       onCloseView: (v) => { if (v === "settings") closeSettings(); },
     });
     layout.setIdentity(identity(workspace, store.get().path));
+    if (updatesSection()?.ready()) layout.setNotice("settings", UPDATE_DOT_DESCRIPTION);
     root.replaceChildren(layout.el);
     // One file on its own closes as a file, and has no folder behind the sidebar's header.
     if (isSingle(workspace)) {
@@ -695,6 +712,11 @@ export function createShell(root: HTMLElement, { api, features, search, random =
   const offNewSite = siteApi ? siteApi.on("menu:new-site", () => showNewSite()) : () => {};
   // Zen › Settings… (⌘,) from any window: Go shows the main window first.
   const offSettings = api.on("menu:settings", openSettings);
+  // Zenmark › Check for Updates…: Go checks, this shows where.
+  const offUpdatesMenu = api.on("menu:updates", () => {
+    if (!settings) openSettings();
+    settings?.open("updates", "version");
+  });
   // File › Close Folder (⇧⌘W): Go closes the editor windows first (each may keep its changes), then the folder.
   let closing = false;
   async function closeFolder(): Promise<void> {
@@ -760,6 +782,8 @@ export function createShell(root: HTMLElement, { api, features, search, random =
       offNewSite();
       newSite?.close();
       offSettings();
+      offUpdatesMenu();
+      updates?.destroy?.();
       offCloseFolder();
       offOpened();
       offOpening();

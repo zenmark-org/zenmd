@@ -35,6 +35,7 @@ type BuildInfo = session.BuildInfo
 // buildInfo returns the assembly with the add-ons of this build.
 func buildInfo() *BuildInfo {
 	b := assemblyInfo
+	b.Features = activeFeatures()
 	b.Addons = addonInfos()
 	b.Version = cli.Version
 	b.PageTemplates = append([]string(nil), pagetemplates.IDs...)
@@ -45,6 +46,6 @@ func buildInfo() *BuildInfo {
 func init() {
 	cli.SetBuildInfo(func() cli.BuildInfo {
 		b := assemblyInfo
-		return cli.BuildInfo{App: b.App, Features: b.Features, Plugins: b.Plugins, Layouts: b.Layouts, Templates: b.Templates, Dialects: b.Dialects, Theme: b.Theme}
+		return cli.BuildInfo{App: b.App, Features: activeFeatures(), Plugins: b.Plugins, Layouts: b.Layouts, Templates: b.Templates, Dialects: b.Dialects, Theme: b.Theme}
 	})
 }

@@ -10,6 +10,9 @@ import (
 // EventSettings asks the main window to show Settings (Zen > Settings…).
 const EventSettings = "menu:settings"
 
+// EventUpdates asks the main window to show Settings › Updates (Zenmark › Check for Updates…).
+const EventUpdates = "menu:updates"
+
 // The View menu's zoom items (ui/accessibility) send these to every window; the one in front steps the
 // zoom (Window.SetZoom) and saves it, so the menu, the keys and Settings share one code path.
 const (
@@ -34,6 +37,11 @@ type menuActions struct {
 	// item can change to Uninstall (and back). CLILabel is the item's current text.
 	InstallCLI func(refresh func())
 	CLILabel   func() string
+	// Updates is Zenmark > Check for Updates… (feature updates). UpdatesLabel is the item's current text
+	// (it becomes Restart to Update…), and WatchUpdates calls refresh each time the update state changes.
+	Updates      func()
+	UpdatesLabel func() string
+	WatchUpdates func(refresh func())
 
 	// emit sends the event of a custom item that only tells the windows something (View > Zoom In); buildMenu sets it.
 	emit func(event string)
@@ -68,6 +76,8 @@ func (a menuActions) forLabel(label string) func() {
 		return a.CloseFolder
 	case labelSettings:
 		return a.Settings
+	case labelCheckUpdates:
+		return a.Updates
 	}
 	return nil
 }
@@ -97,6 +107,7 @@ const (
 	labelOpenEnclosing = "Open Enclosing Folder"
 	labelCloseFolder   = "Close Folder"
 	labelSettings      = "Settings…"
+	labelCheckUpdates  = "Check for Updates…" // becomes Restart to Update… or Download Zenmark x… (Updates.MenuLabel)
 	labelAbout         = "About " + Name
 	labelActualSize    = "Actual Size"
 	labelZoomIn        = "Zoom In"
@@ -170,10 +181,9 @@ func menuSpecFor(dev bool, features []string) []menuItem {
 	}
 	bar := []menuItem{
 		{Label: Name, Children: cat(
-			[]menuItem{
-				{Label: labelAbout, Role: "About"}, // the standard macOS panel; the build is the Inspector's Build tab
-				{Label: labelSettings, Accel: "CmdOrCtrl+,"},
-			},
+			[]menuItem{{Label: labelAbout, Role: "About"}}, // the standard macOS panel; the build is the Inspector's Build tab
+			when(has("updates"), menuItem{Label: labelCheckUpdates}),
+			[]menuItem{{Label: labelSettings, Accel: "CmdOrCtrl+,"}},
 			when(cliToolAvailable(), menuItem{Label: labelInstallCLI}), // macOS, not the App Store build
 			[]menuItem{
 				sep,
@@ -242,7 +252,7 @@ func buildMenu(a *application.App, act menuActions, st *menuState, dev bool) *ap
 			act.zoom.set(z)
 		}
 	})
-	for _, top := range menuSpecFor(dev, assemblyInfo.Features) {
+	for _, top := range menuSpecFor(dev, activeFeatures()) {
 		fillMenu(menu.AddSubmenu(top.Label), top.Children, act, st)
 	}
 	return menu
@@ -285,6 +295,13 @@ func fillMenu(sub *application.Menu, items []menuItem, act menuActions, st *menu
 				item.OnClick(func(*application.Context) { act.InstallCLI(refresh) })
 			} else if f := act.forLabel(it.Label); f != nil {
 				item.OnClick(func(*application.Context) { f() })
+				if it.Label == labelCheckUpdates && act.UpdatesLabel != nil {
+					refresh := func() { item.SetLabel(act.UpdatesLabel()) }
+					refresh()
+					if act.WatchUpdates != nil {
+						act.WatchUpdates(refresh)
+					}
+				}
 			} else if it.Event != "" && act.emit != nil {
 				event := it.Event
 				item.OnClick(func(*application.Context) { act.emit(event) })

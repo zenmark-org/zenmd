@@ -4,7 +4,7 @@
 // section takes the updates api and gives a SettingsSection, so registering it is one line; it also tells
 // whoever draws the Settings view button when an update is ready (the dot, `UPDATE_DOT_DESCRIPTION`).
 // All text goes in through textContent: the notes of a release are never markup.
-import { button, el, type SettingsItem, type SettingsSection } from "@zenmd/kit";
+import { a11yRow, button, el, segment, type SettingsItem, type SettingsSection } from "@zenmd/kit";
 
 export type UpdateState = "idle" | "checking" | "up-to-date" | "available" | "downloading" | "ready" | "error" | "cannot-install";
 
@@ -55,41 +55,6 @@ export type UpdatesSection = SettingsSection & {
 
 const message = (err: unknown) => (err instanceof Error ? err.message : String(err));
 const DEFAULT_PREFS: UpdatePrefs = { check: "daily", download: "auto", install: "on-quit" };
-
-/** A group of radio buttons with the arrow keys: the same `zen-settings-segment` as the other sections. */
-function segment<T extends string>(label: string, options: { value: T; label: string }[], get: () => T, set: (v: T) => void): HTMLElement {
-  const group = el("div", "zen-settings-segment");
-  group.setAttribute("role", "radiogroup");
-  group.setAttribute("aria-label", label);
-  const radios = options.map((o) => {
-    const b = el("button", "zen-settings-segment-option", o.label);
-    b.type = "button";
-    b.setAttribute("role", "radio");
-    b.addEventListener("click", () => { set(o.value); sync(); });
-    return b;
-  });
-  function sync(): void {
-    options.forEach((o, i) => {
-      const on = o.value === get();
-      radios[i].setAttribute("aria-checked", String(on));
-      radios[i].tabIndex = on ? 0 : -1;
-    });
-  }
-  group.addEventListener("keydown", (e) => {
-    const step = ({ ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 } as Record<string, number>)[e.key];
-    if (step === undefined) return;
-    e.preventDefault();
-    e.stopPropagation();
-    const at = Math.max(0, options.findIndex((o) => o.value === get()));
-    const next = Math.min(options.length - 1, Math.max(0, at + step));
-    set(options[next].value);
-    sync();
-    radios[next].focus();
-  });
-  group.append(...radios);
-  sync();
-  return group;
-}
 
 export function createUpdatesSection(opts: { api: UpdatesApi }): UpdatesSection {
   const { api } = opts;
@@ -237,12 +202,6 @@ export function createUpdatesSection(opts: { api: UpdatesApi }): UpdatesSection 
 
   // ---- Automatic updates
 
-  function row(label: string, control: HTMLElement, def: string): HTMLElement {
-    const r = el("div", "zen-a11y-row");
-    r.append(el("span", "zen-a11y-label", label), control, el("span", "zen-a11y-default", `Default: ${def}`));
-    return r;
-  }
-
   function renderAutomatic(right: HTMLElement): () => void {
     let prefs: UpdatePrefs = { ...(status?.prefs ?? DEFAULT_PREFS) };
     const err = el("p", "zen-buildsite-error");
@@ -258,9 +217,9 @@ export function createUpdatesSection(opts: { api: UpdatesApi }): UpdatesSection 
       );
     }
     right.append(
-      row("Check", segment("Check", [{ value: "daily", label: "Daily" }, { value: "weekly", label: "Weekly" }, { value: "off", label: "Off" }], () => prefs.check, (v) => save({ ...prefs, check: v })), "Daily"),
-      row("Download", segment("Download", [{ value: "auto", label: "Automatically" }, { value: "ask", label: "Ask" }], () => prefs.download, (v) => save({ ...prefs, download: v })), "Automatically"),
-      row("Install", segment("Install", [{ value: "on-quit", label: "When I quit" }, { value: "ask", label: "Ask" }], () => prefs.install, (v) => save({ ...prefs, install: v })), "When I quit"),
+      a11yRow("Check", segment("Check", [{ value: "daily", label: "Daily" }, { value: "weekly", label: "Weekly" }, { value: "off", label: "Off" }], () => prefs.check, (v) => save({ ...prefs, check: v })).el, "Daily"),
+      a11yRow("Download", segment("Download", [{ value: "auto", label: "Automatically" }, { value: "ask", label: "Ask" }], () => prefs.download, (v) => save({ ...prefs, download: v })).el, "Automatically"),
+      a11yRow("Install", segment("Install", [{ value: "on-quit", label: "When I quit" }, { value: "ask", label: "Ask" }], () => prefs.install, (v) => save({ ...prefs, install: v })).el, "When I quit"),
       el("p", "zen-settings-hint", "These settings are for this Mac. With Check off, Zenmark never contacts the update server unless you choose Check now."),
       err,
     );

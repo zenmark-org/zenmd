@@ -15,6 +15,10 @@ func main() {
 	if len(os.Args) > 1 && os.Args[1] == scriptplugins.HostArg {
 		os.Exit(scriptplugins.HostMain(os.Stdin, os.Stdout, os.Stderr))
 	}
+	// The hidden installer of an update that is ready: started by the app when it quits.
+	if len(os.Args) > 1 && os.Args[1] == cli.InstallUpdateArg {
+		os.Exit(cli.RunInstallUpdate(os.Args[2:], os.Stderr))
+	}
 	// The alias notice: only for the old name, on stderr, after the helper
 	// mode above (which must print nothing).
 	cli.Notice(os.Stderr, cli.ProgramName(os.Args[0]))

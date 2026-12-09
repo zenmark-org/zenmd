@@ -8,7 +8,7 @@
 # panel. Each step of the roadmap adds ids here, checks them in the real app and
 # updates the guide. When `features: all` is back, Zenmark is at parity for 0.7.0.
 app: zenmark
-features: [reader, nav, inspector, developer, find, editor, print, export, newsite]
+features: [reader, nav, inspector, developer, find, editor, print, export, newsite, updates]
 addons: [vale, lini]
 plugins: [codeblock, diagram, check, quiz, sandbox, rating, callout, figure, table, math, tabs, dropdown, cards, text, quote, aside, include, terms, xref, lini, steps, openapi, specs, todo]
 layouts: all

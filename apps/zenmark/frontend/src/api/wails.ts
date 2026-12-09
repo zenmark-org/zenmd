@@ -1,7 +1,7 @@
 // The Api over the generated Wails bindings (app/services). Loaded by
 // getApi() only inside the Wails webview.
 import { Events, Window } from "@wailsio/runtime";
-import { Zen } from "../../bindings/github.com/zenmark-org/zenmd/apps/zenmark/index.js";
+import { UpdatesService, Zen } from "../../bindings/github.com/zenmark-org/zenmd/apps/zenmark/index.js";
 // The headless service is unexported, so the generated index leaves it out.
 import * as HeadlessService from "../../bindings/github.com/zenmark-org/zenmd/apps/zenmark/headlessservice.js";
 import { FEATURE_IDS, type LogEntry } from "@zenmd/kit";
@@ -11,6 +11,7 @@ const windowShown = new Promise<void>((resolve) => {
   const off = Events.On("app:shown", () => { off(); resolve(); });
 });
 import type { AddonInfo, Alert, Api, CheckInfo, FileTree, SearchResult, BuildInfo, BuildOptions, Crumb, DialectInfo, LayoutField, LayoutInfo, LintResult, NavNode, Page, PdfOptions, PluginInfo, PluginOption, PluginSnippet, Startup, Workspace } from "./index";
+import type { UpdateStatus } from "../shell/updates";
 
 type Raw = Record<string, any> | null | undefined;
 
@@ -177,6 +178,23 @@ function lintResult(r: Raw): LintResult {
     link: typeof a?.link === "string" && a.link.startsWith("https://") ? a.link : "",
   }));
   return { available: Boolean(r?.available), alerts };
+}
+
+const UPDATE_STATES: UpdateStatus["state"][] = ["idle", "checking", "up-to-date", "available", "downloading", "ready", "error", "cannot-install"];
+
+/** The status of the updates service, with every field checked (the Go side sends them all). */
+function updateStatus(r: Raw): UpdateStatus {
+  const str = (v: unknown) => (typeof v === "string" ? v : "");
+  const pick = <T extends string>(v: unknown, list: T[], d: T): T => ((list as unknown[]).includes(v) ? (v as T) : d);
+  const p = (r?.prefs ?? {}) as Record<string, unknown>;
+  return {
+    current: str(r?.current), latest: str(r?.latest), state: pick(r?.state, UPDATE_STATES, "idle"), notes: str(r?.notes), date: str(r?.date),
+    error: str(r?.error), why: str(r?.why), checkedAt: str(r?.checkedAt), progress: typeof r?.progress === "number" ? r.progress : 0,
+    note: str(r?.note), updated: str(r?.updated), updatedNotes: str(r?.updatedNotes),
+    prefs: {
+      check: pick(p.check, ["daily", "weekly", "off"], "daily"), download: pick(p.download, ["auto", "ask"], "auto"), install: pick(p.install, ["on-quit", "ask"], "on-quit"),
+    },
+  };
 }
 
 /** Rejections from the runtime become Errors carrying the Go message. */
@@ -482,6 +500,24 @@ const api: Api = {
     const list = (await call(Zen.LayoutStorageKeys(id, prefix))) as string[] | null;
     return (list ?? []).map(String);
   },
+  async updateStatus() {
+    return updateStatus(await call(UpdatesService.UpdateStatus()));
+  },
+  async checkForUpdates() {
+    return updateStatus(await call(UpdatesService.CheckForUpdates()));
+  },
+  async downloadUpdate() {
+    await call(UpdatesService.DownloadUpdate());
+  },
+  async restartToUpdate() {
+    await call(UpdatesService.RestartToUpdate());
+  },
+  async openReleasePage() {
+    await call(UpdatesService.OpenReleasePage());
+  },
+  async setUpdatePrefs(p) {
+    return updateStatus(await call(UpdatesService.SetUpdatePrefs(p)));
+  },
   async pluginTrust(id, allow) {
     await call(Zen.PluginTrust(id, allow));
   },
@@ -515,7 +551,9 @@ const api: Api = {
       if (list.length) fn(list);
     });
   },
-  on(event: "workspace:changed" | "page:changed" | "workspace:opened" | "page:draft" | "plugin:stream" | "plugins:changed" | "layouts:changed" | "menu:new-page" | "menu:settings" | "menu:close-folder" | "workspace:opening" | "menu:new-site" | "menu:build-website" | "build:progress" | "pdf:export" | "menu:print-page" | "menu:find" | "menu:find-next" | "menu:find-previous" | "menu:zoom-in" | "menu:zoom-out" | "menu:zoom-reset" | "menu:search-folder", fn: (p: any) => void): () => void {
+  on(event: "workspace:changed" | "page:changed" | "workspace:opened" | "page:draft" | "plugin:stream" | "plugins:changed" | "layouts:changed" | "menu:new-page" | "menu:settings" | "menu:close-folder" | "workspace:opening" | "menu:new-site" | "menu:build-website" | "build:progress" | "pdf:export" | "menu:print-page" | "menu:find" | "menu:find-next" | "menu:find-previous" | "menu:zoom-in" | "menu:zoom-out" | "menu:zoom-reset" | "menu:search-folder" | "menu:updates" | "updates:changed", fn: (p: any) => void): () => void {
+    if (event === "menu:updates") return Events.On("menu:updates", () => fn(undefined));
+    if (event === "updates:changed") return Events.On("updates:changed", (e: { data: unknown }) => fn(updateStatus(payload(e.data) as Raw)));
     if (event === "menu:new-page") return Events.On("menu:new-page", () => fn(undefined));
     if (event === "menu:settings") return Events.On("menu:settings", () => fn(undefined));
     if (event === "menu:close-folder") return Events.On("menu:close-folder", () => fn(undefined));

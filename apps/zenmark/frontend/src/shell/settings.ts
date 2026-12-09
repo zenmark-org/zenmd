@@ -12,6 +12,7 @@ import { createPdfForm, type PdfApi } from "./pdfform";
 import { createLayoutsSection } from "./layouthelp";
 import { createChecksSection } from "./checks";
 import { createPluginsSection } from "./pluginhelp";
+import type { UpdatesSection } from "./updates";
 import { createPageTemplatesSection, createTemplatesSection } from "./templateshelp";
 
 export type { SettingsView };
@@ -46,6 +47,8 @@ export function createSettingsView(opts: {
   onOpenPage?(path: string): void;
   /** Paths with unsaved changes in editor windows. */
   unsaved?(): string[];
+  /** The Settings › Updates section (feature updates). The shell makes it once, so its dot on the Settings button follows the update while Settings is closed. */
+  updates?: UpdatesSection;
   /** Rows the Appearance section shows under its preview (ui/nav-panel adds the sidebar side). */
   appearanceExtra?: HTMLElement[];
   /** Scales the whole window (Settings › Accessibility › Zoom); the app gives Window.SetZoom through followAccessibility. */
@@ -253,6 +256,7 @@ export function createSettingsView(opts: {
       ] : []),
     ] : []),
     ...(hasFeature(api, "export") ? [exportSection] : []),
+    ...(hasFeature(api, "updates") && opts.updates ? [opts.updates] : []),
     ...(hasFeature(api, "developer") ? [developerSection({ openConsole: opts.openConsole })] : []),
   ]);
   const view = frame;

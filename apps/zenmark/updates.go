@@ -83,6 +83,7 @@ type Updates struct {
 	spawned     bool
 	stopped     bool
 	ident       *updates.Identity
+	watchers    []func()
 	note        string // given once, by UpdateStatus
 	updated     string
 	updatedNote string
@@ -617,13 +618,50 @@ func (u *Updates) snapshotLocked() updates.Status {
 }
 
 func (u *Updates) emit() {
-	if u.o.Events == nil {
-		return
-	}
 	u.mu.Lock()
 	s := u.snapshotLocked()
+	watchers := append([]func(){}, u.watchers...)
 	u.mu.Unlock()
-	u.o.Events.Emit("updates:changed", s)
+	if u.o.Events != nil {
+		u.o.Events.Emit("updates:changed", s)
+	}
+	for _, f := range watchers {
+		f()
+	}
+}
+
+// OnChange calls fn each time the update state changes (the menu item's label follows it).
+func (u *Updates) OnChange(fn func()) {
+	u.mu.Lock()
+	u.watchers = append(u.watchers, fn)
+	u.mu.Unlock()
+}
+
+// MenuAction is what Zenmark › Check for Updates… does: with an update ready it restarts to install it, with
+// one to download (updates.download: ask) it downloads, and otherwise it shows Settings › Updates (show)
+// and checks at once.
+func (u *Updates) MenuAction(show func()) {
+	if requireFeature("updates") != nil {
+		return
+	}
+	u.adopt()
+	u.mu.Lock()
+	state := u.st.State
+	u.mu.Unlock()
+	switch state {
+	case updates.StateReady:
+		_ = u.RestartToUpdate()
+	case updates.StateAvailable:
+		if show != nil {
+			show()
+		}
+		_ = u.DownloadUpdate()
+	default:
+		if show != nil {
+			show()
+		}
+		_, _ = u.CheckForUpdates()
+	}
 }
 
 func (u *Updates) prefs() updates.Prefs {
@@ -732,4 +770,31 @@ func updatesFolderWarning(yml []byte) string {
 		return ""
 	}
 	return "updates: is a setting of this Mac (config.yml); the key in .zenmd.yml is ignored"
+}
+
+// UpdatesService is what the page can call (the Wails service): the six methods of the feature and nothing
+// else. The quit hook, Start, Stop and the menu's callbacks stay on Updates, out of the page's reach.
+type UpdatesService struct{ u *Updates }
+
+// Service is the bound service of u.
+func (u *Updates) Service() *UpdatesService { return &UpdatesService{u} }
+
+// UpdateStatus is where the update is. A note and "updated to" are given once.
+func (s *UpdatesService) UpdateStatus() (updates.Status, error) { return s.u.UpdateStatus() }
+
+// CheckForUpdates checks at once, whatever updates.check says.
+func (s *UpdatesService) CheckForUpdates() (updates.Status, error) { return s.u.CheckForUpdates() }
+
+// DownloadUpdate downloads and checks the update that CheckForUpdates found (updates.download: ask).
+func (s *UpdatesService) DownloadUpdate() error { return s.u.DownloadUpdate() }
+
+// RestartToUpdate quits through the normal path and installs the update.
+func (s *UpdatesService) RestartToUpdate() error { return s.u.RestartToUpdate() }
+
+// OpenReleasePage opens the releases page.
+func (s *UpdatesService) OpenReleasePage() error { return s.u.OpenReleasePage() }
+
+// SetUpdatePrefs saves the three settings in config.yml.
+func (s *UpdatesService) SetUpdatePrefs(p updates.Prefs) (updates.Status, error) {
+	return s.u.SetUpdatePrefs(p)
 }

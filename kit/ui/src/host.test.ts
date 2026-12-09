@@ -21,5 +21,5 @@ test("hasFeature: by id; true when the host does not say (no build info)", () =>
 });
 
 test("the feature ids are the catalog's, in order", () => {
-  expect([...FEATURE_IDS]).toEqual(["reader", "nav", "find", "editor", "inspector", "print", "export", "newsite", "developer"]);
+  expect([...FEATURE_IDS]).toEqual(["reader", "nav", "find", "editor", "inspector", "print", "export", "newsite", "developer", "updates"]);
 });

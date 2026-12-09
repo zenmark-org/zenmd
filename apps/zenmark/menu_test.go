@@ -52,6 +52,7 @@ func TestMenuSpecProduction(t *testing.T) {
 	eq(t, rows(menuSpec(false)), withCLI([]string{
 		"# Zenmark",
 		"About Zenmark",
+		"Check for Updates…",
 		"Settings… [CmdOrCtrl+,]",
 		"-",
 		"Hide Zenmark [CmdOrCtrl+H]",
@@ -393,6 +394,7 @@ func TestMenuPerFeature(t *testing.T) {
 		{"export", []string{"> Export", "  Website…", "  PDF…"}},
 		{"newsite", []string{"New from Blueprint…"}},
 		{"developer", []string{"# Develop", "Reload", "Toggle DevTools"}},
+		{"updates", []string{"Check for Updates…"}},
 	}
 	for _, c := range cases {
 		t.Run(c.feature, func(t *testing.T) {
@@ -599,4 +601,31 @@ func withCLI(want []string) []string {
 	}
 	i := slices.Index(want, "Settings… [CmdOrCtrl+,]")
 	return slices.Insert(slices.Clone(want), i+1, labelInstallCLI)
+}
+
+// Zenmark > Check for Updates… sits right after About, only in a build with the updates feature.
+func TestUpdatesMenuItem(t *testing.T) {
+	got := rows(menuSpecFor(false, allFeatures))
+	i := slices.Index(got, "About Zenmark")
+	if i < 0 || got[i+1] != "Check for Updates…" {
+		t.Errorf("the item is not right after About: %v", got[:i+3])
+	}
+	if slices.Contains(rows(menuSpecFor(false, without("updates"))), "Check for Updates…") {
+		t.Error("a build without updates has the item")
+	}
+	var calls []string
+	act := menuActions{Updates: func() { calls = append(calls, "updates") }}
+	if f := act.forLabel(labelCheckUpdates); f == nil {
+		t.Fatal("no action")
+	} else {
+		f()
+	}
+	if len(calls) != 1 {
+		t.Errorf("calls %v", calls)
+	}
+	// The label the item shows later (Restart to Update…) is the service's, so the action is found by the
+	// spec label and not by the changing one.
+	if labelCheckUpdates != "Check for Updates…" {
+		t.Errorf("label %q", labelCheckUpdates)
+	}
 }

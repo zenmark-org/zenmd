@@ -1,6 +1,7 @@
 // The typed client for the Go services. Types and the Api interface mirror
 // docs/wiki/PLAN.md "Service API" exactly; UI features import only from here.
 import type { FileTree, SearchOptions, SearchResult, NewTermResult, AddonInfo, Alert, BuildInfo, CheckInfo, DialectInfo, Draft, KitHost, LayoutSource, LintResult, OpenProgress, Page, PageInfo, PluginStreamEvent, Workspace as KitWorkspace } from "@zenmd/kit";
+import type { UpdatePrefs, UpdateStatus } from "../shell/updates";
 import { createFakeApi, sampleWorkspace, type FakeOptions } from "./fake";
 import { inApp, wailsReady } from "./detect";
 
@@ -235,6 +236,18 @@ export interface Api extends KitHost {
   layoutTrust(id: string, allow: boolean): Promise<void>;
   /** Records the user's Allow (true) or Block (false) for an external plugin and reloads. */
   pluginTrust(id: string, allow: boolean): Promise<void>;
+  /** Zenmark updates itself (feature "updates", app/updates): where the update is. A note and "updated to" are given once. */
+  updateStatus(): Promise<UpdateStatus>;
+  /** Checks at once, whatever the Check setting says. */
+  checkForUpdates(): Promise<UpdateStatus>;
+  /** Downloads and checks the update found (Download: ask). */
+  downloadUpdate(): Promise<void>;
+  /** Quits the normal way and installs the ready update (a folder that cannot be written opens the checked disk image). */
+  restartToUpdate(): Promise<void>;
+  /** Opens the releases page, for a build that cannot install the update itself. */
+  openReleasePage(): Promise<void>;
+  /** Saves updates.check, updates.download and updates.install in config.yml. */
+  setUpdatePrefs(p: UpdatePrefs): Promise<UpdateStatus>;
   on(event: "workspace:changed", fn: (w: Workspace) => void): () => void;
   /** Also delivered when another window saved the page ("editor:saved"). */
   on(event: "page:changed", fn: (e: { path: string; dependent?: boolean }) => void): () => void;
@@ -252,6 +265,10 @@ export interface Api extends KitHost {
   on(event: "menu:new-page", fn: () => void): () => void;
   /** Zen › Settings… (⌘,): show Settings in the main window. */
   on(event: "menu:settings", fn: () => void): () => void;
+  /** Every change of the update state (checking, downloading, ready, …), of every window. */
+  on(event: "updates:changed", fn: (s: UpdateStatus) => void): () => void;
+  /** Zenmark › Check for Updates…: show Settings › Updates. */
+  on(event: "menu:updates", fn: () => void): () => void;
   /** File › Close Folder (⇧⌘W) in the app menu: close the folder, back to the home screen. */
   on(event: "menu:close-folder", fn: () => void): () => void;
   on(event: "workspace:opening", fn: (p: OpenProgress) => void): () => void;

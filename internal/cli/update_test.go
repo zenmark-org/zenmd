@@ -232,3 +232,16 @@ func TestInstallUpdateMode(t *testing.T) {
 		t.Errorf("a failed install: exit %d", code)
 	}
 }
+
+func TestRunDispatchesUpdate(t *testing.T) {
+	old := BuildKind
+	BuildKind = "command line"
+	t.Cleanup(func() { BuildKind = old })
+	var out, errb bytes.Buffer
+	if code := Run([]string{"update", "--check"}, t.TempDir(), &out, &errb, nil, nil, nil, nil); code != 2 || !strings.Contains(errb.String(), "zenmd update is part of the Zenmark app") {
+		t.Errorf("exit %d: %q", code, errb.String())
+	}
+	if !strings.Contains(usage, "zenmd update [--check] [--yes]") {
+		t.Error("zenmd help does not list update")
+	}
+}

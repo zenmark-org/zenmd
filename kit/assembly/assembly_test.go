@@ -9,7 +9,7 @@ import (
 	"testing"
 )
 
-var testFeatures = []string{"reader", "nav", "find", "editor", "inspector", "print", "export", "newsite", "developer"}
+var testFeatures = []string{"reader", "nav", "find", "editor", "inspector", "print", "export", "newsite", "developer", "updates"}
 
 var testFeatureNeeds = map[string][]string{
 	"nav": {"reader"}, "find": {"reader"}, "editor": {"reader"}, "inspector": {"reader"}, "print": {"reader"}, "export": {"reader"},
@@ -275,6 +275,28 @@ func sameSet(a, b []string) bool {
 	return true
 }
 
+// TestUpdatesFeature: updates is a known feature, on in a full build, and removed in the App Store
+// channel (the store updates the app).
+func TestUpdatesFeature(t *testing.T) {
+	a, err := load(t, "app: x\nfeatures: all\n")
+	if err != nil || !slices.Contains(a.Features, "updates") {
+		t.Fatalf("all: %v, %v", a.Features, err)
+	}
+	if a, err = load(t, "app: x\nfeatures: [reader, updates]\n"); err != nil || !slices.Contains(a.Features, "updates") {
+		t.Errorf("listed: %v, %v", a.Features, err)
+	}
+	if got := FeaturesFor(a.Features, "devid"); !slices.Contains(got, "updates") {
+		t.Errorf("devid: %v", got)
+	}
+	in := []string{"reader", "updates", "editor"}
+	if got := FeaturesFor(in, "appstore"); !reflect.DeepEqual(got, []string{"reader", "editor"}) {
+		t.Errorf("appstore: %v", got)
+	}
+	if !reflect.DeepEqual(in, []string{"reader", "updates", "editor"}) {
+		t.Errorf("the input was changed: %v", in)
+	}
+}
+
 func TestFeatures(t *testing.T) {
 	// A missing key means all, unlike the other lists; newsite joins only when
 	// there is a template to start from.
@@ -304,7 +326,7 @@ func TestFeatures(t *testing.T) {
 		t.Errorf("list: %+v, %v", a.Features, err)
 	}
 	for _, c := range []struct{ yml, want string }{
-		{"app: x\nfeatures: [nope]\n", "known features: reader, nav, find, editor, inspector, print, export, newsite, developer"},
+		{"app: x\nfeatures: [nope]\n", "known features: reader, nav, find, editor, inspector, print, export, newsite, developer, updates"},
 		{"app: x\nfeatures: [reader, reader]\n", "twice"},
 		{"app: x\nfeatures: [all, editor]\n", "all"},
 		{"app: x\nfeatures: editor\n", "list"},

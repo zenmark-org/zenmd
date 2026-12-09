@@ -20,8 +20,15 @@ vars:
   # SemVer version, read from the VERSION file (see docs/wiki/VERSIONING.md).
   VERSION:
     sh: cat "{{.ROOT_DIR}}/VERSION"
-  # Linker flag that stamps the version into every `go build`.
-  VERSION_LDFLAGS: '-X github.com/zenmark-org/zenmd/internal/cli.Version={{.VERSION}}'
+  # Linker flag that stamps the version into every `go build` (task version:ldflags prints it).
+  VERSION_STAMP: '-X github.com/zenmark-org/zenmd/internal/cli.Version={{.VERSION}}'
+  # The public keys Zenmark's updates trust (specs/app/updates): build/update-keys.txt, one base64 Ed25519 key per
+  # line, # for comments, joined with commas. A missing or empty file gives no keys, and then the build says
+  # "updates are not set up in this build".
+  UPDATE_KEYS:
+    sh: 'grep -v "^[[:space:]]*#" "{{.ROOT_DIR}}/build/update-keys.txt" 2>/dev/null | grep -v "^[[:space:]]*$" | paste -sd, - || true'
+  # What every `go build` is given with -ldflags: the version, and the update keys.
+  VERSION_LDFLAGS: '{{.VERSION_STAMP}} -X github.com/zenmark-org/zenmd/kit/updates.keyList={{.UPDATE_KEYS}}'
   # Pinned in .github/workflows/ci.yml too.
   APIDIFF_VERSION: 'v0.0.0-20250106191152-7588d65b2ba8'
   SEMVER_RE: '^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-(0|[1-9][0-9]*|[0-9]*[a-zA-Z-][0-9a-zA-Z-]*)(\.(0|[1-9][0-9]*|[0-9]*[a-zA-Z-][0-9a-zA-Z-]*))*)?(\+[0-9a-zA-Z-]+(\.[0-9a-zA-Z-]+)*)?$'
@@ -146,7 +153,7 @@ tasks:
     summary: Prints the linker flag that stamps the version into builds (used by build/version_test.go)
     silent: true
     cmds:
-      - echo "{{.VERSION_LDFLAGS}}"
+      - echo "{{.VERSION_STAMP}}"
 
   version:check:
     summary: Fails if VERSION is not valid SemVer, build/config.yml disagrees with it, or CHANGELOG.md has no Unreleased section
@@ -234,10 +241,35 @@ tasks:
       - task: release:notes
       - gh release view "v{{.VERSION}}" >/dev/null 2>&1 || gh release create "v{{.VERSION}}" --verify-tag --title "Zenmark {{.VERSION}}" --notes-file "{{.BIN_DIR}}/release-notes.md"
       - gh release upload "v{{.VERSION}}" "{{.BIN_DIR}}/Zenmark-{{.VERSION}}.dmg" "{{.BIN_DIR}}/Zenmark-{{.VERSION}}.dmg.sha256" --clobber
+      # The signed update manifest (task release:update), when it was made.
+      - if [ -f "{{.BIN_DIR}}/update.json" ] && [ -f "{{.BIN_DIR}}/update.json.sig" ]; then gh release upload "v{{.VERSION}}" "{{.BIN_DIR}}/update.json" "{{.BIN_DIR}}/update.json.sig" --clobber; fi
       # The Linux command line (task release:cli, the release workflow's cli job), when it was built.
       - if [ -f dist/SHA256SUMS ]; then gh release upload "v{{.VERSION}}" dist/zenmd_{{.VERSION}}_linux_*.tar.gz dist/SHA256SUMS --clobber; fi
       # This repository's docs as a website (the release workflow's docs job).
       - if [ -f "dist/zenmd-docs-{{.VERSION}}.zip" ]; then gh release upload "v{{.VERSION}}" "dist/zenmd-docs-{{.VERSION}}.zip" --clobber; fi
+
+  release:update:
+    summary: Writes bin/update.json for VERSION (the DMG's address, size and SHA-256, the CHANGELOG notes, the minimum macOS) and signs it into bin/update.json.sig with the key in ZEN_UPDATE_KEY or UPDATE_KEY_FILE. DRY_RUN=1 signs nothing; with no key nothing is written, so no update is published.
+    dir: '{{.ROOT_DIR}}'
+    preconditions:
+      - sh: test -f "{{.BIN_DIR}}/Zenmark-{{.VERSION}}.dmg"
+        msg: "Run task release first."
+    cmds:
+      - task: release:notes
+      - rm -f "{{.BIN_DIR}}/update.json" "{{.BIN_DIR}}/update.json.sig"
+      - >-
+        go run ./kit/updates/cmd/manifest -version "{{.VERSION}}" -dmg "{{.BIN_DIR}}/Zenmark-{{.VERSION}}.dmg"
+        -notes "{{.BIN_DIR}}/release-notes.md" -o "{{.BIN_DIR}}/update.json"
+        -min-system "$(sed -n '/LSMinimumSystemVersion/{n;s/.*<string>\(.*\)<\/string>.*/\1/p;}' build/darwin/Info.plist)"
+      - |
+        if [ "{{.DRY_RUN}}" = "1" ]; then
+          echo "dry run: {{.BIN_DIR}}/update.json is not signed"
+        elif [ -z "${ZEN_UPDATE_KEY:-}" ] && [ -z "{{.UPDATE_KEY_FILE}}" ]; then
+          echo "warning: no update key (ZEN_UPDATE_KEY or UPDATE_KEY_FILE): update.json is not signed and will not be published" >&2
+          rm -f "{{.BIN_DIR}}/update.json"
+        else
+          go run ./kit/updates/cmd/sign {{if .UPDATE_KEY_FILE}}-key-file "{{.UPDATE_KEY_FILE}}" {{end}}"{{.BIN_DIR}}/update.json"
+        fi
 
   install:cli:
     summary: Links the zenmd command (and the zen alias) from the installed Zenmark.app (INSTALL_DIR, APP_PATH override)

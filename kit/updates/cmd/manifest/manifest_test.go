@@ -31,7 +31,7 @@ func TestManifestFromRelease(t *testing.T) {
 	}
 	var m struct {
 		Version, Date, Notes, URL, SHA256, MinimumSystem string
-		Size                                              int64
+		Size                                             int64
 	}
 	b, _ := os.ReadFile(out)
 	if err := json.Unmarshal(b, &m); err != nil {

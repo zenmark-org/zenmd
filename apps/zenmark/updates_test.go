@@ -9,6 +9,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"strings"
 	"sync"
@@ -717,5 +718,60 @@ func TestOpenReleasePage(t *testing.T) {
 	}
 	if len(r.opened) != 1 || r.opened[0] != "https://github.com/zenmark-org/zenmd/releases/latest" {
 		t.Errorf("opened %v", r.opened)
+	}
+}
+
+func TestOnChange(t *testing.T) {
+	r := newUpdRig(t)
+	u := r.start()
+	var labels []string
+	u.OnChange(func() { labels = append(labels, u.MenuLabel()) })
+	u.CheckForUpdates()
+	if len(labels) == 0 || labels[len(labels)-1] != "Restart to Update…" {
+		t.Errorf("labels seen by the menu: %v", labels)
+	}
+}
+
+func TestMenuAction(t *testing.T) {
+	// Check for Updates… checks, shows Settings › Updates; with an update ready it restarts instead.
+	r := newUpdRig(t)
+	r.config("updates:\n  install: ask\n")
+	u := r.start()
+	var shown int
+	u.MenuAction(func() { shown++ })
+	if r.fetches != 1 || shown != 1 {
+		t.Errorf("fetches %d shown %d", r.fetches, shown)
+	}
+	// Now ready: the same item restarts.
+	u.MenuAction(func() { shown++ })
+	if r.quits != 1 {
+		t.Errorf("quits %d", r.quits)
+	}
+	if r.fetches != 1 {
+		t.Errorf("checked again: %d", r.fetches)
+	}
+}
+
+// The bound service gives the page exactly the six methods of the spec: the quit hook, Start and Stop, which
+// start a program or end the schedule, are not callable from a page.
+func TestBoundMethodsOnly(t *testing.T) {
+	r := newUpdRig(t)
+	svc := r.start().Service()
+	typ := reflect.TypeOf(svc)
+	var got []string
+	for i := 0; i < typ.NumMethod(); i++ {
+		got = append(got, typ.Method(i).Name)
+	}
+	want := []string{"CheckForUpdates", "DownloadUpdate", "OpenReleasePage", "RestartToUpdate", "SetUpdatePrefs", "UpdateStatus"}
+	if !slices.Equal(got, want) {
+		t.Errorf("bound methods %v, want %v", got, want)
+	}
+	st, err := svc.CheckForUpdates()
+	if err != nil || st.Latest != "0.9.1" {
+		t.Errorf("%+v %v", st, err)
+	}
+	withUpdatesFeature(t, false)
+	if _, err := svc.UpdateStatus(); err == nil {
+		t.Error("the service works without the feature")
 	}
 }

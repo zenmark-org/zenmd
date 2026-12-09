@@ -540,3 +540,22 @@ test("search button: a click asks the nav for the view, and brings the sidebar b
   document.removeEventListener(SEARCH_OPEN, on);
   l.destroy();
 });
+
+test("a notice puts one dot with a description on a view button", () => {
+  const l = createLayout();
+  const { settings, exp } = foot(l);
+  l.setNotice("settings", "Update ready");
+  expect(settings.querySelectorAll(".zen-notice-dot").length).toBe(1);
+  expect(settings.getAttribute("aria-description")).toBe("Update ready");
+  expect(settings.querySelector(".zen-notice-dot")!.getAttribute("aria-hidden")).toBe("true");
+  expect(exp.querySelector(".zen-notice-dot")).toBeNull();
+  // Setting it again does not stack dots; the name of the button is unchanged.
+  l.setNotice("settings", "Update ready");
+  expect(settings.querySelectorAll(".zen-notice-dot").length).toBe(1);
+  expect(settings.getAttribute("aria-label")).toBe("Settings");
+  l.setNotice("settings", null);
+  expect(settings.querySelector(".zen-notice-dot")).toBeNull();
+  expect(settings.hasAttribute("aria-description")).toBe(false);
+  // An unknown button is ignored.
+  l.setNotice("nope", "x");
+});

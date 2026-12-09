@@ -82,6 +82,10 @@ func ParseManifest(data, sig []byte, keys []ed25519.PublicKey) (Manifest, error)
 	return m, nil
 }
 
+// Validate checks the fields of a manifest: semver version, download address, size, checksum, notes and
+// minimum system.
+func (m Manifest) Validate() error { return m.validate() }
+
 func (m Manifest) validate() error {
 	if !IsSemver(m.Version) {
 		return bad("version %q is not semver", m.Version)

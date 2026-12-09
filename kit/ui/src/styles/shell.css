@@ -106,6 +106,8 @@
   color: var(--bg);
 }
 .zen-settings-button { position: relative; }
+/* The notice on a view button (layout.setNotice): a 6px dot at the top right, in the text colour. The only badge. */
+.zen-notice-dot { position: absolute; top: 3px; right: 3px; width: 6px; height: 6px; border-radius: 50%; background: var(--fg); pointer-events: none; }
 
 /* A 7px grab area centred on the sidebar's 1px border. */
 .zen-resizer {
