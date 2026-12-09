@@ -1,0 +1,17 @@
+# Settings for this spec book. Edit freely: zen reads this file again when it changes.
+version: 1
+
+# The home page is a landing page. Every spec is a page with the spec layout:
+# a header with its status, wave and owned paths, and a Copy Prompt button.
+layouts:
+  "index.md": landing
+  "specs/**/spec.md": spec
+
+# New Page in a folder under specs/ starts as a spec, with every section in place.
+templates:
+  "specs/**": spec
+
+# The specs plugin reads the specs for the boards and the checks.
+# root is the folder the specs are in.
+plugins:
+  specs: { root: specs }
