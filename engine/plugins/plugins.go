@@ -157,6 +157,16 @@ type Context struct {
 	// it. It is set for block and inline hooks while a page renders and is nil
 	// without a folder.
 	ReadFile func(path string) ([]byte, error)
+	// Pages lists the pages of the open folder whose workspace path matches
+	// glob ("*" and "?" within a folder, "**" across folders, "" for every
+	// page), in path order, each with its title (the rule of PageTitle) and a
+	// fresh copy of its frontmatter. Hidden pages are included and the list
+	// stops at MaxPages. It reads what the session's index already holds and
+	// runs no plugin. A glob that is not valid (see ValidGlob) gives nil and a
+	// page warning. It is set for the block, inline and CheckPage hooks of
+	// built-in plugins only (see IsBuiltin), and is nil for every other
+	// plugin and where there is no folder.
+	Pages func(glob string) []PageInfo
 	// Output says what the page is rendered for: "site" while zenmd export
 	// site (or the app's Export › Website) renders a page, "print" while print
 	// or PDF does, and "" in the app's reading view and in zenmd check. It is
@@ -171,6 +181,31 @@ type Context struct {
 	// "lini". A plugin that finds problems for Problems and zenmd check (the lini tool's errors) keeps quiet
 	// when its own is off. It is nil where the page has no config: every check counts as on.
 	Checks map[string]bool
+}
+
+// PageInfo is one page of the open folder as Context.Pages gives it.
+type PageInfo struct {
+	Path, Title string
+	Frontmatter map[string]any // a copy; changing it changes nothing
+}
+
+// Problem is something a PageCheckHook found about a page. Line is 1-based
+// and 0 is the page as a whole; Severity is "error", "warning" or
+// "suggestion" (any other value counts as a warning).
+type Problem struct {
+	Line     int
+	Severity string
+	Message  string
+}
+
+// PageCheckHook is implemented by a built-in plugin that reports problems
+// about a page as a whole (such as one spec's paths clashing with another's).
+// It runs once per page in zenmd check and wherever the session computes the
+// page's structure problems, only when the plugin is enabled for the page, and
+// is not called when check.structure is off. src is the whole file, with its
+// frontmatter. The Context has Path, Config, Pages, PageTitle and ReadFile.
+type PageCheckHook interface {
+	CheckPage(ctx Context, frontmatter map[string]any, src []byte) []Problem
 }
 
 // ScriptFree is implemented by a plugin that can tell, from the HTML one of

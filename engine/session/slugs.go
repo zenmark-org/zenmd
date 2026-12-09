@@ -19,6 +19,9 @@ type slugResolver struct {
 // Root is the open folder's root: plugin hooks get it as Context.Workspace.
 func (r *slugResolver) Root() string { return r.ws.Root() }
 
+// Read is the source of a page of the folder, which gives plugins Context.PageTitle.
+func (r *slugResolver) Read(rel string) ([]byte, error) { return r.ws.Read(rel) }
+
 func (r *slugResolver) ResolveLink(from, href string) workspace.Link {
 	l := r.ws.ResolveLink(from, href)
 	if l.Kind != "broken" || len(r.slugs) == 0 {

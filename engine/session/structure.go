@@ -11,12 +11,13 @@ import (
 
 	"github.com/zenmark-org/zenmd/engine/config"
 	"github.com/zenmark-org/zenmd/engine/layouts"
+	"github.com/zenmark-org/zenmd/engine/render"
 	"github.com/zenmark-org/zenmd/engine/sitetemplates"
 	"github.com/zenmark-org/zenmd/engine/structure"
 )
 
 // StructureProblem is one thing a page lacks or does wrong, as Problems › Structure and zenmd check
-// show it (engine/structure). Line is 1-based and never 0; Anchor is the id of the heading to mark
+// show it (engine/structure). Line is 1-based (0 only for a plugin's problem about the page as a whole); Anchor is the id of the heading to mark
 // ("" for the top of the page); Source is "template how-to" or "layout post".
 type StructureProblem struct {
 	Rule     string `json:"rule"`
@@ -26,6 +27,9 @@ type StructureProblem struct {
 	Line     int    `json:"line"`
 	Anchor   string `json:"anchor"`
 	Source   string `json:"source"`
+	// Plugin is the id of the built-in plugin whose CheckPage found it ("" for the template and layout rules);
+	// its Line is 0 for the page as a whole.
+	Plugin string `json:"plugin,omitempty"`
 }
 
 // ErrNoPageTemplate is returned by CheckFolder for a Template that is not a page template.
@@ -35,14 +39,15 @@ var ErrNoPageTemplate = errors.New("no such page template")
 type structEnv struct {
 	cfg     *config.Config
 	layouts *layouts.Registry
-	root    string // the open folder
-	dir     string // the templates folder, "" for none
-	pages   fs.FS  // the built-in page templates
-	force   string // a template id that applies to every page (zenmd check --template)
+	root    string           // the open folder
+	dir     string           // the templates folder, "" for none
+	pages   fs.FS            // the built-in page templates
+	force   string           // a template id that applies to every page (zenmd check --template)
+	r       *render.Renderer // runs the plugins' CheckPage; nil for none (a site build)
 }
 
 func (s *Session) structEnvLocked() structEnv {
-	e := structEnv{cfg: s.cfg, layouts: s.lreg, pages: s.pagePre}
+	e := structEnv{cfg: s.cfg, layouts: s.lreg, pages: s.pagePre, r: s.r}
 	if s.ws != nil {
 		e.root = s.ws.Root()
 	}
@@ -55,6 +60,11 @@ func (s *Session) structEnvLocked() structEnv {
 // check reads the page's template (frontmatter template:, else the folder's path rule for it) and
 // its layout's structure, and checks the page source against both. A page with neither has none.
 func (e structEnv) check(path string, src []byte) []StructureProblem {
+	return append(e.templateProblems(path, src), e.pluginProblems(path, src)...)
+}
+
+// templateProblems is check without the plugins' CheckPage hooks.
+func (e structEnv) templateProblems(path string, src []byte) []StructureProblem {
 	out := []StructureProblem{}
 	if !e.cfg.Check("structure") {
 		return out // check.structure: false

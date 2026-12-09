@@ -110,7 +110,118 @@ func (st *state) ctx(id string) plugins.Context {
 		root := rt.Root()
 		c.ReadFile = func(p string) ([]byte, error) { return readFolderFile(root, st.path, p) }
 	}
+	if st.r.pages != nil && st.builtin(id) {
+		c.Pages = func(glob string) []plugins.PageInfo {
+			if st.r.pagesUsed != nil {
+				st.r.pagesUsed(st.path)
+			}
+			if !plugins.ValidGlob(glob) {
+				st.pluginWarn(id, fmt.Sprintf("Pages: the glob is not valid (at most %d characters, no control characters)", plugins.MaxGlob))
+				return nil
+			}
+			return st.r.pages(glob)
+		}
+	}
 	return c
+}
+
+// builtin reports whether the enabled plugin id is a plugin of the build itself.
+func (st *state) builtin(id string) bool {
+	for _, p := range st.set.Plugins() {
+		if p.Manifest().ID == id {
+			return plugins.IsBuiltin(p)
+		}
+	}
+	return false
+}
+
+// WithPages returns a renderer that gives built-in plugins Context.Pages: pages
+// answers a glob with the folder's pages (the session's index and frontmatter,
+// no page is read) and used is called with the path of each page that asks, so
+// the session can show it again when the pages change. Either may be nil.
+func (r *Renderer) WithPages(pages func(glob string) []plugins.PageInfo, used func(page string)) *Renderer {
+	c := *r
+	c.pages, c.pagesUsed = pages, used
+	return &c
+}
+
+// PluginProblem is one problem a built-in plugin's CheckPage reported, cleaned.
+type PluginProblem struct {
+	Plugin   string
+	Line     int
+	Severity string // error, warning or suggestion
+	Message  string
+}
+
+const (
+	maxPageProblems   = 50  // CheckPage problems per plugin per page
+	maxProblemMessage = 200 // characters in one of them
+)
+
+// CheckPage runs the CheckPage hook of every built-in plugin that has one and
+// is enabled for the page whose source (with its frontmatter) is src, and
+// returns what they found: at most 50 problems per plugin, each message cut to
+// 200 characters without control characters, a severity other than error,
+// warning or suggestion counted as warning. A panic becomes one error problem
+// "check failed"; the other plugins still run. It renders nothing.
+func (r *Renderer) CheckPage(pagePath string, src []byte) []PluginProblem {
+	meta, _, _ := config.SplitFrontmatter(src)
+	settings := r.cfg.ForPage(meta)
+	set, _ := r.reg.Enabled(settings.Plugin, frontmatterPluginIDs(meta))
+	st := &state{r: r, set: set, path: pagePath, used: map[string]bool{}, live: map[string]bool{}, nonce: newNonce(), titleOnly: true}
+	var out []PluginProblem
+	for _, p := range set.Plugins() {
+		h, ok := p.(plugins.PageCheckHook)
+		if !ok || !plugins.IsBuiltin(p) {
+			continue
+		}
+		id := p.Manifest().ID
+		c := st.ctx(id)
+		c.Warn, c.Markdown = nil, nil
+		fm := make(map[string]any, len(meta))
+		for k, v := range meta {
+			fm[k] = v
+		}
+		probs, err := checkPage(h, c, fm, src)
+		if err != nil {
+			out = append(out, PluginProblem{Plugin: id, Severity: "error", Message: "check failed"})
+			continue
+		}
+		for i, pr := range probs {
+			if i >= maxPageProblems {
+				break
+			}
+			msg := strings.TrimSpace(strings.Map(func(r rune) rune {
+				if unicode.IsControl(r) {
+					return -1
+				}
+				return r
+			}, pr.Message))
+			if rs := []rune(msg); len(rs) > maxProblemMessage {
+				msg = string(rs[:maxProblemMessage])
+			}
+			sev := pr.Severity
+			if sev != "error" && sev != "warning" && sev != "suggestion" {
+				sev = "warning"
+			}
+			line := pr.Line
+			if line < 0 {
+				line = 0
+			}
+			out = append(out, PluginProblem{Plugin: id, Line: line, Severity: sev, Message: msg})
+		}
+	}
+	return out
+}
+
+// checkPage calls h, turning a panic into an error.
+func checkPage(h plugins.PageCheckHook, c plugins.Context, fm map[string]any, src []byte) (probs []plugins.Problem, err error) {
+	defer func() {
+		if r := recover(); r != nil {
+			err = fmt.Errorf("check panicked: %v", r)
+		}
+	}()
+	return h.CheckPage(c, fm, src), nil
 }
 
 // pageReader is implemented by a Resolver that can read the folder's pages.
