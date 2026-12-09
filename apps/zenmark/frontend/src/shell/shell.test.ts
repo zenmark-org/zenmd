@@ -704,7 +704,7 @@ test("Console: there is no Developer button; the tab shows only with the setting
   await tick();
   expect(root.querySelector<HTMLElement>(".zen-inspector")!.hidden).toBe(false);
   expect(consoleTab().getAttribute("aria-selected")).toBe("true");
-  expect(root.querySelectorAll(".zen-dev-row").length).toBeGreaterThanOrEqual(4); // the fake's Go-side entries
+  expect(root.querySelectorAll(".zen-dev-row").length).toBeGreaterThanOrEqual(3); // the fake's Go-side entries
   jKey();
   expect(root.querySelector<HTMLElement>(".zen-inspector")!.hidden).toBe(true);
 });
@@ -816,7 +816,7 @@ test("developer alone in a bare shell gives an Inspector with the Console tab on
   const panel = root.querySelector<HTMLElement>(".zen-inspector")!;
   expect(panel.hidden).toBe(false);
   expect(Array.from(panel.querySelectorAll<HTMLElement>('[role="tab"]')).filter((t) => !t.hidden).map((t) => t.dataset.tab)).toEqual(["console", "build"]);
-  expect(root.querySelectorAll(".zen-dev-row").length).toBeGreaterThanOrEqual(4);
+  expect(root.querySelectorAll(".zen-dev-row").length).toBeGreaterThanOrEqual(3);
   mod("i", { altKey: true }); // ⌥⌘I: no Inspector in this build
   expect(panel.querySelector('[data-tab="info"]')).toBeNull();
   key(",");

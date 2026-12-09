@@ -20,7 +20,7 @@ import { installPagePrint } from "@zenmd/runtime/print/page";
 import { installImageZoom, type ImageZoom } from "@zenmd/runtime/zoom/zoom";
 import { openNewPage, type NewPageDialog } from "./newpage";
 import { openNewTerm, type NewTermDialog } from "./newterm";
-import { openNewSite, type NewSiteDialog, type SiteApi, type SiteTemplate } from "./newsite";
+import { openNewSite, type NewSiteDialog, type SiteApi } from "./newsite";
 import { createSettingsView, type SettingsView } from "./settings";
 
 export type ShellOptions = {
@@ -515,11 +515,15 @@ export function createShell(root: HTMLElement, { api, features, search, random =
     mark.alt = "";
     mark.setAttribute("aria-hidden", "true");
     mark.draggable = false;
+    // Two choices, side by side, each with its shortcut; Create one only when New Site is in this build.
     const open = el("div", "zen-welcome-open zen-welcome-later");
-    open.append(
-      button("Open a folder", () => void openFolder(status), { className: "primary" }),
-      el("p", "zen-hint", "⌘O"),
-    );
+    const choice = (btn: HTMLElement, hint: string): HTMLElement => {
+      const c = el("div", "zen-welcome-choice");
+      c.append(btn, el("p", "zen-hint", hint));
+      return c;
+    };
+    open.append(choice(button("Open folder", () => void openFolder(status), { className: "primary" }), "⌘O"));
+    if (siteApi && has("newsite")) open.append(choice(button("Create one", () => showNewSite()), "⇧⌘N"));
     view.append(
       bg,
       menuHint,
@@ -532,38 +536,6 @@ export function createShell(root: HTMLElement, { api, features, search, random =
     if (error) status.textContent = `Could not open the folder: ${error}`;
     root.replaceChildren(view);
     doc.title = BRAND;
-    void showTemplates(view);
-  }
-
-  /** The most cards the welcome screen shows; Show all… has the rest. */
-  const WELCOME_CARDS = 6;
-
-  /** "Start from a blueprint": a card for each valid template, below Open a folder. */
-  async function showTemplates(view: HTMLElement): Promise<void> {
-    if (!siteApi || !has("newsite")) return;
-    let all: SiteTemplate[];
-    try {
-      all = (await siteApi.siteTemplates()).filter((t) => !t.error);
-    } catch (err) {
-      console.error("zen: listing the blueprints failed", err);
-      return;
-    }
-    if (destroyed || !view.isConnected || all.length === 0) return;
-    const section = el("section", "zen-welcome-templates zen-welcome-later");
-    section.setAttribute("aria-labelledby", "zen-welcome-templates-title");
-    const heading = el("h2", "", "Start from a blueprint");
-    heading.id = "zen-welcome-templates-title";
-    const grid = el("div", "zen-welcome-cards");
-    for (const t of all.slice(0, WELCOME_CARDS)) {
-      const card = el("button", "zen-welcome-card");
-      card.type = "button";
-      card.dataset.template = t.id;
-      card.append(el("span", "zen-welcome-card-name", t.name), el("span", "zen-welcome-card-hint", t.description));
-      card.addEventListener("click", () => showNewSite(t.id));
-      grid.append(card);
-    }
-    section.append(heading, grid, button("Show all…", () => showNewSite()));
-    view.append(section);
   }
 
   function showError(err: unknown): void {

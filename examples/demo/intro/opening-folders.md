@@ -9,7 +9,8 @@ that folder.
 
 ## How to open one
 
-- Click **Open a folder** on the welcome screen.
+- Click **Open folder** on the welcome screen. **Create one** (<kbd>⇧⌘N</kbd>)
+  starts a new site from a blueprint instead.
 - Or choose **File › Open…**, or press <kbd>⌘O</kbd>. It takes a folder or a
   markdown file; a file opens alone, without its folder.
 - **File › Close Folder** (<kbd>⇧⌘W</kbd>) goes back to the welcome screen.
