@@ -10,7 +10,7 @@
 app: zenmark
 features: [reader, nav, inspector, developer, find, editor, print, export, newsite]
 addons: [vale, lini]
-plugins: [codeblock, diagram, check, quiz, sandbox, rating, callout, figure, table, math, tabs, dropdown, cards, text, quote, aside, include, terms, xref, lini, steps, openapi]
+plugins: [codeblock, diagram, check, quiz, sandbox, rating, callout, figure, table, math, tabs, dropdown, cards, text, quote, aside, include, terms, xref, lini, steps, openapi, specs]
 layouts: all
 blueprints: all
 dialects: all

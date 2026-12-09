@@ -49,6 +49,7 @@ Each plugin has a page with its names, options and an example; the list is in
 | Plugin | What it does | Written as | MyST names |
 |---|---|---|---|
 | [`include`](plugins/include.md) | Another file of the folder, as markdown or as code. | `:::include` | `include`, `literalinclude` |
+| [`specs`](plugins/specs.md) | A board of the folder's specs, and checks for overlapping work. | `:::spec-board` | — |
 | [`terms`](plugins/terms.md) | A glossary and links to its terms. | `:::glossary` | `glossary`, role `{term}` |
 | [`xref`](plugins/xref.md) | Links to labels, figures, pages and files, and a list of pages. | `:ref[…]` | roles `{ref}`, `{numref}`, `{doc}`, `{download}`, directive `toctree` |
 

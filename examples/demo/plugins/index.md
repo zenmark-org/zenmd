@@ -48,6 +48,7 @@ page can never inject scripts into it.
 | Plugin | Does | On by default |
 |---|---|---|
 | [include](include.md) | include and literalinclude: files of the folder in a page | yes |
+| [specs](specs.md) | a board of the folder's specs, and checks for overlapping work | yes |
 | [terms](terms.md) | glossary and links to its terms | yes |
 | [xref](xref.md) | cross-references: ref, numref, doc, download, toctree | yes |
 

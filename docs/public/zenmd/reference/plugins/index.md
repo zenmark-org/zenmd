@@ -25,4 +25,5 @@ them in one table, with the MyST names each one owns.
 | [aside](aside.md) | Sidebars, margin notes and topics. |
 | [include](include.md) | Another file of the folder. |
 | [terms](terms.md) | A glossary and links to its terms. |
+| [specs](specs.md) | A board of the folder's specs, and checks for overlapping work. |
 | [openapi](openapi.md) | An API reference from an OpenAPI 3 file. |
