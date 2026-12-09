@@ -184,72 +184,8 @@ func usageText() string {
 	return `zenmd - the Zenmark engine: markdown folders as pages, sites and print
 
 Usage:
-  zenmd [path]          open a folder or markdown file (default: current folder)
-  zenmd edit [path]     open in the editor; a new .md file is created on save
-  zenmd export site [folder]
-                        build a static website; options below
-  zenmd export pdf [folder] [-o file.pdf]
-                        write the whole folder as one PDF file; options below
-  zenmd build [folder]  same as export site
-  zenmd init --blueprint <id> [folder]
-                        start a folder from a blueprint; options below
-                        (zenmd init site --techdocs works too)
-  zenmd blueprint list  list the blueprints
-  zenmd blueprint new <id> [--from <id>]
-                        write a new blueprint into the blueprints folder
-  zenmd templates list  list the page templates, their source and version
-  zenmd templates show <id>
-                        print a page template's fields, structure, skeleton
-  zenmd templates update <id>
-                        bring a built-in page template to its newer version
-                        (zenmd init --update <id> does it for a blueprint)
-  zenmd templates --dir print the templates folder (blueprints/, pages/)
-  zenmd check [folder] [--no-structure] [--no-links] [--no-spelling] [--no-lini]
-                        check every page against its page template and its
-                        layout's structure, and that its links and images
-                        lead to files of the folder; one line per problem,
-                        <page>:<line>: <severity>: <message>; exits 1 on errors
-  zenmd search <text> [folder] [--case] [--word] [--hidden] [--json]
-                        find text in every page of the folder, one line per
-                        match, <page>:<line>:<col>: <line>; exits 1 on none
-  zenmd tree [folder] [--files] [--json]
-                        print the Pages tree (titles, paths in parentheses),
-                        or with --files the folder as it is on disk, with
-                        (other) / (hidden) after pages; --json for either
-  zenmd plugins [folder] [--json]
-                        list the plugins a folder renders with, grouped by
-                        category, with each one's source and status
-  zenmd glossary add "<Term>" [--folder <folder>] [--definition <text>] [--open]
-                        add a term: <folder>/<slug>.md from the term template
-                        (the folder is found when there is one glossary)
-  zenmd glossary list [folder]
-                        list the terms A to Z with their definitions
-  zenmd help            show this help
-  zenmd version         show the version
-
-Options:
-  -h, --help          show this help
-  -v, --version       show the version
-  --                  treat the following arguments as paths
-
-Opening:
-  --file              open one markdown file on its own, without its folder
-                      (the default for a file with no .zenmd.yml or .git
-                      in a folder above it); with a folder it is an error
-  --folder            open the file's project folder at that page, even when
-                      no folder above it has a marker
-
-Check options:
-  --format <f>        text (default) or json
-  --severity <s>      the lowest to show: error, warning (default) or suggestion
-  --template <id>     check every page against this page template
-
-Init options:
-  --blueprint <id>    the blueprint (--template <id>, --<id> work too)
-  --title <text>      the site title; --author <text>; --set <key=value>
-  --list              list the blueprints; --update <id>; --dir (their folder)
-
-` + optionHelp("Export site options", siteOptions) + `  (also for zenmd build)
+` + commandText() + "\n" + optionGroups[0].text() + "\n" + optionGroups[1].text() + "\n" + optionGroups[2].text() + "\n" + optionGroups[3].text() + "\n" +
+		optionHelp("Export site options", siteOptions) + `  (also for zenmd build)
   A flag wins over the folder's export: settings, then config.yml.
 
 ` + optionHelp("Export pdf options", pdfOptions) + `  A flag wins over the folder's export.pdf settings, then config.yml.
@@ -297,6 +233,10 @@ func Run(args []string, cwd string, stdout, stderr io.Writer, launch Launcher, b
 			}
 			return fail(stderr, usageError("unknown option "+arg))
 		case flags && first && arg == "help":
+			if slices.Contains(args[i+1:], "--markdown") {
+				fmt.Fprint(stdout, helpMarkdown())
+				return 0
+			}
 			fmt.Fprint(stdout, usage)
 			return 0
 		case flags && first && arg == "version":

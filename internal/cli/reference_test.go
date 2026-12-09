@@ -57,7 +57,7 @@ func TestHelpMarkdown(t *testing.T) {
 	}
 	for _, want := range []string{
 		"| Command | What it does |", "| `zenmd export site [folder]` |", "| `zenmd check [folder]",
-		"| `zenmd help --markdown` |", "| `zenmd export options --markdown` |",
+		"| `zenmd help [--markdown]` |", "| `zenmd export options [--markdown]` |",
 		"| Option | What it does |", "| `--severity <s>` |", "| `--blueprint <id>` |", "| `--file` |", "| `-h`, `--help` |",
 	} {
 		if !strings.Contains(r.stdout, want) {
@@ -72,7 +72,7 @@ func TestHelpMarkdown(t *testing.T) {
 
 // The usage text lists the new flags, and every command of the usage text is in the markdown.
 func TestUsageListsTheReferenceFlags(t *testing.T) {
-	for _, want := range []string{"zenmd help --markdown", "zenmd export options"} {
+	for _, want := range []string{"zenmd help [--markdown]", "zenmd export options [--markdown]"} {
 		if !strings.Contains(usage, want) {
 			t.Errorf("usage lacks %q", want)
 		}
@@ -81,7 +81,7 @@ func TestUsageListsTheReferenceFlags(t *testing.T) {
 	for _, l := range strings.Split(usage, "\n") {
 		if strings.HasPrefix(l, "  zenmd ") {
 			cmd := strings.TrimSpace(strings.SplitN(l[2:], "  ", 2)[0])
-			if !strings.Contains(md, "`"+cmd) {
+			if !strings.Contains(md, "`"+strings.ReplaceAll(cmd, "|", `\|`)) {
 				t.Errorf("the markdown lacks the command %q", cmd)
 			}
 		}

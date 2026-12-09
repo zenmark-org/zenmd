@@ -18,6 +18,8 @@ type option struct {
 	Arg      string   // "<dir>": the argument it takes, when it takes one
 	Values   []string // the values of an argument that has a fixed set
 	Help     string
+	Key      string // "export.out": the config key, when there is one
+	Default  string // as the reference shows it: "off", "exports/html"
 }
 
 // perRun options are never saved by --save-defaults.
@@ -27,28 +29,28 @@ const (
 )
 
 var saveOptions = []option{
-	{Flag: flagDryRun, Help: "with --save-defaults: show the change, write nothing and export nothing"},
+	{Flag: flagDryRun, Help: "with --save-defaults: show the change, write nothing and export nothing", Default: "off"},
 }
 
 var siteOptions = []option{
-	{Short: "-o", Flag: "--out", Arg: "<dir>", Help: "output folder (default: exports/html in the folder)"},
-	{Flag: "--portable", Negative: "--hosted", Help: "portable opens from disk and from any web server (the default); hosted loads scripts as files, for a web server only"},
-	{Flag: "--drafts", Negative: "--no-drafts", Help: `include pages with "draft: true"`},
-	{Flag: "--clean", Help: "empty the output folder first (needs a .zen-build file)"},
-	{Flag: "--print", Negative: "--no-print", Help: "write print.html, the whole site as one page"},
-	{Flag: "--scheme", Values: []string{"auto", "light", "dark"}, Help: "the website's colours: auto follows the reader's system, light is black on white, dark is white on black"},
-	{Flag: "--lini", Values: []string{"auto", "static", "browser"}, Help: "how Lini figures are drawn: auto makes SVG images when the lini add-on and tool are there and leaves them to the browser otherwise, static needs them, browser always draws in the reader's browser"},
-	{Flag: flagSaveDefaults, Help: "write the options given here into the folder's .zenmd.yml under export:, then export"},
+	{Short: "-o", Flag: "--out", Arg: "<dir>", Help: "output folder (default: exports/html in the folder)", Key: "export.out", Default: "exports/html"},
+	{Flag: "--portable", Negative: "--hosted", Help: "portable opens from disk and from any web server (the default); hosted loads scripts as files, for a web server only", Key: "export.portable", Default: "portable"},
+	{Flag: "--drafts", Negative: "--no-drafts", Help: `include pages with "draft: true"`, Key: "export.drafts", Default: "off"},
+	{Flag: "--clean", Help: "empty the output folder first (needs a .zen-build file)", Default: "off"},
+	{Flag: "--print", Negative: "--no-print", Help: "write print.html, the whole site as one page", Default: "on"},
+	{Flag: "--scheme", Values: []string{"auto", "light", "dark"}, Help: "the website's colours: auto follows the reader's system, light is black on white, dark is white on black", Key: "export.theme.scheme", Default: "auto"},
+	{Flag: "--lini", Values: []string{"auto", "static", "browser"}, Help: "how Lini figures are drawn: auto makes SVG images when the lini add-on and tool are there and leaves them to the browser otherwise, static needs them, browser always draws in the reader's browser", Key: "export.lini", Default: "auto"},
+	{Flag: flagSaveDefaults, Help: "write the options given here into the folder's .zenmd.yml under export:, then export", Default: "off"},
 	saveOptions[0],
 }
 
 var pdfOptions = []option{
-	{Short: "-o", Flag: "--out", Arg: "<file>", Help: "output file (default: exports/pdf/<folder name>.pdf)"},
-	{Flag: "--drafts", Negative: "--no-drafts", Help: `include pages with "draft: true"`},
-	{Flag: "--section", Arg: "<page>", Negative: "--all", Help: "only this page and the pages under it; --all is the whole folder (the default)"},
-	{Flag: "--cover", Negative: "--no-cover", Help: "the cover and the contents (on by default)"},
-	{Flag: "--open", Negative: "--no-open", Help: "open the PDF when it is written (off here, on in the app)"},
-	{Flag: flagSaveDefaults, Help: "write the options given here into the folder's .zenmd.yml under export.pdf, then export"},
+	{Short: "-o", Flag: "--out", Arg: "<file>", Help: "output file (default: exports/pdf/<folder name>.pdf)", Key: "export.pdf.out", Default: "exports/pdf/<folder name>.pdf"},
+	{Flag: "--drafts", Negative: "--no-drafts", Help: `include pages with "draft: true"`, Key: "export.pdf.drafts", Default: "off"},
+	{Flag: "--section", Arg: "<page>", Negative: "--all", Help: "only this page and the pages under it; --all is the whole folder (the default)", Default: "all"},
+	{Flag: "--cover", Negative: "--no-cover", Help: "the cover and the contents (on by default)", Key: "export.pdf.cover", Default: "on"},
+	{Flag: "--open", Negative: "--no-open", Help: "open the PDF when it is written (off here, on in the app)", Key: "export.pdf.open", Default: "off in the CLI, on in the app"},
+	{Flag: flagSaveDefaults, Help: "write the options given here into the folder's .zenmd.yml under export.pdf, then export", Default: "off"},
 	saveOptions[0],
 }
 

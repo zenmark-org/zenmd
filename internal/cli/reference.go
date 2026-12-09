@@ -1,0 +1,210 @@
+package cli
+
+import (
+	"fmt"
+	"strings"
+)
+
+// The commands and the options that are not an export's are listed once, here. The usage text (zenmd help) and the
+// markdown reference (zenmd help --markdown, pasted into docs/public/zenmd/reference/cli.md) are both made from
+// these lists, and the export options from options.go.
+
+// command is one line of the commands: how it is typed and what it does.
+type command struct {
+	Usage string
+	Help  string
+}
+
+// optionRow is one flag of a group of options that no export owns.
+type optionRow struct {
+	Flags string
+	Help  string
+}
+
+type optionGroup struct {
+	Heading string // "Check options"
+	Rows    []optionRow
+}
+
+var commands = []command{
+	{"zenmd [path]", "open a folder or markdown file in Zenmark (default: the current folder); a file outside a project folder (no .zenmd.yml or .git above it) opens alone; macOS app only"},
+	{"zenmd edit [path]", "open a page in the editor; a new .md file is created on save; macOS app only"},
+	{"zenmd export site [folder]", "write a static website (zenmd export options lists its options)"},
+	{"zenmd export pdf [folder] [-o file.pdf]", "write the whole folder as one PDF file; macOS app only"},
+	{"zenmd export options [--markdown]", "list the export options with their config keys and defaults; --markdown prints them as markdown tables"},
+	{"zenmd build [folder]", "same as export site"},
+	{"zenmd init --blueprint <id> [folder]", "start a folder from a blueprint (zenmd init site --techdocs works too)"},
+	{"zenmd init --list", "list the blueprints; --update <id> updates one; --dir prints their folder"},
+	{"zenmd blueprint list", "list the blueprints"},
+	{"zenmd blueprint new <id> [--from <id>]", "write a new blueprint into the blueprints folder"},
+	{"zenmd templates list", "list the page templates, where each comes from, and its version"},
+	{"zenmd templates show <id>", "print a page template's fields, structure and skeleton"},
+	{"zenmd templates update <id>", "bring a built-in page template to its newer version (zenmd init --update <id> does it for a blueprint)"},
+	{"zenmd templates --dir", "print the templates folder (blueprints/, pages/)"},
+	{"zenmd check [folder] [--no-structure] [--no-links] [--no-spelling] [--no-lini]", "check every page against its page template and its layout's structure, and that its links and images lead to files of the folder; one line per problem, <page>:<line>: <severity>: <message>; exits 1 on errors"},
+	{"zenmd search <text> [folder] [--case] [--word] [--hidden] [--json]", "find text in every page of the folder, one line per match, <page>:<line>:<col>: <line>; exits 1 when nothing is found"},
+	{"zenmd tree [folder] [--files] [--json] [--nav-folders auto|off]", "print the Pages tree (titles, paths in parentheses), or with --files the folder as it is on disk, with (other) or (hidden) after pages; --json for either"},
+	{"zenmd plugins [folder] [--json]", "list the plugins a folder renders with, grouped by category, with whether each is on and where it comes from"},
+	{`zenmd glossary add "<Term>" [--folder <folder>] [--definition <text>] [--open]`, "add a term: <folder>/<slug>.md from the term template (the folder is found when there is one glossary)"},
+	{"zenmd glossary list [folder]", "list the terms A to Z with their definitions"},
+	{"zenmd help [--markdown]", "show this help; --markdown prints the commands and options as a markdown reference"},
+	{"zenmd version [--verbose]", "show the version; --verbose adds what the build includes"},
+}
+
+var optionGroups = []optionGroup{
+	{"Options for every command", []optionRow{
+		{"-h, --help", "show this help"},
+		{"-v, --version", "show the version"},
+		{"--", "treat the following arguments as paths"},
+	}},
+	{"Opening", []optionRow{
+		{"--file", "open one markdown file on its own, without its folder (the default for a file with no .zenmd.yml or .git in a folder above it); with a folder it is an error"},
+		{"--folder", "open the file's project folder at that page, even when no folder above it has a marker"},
+	}},
+	{"Check options", []optionRow{
+		{"--format <f>", "text (the default) is one line per problem on stdout; json is one JSON document"},
+		{"--severity <s>", "the lowest to show: error, warning (the default) or suggestion; errors are always shown"},
+		{"--template <id>", "check every page against this page template, whatever the pages and path rules say"},
+		{"--no-structure", "do not compare pages with their template or layout (check.structure: false)"},
+		{"--no-links", "do not report links and images whose target is missing from the folder (check.links: false)"},
+		{"--no-spelling", "do not check spelling and style (check.spelling: false); accepted, and does nothing yet"},
+		{"--no-lini", "do not report the lini tool's errors for Lini figures (check.lini: false)"},
+	}},
+	{"Init options", []optionRow{
+		{"--blueprint <id>", "the blueprint (--template <id> and --<id> work too)"},
+		{"--title <text>", "the site title"},
+		{"--author <text>", "the author"},
+		{"--set <key=value>", "answer a question of the blueprint"},
+		{"--list", "list the blueprints"},
+		{"--update <id>", "update a blueprint"},
+		{"--dir", "print the blueprints folder"},
+	}},
+}
+
+// sentence makes help text a sentence: a capital first and a full stop at the end.
+func sentence(s string) string {
+	if s == "" {
+		return s
+	}
+	s = strings.ToUpper(s[:1]) + s[1:]
+	if !strings.HasSuffix(s, ".") {
+		s += "."
+	}
+	return s
+}
+
+// commandText is the commands as the usage text shows them: the usage, and the help wrapped beside it (under it when
+// the usage is too long for the column).
+func commandText() string {
+	const col, indent = 20, 24
+	var sb strings.Builder
+	for _, c := range commands {
+		lines := wrap(c.Help, 80-indent)
+		if len(c.Usage) <= col {
+			fmt.Fprintf(&sb, "  %-*s  %s\n", col, c.Usage, lines[0])
+			lines = lines[1:]
+		} else {
+			sb.WriteString("  " + c.Usage + "\n")
+		}
+		for _, l := range lines {
+			sb.WriteString(strings.Repeat(" ", indent) + l + "\n")
+		}
+	}
+	return sb.String()
+}
+
+// groupText is one group of options as the usage text shows them.
+func (g optionGroup) text() string {
+	const col = 18
+	var sb strings.Builder
+	sb.WriteString(g.Heading + ":\n")
+	for _, r := range g.Rows {
+		lines := wrap(r.Help, 80-2-col-2)
+		if len(r.Flags) > col {
+			sb.WriteString("  " + r.Flags + "\n")
+			lines = append([]string{""}, lines...)
+		}
+		for i, l := range lines {
+			left := ""
+			if i == 0 && len(r.Flags) <= col {
+				left = r.Flags
+			}
+			if l == "" && left == "" {
+				continue
+			}
+			sb.WriteString(strings.TrimRight(fmt.Sprintf("  %-*s  %s", col, left, l), " ") + "\n")
+		}
+	}
+	return sb.String()
+}
+
+func cell(s string) string { return strings.ReplaceAll(s, "|", `\|`) }
+
+// helpMarkdown is the commands and options as markdown tables.
+func helpMarkdown() string {
+	var sb strings.Builder
+	sb.WriteString("## Commands\n\n| Command | What it does |\n|---|---|\n")
+	for _, c := range commands {
+		fmt.Fprintf(&sb, "| `%s` | %s |\n", cell(c.Usage), cell(sentence(c.Help)))
+	}
+	for _, g := range optionGroups {
+		fmt.Fprintf(&sb, "\n## %s\n\n| Option | What it does |\n|---|---|\n", g.Heading)
+		for _, r := range g.Rows {
+			flags := "`" + strings.Join(strings.Split(r.Flags, ", "), "`, `") + "`"
+			fmt.Fprintf(&sb, "| %s | %s |\n", cell(flags), cell(sentence(r.Help)))
+		}
+	}
+	sb.WriteString("\nThe export options are in the export options reference, and `zenmd export options` lists them.\n")
+	return sb.String()
+}
+
+// flagsMarkdown is the flags of an export option as the reference shows them: `-o`, `--out <dir>`, and the negative
+// after a slash.
+func (o option) flagsMarkdown() string {
+	main := o.Flag
+	switch {
+	case o.Arg != "":
+		main += " " + o.Arg
+	case len(o.Values) > 0:
+		main += " <" + strings.Join(o.Values[:len(o.Values)-1], ", ") + " or " + o.Values[len(o.Values)-1] + ">"
+	}
+	s := "`" + main + "`"
+	if o.Short != "" {
+		s = "`" + o.Short + "`, " + s
+	}
+	if o.Negative != "" {
+		s += " / `" + o.Negative + "`"
+	}
+	return s
+}
+
+// exportOptionsMarkdown is the export options as the two tables of the reference page.
+func exportOptionsMarkdown() string {
+	var sb strings.Builder
+	for i, t := range []struct {
+		heading string
+		opts    []option
+	}{{"## Website (`zenmd export site`)", siteOptions}, {"## PDF (`zenmd export pdf`)", pdfOptions}} {
+		if i > 0 {
+			sb.WriteString("\n")
+		}
+		sb.WriteString(t.heading + "\n\n| Flag | Config key | Default | What it does |\n|---|---|---|---|\n")
+		for _, o := range t.opts {
+			key := "none"
+			if o.Key != "" {
+				key = "`" + o.Key + "`"
+			}
+			def := o.Default
+			if strings.ContainsAny(def, "/<") {
+				def = "`" + def + "`"
+			}
+			fmt.Fprintf(&sb, "| %s | %s | %s | %s |\n", cell(o.flagsMarkdown()), key, cell(def), cell(sentence(o.Help)))
+		}
+	}
+	return sb.String()
+}
+
+// exportOptionsText is the export options as the usage text lists them.
+func exportOptionsText() string {
+	return optionHelp("Export site options", siteOptions) + "\n" + optionHelp("Export pdf options", pdfOptions)
+}
