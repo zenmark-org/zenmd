@@ -298,8 +298,9 @@ func TestOwnChangelog(t *testing.T) {
 	if r.code != 0 || r.errOut != "" {
 		t.Fatalf("code %d, warnings:\n%s", r.code, r.errOut)
 	}
-	if !strings.Contains(r.out, "wrote unreleased.md") {
-		t.Errorf("no unreleased page:\n%s", r.out)
+	// Right after a release the Unreleased section is empty, and then there is no unreleased page.
+	if !strings.Contains(r.out, "wrote v0.8.0.md") {
+		t.Errorf("no page for 0.8.0:\n%s", r.out)
 	}
 	entries, _ := os.ReadDir(filepath.Join(dir, "releases"))
 	if len(entries) < 2 {

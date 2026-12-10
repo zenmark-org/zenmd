@@ -6,6 +6,10 @@ follows [Semantic Versioning](https://semver.org) (see docs/wiki/VERSIONING.md).
 
 ## [Unreleased]
 
+## [0.9.0] - 2026-12-10
+
+Zenmark updates itself, and folders grow tools for planning and checking: specs with a status board, todos, folder search and links checked. PDFs get a page size, margins, a header and a footer; blueprints start with or without example pages; release notes come from CHANGELOG.md.
+
 ### Added
 - Zenmark updates itself: it checks for a new release each day, downloads it, checks its signature, Team ID and notarisation, and installs it when you quit. Settings › Updates, Zenmark › Check for Updates… and `zenmd update [--check]`; `updates.*` in config.yml. The `updates` feature is left out of the App Store build (app/updates).
 - PDF export takes a page size (`--page-size`), margins (`--margins`), and a header and footer with `{title}`, `{page}`, `{pages}`, `{date}` and `{folder}` (`--header`, `--footer`), as `export.pdf.*` keys and in Settings › Export › PDF (#42).
