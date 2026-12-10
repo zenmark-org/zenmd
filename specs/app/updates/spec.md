@@ -335,7 +335,7 @@ Edge cases to cover:
   - `build/update-keys.txt`: the public key, from the account owner's
     `-keygen` run (the user runs it; the key never goes in chat).
   - docs/wiki/BUILD.md: add a feature table row.
-  - docs/wiki/DISTRIBUTION.md: describe the key and the secret.
+  - docs/wiki/DISTRIBUTION.md and docs/wiki/UPDATES.md: the key, the secret, each release, rotation.
   - `docs/public/zenmd/how-tos/index.md`: add a link to the how-to.
 - **Before the first release with updates:**
   - the user makes the key pair and adds `ZEN_UPDATE_KEY` as a repository
