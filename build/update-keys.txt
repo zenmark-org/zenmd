@@ -2,3 +2,5 @@
 # rotated). Make a pair once with `go run ./kit/updates/cmd/sign -keygen <dir>`, put the .public line here and
 # keep the private key as the repository secret ZEN_UPDATE_KEY (docs/wiki/UPDATES.md). With no key here the
 # build says "updates are not set up in this build".
+
+lJGcpk5jT/9V3CAkZ+yRh/QsRCdWkno8BpIDv+p2v14=
