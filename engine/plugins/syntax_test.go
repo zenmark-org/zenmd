@@ -109,7 +109,6 @@ func TestScanContainers(t *testing.T) {
 	check("unclosed", ":::note\nhi\n", nil)
 	check("unclosed outer keeps closed inner", ":::outer\n:::inner\nx\n:::\n", []Span{{Name: "inner", Body: "x\n"}})
 	check("stray closer", "text\n:::\nmore\n", nil)
-	check("indented opener", " :::note\nhi\n:::\n", nil)
 	check("not at line start", "see :::note\nhi\n:::\n", nil)
 	check("no name", "::: note\nhi\n:::\n", nil)
 	check("bad name", ":::Note\nhi\n:::\n", nil)
@@ -117,7 +116,6 @@ func TestScanContainers(t *testing.T) {
 	check("junk after name", ":::note text\nhi\n:::\n", nil)
 	check("malformed attrs", ":::note{a=}\nhi\n:::\n", nil)
 	check("unterminated attrs", ":::note{a=1\nhi\n:::\n", nil)
-	check("indented closer does not close", ":::note\nhi\n :::\n", nil)
 
 	// fenced code blocks hide directives
 	check("inside backtick fence", "```\n:::note\nhi\n:::\n```\n", nil)
@@ -128,6 +126,48 @@ func TestScanContainers(t *testing.T) {
 	check("fence inside container", ":::note\n```\n:::\n```\nend\n:::\n", []Span{{Name: "note", Body: "```\n:::\n```\nend\n"}})
 	check("tilde does not close backtick fence", "```\n~~~\n:::note\nhi\n:::\n```\n", nil)
 	check("empty", "", nil)
+}
+
+// A container may be indented as any markdown block: up to three spaces, or
+// to the text of the list item it is in. Its body loses the opener's indent.
+func TestScanContainersIndented(t *testing.T) {
+	cases := []struct {
+		name, src string
+		want      []string // name + "|" + body, in order
+	}{
+		{"one space", " :::note\nhi\n:::\n", []string{"note|hi\n"}},
+		{"two spaces", "  :::note\n  hi\n  :::\n", []string{"note|hi\n"}},
+		{"four spaces is indented code", "    :::note\n    hi\n    :::\n", nil},
+		{"tab is indented code", "\t:::note\n\thi\n\t:::\n", nil},
+		{"indented closer", ":::note\nhi\n  :::\n", []string{"note|hi\n"}},
+		{"deeper body keeps the rest", "  :::note\n    - a\n  :::\n", []string{"note|  - a\n"}},
+		{"bullet", "- Item\n\n  :::note\n  hi\n\n  there\n  :::\n", []string{"note|hi\n\nthere\n"}},
+		{"bullet, no blank line", "- Item\n  :::note\n  hi\n  :::\n", []string{"note|hi\n"}},
+		{"wide number", "10. Item\n\n    :::note\n    hi\n    :::\n", []string{"note|hi\n"}},
+		{"nested list", "- a\n  - b\n    - c\n\n      :::note\n      hi\n      :::\n", []string{"note|hi\n"}},
+		{"tab in a list", "- Item\n\n\t:::note\n\thi\n\t:::\n", []string{"note|hi\n"}},
+		{"indented code in an item", "- Item\n\n      :::note\n      hi\n      :::\n", nil},
+		{"code after the list", "- Item\n\nText\n\n    :::note\n    hi\n    :::\n", nil},
+		{"code after a rule", "- - -\n\n    :::note\n    hi\n    :::\n", nil},
+		{"fence in an item", "1. Item\n\n    ```\n    :::note\n    :::\n    ```\n", nil},
+		{"fence on the marker line", "- ```\n  :::x\n  ```\n\n:::note\nhi\n:::\n", []string{"note|hi\n"}},
+		{"nested, indented", ":::outer\n  :::inner\n    :::leaf\n    x\n    :::\n  :::\n:::\n",
+			[]string{"outer|  :::inner\n    :::leaf\n    x\n    :::\n  :::\n", "inner|  :::leaf\n  x\n  :::\n", "leaf|x\n"}},
+		{"on the marker line stays text", ":::outer\n- :::note\n  x\n  :::\n:::\n", []string{"outer|- :::note\n  x\n  :::\n"}},
+		{"unclosed in an item ends with it", ":::outer\n- a\n\n  :::note\n  x\n:::\n", []string{"outer|- a\n\n  :::note\n  x\n"}},
+	}
+	for _, c := range cases {
+		var got []string
+		for _, sp := range ScanContainers([]byte(c.src)) {
+			got = append(got, sp.Name+"|"+sp.Body)
+			if sp.Start > 0 && c.src[sp.Start-1] != '\n' {
+				t.Errorf("%s: span starts inside a line", c.name)
+			}
+		}
+		if !reflect.DeepEqual(got, c.want) {
+			t.Errorf("%s:\n got %q\nwant %q", c.name, got, c.want)
+		}
+	}
 }
 
 func TestScanInlines(t *testing.T) {

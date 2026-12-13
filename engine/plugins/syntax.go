@@ -142,25 +142,44 @@ func attrsEnd(b []byte, i int) int {
 
 // ScanContainers finds `:::name{attrs}` … `:::` container blocks in src.
 //
-// The opening fence starts at the beginning of a line and is followed only by
-// the optional attributes; the closing fence is `:::` alone on a line
-// (trailing spaces allowed). Containers nest by matching depth and every
-// closed container is returned, nested ones included, ordered by Start (an
-// outer container comes before the containers in its Body). Unclosed
-// containers, openers with malformed attributes and anything inside a fenced
-// code block are not containers.
+// The opening fence is alone on its line with the optional attributes; the
+// closing fence is `:::` alone on a line (trailing spaces allowed). Both may be
+// indented as any markdown block: up to three spaces, counted from the text of
+// the list item or the container they are in, so deeper lines stay indented
+// code. Body loses the opening fence's indent. Containers nest by matching
+// depth and every closed container is returned, nested ones included, ordered
+// by Start (an outer container comes before the containers in its Body).
+// Unclosed containers (a list item's end ends the search), openers with
+// malformed attributes or on the line of a list marker, and anything inside a
+// fenced code block are not containers.
 func ScanContainers(src []byte) []Span {
 	type open struct {
 		start, bodyStart int
+		indent           int  // columns before the opening fence
+		items            int  // list items around it
+		text             bool // opened on a list marker's line: pairs with its closer, stays text
 		name             string
 		attrs            map[string]string
 	}
 	var (
 		out       []Span
 		stack     []open
-		fenceChar byte // non-zero while inside a fenced code block
+		items     []int // the text column of each open list item
+		fenceChar byte  // non-zero while inside a fenced code block
 		fenceLen  int
+		fenceBase int
 	)
+	// base is the column that a block's indent is counted from.
+	base := func() int {
+		b := 0
+		if len(items) > 0 {
+			b = items[len(items)-1]
+		}
+		if len(stack) > 0 {
+			b = max(b, stack[len(stack)-1].indent)
+		}
+		return b
+	}
 	for pos := 0; pos < len(src); {
 		lineStart := pos
 		next := len(src)
@@ -170,34 +189,73 @@ func ScanContainers(src []byte) []Span {
 		pos = next
 		line := bytes.TrimRight(src[lineStart:next], " \t\r\n")
 		lineEnd := lineStart + len(bytes.TrimRight(src[lineStart:next], "\r\n"))
+		if len(line) == 0 {
+			continue
+		}
+		col, n := indentOf(line, 0)
+		line = line[n:]
+
+		if fenceChar != 0 {
+			if c, n, rest := codeFence(line); col-fenceBase <= 3 && c == fenceChar && n >= fenceLen && len(rest) == 0 {
+				fenceChar = 0
+			}
+			continue
+		}
+
+		// A line left of an item's text ends the item and what is open in it.
+		for len(items) > 0 && col < items[len(items)-1] {
+			items = items[:len(items)-1]
+		}
+		for len(stack) > 0 && stack[len(stack)-1].items > len(items) {
+			stack = stack[:len(stack)-1]
+		}
+		if col-base() > 3 {
+			continue // indented code, or the rest of a paragraph
+		}
+		marked := false
+		for !isRule(line) {
+			w := listMarker(line)
+			if w == 0 {
+				break
+			}
+			marked = true
+			rest := line[w:]
+			spaces, n := indentOf(rest, col+w)
+			if len(rest) == 0 || spaces > 4 { // an empty item, or one that starts with indented code
+				items = append(items, col+w+1)
+				line = nil
+				break
+			}
+			col += w + spaces
+			items = append(items, col)
+			line = rest[n:]
+		}
 
 		if c, n, rest := codeFence(line); n > 0 {
-			if fenceChar == 0 {
-				// a backtick fence may not have backticks in its info string
-				if c != '`' || bytes.IndexByte(rest, '`') < 0 {
-					fenceChar, fenceLen = c, n
-					continue
-				}
-			} else if c == fenceChar && n >= fenceLen && len(rest) == 0 {
-				fenceChar = 0
-				continue
+			// a backtick fence may not have backticks in its info string
+			if c != '`' || bytes.IndexByte(rest, '`') < 0 {
+				fenceChar, fenceLen, fenceBase = c, n, base()
 			}
+			continue
 		}
-		if fenceChar != 0 || !bytes.HasPrefix(line, []byte(":::")) {
+		if !bytes.HasPrefix(line, []byte(":::")) {
 			continue
 		}
 
 		if len(line) == 3 {
-			if len(stack) == 0 {
+			if len(stack) == 0 || marked {
 				continue // stray closer
 			}
 			o := stack[len(stack)-1]
 			stack = stack[:len(stack)-1]
-			out = append(out, Span{
-				Start: o.start, End: lineEnd,
-				Name: o.name, Body: string(src[o.bodyStart:lineStart]),
-				Attrs: o.attrs,
-			})
+			items = items[:min(len(items), o.items)]
+			if !o.text {
+				out = append(out, Span{
+					Start: o.start, End: lineEnd,
+					Name: o.name, Body: Dedent(string(src[o.bodyStart:lineStart]), o.indent),
+					Attrs: o.attrs,
+				})
+			}
 			continue
 		}
 
@@ -216,10 +274,101 @@ func ScanContainers(src []byte) []Span {
 			}
 			attrs = parsed
 		}
-		stack = append(stack, open{start: lineStart, bodyStart: next, name: string(line[3:nameEnd]), attrs: attrs})
+		stack = append(stack, open{
+			start: lineStart, bodyStart: next, indent: col, items: len(items), text: marked,
+			name: string(line[3:nameEnd]), attrs: attrs,
+		})
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].Start < out[j].Start })
 	return out
+}
+
+// indentOf returns the columns and the bytes of the spaces and tabs b starts
+// with, for text that starts at column col (a tab goes to the next multiple of 4).
+func indentOf(b []byte, col int) (cols, n int) {
+	at := col
+	for n < len(b) && (b[n] == ' ' || b[n] == '\t') {
+		if b[n] == '\t' {
+			at += 4 - at%4
+		} else {
+			at++
+		}
+		n++
+	}
+	return at - col, n
+}
+
+// listMarker returns the length of the list marker line starts with (`-`,
+// `*`, `+`, `1.` or `1)`, then a space, a tab or nothing), or 0.
+func listMarker(line []byte) int {
+	i := 0
+	for i < len(line) && i < 9 && line[i] >= '0' && line[i] <= '9' {
+		i++
+	}
+	if i >= len(line) {
+		return 0
+	}
+	switch c := line[i]; {
+	case i == 0 && (c == '-' || c == '*' || c == '+'), i > 0 && (c == '.' || c == ')'):
+		i++
+	default:
+		return 0
+	}
+	if i < len(line) && line[i] != ' ' && line[i] != '\t' {
+		return 0
+	}
+	return i
+}
+
+// isRule reports whether line is a thematic break such as `- - -`, which
+// starts like a list item.
+func isRule(line []byte) bool {
+	if len(line) == 0 || (line[0] != '-' && line[0] != '*') {
+		return false
+	}
+	n := 0
+	for _, c := range line {
+		switch c {
+		case line[0]:
+			n++
+		case ' ', '\t':
+		default:
+			return false
+		}
+	}
+	return n >= 3
+}
+
+// Dedent removes up to cols columns of indentation from each line of s.
+func Dedent(s string, cols int) string {
+	if cols <= 0 || s == "" {
+		return s
+	}
+	var b strings.Builder
+	for _, line := range strings.SplitAfter(s, "\n") {
+		at, i := 0, 0
+		for i < len(line) && at < cols && (line[i] == ' ' || line[i] == '\t') {
+			if line[i] == '\t' {
+				at += 4 - at%4
+			} else {
+				at++
+			}
+			i++
+		}
+		if at > cols { // a tab reaches past the indent
+			b.WriteString(strings.Repeat(" ", at-cols))
+		}
+		b.WriteString(line[i:])
+	}
+	return b.String()
+}
+
+// LineIndent returns the spaces and tabs that start the line of src at off, and
+// how many columns they take.
+func LineIndent(src []byte, off int) (indent string, cols int) {
+	start := bytes.LastIndexByte(src[:off], '\n') + 1
+	cols, n := indentOf(src[start:], 0)
+	return string(src[start : start+n]), cols
 }
 
 // codeFence reports whether line (right-trimmed) starts a code fence: up to
