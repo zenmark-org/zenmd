@@ -16,14 +16,14 @@ import (
 	"strings"
 	"unicode"
 
-	"github.com/zenmark-org/zenmd/engine/config"
-	"github.com/zenmark-org/zenmd/engine/dialects"
-	"github.com/zenmark-org/zenmd/engine/plugins"
 	"github.com/yuin/goldmark"
 	"github.com/yuin/goldmark/extension"
 	"github.com/yuin/goldmark/renderer"
 	"github.com/yuin/goldmark/text"
 	"github.com/yuin/goldmark/util"
+	"github.com/zenmark-org/zenmd/engine/config"
+	"github.com/zenmark-org/zenmd/engine/dialects"
+	"github.com/zenmark-org/zenmd/engine/plugins"
 )
 
 // maxNesting is how many levels of plugin containers with default content
@@ -39,7 +39,7 @@ type state struct {
 	frags       []string // placeholder index -> HTML
 	texts       []string // placeholder index -> plain text (for the title)
 	used        map[string]bool
-	live        map[string]bool        // ids of the plugins whose scripts the page needs (a use that is ScriptFree adds none)
+	live        map[string]bool // ids of the plugins whose scripts the page needs (a use that is ScriptFree adds none)
 	warnings    []string
 	denied      []string               // ids of not-allowed plugins the page uses, in order
 	depth       int                    // nesting of default-content containers
@@ -517,7 +517,7 @@ func (st *state) replaceSpans(src []byte, spans []plugins.Span, dm map[int]diale
 				st.note(w)
 			}
 			out.Write(src[last:sp.Start])
-			out.WriteString(codeFenceText(ds))
+			out.WriteString(indentLines(codeFenceText(ds), src, sp.Start))
 			last = sp.End
 			continue
 		}
@@ -534,7 +534,7 @@ func (st *state) replaceSpans(src []byte, spans []plugins.Span, dm map[int]diale
 					shown.Body = b
 				}
 				out.Write(src[last:sp.Start])
-				out.WriteString(codeFenceText(shown))
+				out.WriteString(indentLines(codeFenceText(shown), src, sp.Start))
 				last = sp.End
 			}
 			continue
@@ -544,7 +544,9 @@ func (st *state) replaceSpans(src []byte, spans []plugins.Span, dm map[int]diale
 		}
 		h := st.block(p, plugins.Block{Name: sp.Name, Body: sp.Body, Attrs: sp.Attrs})
 		out.Write(src[last:sp.Start])
-		out.WriteString("\n" + st.placeholder(h, "") + "\n\n")
+		// with the block's own indent, so one in a list item stays in the item
+		indent, _ := plugins.LineIndent(src, sp.Start)
+		out.WriteString("\n" + indent + st.placeholder(h, "") + "\n\n")
 		last = sp.End
 	}
 	if last == 0 {
@@ -616,14 +618,29 @@ func (st *state) replaceWithDialects(src []byte) []byte {
 	return st.replaceSpans(src, all, dm)
 }
 
-// bodyOf is the text between the opening and closing lines of a container.
+// indentLines gives text, which replaces the block at off, the indent of the
+// block's line, so a block in a list item stays in the item.
+func indentLines(text string, src []byte, off int) string {
+	indent, cols := plugins.LineIndent(src, off)
+	if cols == 0 {
+		return text
+	}
+	if off > 0 && src[off-1] != '\n' { // the block starts after its indent
+		return strings.ReplaceAll(text, "\n", "\n"+indent)
+	}
+	return indent + strings.ReplaceAll(text, "\n", "\n"+indent)
+}
+
+// bodyOf is the text between the opening and closing lines of a container,
+// without the indent of the opening line.
 func bodyOf(src []byte, sp plugins.Span) string {
 	nl := bytes.IndexByte(src[sp.Start:], '\n')
 	closeAt := bytes.LastIndexByte(src[:sp.End], '\n') + 1
 	if nl < 0 || sp.Start+nl+1 > closeAt {
 		return ""
 	}
-	return string(src[sp.Start+nl+1 : closeAt])
+	_, cols := plugins.LineIndent(src, sp.Start)
+	return plugins.Dedent(string(src[sp.Start+nl+1:closeAt]), cols)
 }
 
 // codeFenceText is a code directive as an ordinary fenced block, long enough

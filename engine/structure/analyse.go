@@ -54,7 +54,7 @@ type Doc struct {
 }
 
 var fmKeyRE = regexp.MustCompile(`^([A-Za-z0-9_-]+)\s*:`)
-var placeholderRE = regexp.MustCompile(`^<!--zb:(\d+)-->`)
+var placeholderRE = regexp.MustCompile(`^\s*<!--zb:(\d+)-->`)
 
 func countWords(s string) int { return len(strings.Fields(s)) }
 
@@ -85,7 +85,8 @@ func Analyse(src []byte) *Doc {
 			continue
 		}
 		mod.Write(body[last:sp.Start])
-		fmt.Fprintf(&mod, "<!--zb:%d-->", len(spans))
+		indent, _ := plugins.LineIndent(body, sp.Start) // a block in a list item stays in it
+		fmt.Fprintf(&mod, "%s<!--zb:%d-->", indent, len(spans))
 		mod.Write(bytes.Repeat([]byte("\n"), bytes.Count(body[sp.Start:sp.End], []byte("\n"))))
 		spans = append(spans, sp)
 		last = sp.End

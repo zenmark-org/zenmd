@@ -21,7 +21,7 @@ render pipeline.
 2. `Registry.Enabled(lookup)` returns, in registration order, the plugins enabled for a page. `lookup(id)` reports `(enabled, options, mentioned)`; when not mentioned, `Manifest.Default` decides. Options are merged over the manifest's option defaults; unknown options and unknown ids mentioned by config are returned as warnings.
 3. `Set.Block(name)` / `Set.Inline(name)` return the owning enabled plugin or nil.
 4. `ParseAttrs("{a=1 b=\"two words\" flag}")` returns `map[a:1 b:two words flag:true]`; malformed input returns an error and callers treat the text as literal.
-5. `ScanContainers(src)` finds `:::name{attrs}` … `:::` blocks (opening fence at line start, optional attrs, closing `:::` alone on a line, nesting by matching depth, ignored inside fenced code blocks) and returns their spans.
+5. `ScanContainers(src)` finds `:::name{attrs}` … `:::` blocks (opening fence alone on its line, indented up to three spaces from the text of the list item or container it is in, the body losing that indent; optional attrs, closing `:::` alone on a line, nesting by matching depth, ignored inside fenced code blocks) and returns their spans.
 6. `ScanInlines(line)` finds `:name[text]{attrs}` (attrs optional), not inside code spans, and only when `name` is a known inline name.
 7. `ErrorBox(pluginID, err)` returns the HTML shown in place of a failed block, with the message HTML-escaped.
 8. `Set.Assets()` returns the CSS/JS URLs (`/_plugins/<id>/<file>`) of enabled plugins that implement `AssetProvider`; `Registry.AssetFS(id)` returns that plugin's `fs.FS`.
@@ -71,7 +71,7 @@ func ErrorBox(pluginID string, err error) string
 | 2 | defaults, config override, option merge, warnings | `TestEnabled` |
 | 3 | block/inline ownership respects enablement | `TestLookupByName` |
 | 4 | attribute grammar | `TestParseAttrs` |
-| 5 | containers, nesting, inside code fences | `TestScanContainers` |
+| 5 | containers, nesting, inside code fences, indented and in list items | `TestScanContainers`, `TestScanContainersIndented` |
 | 6 | inline directives, code spans, unknown names, prose colons | `TestScanInlines` |
 | 7 | error box escapes | `TestErrorBoxEscapes` |
 | 8 | asset URLs and FS | `TestAssets` |
