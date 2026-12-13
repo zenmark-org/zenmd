@@ -6,6 +6,9 @@ follows [Semantic Versioning](https://semver.org) (see docs/wiki/VERSIONING.md).
 
 ## [Unreleased]
 
+### Fixed
+- A `:::` block that is indented, such as one in a list item, is drawn instead of shown as text; blocks in a list item, MyST directives too, stay inside the item instead of splitting the list.
+
 ## [0.9.0] - 2026-12-10
 
 Zenmark updates itself, and folders grow tools for planning and checking: specs with a status board, todos, folder search and links checked. PDFs get a page size, margins, a header and a footer; blueprints start with or without example pages; release notes come from CHANGELOG.md.
