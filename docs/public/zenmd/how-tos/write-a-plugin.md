@@ -220,7 +220,7 @@ export default {
 };
 ```
 
-`ctx` also has `ctx.invoke(payload)`, which runs the backend with `ZEN_HOOK=action` and gives back the JSON it prints, and `ctx.stream`, for output that arrives over time. [PLUGINS.md](https://github.com/zenmark-org/zenmd/blob/main/docs/wiki/PLUGINS.md) lists all of `ctx`. This example script has not been run for this page.
+`ctx` also has `ctx.invoke(payload)`, which runs the backend with `ZEN_HOOK=action` and gives back the JSON it prints, and `ctx.stream`, for output that arrives over time. [PLUGINS.md](https://github.com/zenmark-org/zenmd/blob/main/docs/wiki/PLUGINS.md) lists all of `ctx`.
 
 ## Trust, in short
 
