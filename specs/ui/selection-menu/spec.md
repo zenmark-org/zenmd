@@ -119,7 +119,13 @@ It is built in three phases. Each one is useful alone and merges on its own:
     ```
 
 21. The `claude` preset runs Claude Code in print mode with no tools, no MCP
-    servers and no saved session. A program is looked up in `PATH`, then in
+    servers and no saved session:
+    `claude -p --restricted --tools "" --strict-mcp-config --disable-slash-commands
+    --no-session-persistence --output-format stream-json --include-partial-messages --verbose`.
+    Its output is read line by line: text deltas are the answer as it comes, and the `result` line
+    decides, so `is_error` makes its text the failure's message, never an answer, and a run
+    without deltas gives the `result` text. Lines of another type are skipped. An agent
+    set with `run:` prints plain text. A program is looked up in `PATH`, then in
     `~/.local/bin`, `/opt/homebrew/bin` and `/usr/local/bin`, because an app
     started from Finder has a short `PATH`.
 22. The three actions:
@@ -136,13 +142,16 @@ It is built in three phases. Each one is useful alone and merges on its own:
 24. The first time an agent is used, a dialog names the agent and its command,
     shows the exact text that will be sent, and says that the agent may pass it to its
     provider. Cancel is the default. Allow is remembered for that agent and
-    command. Changing the command asks again.
+    command (the program's full path, its arguments and its `env:` names), in one file beside
+    `config.yml`, mode 0600, which the app and `zenmd ask` share. Changing the command asks again.
 25. Answers are in the Inspector's **Agent** tab: the requests of this window on
     the left, newest first, the chosen one's text, answer and buttons on the
     right. The answer streams in as plain text. Closing the window forgets them.
 26. Cancel stops the agent and the programs it started. An agent is stopped
     after 120 s without output or at 256 KB of answer. One runs at a time per
-    window. A second request waits, and its row says so.
+    window. A second request waits, and its row says so. A request that failed (the agent
+    said so, or its exit code is not 0), was cancelled or was cut at a limit is never
+    offered to Replace. What it printed is shown as the message, with Try Again.
 27. Replace puts the answer in place of the selection as one undo step. It works
     only while the original text is still at that place. Otherwise the button is
     disabled and says "The text has changed". Nothing is ever replaced without a click.
@@ -308,10 +317,10 @@ Written first and committed failing, phase by phase.
 | 9 | 16–18 nearest glossary, existing term, folded match | `engine/session/selection_test.go: TestSelectionInfo` |
 | 10 | 16, 17 the dialog is filled and has the choice | `apps/zenmark/frontend/src/shell/newterm.test.ts` |
 | 11 | 19, 20 feature needs; a folder's `agents:` is ignored | `engine/agents/agents_test.go: TestFolderCannotSetAgents`, `kit/assembly/assembly_test.go: TestAgentsFeature` |
-| 12 | 21 the preset's arguments; lookup order | `engine/agents/agents_test.go: TestClaudePreset, TestFind` |
+| 12 | 21 the preset's arguments; lookup order | `engine/agents/agents_test.go: TestClaudePreset, TestFind`, `engine/agents/stream_test.go: TestClaudeStream` |
 | 13 | 22, 23 prompts; size limit; only the named fields | `engine/agents/agents_test.go: TestPrompt, TestPromptSendsNoPath` |
-| 14 | 26 cancel stops children; silence and size limits | `engine/agents/run_test.go: TestCancelKillsGroup, TestLimits` |
-| 15 | 24 permission asked, remembered, asked again after a change | `apps/zenmark/agents_test.go: TestAllowAgent` |
+| 14 | 26 cancel stops children; silence and size limits; a failure is no answer | `engine/agents/run_test.go: TestCancelKillsGroup, TestLimits, TestFailureIsNotAnAnswer` |
+| 15 | 24 permission asked, remembered, asked again after a change | `engine/agents/allow_test.go: TestAllowed`, `apps/zenmark/agents_test.go: TestAllowAgent` |
 | 16 | 25, 27, 28 the tab, Replace as one undo, changed text | `kit/ui/src/selection/ask.test.ts` |
 | 17 | 29 stdin, `--yes`, no terminal, `--list` | `internal/cli/ask_test.go: TestAskCommand` |
 | 18 | 30, 31 Settings › Agents, empty state | `apps/zenmark/frontend/src/shell/agents.test.ts` |
@@ -384,10 +393,10 @@ folder path with spaces and quotes; malformed and very long JSON-RPC lines.
   3. *MCP only reads.* Letting an agent write needs a review view in the app, in its own spec.
 - **To check first (phase 1):** Paste from an in-page menu. The macOS web view may show
   its own Paste button when a page reads the clipboard. If it does, leave Paste out: ⌘V and the system's menu (⇧) still have it.
-- **To check first (phase 2):** the `claude` preset is meant to be
-  `claude -p --restricted --tools "" --strict-mcp-config --no-session-persistence --output-format text`.
-  These options are in the help of the version installed while this was written, but
-  the line has not been run. Confirm that it answers while signed in, and that no tool is available.
+- **Checked (phase 2, 2026-12-14, Claude Code 2.1.322):** the preset's command starts with
+  the small environment and an empty working directory, and its `init` line lists no tools, MCP
+  servers, skills or commands. With an expired sign-in it exits 1 and puts the message on
+  stdout (hence the `result` line's `is_error`). *Not checked:* an answer while signed in. Do it before the merge.
 - **To check first (phase 3):** the MCP protocol revision to support, and the
   setup command that behaviour 37 shows, against the current documentation.
 - **Out of scope:** writing through MCP; agents that edit several pages; chat with
