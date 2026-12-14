@@ -8,16 +8,22 @@ import (
 
 	"github.com/wailsapp/wails/v3/pkg/application"
 	"github.com/wailsapp/wails/v3/pkg/events"
+	"github.com/zenmark-org/zenmd/engine/pagesetup"
 )
 
 // NativePrint opens the print panel for w's web view (on macOS the system
 // panel: portrait, half-inch margins, fitted to the page width). title
-// becomes the job name and the suggested PDF file name.
-func NativePrint(w application.Window, title string) error { return nativePrint(w, title) }
+// becomes the job name and the suggested PDF file name. paper is the paper the
+// panel opens with, a name of pagesetup.Papers: the web view ignores the size of
+// @page. "" and unknown names are the system's default paper.
+func NativePrint(w application.Window, title, paper string) error {
+	width, height := pagesetup.Size(paper)
+	return nativePrint(w, title, width, height)
+}
 
 // PrintFromContext prints the window that a bound service method was called
-// from (its context carries the window); name is the job name when title is blank.
-func PrintFromContext(ctx context.Context, title, name string) error {
+// from (its context carries the window); name is the job name when title is blank, paper as in NativePrint.
+func PrintFromContext(ctx context.Context, title, name, paper string) error {
 	w, ok := ctx.Value(application.WindowKey).(application.Window)
 	if !ok || w == nil {
 		return errors.New("no window to print")
@@ -25,7 +31,7 @@ func PrintFromContext(ctx context.Context, title, name string) error {
 	if title = strings.TrimSpace(title); title == "" {
 		title = name
 	}
-	return NativePrint(w, title)
+	return NativePrint(w, title, paper)
 }
 
 // PrintWindows tracks one preview window per key (an app's service, say):

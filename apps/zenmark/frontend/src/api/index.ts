@@ -157,8 +157,8 @@ export interface Api extends KitHost {
   // Print (ui/print)
   printPage(): Promise<void>;
   printSite(): Promise<void>;
-  /** Opens the print panel for the calling window (window.print() does nothing in the macOS web view). */
-  printWindow(title: string): Promise<void>;
+  /** Opens the print panel for the calling window (window.print() does nothing in the macOS web view). paper: a4, letter…, "" for the system's default. */
+  printWindow(title: string, paper: string): Promise<void>;
   // Export PDF (app/export)
   /** Shows the save panel and writes the preview's document there; the path, "" when cancelled. title only names the job. With auto: the file the form chose, no panel (the preview of Export PDF in the form). */
   exportPdf(title: string, auto?: boolean): Promise<string>;

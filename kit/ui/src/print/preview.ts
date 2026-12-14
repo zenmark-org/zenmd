@@ -316,7 +316,7 @@ export function mountPreview(root: HTMLElement, api: PreviewApi, doc: Document =
 
   async function print(): Promise<void> {
     if (!ready || stopped) return;
-    const printer = api.printWindow ? () => api.printWindow!(doc.title) : undefined;
+    const printer = api.printWindow ? () => api.printWindow!(doc.title, "") : undefined;
     await printPage(doc, { root: paper, timeout: opts.timeout, quiet: opts.quiet, printer })
       .catch((err) => console.error("zen: printing failed", err));
   }

@@ -81,6 +81,10 @@ test("print rules (ui/print)", () => {
   expect(printRule(".zen-print-toc")).toMatch(/break-after:\s*page/);
 });
 
+test("a handout in the print document has the document's paper, not its own", () => {
+  expect(printCss).toMatch(/\.zen-print-doc \[data-zen-layout="handout"\] \.zl-handout\s*\{\s*page:\s*auto;?\s*\}/);
+});
+
 test("print.css has no @page: the layouts and the print document set their own", () => {
   expect(printCss).not.toMatch(/@page/);
 });

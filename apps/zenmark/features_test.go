@@ -164,7 +164,7 @@ func TestServiceRefusesMissing(t *testing.T) {
 		{"print", map[string]func(z *Zen) error{
 			"PrintPage":    func(z *Zen) error { return z.PrintPage() },
 			"PrintSite":    func(z *Zen) error { return z.PrintSite() },
-			"PrintWindow":  func(z *Zen) error { return z.PrintWindow(ctx, "x") },
+			"PrintWindow":  func(z *Zen) error { return z.PrintWindow(ctx, "x", "") },
 			"ExportPDF":    func(z *Zen) error { _, err := z.ExportPDF(ctx, "x", false); return err },
 			"RevealExport": func(z *Zen) error { return z.RevealExport() },
 		}},

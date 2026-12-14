@@ -1,4 +1,4 @@
-<div class="zl-handout zl-paper-{{.Option "paper"}}">
+<div class="zl-handout zl-paper-{{.Option "paper"}}" data-zen-paper="{{if eq (.Option "paper") "letter"}}letter{{else}}a4{{end}}">
   <div class="zl-sheet">
     <header class="zl-sheet-head">
       <span>{{with .Field "author"}}{{.}}{{end}}</span>

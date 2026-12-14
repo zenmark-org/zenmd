@@ -19,7 +19,10 @@ import (
 	"github.com/zenmark-org/zenmd/engine/pagesetup"
 )
 
-const pdfHelperEnv = "ZEN_SAVEPDF_HELPER"
+const (
+	pdfHelperEnv = "ZEN_SAVEPDF_HELPER"
+	pdfPaperEnv  = "ZEN_SAVEPDF_PAPER"
+)
 
 // TestMain lets TestSavePDF run SavePDF in a child process: a Wails
 // application needs the main thread, which a test function does not have.
@@ -48,7 +51,7 @@ func savePDFHelper(out string) int {
 	a.Event.OnApplicationEvent(events.Common.ApplicationStarted, func(*application.ApplicationEvent) {
 		go func() {
 			time.Sleep(1500 * time.Millisecond) // the page loads
-			setup, err := pagesetup.Parse("a4", "20mm", "{title}", "Page {page} of {pages}")
+			setup, err := pagesetup.Parse(os.Getenv(pdfPaperEnv), "20mm", "{title}", "Page {page} of {pages}")
 			if err != nil {
 				fmt.Println("error=" + err.Error())
 				a.Quit()
@@ -80,9 +83,15 @@ func TestSavePDF(t *testing.T) {
 	if !HasWindowServer() {
 		t.Skip("no window server (not a logged-in macOS session)")
 	}
+	// Two papers: one of them is not the system's default paper, whichever that is.
+	t.Run("a4", func(t *testing.T) { testSavePDF(t, "a4", 595, 842) })
+	t.Run("letter", func(t *testing.T) { testSavePDF(t, "letter", 612, 792) })
+}
+
+func testSavePDF(t *testing.T, paper string, wantW, wantH int) {
 	out := filepath.Join(t.TempDir(), "t.pdf")
 	cmd := exec.Command(os.Args[0], "-test.run=^$")
-	cmd.Env = append(os.Environ(), pdfHelperEnv+"="+out)
+	cmd.Env = append(os.Environ(), pdfHelperEnv+"="+out, pdfPaperEnv+"="+paper)
 	done := make(chan struct{})
 	var got []byte
 	var err error
@@ -116,8 +125,8 @@ func TestSavePDF(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if int(w+0.5) != 595 || int(h+0.5) != 842 {
-		t.Errorf("page size = %.1f x %.1f, want A4 595 x 842", w, h)
+	if int(w+0.5) != wantW || int(h+0.5) != wantH {
+		t.Errorf("page size = %.1f x %.1f, want %s %d x %d", w, h, paper, wantW, wantH)
 	}
 	if !strings.Contains(text, "Test") || !strings.Contains(text, "Page 1 of "+strconv.Itoa(pages)) {
 		t.Errorf("page 1 text lacks the header and footer: %q", text)

@@ -214,6 +214,40 @@ func TestHandout(t *testing.T) {
 	mustHave(t, p.HTML, "zl-paper-letter")
 }
 
+// The print size follows the paper option: in a browser through a named page per paper, in the app through
+// data-zen-paper, which the print flow hands to the print panel (WebKit has no @page size).
+func TestHandoutPrintsOnItsPaper(t *testing.T) {
+	p := page(t, nil, "---\nlayout: handout\n---\n# Sheet\n")
+	mustHave(t, p.HTML, `data-zen-paper="a4"`)
+	p = page(t, nil, "---\nlayout: { name: handout, paper: letter }\n---\n# Sheet\n")
+	mustHave(t, p.HTML, `data-zen-paper="letter"`)
+	p = page(t, nil, "---\nlayout: { name: handout, paper: a5 }\n---\n# Sheet\n")
+	mustHave(t, p.HTML, `data-zen-paper="a4"`) // the sheet it is drawn on
+
+	b, err := files.ReadFile("handout/handout.css")
+	if err != nil {
+		t.Fatal(err)
+	}
+	css := string(b)
+	mustHave(t, css,
+		"@page zen-handout-a4 { size: A4; margin: 0; }",
+		"@page zen-handout-letter { size: letter; margin: 0; }",
+		`[data-zen-layout="handout"] .zl-handout { page: zen-handout-a4;`,
+		`[data-zen-layout="handout"] .zl-paper-letter { page: zen-handout-letter; }`)
+	if regexp.MustCompile(`@page\s*\{`).MatchString(css) {
+		t.Error("an unnamed @page sets one size for every paper")
+	}
+}
+
+// The help says what the template does: author and date in the header, title and date in the footer.
+func TestHandoutHelp(t *testing.T) {
+	for _, l := range All() {
+		if l.Manifest().ID == "handout" {
+			mustHave(t, l.Manifest().Help.Summary, "a header with the author and the date", "a footer with the title and the date")
+		}
+	}
+}
+
 func TestPatternAppliesLayout(t *testing.T) {
 	dir := t.TempDir()
 	if err := writeConfig(dir, "version: 1\nlayouts:\n  \"blog/**\": post\n"); err != nil {

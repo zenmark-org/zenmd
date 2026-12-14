@@ -1,7 +1,7 @@
 /* Print Page (⌘P) and Print Site (ui/print). The printout is always light, black on white, whatever the
    app theme, and holds the content only: no chrome, no controls, but what the controls show (quiz
    questions, the answers given so far). Layouts keep their own print rules; a layout without any
-   prints like an article. There is no @page here: handout sets a paper size, and the print document
+   prints like an article. There is no @page here: handout names a page per paper, and the print document
    (site.PrintDocument) carries its own margins. */
 
 /* The print document, on screen too (print.html opened in a browser): not a reading column. */
@@ -94,7 +94,9 @@
   .zen-print-page { break-before: page; page-break-before: always; border-top: 0; }
   .zen-print-cover, .zen-print-toc, .zen-print-page { padding: 0; }
   /* A handout prints its header and footer on every sheet (position: fixed); in one document they would
-     repeat on every page of every other page too, so here they stay with their own sheet. */
+     repeat on every page of every other page too, so here they stay with their own sheet,
+     on the document's paper. */
+  .zen-print-doc [data-zen-layout="handout"] .zl-handout { page: auto; }
   .zen-print-doc [data-zen-layout="handout"] .zl-sheet-head,
   .zen-print-doc [data-zen-layout="handout"] .zl-sheet-foot { position: static; padding-left: 0; padding-right: 0; }
   .zen-print-doc [data-zen-layout="handout"] .zl-sheet-body { padding: 0; }

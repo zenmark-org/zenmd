@@ -67,6 +67,8 @@ func newPolicy(allow []plugins.AllowRule) *bluemonday.Policy {
 	// through every URL attribute; onlyDataSVGImages then leaves it on img src and nowhere else.
 	p.AllowURLSchemeWithCustomPolicy("data", func(u *url.URL) bool { return dataSVGRE.MatchString(u.Opaque) })
 	p.AllowAttrs("data-zen-layout-source").Matching(regexp.MustCompile(`^(builtin|folder|user)$`)).OnElements("div")
+	// the paper a layout prints on (handout): the print flow hands it to the print panel
+	p.AllowAttrs("data-zen-paper").Matching(regexp.MustCompile(`^(a4|a5|letter|legal)$`)).OnElements("div")
 	for _, r := range allow {
 		el := strings.ToLower(strings.TrimSpace(r.Element))
 		if el == "" || forbiddenElements[el] {

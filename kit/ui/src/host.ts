@@ -134,8 +134,8 @@ export interface KitHost extends RuntimeHost {
   pageInfo?(path: string): Promise<PageInfo>;
   /** Shows the page's file in Finder (or the system's file manager); omit when the host cannot. */
   revealInFinder?(path: string): Promise<void>;
-  /** Opens the print panel for the calling window (window.print() does nothing in the macOS web view). */
-  printWindow?(title: string): Promise<void>;
+  /** Opens the print panel for the calling window (window.print() does nothing in the macOS web view). paper: a4, letter…, "" for the system's default. */
+  printWindow?(title: string, paper: string): Promise<void>;
   /** Export PDF… (app/export): the save panel, then the preview's document written as a PDF. The path, "" when cancelled; title only names the job. */
   exportPdf?(title: string, auto?: boolean): Promise<string>;
   /** The folder's PDF defaults (export.pdf): the preview starts from them. */
