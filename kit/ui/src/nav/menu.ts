@@ -2,8 +2,13 @@
 // textContent only. Colours and sizes are tokens (nav.css).
 import { el } from "../shell/dom";
 
-export type MenuEntry = { label: string; run(): void; disabled?: boolean } | "separator";
-export type MenuHandle = { el: HTMLElement; close(): void };
+export type MenuEntry = { label: string; run(): void; disabled?: boolean; /** Shown as the item's title, to say why it is disabled. */ tip?: string } | "separator";
+export type MenuHandle = {
+  el: HTMLElement;
+  close(): void;
+  /** Draws the items again in place (the menu stays where it is); the focus stays on the item with the same label, else goes to the first enabled one. Does nothing once closed. */
+  setEntries(entries: MenuEntry[]): void;
+};
 export type MenuOptions = {
   doc: Document;
   entries: MenuEntry[];
@@ -14,7 +19,8 @@ export type MenuOptions = {
   returnFocus?: HTMLElement | null;
   /** The menu's accessible name (the page it is for). */
   label?: string;
-  onClose?(): void;
+  /** restored: it closed by a choice, Esc or Tab, so the focus went back to returnFocus; false: a click outside, a blur, a scroll or a resize. */
+  onClose?(restored?: boolean): void;
 };
 
 const MARGIN = 4;
@@ -27,28 +33,34 @@ export function openMenu(o: MenuOptions): MenuHandle {
   const menu = el("div", "zen-menu");
   menu.setAttribute("role", "menu");
   if (o.label) menu.setAttribute("aria-label", o.label);
-  const items: HTMLElement[] = [];
-  for (const e of o.entries) {
-    if (e === "separator") {
-      const sep = el("div", "zen-menu-sep");
-      sep.setAttribute("role", "separator");
-      menu.append(sep);
-      continue;
+  let items: HTMLElement[] = [];
+  const build = (entries: MenuEntry[]): void => {
+    items = [];
+    menu.replaceChildren();
+    for (const e of entries) {
+      if (e === "separator") {
+        const sep = el("div", "zen-menu-sep");
+        sep.setAttribute("role", "separator");
+        menu.append(sep);
+        continue;
+      }
+      const b = el("button", "zen-menu-item", e.label);
+      b.type = "button";
+      b.tabIndex = -1;
+      b.setAttribute("role", "menuitem");
+      if (e.disabled) b.setAttribute("aria-disabled", "true");
+      if (e.tip) b.title = e.tip;
+      b.addEventListener("click", () => {
+        if (e.disabled) return;
+        close(true);
+        e.run();
+      });
+      b.addEventListener("mouseenter", () => { if (!e.disabled) b.focus(); });
+      items.push(b);
+      menu.append(b);
     }
-    const b = el("button", "zen-menu-item", e.label);
-    b.type = "button";
-    b.tabIndex = -1;
-    b.setAttribute("role", "menuitem");
-    if (e.disabled) b.setAttribute("aria-disabled", "true");
-    b.addEventListener("click", () => {
-      if (e.disabled) return;
-      close(true);
-      e.run();
-    });
-    b.addEventListener("mouseenter", () => { if (!e.disabled) b.focus(); });
-    items.push(b);
-    menu.append(b);
-  }
+  };
+  build(o.entries);
   const enabled = () => items.filter((i) => i.getAttribute("aria-disabled") !== "true");
 
   menu.addEventListener("keydown", (e) => {
@@ -106,9 +118,20 @@ export function openMenu(o: MenuOptions): MenuHandle {
     menu.remove();
     if (current === handle) current = null;
     if (restore && o.returnFocus?.isConnected) o.returnFocus.focus();
-    o.onClose?.();
+    o.onClose?.(restore);
   }
-  const handle: MenuHandle = { el: menu, close: () => close(false) };
+  const handle: MenuHandle = {
+    el: menu,
+    close: () => close(false),
+    setEntries(entries) {
+      if (closed) return;
+      const focused = doc.activeElement as HTMLElement | null;
+      const label = focused && menu.contains(focused) ? focused.textContent : null;
+      build(entries);
+      const same = label === null ? undefined : enabled().find((i) => i.textContent === label);
+      (same ?? enabled()[0])?.focus();
+    },
+  };
   current = handle;
   return handle;
 }

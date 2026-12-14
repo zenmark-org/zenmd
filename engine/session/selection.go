@@ -36,7 +36,7 @@ func (s *Session) SelectionInfo(page, text string) (r SelectionInfo, err error) 
 	}
 	root := ws.Root()
 	word := strings.TrimSpace(text)
-	if word != "" && !strings.ContainsAny(word, " \t\r\n   ") && !cfg.InDictionary(word) {
+	if word != "" && !strings.ContainsAny(word, " \t\r\n\u00a0\u2028\u2029") && !cfg.InDictionary(word) {
 		r.Misspelt = s.spelling.marked(root, page, word)
 	}
 	if ws.Single() {

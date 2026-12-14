@@ -129,7 +129,7 @@ test("one word: no white space after trimming", () => {
   expect(isOneWord("don't")).toBe(true);
   expect(isOneWord("widget's")).toBe(true);
   expect(isOneWord("two words")).toBe(false);
-  expect(isOneWord("a b")).toBe(false);
+  expect(isOneWord("a\u00a0b")).toBe(false);
   expect(isOneWord("   ")).toBe(false);
   expect(isOneWord("")).toBe(false);
 });

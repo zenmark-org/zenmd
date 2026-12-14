@@ -1,0 +1,261 @@
+// ui/selection-menu: select text in a page or in the editor, right-click, and act on it: copy it as a quote, add the word
+// to the dictionary, make it a glossary term, find it elsewhere. Nothing appears on its own: the menu opens on the
+// system's context-menu gestures (right-click or ⌃-click on the selection, ⇧F10, the context-menu key) and on
+// Edit › Selection Actions… (⇧⌘A). Without a selection, outside it, or with ⇧ held, the system's own menu opens.
+import "./selection.css";
+import type { KitHost } from "../host";
+import type { MenuHandle } from "../nav/menu";
+import { SEARCH_OPEN } from "../nav/search";
+import { copyText } from "../shell/clipboard";
+import { quote, selectionEntries, shortText, type SelectionActions, type SelectionContext, type SelectionInfo } from "./entries";
+import { openSelectionMenu } from "./menu";
+import { hideStatus, showStatus } from "./status";
+
+export { selectionEntries, quote, shortText, isOneWord, canBeTerm, type SelectionActions, type SelectionContext } from "./entries";
+export type { SelectionInfo } from "./entries";
+
+/** How long the menu waits for selectionInfo: the items that need it stay disabled when it is later. */
+export const SELECTION_WAIT = 300;
+
+export type SelectionMenuOptions = {
+  doc: Document;
+  host: KitHost;
+  where: "reader" | "editor";
+  /** The reader's article, or the editor's textarea. */
+  target: HTMLElement;
+  /** The page the text is in. */
+  page(): { path: string; title: string };
+  /** False for one page opened alone: no folder, so only My Dictionary, the clipboard group and Find. Default true. */
+  folder?: boolean | (() => boolean);
+  /** Reader: shows a page (Open Term). */
+  navigate?(path: string): void;
+  /** Ctx.newTerm: the New Term dialog, with the text and the glossary to start with. */
+  newTerm?(folder: string, term?: string): void;
+  /** Find on This Page: the page's own find bar, started with the text. */
+  find?(text: string): void;
+  /** Editor: removes the range as one undo step (after the text was copied). */
+  cut?(range: { start: number; end: number }): void;
+  /** Whether this window is the one in front (for the menu event); default document.hasFocus(). */
+  hasFocus?(): boolean;
+};
+
+export type SelectionMenu = {
+  /** Opens the menu under the end of the selection (Edit › Selection Actions…); false when there is none. */
+  open(): boolean;
+  destroy(): void;
+};
+
+type Captured = {
+  ctx: SelectionContext;
+  /** Puts the selection back where it was. */
+  restore(): void;
+  /** Whether a pointer at (x, y) is on the selection; the editor cannot tell, and says yes. */
+  hit(x: number, y: number, target: EventTarget | null): boolean;
+  /** Where the end of the selection is, in client pixels. */
+  end(): { x: number; y: number };
+};
+
+// What is not the page's text: its chrome, controls, frames.
+const EXCLUDED = "[data-zen-ui], input, textarea, select, button, iframe, object, embed, [contenteditable=''], [contenteditable='true']";
+const excluded = (n: EventTarget | Node | null): boolean => {
+  const node = n as Node | null;
+  const elem = node && (node.nodeType === 1 ? (node as Element) : node.parentElement);
+  return !!elem?.closest?.(EXCLUDED);
+};
+
+const collapse = (s: string) => s.trim().replace(/\s+/g, " ");
+const message = (err: unknown) => (err instanceof Error ? err.message : String(err));
+
+const mounted = new WeakMap<HTMLElement, SelectionMenu>();
+
+export function mountSelectionMenu(o: SelectionMenuOptions): SelectionMenu {
+  mounted.get(o.target)?.destroy(); // one menu per target: a second mount takes over
+  const { doc, host } = o;
+  const editor = o.where === "editor";
+  const ta = editor ? (o.target as HTMLTextAreaElement) : null;
+  let menu: MenuHandle | null = null;
+
+  /** The text that is selected now, in this page or this editor; null when there is none the menu is for. */
+  function capture(): Captured | null {
+    if (ta) {
+      const [start, end] = [ta.selectionStart, ta.selectionEnd];
+      const dir = ta.selectionDirection;
+      if (start === end) return null;
+      const text = ta.value.slice(start, end);
+      if (!text.trim()) return null;
+      const page = o.page();
+      return {
+        ctx: { text, path: page.path, title: page.title, where: "editor", range: { start, end } },
+        restore() {
+          ta.focus();
+          ta.setSelectionRange(start, end, dir);
+        },
+        hit: () => true,
+        end() {
+          const r = ta.getBoundingClientRect();
+          const cs = doc.defaultView?.getComputedStyle(ta);
+          const lh = parseFloat(cs?.lineHeight ?? "") || 20;
+          const ch = (parseFloat(cs?.fontSize ?? "") || 13) * 0.6;
+          const before = ta.value.slice(0, end);
+          const line = before.split("\n").length - 1;
+          const col = end - (before.lastIndexOf("\n") + 1);
+          const x = r.left + (parseFloat(cs?.paddingLeft ?? "") || 8) + col * ch - ta.scrollLeft;
+          const y = r.top + (parseFloat(cs?.paddingTop ?? "") || 8) + (line + 1) * lh - ta.scrollTop;
+          return { x: Math.min(Math.max(x, r.left), Math.max(r.left, r.right - 8)), y: Math.min(Math.max(y, r.top + lh), Math.max(r.top + lh, r.bottom - 4)) };
+        },
+      };
+    }
+    const sel = doc.getSelection();
+    if (!sel || sel.rangeCount === 0 || sel.isCollapsed) return null;
+    const range = sel.getRangeAt(0);
+    if (!o.target.contains(range.commonAncestorContainer)) return null;
+    if (excluded(range.startContainer) || excluded(range.endContainer)) return null;
+    const text = sel.toString();
+    if (!text.trim()) return null;
+    const saved = range.cloneRange();
+    const page = o.page();
+    return {
+      ctx: { text, path: page.path, title: page.title, where: "reader" },
+      restore() {
+        // The page may have been drawn again meanwhile: then there is no selection to put back.
+        if (!saved.commonAncestorContainer.isConnected) return;
+        const s = doc.getSelection();
+        s?.removeAllRanges();
+        s?.addRange(saved.cloneRange());
+      },
+      hit(x, y, target) {
+        const rects = Array.from(saved.getClientRects?.() ?? []);
+        if (rects.length) return rects.some((r) => x >= r.left - 1 && x <= r.right + 1 && y >= r.top - 1 && y <= r.bottom + 1);
+        return target instanceof Node && saved.intersectsNode(target); // no layout (a test): the pointer's element is in the selection
+      },
+      end() {
+        const rects = Array.from(saved.getClientRects?.() ?? []);
+        const last = rects[rects.length - 1];
+        if (last) return { x: last.right, y: last.bottom };
+        const r = o.target.getBoundingClientRect();
+        return { x: r.left + 24, y: r.top + 24 };
+      },
+    };
+  }
+
+  /** Cut without an owner's cut: through the editing command, so undo has it, else straight in the textarea. */
+  function removeRange({ start, end }: { start: number; end: number }): void {
+    if (!ta || start >= end) return;
+    ta.focus();
+    ta.setSelectionRange(start, end);
+    let ok = false;
+    try { ok = typeof doc.execCommand === "function" && doc.execCommand("delete"); } catch { ok = false; }
+    if (!ok) {
+      ta.setRangeText("", start, end, "end");
+      ta.dispatchEvent(new Event("input", { bubbles: true }));
+    }
+  }
+
+  function close(): void {
+    menu?.close();
+    menu = null;
+  }
+
+  function actions(c: Captured): SelectionActions {
+    const text = c.ctx.text;
+    const word = text.trim();
+    const failed = (err: unknown) => showStatus(doc, message(err), { error: true });
+    const copy = (what: string, then?: () => void) =>
+      void copyText(doc, what).then((ok) => (ok ? then?.() : showStatus(doc, "Could not copy to the clipboard", { error: true })));
+    return {
+      folder: typeof o.folder === "function" ? o.folder() : o.folder ?? true,
+      cut: editor ? () => {
+        const range = c.ctx.range!;
+        if (ta!.value.slice(range.start, range.end) !== text) return showStatus(doc, "The text has changed", { error: true });
+        copy(text, () => (o.cut ?? removeRange)(range));
+      } : undefined,
+      copy: () => copy(text),
+      copyQuote: () => copy(quote(c.ctx)),
+      addWord: (global) => {
+        const w = word;
+        void host.addWord!(w, global).then(() => {
+          const where = global ? "my" : "this folder's";
+          showStatus(doc, `Added “${shortText(w)}” to ${where} dictionary`, host.removeWord ? {
+            action: { label: "Undo", run: () => void host.removeWord!(w, global).catch(failed) },
+          } : {});
+        }, failed);
+      },
+      openTerm: editor ? (host.openEditor ? (path) => void host.openEditor(path).catch(failed) : undefined) : o.navigate ? (path) => o.navigate!(path) : undefined,
+      newTerm: o.newTerm ? (folder) => o.newTerm!(folder, collapse(text)) : undefined,
+      findOnPage: o.find ? () => o.find!(collapse(text)) : undefined,
+      searchFolder: editor ? undefined : () => doc.dispatchEvent(new CustomEvent(SEARCH_OPEN, { detail: { query: collapse(text) } })),
+    };
+  }
+
+  function open(c: Captured, x: number, y: number): void {
+    close();
+    const act = actions(c);
+    let info: SelectionInfo | null = null;
+    let waiting = !!host.selectionInfo;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const active = doc.activeElement as HTMLElement | null;
+    const returnFocus = active && active !== doc.body && active.isConnected ? active : null;
+    const handle = openSelectionMenu({
+      doc, x, y, entries: selectionEntries(c.ctx, host, info, act), returnFocus,
+      onClose: (restored) => {
+        waiting = false;
+        clearTimeout(timer);
+        if (menu === handle) menu = null;
+        if (restored) c.restore(); // a click outside has its own idea of the selection and the focus
+      },
+    });
+    menu = handle;
+    if (host.selectionInfo) {
+      timer = setTimeout(() => { waiting = false; }, SELECTION_WAIT);
+      host.selectionInfo(c.ctx.path, c.ctx.text).then((answer) => {
+        if (!waiting) return; // late, or the menu is gone: what is disabled stays so
+        waiting = false;
+        clearTimeout(timer);
+        info = answer;
+        handle.setEntries(selectionEntries(c.ctx, host, info, act));
+      }, () => { /* the items that need the answer stay disabled */ });
+    }
+  }
+
+  const onContext = (e: MouseEvent) => {
+    if (e.shiftKey || e.defaultPrevented) return; // ⇧ asks for the system's menu: Look Up, spelling, Services
+    const c = capture();
+    if (!c || (!editor && excluded(e.target)) || !c.hit(e.clientX, e.clientY, e.target)) return;
+    e.preventDefault();
+    open(c, e.clientX, e.clientY);
+  };
+  o.target.addEventListener("contextmenu", onContext);
+
+  const openAtEnd = (): boolean => {
+    const c = capture();
+    if (!c) return false;
+    const at = c.end();
+    open(c, at.x, at.y);
+    return true;
+  };
+  const onKey = (e: KeyboardEvent) => {
+    const menuKey = e.key === "ContextMenu" || (e.key === "F10" && e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey);
+    if (!menuKey || e.defaultPrevented) return;
+    if (ta ? doc.activeElement !== ta : !(e.target instanceof Node && o.target.contains(e.target)) && !o.target.contains(doc.activeElement)) return;
+    if (openAtEnd()) e.preventDefault();
+  };
+  doc.addEventListener("keydown", onKey);
+  const offEvent = host.on("menu:selection-actions", () => {
+    if (!(o.hasFocus ? o.hasFocus() : doc.hasFocus())) return;
+    openAtEnd();
+  });
+
+  const handle: SelectionMenu = {
+    open: openAtEnd,
+    destroy() {
+      if (mounted.get(o.target) === handle) mounted.delete(o.target);
+      o.target.removeEventListener("contextmenu", onContext);
+      doc.removeEventListener("keydown", onKey);
+      offEvent();
+      close();
+      hideStatus(doc);
+    },
+  };
+  mounted.set(o.target, handle);
+  return handle;
+}

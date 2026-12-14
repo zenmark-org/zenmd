@@ -1,0 +1,33 @@
+/* The status line of the selection menu (ui/selection-menu). The menu itself is the sidebar's (nav.css). Tokens only. */
+.zen-sel-status {
+  position: fixed;
+  left: var(--space-4);
+  bottom: var(--space-4);
+  z-index: 55;
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  max-width: min(480px, calc(100vw - 2 * var(--space-4)));
+  padding: var(--space-2) var(--space-3);
+  background: var(--bg);
+  color: var(--fg-muted);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius);
+  font-family: var(--font-ui);
+  font-size: 12px;
+}
+.zen-sel-status-error { color: var(--fg); font-weight: 600; }
+.zen-sel-status-text { min-width: 0; overflow-wrap: anywhere; }
+.zen-sel-status-btn {
+  flex: none;
+  padding: 0;
+  background: none;
+  border: 0;
+  border-radius: var(--radius);
+  font: inherit;
+  color: var(--fg);
+  text-decoration: underline;
+  cursor: default;
+}
+.zen-sel-status-btn:hover { background: var(--btn-bg); }
+.zen-sel-status-btn:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
