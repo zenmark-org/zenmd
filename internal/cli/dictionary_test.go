@@ -117,3 +117,23 @@ func TestDictionaryCommand(t *testing.T) {
 		t.Error("help lacks the command")
 	}
 }
+
+// remove compares words as the engine does: a typographic apostrophe is the same word as the plain one.
+func TestDictionaryRemoveNormalised(t *testing.T) {
+	home(t)
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, ".zenmd.yml"), []byte("dictionary:\n  - don’t\n  - keep\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	r := run(t, dir, nil, "dictionary", "remove", "don't")
+	if r.code != 0 {
+		t.Fatalf("remove: %d %q", r.code, r.stderr)
+	}
+	b, _ := os.ReadFile(filepath.Join(dir, ".zenmd.yml"))
+	if strings.Contains(string(b), "don") || !strings.Contains(string(b), "keep") {
+		t.Errorf(".zenmd.yml:\n%s", b)
+	}
+	if r := run(t, dir, nil, "dictionary", "remove", "don’t"); r.code != 1 {
+		t.Errorf("a word that is gone: %d %q", r.code, r.stderr)
+	}
+}
