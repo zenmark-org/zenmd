@@ -217,8 +217,39 @@ export function mountSelectionMenu(o: SelectionMenuOptions): SelectionMenu {
     }
   }
 
+  /**
+   * Where the selection is, as values to compare; null when there is none the menu is for. macOS WebKit selects the word
+   * under the pointer on a right-click or ⌃-click outside the selection, between the press and contextmenu, so what
+   * contextmenu finds says nothing: the press must have found the selection already as it is then.
+   */
+  const marker = (): unknown[] | null => {
+    if (ta) return ta.selectionStart === ta.selectionEnd ? null : [ta.selectionStart, ta.selectionEnd];
+    const sel = doc.getSelection();
+    if (!sel || sel.rangeCount === 0 || sel.isCollapsed) return null;
+    const r = sel.getRangeAt(0);
+    return o.target.contains(r.commonAncestorContainer) ? [r.startContainer, r.startOffset, r.endContainer, r.endOffset] : null;
+  };
+  /** The selection at the press that starts a context menu; undefined when there was no such press since the last use. */
+  let pressed: { before: unknown[] | null } | undefined;
+  const onPress = (e: MouseEvent) => {
+    const menuPress = e.button === 2 || (e.button === 0 && e.ctrlKey);
+    pressed = menuPress ? { before: marker() } : undefined; // any other press forgets an old one
+  };
+  doc.addEventListener("mousedown", onPress, true);
+  doc.addEventListener("pointerdown", onPress, true);
+  // A contextmenu that did not reach the target (or was stopped on the way) still uses the press up.
+  const onContextDone = () => { pressed = undefined; };
+  doc.addEventListener("contextmenu", onContextDone);
+
   const onContext = (e: MouseEvent) => {
+    const press = pressed;
+    pressed = undefined;
     if (e.shiftKey || e.defaultPrevented) return; // ⇧ asks for the system's menu: Look Up, spelling, Services
+    if (press) {
+      const now = marker();
+      const same = press.before && now && press.before.length === now.length && press.before.every((v, i) => v === now[i]);
+      if (!same) return; // the press made the selection (or moved it): the system's menu, with its spelling and Look Up
+    }
     const c = capture();
     if (!c || (!editor && excluded(e.target)) || !c.hit(e.clientX, e.clientY, e.target)) return;
     e.preventDefault();
@@ -251,6 +282,9 @@ export function mountSelectionMenu(o: SelectionMenuOptions): SelectionMenu {
       if (mounted.get(o.target) === handle) mounted.delete(o.target);
       o.target.removeEventListener("contextmenu", onContext);
       doc.removeEventListener("keydown", onKey);
+      doc.removeEventListener("mousedown", onPress, true);
+      doc.removeEventListener("pointerdown", onPress, true);
+      doc.removeEventListener("contextmenu", onContextDone);
       offEvent();
       close();
       hideStatus(doc);
