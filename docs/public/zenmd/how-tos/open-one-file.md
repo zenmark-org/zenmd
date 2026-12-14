@@ -30,5 +30,6 @@ alone, and **Open Enclosing Folder** (⇧⌘O) opens its project.
 - **New Page, New from Blueprint, Export › Website and the folder's settings** need a folder and are greyed out. Export › PDF works.
 - **Only `config.yml` applies.** A `.zenmd.yml` next to the file is ignored; the page's frontmatter still applies.
 - A link to another `.md` file in the same folder or below opens it in the same window. A link to a file above the folder does nothing.
-
-> **Missing:** Save As…, a new untitled file and several files in one window.
+- **No Save As….** The File menu has no such item. A page is saved where it is.
+- **No new untitled file.** **New Page…** (⌘N) creates a page inside an open folder, so it is greyed out for a file opened on its own. In a terminal, `zenmd edit new.md` opens an editor for a file that does not exist yet and creates it when you save; that needs Zenmark.
+- **One file or folder per window.** Zenmark has one main window. **File › Open…** replaces what it shows, a folder or a file, instead of adding a second one. Pages you edit open in their own editor windows.
