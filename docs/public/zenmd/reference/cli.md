@@ -167,15 +167,38 @@ It prints the tree the app's sidebar shows for the folder:
 
 The choice between the two views is the app's, per machine, so there is no `tree:` key in `.zenmd.yml`; the folder's `nav.folders` key is read as it is for the app. It exits with 1 when the folder cannot be opened and 2 when the command line is wrong.
 
+## What works without the app
+
+On macOS the `zenmd` that **Install Command Line Tool…** links into your path
+is the binary inside `Zenmark.app` ([installation](../getting-started/installation.md#step-2-put-zenmd-on-your-path)).
+A command starts its own process, reads the same settings folder as the app,
+and exits. None of them needs Zenmark to be running. Only `zenmd update` looks
+for it: when the app is running, it leaves the new version for the app to
+install when you quit it. The app has to stay where the link points: the
+commands run from inside it.
+
+| Kind | Commands | What they need |
+|---|---|---|
+| Pure command line | `export site`, `build`, `export options`, `init`, `blueprint`, `templates`, `check`, `search`, `tree`, `plugins`, `glossary list`, `glossary add` without `--open`, `release import`, `help`, `version` | Nothing of the app: no window opens. |
+| Opens a window | `zenmd`, `zenmd <path>`, `zenmd edit`, `zenmd glossary add --open` | They start Zenmark and wait until it quits. |
+| Needs a window server | `zenmd export pdf` | The PDF is laid out in a hidden window of a background app: no window is shown, there is no Dock icon, and it does not talk to a running Zenmark. It fails with `export pdf needs a logged-in macOS session` when there is no such session. |
+| Network | `zenmd update` | Downloads from the release feed. |
+
 ## The command-line build
 
-On Linux, `zenmd` is a command-line-only build with no app
-([installation](../getting-started/installation.md#install-zenmd-on-linux)).
-`zenmd version` says `(command line)` after the version. Every command works
-except the three marked "macOS app only". Those print one line and exit with 1:
+`cmd/zenmd` is a second `zenmd` with no app in it: no Wails, no cgo
+(`CGO_ENABLED=0 go build ./cmd/zenmd`, or `task build:cli`). It builds for
+Linux and for macOS ([Linux install](../getting-started/installation.md#install-zenmd-on-linux)).
+`zenmd version` says `(command line)` after the version. It links no add-ons,
+so its `zenmd version` lists none.
 
-- opening a folder or page (`zenmd`, `zenmd <path>`, `zenmd edit`): `the Zenmark app isn't part of this build; zenmd export site <folder> makes a website`;
-- `zenmd export pdf`: `export pdf needs the Zenmark app on macOS`.
+Every pure command line command above works in it too. The ones that need
+the app print one line and exit with 1, apart from `zenmd update`, which exits
+with 2:
+
+- opening a folder or page (`zenmd`, `zenmd <path>`, `zenmd edit`, and `zenmd glossary add --open`, after it has written the term): `the Zenmark app isn't part of this build; zenmd export site <folder> makes a website`;
+- `zenmd export pdf`: `export pdf needs the Zenmark app on macOS`;
+- `zenmd update`: `zenmd update is part of the Zenmark app; on this system, download a new release from <releases page>`.
 
 `zenmd templates --dir` and `zenmd init --dir` print the folder on both builds.
 On Linux the settings folder is `$XDG_CONFIG_HOME/zenmark`, or `~/.config/zenmark`
@@ -185,9 +208,35 @@ when that isn't set.
 
 | Code | Meaning |
 |---|---|
-| 0 | It worked. |
-| 1 | It failed: nothing usable was written, or the command needs the app. `zenmd check` also exits with 1 when a page has an error. |
-| 2 | The command line is wrong: an unknown option or command. The message ends with a hint. |
+| 0 | It worked, or it printed help or the version. |
+| 1 | It failed: nothing usable was written, a folder could not be read, or the command needs the app. |
+| 2 | The command line is wrong: an unknown option or command, a missing or extra argument, a value an option does not accept, or an id that does not exist. The message ends with a hint. |
+| 10 | Only `zenmd update --check`: an update is available. |
 
-> **Missing:** which commands work without the app on macOS, when only the
-> `zenmd` link is installed.
+A few commands use the codes differently:
+
+| Command | Exit | When |
+|---|---|---|
+| `zenmd [path]`, `zenmd edit [path]` | 0 | The app ran and was quit. |
+| `zenmd [path]`, `zenmd edit [path]` | 2 | The path does not exist or is neither a folder nor a markdown file, more than one path was given, or `--file` was given with a folder. |
+| `zenmd export site`, `zenmd build` | 0 | The site was written, even with warnings (they go to stderr). |
+| `zenmd export site`, `zenmd build` | 2 | The folder does not exist (`no such folder or file`), or `--dry-run` was given without `--save-defaults`. |
+| `zenmd export pdf` | 1 | The folder does not exist or is a file, it has no pages, there is no logged-in macOS session, or it is the command-line build. |
+| `zenmd init` | 2 | No blueprint was named (`zenmd init`, or `zenmd init site` alone, which also lists the blueprints), or the blueprint does not exist. |
+| `zenmd blueprint`, `zenmd templates` | 2 | The blueprint or page template does not exist. |
+| `zenmd check` | 1 | A problem is an error, or the folder does not exist or is a file. Warnings and suggestions alone exit 0. |
+| `zenmd check` | 2 | `--format`, `--severity` or `--template` has a value that does not exist. |
+| `zenmd search` | 1 | Nothing was found (the `0 matches in 0 pages` line is still printed), or the folder does not exist or is a file. |
+| `zenmd search` | 2 | The text is missing, empty or longer than 200 characters. |
+| `zenmd tree`, `zenmd plugins` | 1 | The folder does not exist, is a file or cannot be opened. |
+| `zenmd glossary add` | 1 | The term already exists (with `--open`, the existing page is opened instead and it exits 0 when the window closes), the folder has no glossary or several, or `--folder` is outside the project. |
+| `zenmd glossary list` | 1 | The folder has no glossary or several, or `--folder` is outside the project. An empty glossary exits 0. |
+| `zenmd release import` | 1 | The changelog cannot be read or has no sections, or `--folder` is outside the project. Pages edited by hand are kept, and that exits 0. |
+| `zenmd update` | 0 | Zenmark is up to date, the update was installed or left for the running app, or you answered no to the question. |
+| `zenmd update` | 10 | `--check` only: an update is available. |
+| `zenmd update` | 1 | The check, download, signature check or install failed, or this copy cannot update itself (for example, its folder is not writable). |
+| `zenmd update` | 2 | An unknown option or argument, or the command-line build. |
+
+An app built without the `export` feature refuses `export site` and `build`
+with exit 2, and one built without `export` or `print` refuses `export pdf`
+with exit 2. Zenmark's own build has both.

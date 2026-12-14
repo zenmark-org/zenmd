@@ -64,20 +64,24 @@ Each plugin has a page with its names, options and an example; the list is in
 
 ## Layouts
 
+Each layout has a page with how to turn it on, its fields and options and the
+sections it expects; the list is in [Layouts](layouts/index.md).
+
 | Layout | For |
 |---|---|
-| `article` | The reading view, the default. |
-| `docs` | Documentation, with a contents rail and previous and next links. |
-| `post` | Blog posts, with a cover, date, author and tags. |
-| `landing` | A folder's home, with cards for its pages. |
-| `wide` | The whole pane, for wide tables and diagrams. |
-| `handout` | A one-pager on a paper sheet. |
-| `slides` | A page shown as slides. |
-| `course` | Steps with progress, for a course. |
-| `term` | One glossary term. |
-| `glossary` | A glossary index, A to Z, built from the term pages. |
-| `release` | One release; its title is its version. |
-| `troubleshooting` | One problem and its fix, with the error message under the title. |
+| [`article`](layouts/article.md) | The reading view, the default. |
+| [`docs`](layouts/docs.md) | Documentation, with a contents rail and previous and next links. |
+| [`post`](layouts/post.md) | Blog posts, with a cover, date, author and tags. |
+| [`landing`](layouts/landing.md) | A folder's home, with cards for its pages. |
+| [`wide`](layouts/wide.md) | The whole pane, for wide tables and diagrams. |
+| [`handout`](layouts/handout.md) | A one-pager on a paper sheet. |
+| [`slides`](layouts/slides.md) | A page shown as slides. |
+| [`course`](layouts/course.md) | Steps with progress, for a course. |
+| [`term`](layouts/term.md) | One glossary term. |
+| [`glossary`](layouts/glossary.md) | A glossary index, A to Z, built from the term pages. |
+| [`release`](layouts/release.md) | One release; its title is its version. |
+| [`troubleshooting`](layouts/troubleshooting.md) | One problem and its fix, with the error message under the title. |
+| [`spec`](layouts/spec.md) | One spec, with its status, wave and dependencies in a header. Comes with the `specs` plugin. |
 
 ## Dialects
 
