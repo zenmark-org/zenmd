@@ -28,6 +28,8 @@ it, and a page's frontmatter wins over both.
 | `export.pdf.margins` | 1 to 4 lengths (`mm`, `cm`, `in`, `pt`) | `0.5in` | The PDF's margins, in CSS order. Same as `--margins`. |
 | `export.pdf.header` | text | none | One line at the top of each page but the cover, with `{title}`, `{folder}`, `{page}`, `{pages}`, `{date}`. Same as `--header`. |
 | `export.pdf.footer` | text | none | The same at the bottom of each page. Same as `--footer`. |
+| `agents.default` | agent id | the first by id | The agent the selection menu uses. It must be one of `agents.commands`. Global `config.yml` only: a folder's `.zenmd.yml` cannot set agents. |
+| `agents.commands.<id>` | map | none | A command-line agent for Explain, Fix… and Ask…: `preset: claude`, or `run: [program, arg…]` (started directly, never through a shell), with `env: [NAME, …]` for the environment variables it may see. The id has letters, digits, `.`, `_` or `-` and at most 40 characters. Global `config.yml` only. Zenmark asks before the first use of a command. See [Ask an agent about selected text](../how-tos/ask-an-agent.md). |
 | `limits.files` | number | `2000` | Markdown files a folder may have, up to 100000. Global `config.yml` only. |
 | `limits.entries` | number | `50000` | Files and folders scanned, up to 5000000. Global `config.yml` only. |
 | `limits.openTimeout` | seconds | `30` | How long opening a folder may take, up to 600. Global `config.yml` only. |

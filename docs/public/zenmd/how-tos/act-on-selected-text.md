@@ -10,6 +10,7 @@ Select text in a page or in the editor, and a menu offers what you can do with i
    - **Add "word" to This Folder's Dictionary** and **Add "word" to My Dictionary**, for one word that the spelling check marks. A note at the bottom of the window says what was added and has an **Undo** button.
    - **Open Term "text"**, when the text is a term of a glossary, or **New Glossary Term…**, when it is not. The dialog starts with the text you selected. With more than one glossary, pick where the page goes.
    - **Find on This Page**, and in the reader **Search in Folder**.
+   - **Explain**, **Fix…** and **Ask…**, which hand the text to a command-line agent you have set up. See [Ask an agent about selected text](ask-an-agent.md).
 3. To see the system's own menu, with Look Up and the spelling suggestions, hold Shift while you right-click. With nothing selected, the system's menu opens as usual.
 
 The menu has no Paste. Use Cmd+V.
