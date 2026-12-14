@@ -4,7 +4,7 @@ import type { NavNode } from "../host";
 import { el } from "../shell/dom";
 import { focusPath, renderTree } from "./tree";
 
-/** The nav feature listens for this on the document: show the search view, or focus its field (the header's button, ⇧⌘F). */
+/** The nav feature listens for this on the document: show the search view, or focus its field (the header's button, ⇧⌘F). A detail { query } is the text to search for. */
 export const SEARCH_OPEN = "zen-search-open";
 /** The nav feature says on the document, with a boolean detail, whether search is there (a folder is open and the api searches); the header's button follows. */
 export const SEARCH_AVAILABLE = "zen-search-available";
@@ -29,8 +29,8 @@ export type SearchEnv = {
 export type SearchView = {
   el: HTMLElement;
   shown(): boolean;
-  /** Shows the view for the folder `root`: the field (focused, its text selected) holds the folder's last query, and its results are fetched. */
-  show(root: string): void;
+  /** Shows the view for the folder `root`: the field (focused, its text selected) holds the folder's last query, and its results are fetched. With `query` the field holds that text instead, and it is searched. */
+  show(root: string, query?: string): void;
   /** Hides the view; a search in flight is forgotten. */
   hide(): void;
   /** Runs the search again (the folder changed), keeping the selected row when it is still there. */
@@ -211,7 +211,7 @@ export function createSearchView(env: SearchEnv): SearchView {
   return {
     el: root,
     shown: () => !root.hidden,
-    show(r) {
+    show(r, query) {
       const was = !root.hidden;
       root.hidden = false;
       if (!was || r !== folder) {
@@ -220,6 +220,13 @@ export function createSearchView(env: SearchEnv): SearchView {
         data = null;
         draw(false);
         if (field.value.trim()) run();
+      }
+      if (query !== undefined && query !== field.value) {
+        field.value = query;
+        saveQuery();
+        data = null;
+        draw(false);
+        run();
       }
       field.focus();
       field.select();

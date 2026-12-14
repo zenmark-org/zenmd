@@ -37,6 +37,7 @@ type (
 	PageTemplate      = session.PageTemplateInfo
 	TemplateUpdate    = session.TemplateUpdate
 	NewTermResult     = session.NewTermResult
+	SelectionInfo     = session.SelectionInfo
 )
 
 // Event names the session emits, and the errors of an open.
@@ -48,6 +49,8 @@ const (
 	EventWorkspaceOpening = session.EventWorkspaceOpening
 	EventBuildProgress    = session.EventBuildProgress
 	EventPluginStream     = session.EventPluginStream
+	// EventDictionaryChanged follows a word added to or removed from the dictionary (ui/selection-menu).
+	EventDictionaryChanged = session.EventDictionaryChanged
 )
 
 var (

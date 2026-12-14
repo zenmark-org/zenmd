@@ -158,7 +158,7 @@ export function createShell(root: HTMLElement, { api, features, search, random =
   const ctx: Ctx = {
     api, store, navigate, brand: BRAND,
     get newPage() { return hasFeature(api, "editor") ? (folder: string) => showNewPage(folder) : undefined; },
-    get newTerm() { return hasFeature(api, "editor") ? (folder: string) => showNewTerm(folder) : undefined; },
+    get newTerm() { return hasFeature(api, "editor") ? (folder: string, term?: string) => showNewTerm(folder, term) : undefined; },
     zoomImage,
     // Folder search opens a match in the page's Find bar (ui/folder-search); the page acts once it shows that page.
     findOnPage: (query: string, nth: number, o: { case: boolean; word: boolean }) =>
@@ -273,12 +273,13 @@ export function createShell(root: HTMLElement, { api, features, search, random =
 
   let newTerm: NewTermDialog | null = null;
   /** New Term… (the glossary page's button, the sidebar menu): ask for the term, then open the new page in the editor. */
-  function showNewTerm(folder: string): void {
-    if (kind.kind !== "main" || !layout || newTerm || !hasFeature(api, "editor") || isSingle(store.get().workspace)) return;
+  function showNewTerm(folder: string, term?: string): void {
+    // An editor window has no frame to show the new page in: it opens in the editor, as the selection menu's New Glossary Term… needs.
+    if ((kind.kind === "main" ? !layout : kind.kind !== "editor") || newTerm || !hasFeature(api, "editor") || isSingle(store.get().workspace)) return;
     newTerm = openNewTerm({
-      api, doc, folder,
+      api, doc, folder, term,
       onCreated: (path) => {
-        navigate(path);
+        if (kind.kind === "main") navigate(path);
         void api.openEditor(path).catch((err) => console.error("zen: opening the editor failed", err));
       },
       onClose: () => { newTerm = null; },

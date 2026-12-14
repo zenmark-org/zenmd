@@ -10,6 +10,7 @@ tagline: Steps for one real task
 - [Export a PDF](export-a-pdf.md)
 - [Open one file](open-one-file.md)
 - [Add a glossary term](add-a-glossary-term.md)
+- [Act on selected text](act-on-selected-text.md)
 - [Write blocks other viewers hide](write-blocks-other-viewers-hide.md)
 - [Embed the engine in a Go program](embed-the-engine.md)
 - [Write a plugin](write-a-plugin.md)

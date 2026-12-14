@@ -216,3 +216,48 @@ test("confirmDialog: Tab stays inside; a click on the backdrop cancels", () => {
   expect(document.querySelector("[role=alertdialog]")).toBeNull();
   expect(yes).not.toHaveBeenCalled();
 });
+
+// ui/selection-menu: the menu can show a tip on an item, be told its items again, and say how it closed.
+test("an item can carry a tip (title), for a disabled one", () => {
+  open({ entries: [{ label: "New Glossary Term…", run, disabled: true, tip: "This folder has no glossary page" }, { label: "Copy", run }] });
+  const first = document.querySelectorAll<HTMLElement>("[role=menuitem]")[0];
+  expect(first.title).toBe("This folder has no glossary page");
+  expect(document.querySelectorAll<HTMLElement>("[role=menuitem]")[1].title).toBe("");
+});
+
+test("setEntries draws the items again in place and keeps the focus on the same label", () => {
+  const h = open({ entries: [{ label: "A", run }, { label: "B", run, disabled: true }, { label: "C", run }] });
+  press("ArrowDown");
+  expect(document.activeElement!.textContent).toBe("C");
+  h.setEntries([{ label: "A", run }, { label: "B", run }, "separator", { label: "C", run }]);
+  expect(labels()).toEqual(["A", "B", "C"]);
+  expect(document.querySelectorAll("[role=separator]").length).toBe(1);
+  expect(document.activeElement!.textContent).toBe("C");
+  expect(document.querySelectorAll("[aria-disabled=true]").length).toBe(0);
+  expect(document.querySelectorAll("[role=menu]").length).toBe(1);
+  // the focused item went away: the first enabled one has the focus
+  h.setEntries([{ label: "A", run }]);
+  expect(document.activeElement!.textContent).toBe("A");
+  // keys and clicks work on the new items
+  press("Enter");
+  expect(run).toHaveBeenCalledTimes(1);
+});
+
+test("setEntries on a closed menu does nothing", () => {
+  const h = open();
+  h.close();
+  h.setEntries([{ label: "Z", run }]);
+  expect(menu()).toBeNull();
+});
+
+test("onClose says whether the menu closed by a choice, Esc or Tab (true) or by a click outside, blur, scroll or resize (false)", () => {
+  const closed: boolean[] = [];
+  open({ onClose: (restored) => closed.push(!!restored) });
+  press("Escape");
+  open({ onClose: (restored) => closed.push(!!restored) });
+  document.dispatchEvent(new Event("pointerdown", { bubbles: true }));
+  open({ onClose: (restored) => closed.push(!!restored) });
+  press("Enter");
+  open({ onClose: (restored) => closed.push(!!restored) }).close();
+  expect(closed).toEqual([true, false, true, false]);
+});

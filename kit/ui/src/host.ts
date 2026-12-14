@@ -24,6 +24,12 @@ export type Workspace = {
 };
 /** What New Term… answers: the term's page, and whether it was there already. */
 export type NewTermResult = { path: string; existed: boolean };
+/**
+ * What the selection menu asks about text selected in a page (ui/selection-menu): whether spelling marks the one word,
+ * the page of the term the text names ("" for none) and the glossary folders of the open folder, the nearest to the page
+ * first ("" is the top level).
+ */
+export type SelectionInfo = { misspelt: boolean; term: string; glossaries: string[] };
 export type Crumb = { title: string; path: string };
 export type LayoutSource = "builtin" | "folder" | "user";
 export type PageLayoutRef = { name: string; source: LayoutSource | "" };
@@ -168,6 +174,14 @@ export interface KitHost extends RuntimeHost {
    */
   glossaryFolders?(): Promise<string[]>;
   newTerm?(folder: string, term: string): Promise<NewTermResult>;
+  /**
+   * The selection menu (ui/selection-menu); an app that leaves one out does not get its item. selectionInfo answers in one
+   * call what the items that depend on the engine need; addWord and removeWord write the dictionary: key of the open
+   * folder's .zenmd.yml, or of config.yml with global, and the marks follow at once (dictionary:changed).
+   */
+  selectionInfo?(path: string, text: string): Promise<SelectionInfo>;
+  addWord?(word: string, global: boolean): Promise<void>;
+  removeWord?(word: string, global: boolean): Promise<void>;
   /** Reload (the sidebar button): the folder is scanned again, so files the watcher missed show up; the fresh workspace, null with no folder open. */
   reload?(): Promise<Workspace | null>;
   /** Also delivered when another window saved the page ("editor:saved"). */
@@ -185,6 +199,10 @@ export interface KitHost extends RuntimeHost {
   onLog?(fn: (entries: LogEntry[]) => void): () => void;
   /** Zen › Print Page… in the app menu. */
   on(event: "menu:print-page", fn: () => void): () => void;
+  /** A word was added to or removed from the dictionary, in any window: check the page again (ui/selection-menu). */
+  on(event: "dictionary:changed", fn: () => void): () => void;
+  /** Edit › Selection Actions… (⇧⌘A, ui/selection-menu); sent to every window, the one in front acts. */
+  on(event: "menu:selection-actions", fn: () => void): () => void;
   /** Edit › Find…, Find Next, Find Previous (ui/find); sent to every window, the one in front acts. */
   on(event: "menu:find" | "menu:find-next" | "menu:find-previous", fn: () => void): () => void;
 }

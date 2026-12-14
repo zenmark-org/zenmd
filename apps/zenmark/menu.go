@@ -19,8 +19,11 @@ const (
 	EventZoomIn = "menu:zoom-in"
 	// EventSearchFolder is Edit > Search in Folder… (Shift+Cmd+F): the sidebar shows its search view (ui/folder-search).
 	EventSearchFolder = "menu:search-folder"
-	EventZoomOut      = "menu:zoom-out"
-	EventZoomReset    = "menu:zoom-reset"
+	// EventSelectionActions is Edit > Selection Actions… (Shift+Cmd+A): the window in front opens the selection menu
+	// under its selected text (ui/selection-menu). Like Find it goes to every window and the one in front acts.
+	EventSelectionActions = "menu:selection-actions"
+	EventZoomOut          = "menu:zoom-out"
+	EventZoomReset        = "menu:zoom-reset"
 	// EventZoomChanged is what a window tells Go after it zoomed: the new factor, a number. It greys
 	// Zoom In at 200% and Zoom Out at 75%.
 	EventZoomChanged = "app:zoom"
@@ -93,25 +96,26 @@ type menuItem struct {
 }
 
 const (
-	labelNewSite       = "New from Blueprint…"
-	labelPrintPage     = "Print Page…"
-	labelExport        = "Export"
-	labelExportWebsite = "Website…"
-	labelExportPDF     = "PDF…"
-	labelFind          = "Find…"
-	labelFindNext      = "Find Next"
-	labelFindPrevious  = "Find Previous"
-	labelSearchFolder  = "Search in Folder…"
-	labelNewPage       = "New Page…"
-	labelOpen          = "Open…"
-	labelOpenEnclosing = "Open Enclosing Folder"
-	labelCloseFolder   = "Close Folder"
-	labelSettings      = "Settings…"
-	labelCheckUpdates  = "Check for Updates…" // becomes Restart to Update… or Download Zenmark x… (Updates.MenuLabel)
-	labelAbout         = "About " + Name
-	labelActualSize    = "Actual Size"
-	labelZoomIn        = "Zoom In"
-	labelZoomOut       = "Zoom Out"
+	labelNewSite          = "New from Blueprint…"
+	labelPrintPage        = "Print Page…"
+	labelExport           = "Export"
+	labelExportWebsite    = "Website…"
+	labelExportPDF        = "PDF…"
+	labelFind             = "Find…"
+	labelFindNext         = "Find Next"
+	labelFindPrevious     = "Find Previous"
+	labelSearchFolder     = "Search in Folder…"
+	labelSelectionActions = "Selection Actions…"
+	labelNewPage          = "New Page…"
+	labelOpen             = "Open…"
+	labelOpenEnclosing    = "Open Enclosing Folder"
+	labelCloseFolder      = "Close Folder"
+	labelSettings         = "Settings…"
+	labelCheckUpdates     = "Check for Updates…" // becomes Restart to Update… or Download Zenmark x… (Updates.MenuLabel)
+	labelAbout            = "About " + Name
+	labelActualSize       = "Actual Size"
+	labelZoomIn           = "Zoom In"
+	labelZoomOut          = "Zoom Out"
 )
 
 var sep = menuItem{Separator: true}
@@ -172,6 +176,7 @@ func menuSpecFor(dev bool, features []string) []menuItem {
 			{Label: labelFindPrevious, Accel: "CmdOrCtrl+Shift+G"},
 		}}),
 		when(has("nav"), menuItem{Label: labelSearchFolder, Accel: "CmdOrCtrl+Shift+F", Event: EventSearchFolder}),
+		when(has("reader"), menuItem{Label: labelSelectionActions, Accel: "CmdOrCtrl+Shift+A", Event: EventSelectionActions}),
 	)
 	// View: the zoom of the whole window, in every build (Settings › Accessibility has the same steps).
 	view := []menuItem{

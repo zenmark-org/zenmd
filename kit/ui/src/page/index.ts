@@ -5,6 +5,8 @@ import { createInspector, inspectorKey, INSPECTOR_MARK, type Inspector, type Pro
 import { createProblemMark } from "../inspector/mark";
 import { bindFind, createFind, domFinder } from "../find";
 import { markText } from "../lint";
+import { mountSelectionMenu } from "../selection";
+import { isSingle } from "../shell/single";
 import { installRuntime } from "@zenmd/runtime/plugins";
 import { installImageZoom } from "@zenmd/runtime/zoom/zoom";
 import { installTableView } from "@zenmd/runtime/tableview/tableview";
@@ -444,6 +446,20 @@ export const pageFeature: Feature = {
       if (draft === null) void load(true);
       else void showDraft(path, draft);
     });
+    // The selection menu (ui/selection-menu): right-click on selected text. A word added to the dictionary stops being marked at once.
+    const selection = mountSelectionMenu({
+      doc, host: ctx.api, where: "reader", target: article,
+      page: () => ({ path: shownPath ?? ctx.store.get().path, title: rendered.title || ctx.store.get().path }),
+      folder: () => !isSingle(ctx.store.get().workspace),
+      navigate: (path) => ctx.navigate(path),
+      newTerm: ctx.newTerm,
+      find: findOn ? (text) => find.open(text) : undefined,
+      hasFocus: () => doc.hasFocus() && ctx.store.get().mode === "read" && shownPath !== null && !article.hidden,
+    });
+    const offDictionary = ctx.api.on("dictionary:changed", () => {
+      if (shownPath === null || shownPath !== ctx.store.get().path) return;
+      void lint(shownPath, seq, draft ?? "");
+    });
     const offDraft = ctx.api.on("page:draft", ({ path, content }) => {
       if (path !== shownPath || path !== ctx.store.get().path) return;
       draft = content;
@@ -482,6 +498,8 @@ export const pageFeature: Feature = {
       offStore();
       offChanged();
       offDraft();
+      offDictionary();
+      selection.destroy();
       doc.removeEventListener("keydown", onKey);
       doc.removeEventListener(INSPECTOR_MARK, onMark);
       problemMark.destroy();

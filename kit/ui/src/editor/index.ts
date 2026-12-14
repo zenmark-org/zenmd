@@ -2,10 +2,11 @@
 // Mounted only in an editor window (ui/editor-window): one page per window,
 // Done closes the window. The main window follows the unsaved text live
 // (api.draft -> page:draft); Split adds a preview pane next to the source.
-import { hasAddon, type Alert, type Page } from "../host";
+import { hasAddon, hasFeature, type Alert, type Page } from "../host";
 import { createInspector, inspectorKey, type Inspector } from "../inspector";
 import { bindFind, createFind, textareaFinder } from "../find";
 import { backdrop, renderConsole } from "../lint";
+import { mountSelectionMenu } from "../selection";
 import { button, el } from "../shell/dom";
 import type { Feature } from "../shell/types";
 import { commands, continueList, indent, outdent, type CommandName, type Edit } from "./commands";
@@ -527,6 +528,17 @@ export const editorFeature: Feature = {
     const offFind = bindFind(document, api, find);
     ta.addEventListener("input", () => find.refresh());
 
+    // The selection menu (ui/selection-menu) on text selected in the source; not in a settings file. A word added to the dictionary stops being marked.
+    const selectionMenu = config ? null : mountSelectionMenu({
+      doc: document, host: api, where: "editor", target: ta,
+      page: () => ({ path: current, title: /^#[ \t]+(.+?)[ \t]*#*[ \t]*$/m.exec(ta.value)?.[1] ?? (current.split("/").pop() ?? current) }),
+      newTerm: ctx.newTerm,
+      find: hasFeature(api, "find") ? (text) => find.open(text) : undefined,
+      cut: ({ start, end }) => applyEdit(ta, { text: ta.value.slice(0, start) + ta.value.slice(end), selStart: start, selEnd: start }),
+      hasFocus: () => document.hasFocus() && !dialog,
+    });
+    const offDictionary = api.on("dictionary:changed", () => void lintNow());
+
     // Global shortcuts while the editor is mounted.
     const onKey = (e: KeyboardEvent) => {
       if (dialog || e.defaultPrevented) return;
@@ -587,6 +599,8 @@ export const editorFeature: Feature = {
     return () => {
       document.removeEventListener("keydown", onKey);
       offFind();
+      offDictionary();
+      selectionMenu?.destroy();
       find.destroy();
       window.removeEventListener("beforeunload", onBeforeUnload);
       window.removeEventListener("zen:before-close", onBeforeClose);

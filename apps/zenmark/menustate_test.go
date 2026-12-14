@@ -88,3 +88,10 @@ func TestSearchFolderNeedsAFolder(t *testing.T) {
 		t.Fatalf("%q should need a real folder", labelSearchFolder)
 	}
 }
+
+// Selection Actions… needs a folder or a file open: it is greyed out on the home screen only.
+func TestSelectionActionsNeedsAPage(t *testing.T) {
+	if !folderOnly(labelSelectionActions) || realFolderOnly(labelSelectionActions) {
+		t.Fatalf("%q should need an open folder or file, not a real folder", labelSelectionActions)
+	}
+}
