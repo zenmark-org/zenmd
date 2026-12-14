@@ -396,7 +396,9 @@ folder path with spaces and quotes; malformed and very long JSON-RPC lines.
 - **Checked (phase 2, 2026-12-14, Claude Code 2.1.322):** the preset's command starts with
   the small environment and an empty working directory, and its `init` line lists no tools, MCP
   servers, skills or commands. With an expired sign-in it exits 1 and puts the message on
-  stdout (hence the `result` line's `is_error`). *Not checked:* an answer while signed in. Do it before the merge.
+  stdout (hence the `result` line's `is_error`). Signed in, a Fix prompt with a made-up sentence
+  answered in about a second, in three text deltas that join to the `result` text, and treated an order
+  inside the marked text as text to correct.
 - **To check first (phase 3):** the MCP protocol revision to support, and the
   setup command that behaviour 37 shows, against the current documentation.
 - **Out of scope:** writing through MCP; agents that edit several pages; chat with
