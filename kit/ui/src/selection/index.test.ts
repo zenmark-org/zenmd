@@ -492,3 +492,80 @@ test("a page opened alone: My Dictionary, the clipboard group and Find", async (
   await settle();
   expect(labels()).toEqual(["Copy", "Copy as Quote", "Add “Teh” to My Dictionary", "Find on This Page"]);
 });
+
+// macOS WebKit selects the word under the pointer on a right-click (or ⌃-click) outside the selection, after the press and
+// before contextmenu: the menu is ours only when the press found the selection already there and left it as it was.
+function press(target: Element, init: MouseEventInit = {}): void {
+  target.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, cancelable: true, button: 2, buttons: 2, clientX: 40, clientY: 50, ...init }));
+}
+const PRESSES: [string, MouseEventInit][] = [["right-click", {}], ["⌃-click", { button: 0, buttons: 1, ctrlKey: true }]];
+
+for (const [name, init] of PRESSES) {
+  test(`reader, ${name}: nothing selected before, the press selected a word: the system's menu`, () => {
+    const r = reader();
+    r.mount();
+    press(r.p, init);
+    select(r.text, 6, 9); // what the web view does
+    expect(contextmenu(r.p, init).defaultPrevented).toBe(false);
+    expect(menu()).toBeNull();
+  });
+
+  test(`reader, ${name}: other text was selected and the press changed it: the system's menu`, () => {
+    const r = reader();
+    r.mount();
+    select(r.text, 0, 5);
+    press(r.p, init);
+    select(r.text, 6, 9);
+    expect(contextmenu(r.p, init).defaultPrevented).toBe(false);
+    expect(menu()).toBeNull();
+  });
+
+  test(`reader, ${name}: the selection is as it was before the press: our menu`, () => {
+    const r = reader();
+    r.mount();
+    select(r.text, 6, 9);
+    press(r.p, init);
+    expect(contextmenu(r.p, init).defaultPrevented).toBe(true);
+    expect(menu()).not.toBeNull();
+  });
+
+  test(`editor, ${name}: the press selected a word, or changed the range: the system's menu; unchanged: our menu`, () => {
+    const ta = document.createElement("textarea");
+    ta.value = "one Teh three";
+    document.body.append(ta);
+    mountSelectionMenu({ doc: document, host: makeHost(), where: "editor", target: ta, page: () => ({ path: "p.md", title: "P" }) });
+    ta.focus();
+    ta.setSelectionRange(0, 0);
+    press(ta, init);
+    ta.setSelectionRange(4, 7);
+    expect(contextmenu(ta, init).defaultPrevented).toBe(false);
+    ta.setSelectionRange(0, 3);
+    press(ta, init);
+    ta.setSelectionRange(4, 7);
+    expect(contextmenu(ta, init).defaultPrevented).toBe(false);
+    expect(menu()).toBeNull();
+    ta.setSelectionRange(4, 7);
+    press(ta, init);
+    expect(contextmenu(ta, init).defaultPrevented).toBe(true);
+    expect(menu()).not.toBeNull();
+  });
+}
+
+test("a press decides one contextmenu only; one without a press (the keyboard) is as before", () => {
+  const r = reader();
+  r.mount();
+  press(r.p);
+  select(r.text, 6, 9);
+  expect(contextmenu(r.p).defaultPrevented).toBe(false); // used up
+  expect(contextmenu(r.p).defaultPrevented).toBe(true); // no press before it: as before
+  expect(menu()).not.toBeNull();
+});
+
+test("an ordinary click clears an old press", () => {
+  const r = reader();
+  r.mount();
+  press(r.p); // the right-click went elsewhere, its contextmenu never came here
+  press(r.p, { button: 0, buttons: 1 });
+  select(r.text, 6, 9);
+  expect(contextmenu(r.p).defaultPrevented).toBe(true);
+});
