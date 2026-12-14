@@ -27,4 +27,9 @@ zenmd dictionary add --global Zenmark
 
 Each command keeps the comments of the file. `list` prints one word per line, and `list --json` gives the words as JSON. A file that is not valid YAML is left alone, and the command says so. See [Configuration](../reference/configuration.md) for the key and the [command-line reference](../reference/cli.md) for the flags.
 
-A word added here is read by the spelling check at once. The words of Vale's own vocabulary files are never changed.
+While Zenmark is open, a word added or removed on the command line takes effect like this:
+
+- In the folder's `.zenmd.yml`: Zenmark watches the file, reads it again and checks the page you are on again, so the marks follow on their own.
+- In the global `config.yml`: Zenmark does not watch this file. The change is read when you open the folder again, when you press the sidebar's Reload button, or when any setting is saved in Zenmark.
+
+Words added from the selection menu always take effect at once, in every window. The words of Vale's own vocabulary files are never changed.

@@ -155,7 +155,7 @@ func missingWords(have, want []string) []string {
 	for _, w := range want {
 		found := false
 		for _, h := range have {
-			if h == w {
+			if config.SameWord(h, w) {
 				found = true
 			}
 		}

@@ -165,6 +165,12 @@ func normalizeWord(s string) string {
 	return string(out)
 }
 
+// SameWord reports whether two words are the same word of the dictionary: the comparison RemoveWords makes (white space
+// around them does not count, nor does ’ against ').
+func SameWord(a, b string) bool {
+	return normalizeWord(strings.TrimSpace(a)) == normalizeWord(strings.TrimSpace(b))
+}
+
 // DictionaryWords reads the dictionary: key of one settings file's text. A file with no such key has no words.
 func DictionaryWords(src []byte) ([]string, error) {
 	text := strings.TrimPrefix(string(src), "\xEF\xBB\xBF")
