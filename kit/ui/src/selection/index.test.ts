@@ -180,6 +180,45 @@ test("opening the menu keeps the selection; closing returns the focus and the se
   expect(document.activeElement!.id).toBe("before");
 });
 
+test("moving through the items keeps the page's selection: macOS drops it each time the focus moves", async () => {
+  const r = reader();
+  r.mount();
+  select(r.text, 6, 9);
+  contextmenu(r.p);
+  await settle();
+  for (const i of items().slice(1, 3)) {
+    document.getSelection()!.removeAllRanges(); // what WebKit does as the focus leaves an item
+    i.focus();
+    expect(document.getSelection()!.toString()).toBe("Teh");
+    expect(document.activeElement).toBe(i);
+  }
+  // a press on an item (a disabled one too) must not start a selection of its own
+  const press = new MouseEvent("mousedown", { bubbles: true, cancelable: true });
+  items()[1].dispatchEvent(press);
+  expect(press.defaultPrevented).toBe(true);
+});
+
+test("the editor draws the selection while the menu has the focus, and gets the focus back unless it is gone", () => {
+  const ta = document.createElement("textarea");
+  ta.value = "one Teh three";
+  document.body.append(ta);
+  const paint = vi.fn();
+  const m = mountSelectionMenu({ doc: document, host: makeHost(), where: "editor", target: ta, page: () => ({ path: "docs/page.md", title: "The Page" }), paint });
+  ta.focus();
+  ta.setSelectionRange(4, 7);
+  contextmenu(ta);
+  expect(paint.mock.calls).toEqual([[{ start: 4, end: 7 }]]);
+  document.dispatchEvent(new Event("scroll")); // closes without a choice
+  expect(menu()).toBeNull();
+  expect(paint).toHaveBeenLastCalledWith(null);
+  expect(document.activeElement).toBe(ta);
+  expect([ta.selectionStart, ta.selectionEnd]).toEqual([4, 7]);
+  contextmenu(ta);
+  m.destroy();
+  expect(paint).toHaveBeenLastCalledWith(null);
+  expect(document.activeElement).not.toBe(ta);
+});
+
 test("running an item closes the menu first, with the selection back where it was", async () => {
   const r = reader();
   r.mount();
