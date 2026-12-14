@@ -80,7 +80,8 @@ tasks:
     run: once
     dir: apps/zenmark/frontend
     # `npm run build` builds the browser runtime (../runtime, embedded by the
-    # Go package runtime) before the app bundle, so Go builds find runtime/dist.
+    # Go package runtime) before the app bundle, so Go builds
+    # embed a fresh runtime/dist (it is committed: commit a change to it).
     sources:
       - "**/*"
       - exclude: node_modules/**/*

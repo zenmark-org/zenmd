@@ -28,7 +28,6 @@ The command line tool `zenmd` alone needs no Wails and no cgo. On Linux the Go t
 ```sh
 git clone https://github.com/zenmark-org/zenmd && cd zenmd
 (cd apps/zenmark/frontend && npm ci)
-(cd runtime && npm run build)              # runtime/dist, which the Go code embeds
 (cd apps/zenmark/frontend && npx vite build)   # apps/zenmark/frontend/dist
 ```
 
@@ -50,7 +49,7 @@ The frontend alone: `cd apps/zenmark/frontend && npx tsc --noEmit && npx vitest 
 
 A few tests have timing limits and can fail on a busy machine (`TestLargeFile`, `TestLargeBlock`, `TestAtomicSave`, `TestDebounce`, and two stream tests). Run a failed one alone before you worry.
 
-Generated files are checked in tests. After you change `apps/zenmark/app-assembly.yml`, run `go run ./kit/assembly/cmd/gen apps/zenmark`. The Wails bindings are not committed; regenerate them with `wails3 generate bindings -d apps/zenmark/frontend/bindings -clean=true -ts -i ./apps/zenmark`.
+Generated files are checked in tests. The built browser runtime, `runtime/dist`, is committed, so that Go programs can import the engine without Node. After you change `runtime/src`, run `npm run build` in `runtime/` and commit `runtime/dist` too; do the same to settle a merge conflict in it. After you change `apps/zenmark/app-assembly.yml`, run `go run ./kit/assembly/cmd/gen apps/zenmark`. The Wails bindings are not committed; regenerate them with `wails3 generate bindings -d apps/zenmark/frontend/bindings -clean=true -ts -i ./apps/zenmark`.
 
 ## Tests first
 

@@ -15,5 +15,6 @@ _site/
 exports/
 *.provisionprofile
 bin/*.pkg
-runtime/dist
 dist/
+# The built browser runtime is committed: Go programs that import the engine embed it.
+!runtime/dist/

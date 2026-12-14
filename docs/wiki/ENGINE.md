@@ -131,8 +131,11 @@ One build serves everyone: `npm run build` in `runtime/` (the frontend's build
 runs it first) writes `runtime/dist/zen.js`, a classic IIFE, and `zen.css`.
 The Go package `github.com/zenmark-org/zenmd/runtime` embeds them (`FS()`), which
 is `engine/session`'s default `Options.Runtime`, so `zenmd build` needs no
-frontend. `runtime/dist` is git-ignored: build it (`task build:frontend`)
-before any Go build or test.
+frontend. `runtime/dist` is committed, so a program that fetches the module
+compiles without npm (`TestModuleDownloadBuilds`). After a change to
+`runtime/src`, build it (`npm run build` in `runtime/`, or
+`task build:frontend`) and commit it; `runtime/test/build.test.ts` and a CI step
+fail when it is stale. On a merge conflict in it, rebuild rather than merge.
 
 Zenmark's `apps/zenmark` keeps `Run`, the menu and the `Zen` service; the window
 manager and close handshake, the pickers, Finder and the App Store channel are

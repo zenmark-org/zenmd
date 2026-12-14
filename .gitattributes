@@ -1,0 +1,2 @@
+# Built from runtime/src (npm run build in runtime/). On a merge conflict, rebuild it.
+runtime/dist/* binary linguist-generated

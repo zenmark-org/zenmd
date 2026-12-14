@@ -73,7 +73,7 @@ func run(folder, out string) error {
 }
 
 // Example_program opens a folder, renders its home page and builds the site,
-// with the embedded browser runtime (runtime/dist must be built).
+// with the embedded browser runtime.
 func Example_program() {
 	out, err := os.MkdirTemp("", "zenmd-program")
 	if err != nil {
