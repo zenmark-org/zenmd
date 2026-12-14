@@ -30,6 +30,14 @@ export type NewTermResult = { path: string; existed: boolean };
  * first ("" is the top level).
  */
 export type SelectionInfo = { misspelt: boolean; term: string; glossaries: string[] };
+/** What is asked of an agent (ui/selection-menu): the action, the page's title, the selected text, and for `ask` the question. */
+export type AgentRequest = { action: "explain" | "fix" | "ask"; title: string; text: string; question?: string };
+/** An agent of config.yml: its command as it is shown, whether the program was found, the default, and whether this very command is allowed. */
+export type AgentInfo = { id: string; command: string; found: boolean; default: boolean; allowed: boolean; preset: boolean };
+/** A piece of an answer (`text`), or the end (`done`, with the message of a failure in `error`). */
+export type AgentOutput = { id: string; text: string; done: boolean; error: string };
+/** What asking an agent that was not allowed answers with: the error's message holds it (engine/agents.NotAllowed). */
+export const AGENT_NOT_ALLOWED = "agent not allowed";
 export type Crumb = { title: string; path: string };
 export type LayoutSource = "builtin" | "folder" | "user";
 export type PageLayoutRef = { name: string; source: LayoutSource | "" };
@@ -182,6 +190,17 @@ export interface KitHost extends RuntimeHost {
   selectionInfo?(path: string, text: string): Promise<SelectionInfo>;
   addWord?(word: string, global: boolean): Promise<void>;
   removeWord?(word: string, global: boolean): Promise<void>;
+  /**
+   * The agents of the build (the `agents` feature, ui/selection-menu): the ones of config.yml, the exact text that asking
+   * will send (agentPrompt, from the Go side), allowing one, asking it and cancelling. askAgent answers with the id of the
+   * request at once; the answer follows as agent:output events. An agent that is not allowed is refused with an error
+   * whose message holds AGENT_NOT_ALLOWED.
+   */
+  agents?(): Promise<AgentInfo[]>;
+  agentPrompt?(r: AgentRequest): Promise<string>;
+  allowAgent?(id: string): Promise<void>;
+  askAgent?(agent: string, r: AgentRequest): Promise<string>;
+  cancelAgent?(id: string): Promise<void>;
   /** Reload (the sidebar button): the folder is scanned again, so files the watcher missed show up; the fresh workspace, null with no folder open. */
   reload?(): Promise<Workspace | null>;
   /** Also delivered when another window saved the page ("editor:saved"). */
@@ -201,6 +220,8 @@ export interface KitHost extends RuntimeHost {
   on(event: "menu:print-page", fn: () => void): () => void;
   /** A word was added to or removed from the dictionary, in any window: check the page again (ui/selection-menu). */
   on(event: "dictionary:changed", fn: () => void): () => void;
+  /** What an agent printed, a piece at a time, then its end (ui/selection-menu). Every window gets every request's events; the id says whose. */
+  on(event: "agent:output", fn: (e: AgentOutput) => void): () => void;
   /** Edit › Selection Actions… (⇧⌘A, ui/selection-menu); sent to every window, the one in front acts. */
   on(event: "menu:selection-actions", fn: () => void): () => void;
   /** Edit › Find…, Find Next, Find Previous (ui/find); sent to every window, the one in front acts. */

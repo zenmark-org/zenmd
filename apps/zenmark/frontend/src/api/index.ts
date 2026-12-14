@@ -1,6 +1,6 @@
 // The typed client for the Go services. Types and the Api interface mirror
 // docs/wiki/PLAN.md "Service API" exactly; UI features import only from here.
-import type { FileTree, SearchOptions, SearchResult, NewTermResult, AddonInfo, Alert, BuildInfo, CheckInfo, DialectInfo, Draft, KitHost, LayoutSource, LintResult, OpenProgress, Page, PageInfo, PluginStreamEvent, SelectionInfo, Workspace as KitWorkspace } from "@zenmd/kit";
+import type { AgentInfo, AgentOutput, AgentRequest, FileTree, SearchOptions, SearchResult, NewTermResult, AddonInfo, Alert, BuildInfo, CheckInfo, DialectInfo, Draft, KitHost, LayoutSource, LintResult, OpenProgress, Page, PageInfo, PluginStreamEvent, SelectionInfo, Workspace as KitWorkspace } from "@zenmd/kit";
 import type { UpdatePrefs, UpdateStatus } from "../shell/updates";
 import { createFakeApi, sampleWorkspace, type FakeOptions } from "./fake";
 import { inApp, wailsReady } from "./detect";
@@ -91,7 +91,7 @@ export type BuildProgress = { done: number; total: number };
 export type PageLayout = string;
 
 /** The data types the kit declares (kit/ui/src/host.ts); the app's api speaks them. */
-export type { AddonInfo, Alert, BuildInfo, CheckInfo, Crumb, DialectInfo, Draft, FileNode, FileTree, SearchMatch, SearchOptions, SearchPage, SearchResult, LayoutSource, LintResult, NavNode, OpenProgress, Page, PageInfo, PageLayoutRef, PluginStreamEvent, SelectionInfo } from "@zenmd/kit";
+export type { AddonInfo, AgentInfo, AgentOutput, AgentRequest, Alert, BuildInfo, CheckInfo, Crumb, DialectInfo, Draft, FileNode, FileTree, SearchMatch, SearchOptions, SearchPage, SearchResult, LayoutSource, LintResult, NavNode, OpenProgress, Page, PageInfo, PageLayoutRef, PluginStreamEvent, SelectionInfo } from "@zenmd/kit";
 /** The open folder; `title` and `logo` are what the sidebar header shows (ui/nav-panel). */
 export type Workspace = KitWorkspace & {
   /** The home page's first heading, else the folder's name. */
@@ -234,6 +234,20 @@ export interface Api extends KitHost {
   addWord(word: string, global: boolean): Promise<void>;
   /** Takes the word out again (Undo of the status line). */
   removeWord(word: string, global: boolean): Promise<void>;
+  /** The agents of config.yml with whether each program was found and whether this very command is allowed (ui/selection-menu, phase 2). */
+  agents(): Promise<AgentInfo[]>;
+  /** The exact text that asking sends to the agent, built in Go: the first-use dialog shows it. */
+  agentPrompt(r: AgentRequest): Promise<string>;
+  /** Remembers that the agent, as its command is now, may receive text. */
+  allowAgent(id: string): Promise<void>;
+  /** Takes the permission back (Settings › Agents › Forget Permission). */
+  forgetAgent(id: string): Promise<void>;
+  /** Writes agents.default in config.yml. */
+  setDefaultAgent(id: string): Promise<void>;
+  /** Starts the agent ("" is the default) and answers with the request's id; the answer follows as agent:output events. Rejects with a message holding AGENT_NOT_ALLOWED when it was not allowed. */
+  askAgent(agent: string, r: AgentRequest): Promise<string>;
+  /** Stops the request and the programs the agent started. */
+  cancelAgent(id: string): Promise<void>;
   /** Every built-in and external plugin, for Settings › Plugins (ui/plugins). */
   plugins(): Promise<PluginInfo[]>;
   /** Every built-in and external layout, for Settings › Layouts and File › New Page (core/layouts). */
@@ -289,6 +303,8 @@ export interface Api extends KitHost {
   on(event: "menu:zoom-in" | "menu:zoom-out" | "menu:zoom-reset" | "menu:search-folder", fn: () => void): () => void;
   /** Edit › Selection Actions… (⇧⌘A) and a word added to or removed from the dictionary, in any window (ui/selection-menu). */
   on(event: "menu:selection-actions" | "dictionary:changed", fn: () => void): () => void;
+  /** What a running agent printed, a piece at a time, then its end (ui/selection-menu, phase 2). */
+  on(event: "agent:output", fn: (e: AgentOutput) => void): () => void;
 }
 
 /**

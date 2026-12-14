@@ -1,19 +1,19 @@
 // In-memory Api for development in a browser and for tests: a three-page
 // sample workspace, emit() to simulate Go events, and a record of every call.
 import { FEATURE_IDS, findSpans, type LogEntry } from "@zenmd/kit";
-import type { AddonInfo, Api, CheckInfo, FileNode, FileTree, SearchOptions, SearchPage, SearchResult, BuildInfo, BuildProgress, Crumb, DialectInfo, Draft, SiteTemplate, PageTemplate, TemplateUpdate, LayoutInfo, LintResult, NavNode, OpenProgress, Page, PdfExported, PdfOptions, PluginInfo, PluginStreamEvent, Startup, Workspace } from "./index";
+import type { AddonInfo, AgentInfo, AgentOutput, Api, CheckInfo, FileNode, FileTree, SearchOptions, SearchPage, SearchResult, BuildInfo, BuildProgress, Crumb, DialectInfo, Draft, SiteTemplate, PageTemplate, TemplateUpdate, LayoutInfo, LintResult, NavNode, OpenProgress, Page, PdfExported, PdfOptions, PluginInfo, PluginStreamEvent, Startup, Workspace } from "./index";
 import type { UpdateStatus } from "../shell/updates";
 
 type Method = "startup" | "appReady" | "pickFolder" | "cancelOpen" | "closeFolder" | "openEnclosingFolder" | "reload"
   | "siteTemplates" | "pickSiteFolder" | "createSite" | "revealTemplates" | "templatesDir"
   | "pageTemplates" | "updateTemplate" | "revealPageTemplates" | "copyPageTemplate" | "openPageTemplate"
   | "buildOptions" | "buildWebsite" | "cancelBuild" | "saveBuildDefaults" | "pickBuildFolder" | "openBuiltSite" | "revealBuiltSite"
-  | "printPage" | "printSite" | "printWindow" | "exportPdf" | "revealExport" | "printReady" | "printFailed" | "pdfDefaults" | "savePdfDefaults" | "pickPdfFile" | "runPdfExport" | "previewPdf" | "openExport" | "pdfExportFailed" | "page" | "source" | "preview" | "save" | "openExternal" | "openEditor" | "lint" | "pageInfo" | "revealInFinder" | "openConfig" | "createPage" | "suggestPageName" | "newTerm" | "glossaryFolders" | "selectionInfo" | "addWord" | "removeWord"
+  | "printPage" | "printSite" | "printWindow" | "exportPdf" | "revealExport" | "printReady" | "printFailed" | "pdfDefaults" | "savePdfDefaults" | "pickPdfFile" | "runPdfExport" | "previewPdf" | "openExport" | "pdfExportFailed" | "page" | "source" | "preview" | "save" | "openExternal" | "openEditor" | "lint" | "pageInfo" | "revealInFinder" | "openConfig" | "createPage" | "suggestPageName" | "newTerm" | "glossaryFolders" | "selectionInfo" | "addWord" | "removeWord" | "agents" | "agentPrompt" | "allowAgent" | "forgetAgent" | "setDefaultAgent" | "askAgent" | "cancelAgent"
   | "plugins" | "pluginTrust" | "pluginStorageGet" | "pluginStorageSet" | "pluginInvoke" | "pluginStream" | "pluginCancel" | "pluginStorageKeys"
   | "reorderNav" | "setNavHidden" | "fileTree" | "search" | "dialects" | "setDialect" | "dialectHint" | "dismissDialectHint" | "checks" | "setCheck"
   | "updateStatus" | "checkForUpdates" | "downloadUpdate" | "restartToUpdate" | "openReleasePage" | "setUpdatePrefs"
   | "logs" | "layouts" | "layoutTrust" | "layoutStorageGet" | "layoutStorageSet" | "layoutStorageKeys";
-type Events = { "workspace:changed": Workspace; "page:changed": { path: string; dependent?: boolean }; "workspace:opened": Startup; "page:draft": Draft; "plugin:stream": PluginStreamEvent; "plugins:changed": undefined; "layouts:changed": undefined; "menu:new-page": undefined; "menu:settings": undefined; "menu:close-folder": undefined; "workspace:opening": OpenProgress; "menu:new-site": undefined; "menu:build-website": undefined; "build:progress": BuildProgress; "pdf:export": PdfExported; "menu:print-page": undefined; "menu:find": undefined; "menu:find-next": undefined; "menu:find-previous": undefined; "menu:zoom-in": undefined; "menu:zoom-out": undefined; "menu:zoom-reset": undefined; "menu:search-folder": undefined; "menu:selection-actions": undefined; "dictionary:changed": undefined; "menu:updates": undefined; "updates:changed": UpdateStatus };
+type Events = { "workspace:changed": Workspace; "page:changed": { path: string; dependent?: boolean }; "workspace:opened": Startup; "page:draft": Draft; "plugin:stream": PluginStreamEvent; "plugins:changed": undefined; "layouts:changed": undefined; "menu:new-page": undefined; "menu:settings": undefined; "menu:close-folder": undefined; "workspace:opening": OpenProgress; "menu:new-site": undefined; "menu:build-website": undefined; "build:progress": BuildProgress; "pdf:export": PdfExported; "menu:print-page": undefined; "menu:find": undefined; "menu:find-next": undefined; "menu:find-previous": undefined; "menu:zoom-in": undefined; "menu:zoom-out": undefined; "menu:zoom-reset": undefined; "menu:search-folder": undefined; "menu:selection-actions": undefined; "dictionary:changed": undefined; "menu:updates": undefined; "updates:changed": UpdateStatus; "agent:output": AgentOutput };
 
 /** A plugin as tests write it: the help and what it adds default to nothing. */
 export type PluginSeed = Omit<PluginInfo, "help" | "blocks" | "inlines" | "layouts" | "options" | "category" | "categoryLabel"> & Partial<Pick<PluginInfo, "help" | "blocks" | "inlines" | "layouts" | "options" | "category" | "categoryLabel">>;
@@ -58,6 +58,10 @@ export type FakeOptions = {
   dialectHint?: string;
   /** The words selectionInfo() calls misspelt, until they are added to the dictionary. Default: none. */
   misspelt?: string[];
+  /** The agents agents() lists (a copy). Default: one preset agent, not yet allowed. [] is no agent set up. */
+  agents?: AgentInfo[];
+  /** What a running agent answers, a word at a time. Default: an echo of the request. */
+  agentAnswer?: (action: string, text: string) => string;
   /** What lint() resolves to. Default: Vale unavailable. */
   lint?: LintResult;
   /** Development only: computes lint() from the content instead (api/index.ts). */
@@ -286,6 +290,7 @@ export function createFakeApi(options: FakeOptions = {}): FakeApi {
     "dictionary:changed": new Set(),
     "menu:updates": new Set(),
     "updates:changed": new Set(),
+    "agent:output": new Set(),
   };
   const logListeners = new Set<(e: LogEntry[]) => void>();
   const t0 = Date.now() - 60_000;
@@ -301,6 +306,9 @@ export function createFakeApi(options: FakeOptions = {}): FakeApi {
 
   /** The words addWord() added (the fake does not tell the two files apart). */
   const dictionary = new Set<string>();
+  const agentList: AgentInfo[] = (options.agents ?? [{ id: "claude", command: "/usr/local/bin/claude -p --restricted --tools", found: true, default: true, allowed: false, preset: true }]).map((a) => ({ ...a }));
+  const agentTimers = new Map<string, ReturnType<typeof setTimeout>>();
+  let agentSeq = 0;
   /** Plugin storage: plugin id -> key -> JSON text. */
   const storage = new Map<string, Map<string, string>>();
   /** Layout storage: layout id -> key -> JSON text (apart from the plugins'). */
@@ -486,6 +494,41 @@ export function createFakeApi(options: FakeOptions = {}): FakeApi {
     removeWord: (word, global) => call("removeWord", [word, global], () => {
       dictionary.delete(word);
       api.emit("dictionary:changed", undefined);
+    }),
+    agents: () => call("agents", [], () => agentList.map((a) => ({ ...a }))),
+    agentPrompt: (r) => call("agentPrompt", [r], () => `Request: ${r.action}\nPage: ${r.title}\n\n${r.question ? `Question: ${r.question}\n\n` : ""}${r.text}`),
+    allowAgent: (id) => call("allowAgent", [id], () => {
+      const a = agentList.find((x) => x.id === id);
+      if (!a) throw new Error("This agent is not in config.yml.");
+      a.allowed = true;
+    }),
+    forgetAgent: (id) => call("forgetAgent", [id], () => {
+      const a = agentList.find((x) => x.id === id);
+      if (a) a.allowed = false;
+    }),
+    setDefaultAgent: (id) => call("setDefaultAgent", [id], () => {
+      if (!agentList.some((x) => x.id === id)) throw new Error("This agent is not in config.yml.");
+      for (const x of agentList) x.default = x.id === id;
+    }),
+    askAgent: (agent, r) => call("askAgent", [agent, r], () => {
+      const a = agent ? agentList.find((x) => x.id === agent) : agentList.find((x) => x.default) ?? agentList[0];
+      if (!a) throw new Error("No agents are set up. Add one under agents: in config.yml.");
+      if (!a.allowed) throw new Error(`agent not allowed: ${a.id}`);
+      const id = `fake-${++agentSeq}`;
+      const words = (options.agentAnswer ? options.agentAnswer(r.action, r.text) : r.action === "fix" ? r.text : `About “${r.text.slice(0, 40)}”: a sample answer.`).split(/(?<=\s)/);
+      const step = () => {
+        const w = words.shift();
+        if (w === undefined) { agentTimers.delete(id); return api.emit("agent:output", { id, text: "", done: true, error: "" }); }
+        api.emit("agent:output", { id, text: w, done: false, error: "" });
+        agentTimers.set(id, setTimeout(step, 60));
+      };
+      agentTimers.set(id, setTimeout(step, 60));
+      return id;
+    }),
+    cancelAgent: (id) => call("cancelAgent", [id], () => {
+      const t = agentTimers.get(id);
+      if (t !== undefined) clearTimeout(t);
+      agentTimers.delete(id);
     }),
     newTerm: (folder, term) => call("newTerm", [folder, term], () => {
       const name = term.replace(/\s+/g, " ").trim();

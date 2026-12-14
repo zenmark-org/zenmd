@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { afterEach, beforeEach, expect, test, vi, type Mock } from "vitest";
 import { AGENT_NOT_ALLOWED, type AgentInfo, type AgentOutput, type AgentRequest, type KitHost } from "../host";
 import { createInspector } from "../inspector";
 import type { MenuEntry } from "../nav/menu";
@@ -12,10 +12,10 @@ const AGENT: AgentInfo = { id: "claude", command: "/opt/homebrew/bin/claude -p -
 const LOCAL: AgentInfo = { id: "local", command: "/opt/my-agent --stdin (env: MY_AGENT_HOME)", found: true, default: false, allowed: false, preset: false };
 
 let listeners: Set<(e: AgentOutput) => void>;
-let askAgent: ReturnType<typeof vi.fn>;
-let cancelAgent: ReturnType<typeof vi.fn>;
-let allowAgent: ReturnType<typeof vi.fn>;
-let agentPrompt: ReturnType<typeof vi.fn>;
+let askAgent: Mock<(...a: any[]) => any>;
+let cancelAgent: Mock<(...a: any[]) => any>;
+let allowAgent: Mock<(...a: any[]) => any>;
+let agentPrompt: Mock<(...a: any[]) => any>;
 let agentList: AgentInfo[];
 let nextId = 0;
 let clip: string[];
@@ -43,6 +43,8 @@ const settle = async () => { for (let i = 0; i < 8; i++) await Promise.resolve()
 
 beforeEach(() => {
   document.body.replaceChildren();
+  sessionStorage.clear(); // the Inspector remembers that it was open
+  localStorage.clear();
   listeners = new Set();
   agentList = [AGENT];
   nextId = 0;
@@ -643,7 +645,7 @@ test("Explain in the menu asks the agent for the selected text and shows the Age
   const host = makeHost();
   const i = inspector(host);
   const { ta } = mountEditor(host);
-  ta.setSelectionRange(6, 19);
+  ta.setSelectionRange(6, 20);
   ta.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: 10, clientY: 10 }));
   await settle();
   expect(menuItems().map((x) => x.textContent)).toEqual(expect.arrayContaining(["Explain", "Fix…", "Ask…"]));
@@ -658,7 +660,7 @@ test("Fix… in the editor can Replace, and the range is the one that was select
   const host = makeHost();
   inspector(host);
   const { ta, replaced } = mountEditor(host);
-  ta.setSelectionRange(6, 19);
+  ta.setSelectionRange(6, 20);
   ta.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: 10, clientY: 10 }));
   await settle();
   choose("Fix…");
@@ -667,7 +669,7 @@ test("Fix… in the editor can Replace, and the range is the one that was select
   ta.setSelectionRange(0, 0); // WebKit drops the selection when the focus moves to the panel
   expect(btn("replace")!.disabled).toBe(false);
   btn("replace")!.click();
-  expect(replaced).toEqual(["6-19:The quick fox."]);
+  expect(replaced).toEqual(["6-20:The quick fox."]);
   expect(ta.value).toBe("012345The quick fox.");
 });
 
@@ -676,7 +678,7 @@ test("Ask… asks for the question first; an empty one sends nothing, Esc cancel
   inspector(host);
   const { ta } = mountEditor(host);
   const open = async () => {
-    ta.setSelectionRange(6, 19);
+    ta.setSelectionRange(6, 20);
     ta.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: 10, clientY: 10 }));
     await settle();
     choose("Ask…");
@@ -711,7 +713,7 @@ test("Set Up an Agent… asks Settings to show Agents", async () => {
   mountSelectionMenu({ doc: document, host, where: "editor", target: ta, page: () => ({ path: "p.md", title: "P" }) });
   const seen = vi.fn((e: Event) => e.preventDefault());
   document.addEventListener(OPEN_AGENT_SETTINGS, seen);
-  ta.setSelectionRange(6, 19);
+  ta.setSelectionRange(6, 20);
   ta.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: 10, clientY: 10 }));
   await settle();
   expect(menuItems().map((x) => x.textContent)).toContain("Set Up an Agent…");

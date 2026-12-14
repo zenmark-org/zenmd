@@ -47,6 +47,8 @@ export type SettingsSection = {
   heading?: string;
   /** What the right column says when the list has no rows. */
   empty?: string | (() => string);
+  /** What the right column holds when the list has no rows (the empty text itself is in the left column): how to add the first one. */
+  emptyDetail?: (right: HTMLElement) => void;
   /** The id of the row that is current (Appearance: the theme in use); it wins over the remembered selection. */
   current?: () => string | undefined;
   /** The reader chose this row (by click or key), not the frame (Appearance applies the theme here). */
@@ -541,6 +543,7 @@ export function createSettingsFrame(sections: SettingsSection[]): SettingsView {
     const it = pane.items.find((i) => i.id === pane.selected);
     if (!it) {
       pane.detail.replaceChildren(); // the empty text is in the left column (drawList)
+      if (!pane.items.length) pane.section.emptyDetail?.(pane.detail);
       return;
     }
     pane.detail.replaceChildren(el("h3", "zen-settings-detail-title", it.label));

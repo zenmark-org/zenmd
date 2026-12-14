@@ -4,7 +4,7 @@
 // editor under a small header.
 import type { Api, NavNode, Workspace } from "../api";
 import {
-  applyAppTheme, button, closeWindowKey, createHistory, createInspector, fileName, FIND_ON_PAGE, INSPECTOR_CONSOLE, createLayout, createOpening, createStore, developerEnabled, el, followDeveloper, hasFeature, isSingle, mountPreview, mountSingleSidebar, reloadKey, shellAction, windowTitle,
+  applyAppTheme, button, closeWindowKey, OPEN_AGENT_SETTINGS, createHistory, createInspector, fileName, FIND_ON_PAGE, INSPECTOR_CONSOLE, createLayout, createOpening, createStore, developerEnabled, el, followDeveloper, hasFeature, isSingle, mountPreview, mountSingleSidebar, reloadKey, shellAction, windowTitle,
   type Ctx, type Feature, type Inspector, type Layout, type Store,
 } from "@zenmd/kit";
 import { navSideRow } from "@zenmd/kit/shell/layout";
@@ -713,6 +713,14 @@ export function createShell(root: HTMLElement, { api, features, search, random =
   const offNewSite = siteApi ? siteApi.on("menu:new-site", () => showNewSite()) : () => {};
   // Zen › Settings… (⌘,) from any window: Go shows the main window first.
   const offSettings = api.on("menu:settings", openSettings);
+  // The selection menu's Set Up an Agent…: Settings › Agents (an editor window does not handle it: the menu says where to look).
+  const onAgentSettings = (e: Event) => {
+    if (kind.kind !== "main" || !has("agents")) return;
+    e.preventDefault();
+    openSettings();
+    settings?.open("agents");
+  };
+  document.addEventListener(OPEN_AGENT_SETTINGS, onAgentSettings);
   // Zenmark › Check for Updates…: Go checks, this shows where.
   const offUpdatesMenu = api.on("menu:updates", () => {
     if (!settings) openSettings();
@@ -783,6 +791,7 @@ export function createShell(root: HTMLElement, { api, features, search, random =
       offNewSite();
       newSite?.close();
       offSettings();
+      document.removeEventListener(OPEN_AGENT_SETTINGS, onAgentSettings);
       offUpdatesMenu();
       updates?.destroy?.();
       offCloseFolder();
