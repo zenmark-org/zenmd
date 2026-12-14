@@ -1,0 +1,453 @@
+# ui/selection-menu
+
+| | |
+|---|---|
+| Status | specified |
+| Target version | 0.10.0 (phases 1 and 2), 0.11.0 (phase 3) |
+| Branch | `feature/ui-selection-menu` (phase 1), `feature/ui-selection-agents` (phase 2), `feature/cli-mcp` (phase 3) |
+| Wave | 83 (phase 1), 84 (phase 2), 85 (phase 3) |
+| Depends on | ui/sidebar-menu (the menu), ui/find, ui/folder-search, ui/editor, ui/lint, ui/inspector, ui/settings-layout, kit/features, engine/session |
+| Owns | **Phase 1:** `kit/ui/src/selection/{index,entries,menu,selection.css}` (+ tests, new), `engine/session/{selection,dictionary}.go` (+ tests, new), `engine/session/lint.go`, `engine/config/dictionary_edit.go` (+ test, new), `internal/cli/dictionary.go` (+ test, new), `apps/zenmark/selection.go` (+ test, new), `apps/zenmark/frontend/src/shell/newterm.ts` (+ test). **Phase 2:** `engine/agents/**` (new), `internal/cli/ask.go` (+ test, new), `apps/zenmark/agents.go` (+ test, new), `kit/ui/src/selection/ask.ts` (+ test, new), `apps/zenmark/frontend/src/shell/agents.ts` (+ test, new). **Phase 3:** `engine/mcp/**` (new), `internal/cli/mcp.go` (+ test, new), `apps/zenmark/share.go` (+ test, new) |
+
+## Purpose
+
+Select text in a page or in the editor, right-click, and act on it: add the
+word to the dictionary, make it a glossary term, find it elsewhere, or ask an
+AI agent to explain or fix it. Agents can also read the open folder, and a
+selection the user shares, through MCP.
+
+It is built in three phases. Each one is useful alone and merges on its own:
+
+| Phase | What the user gets | Needs an agent or the network |
+|---|---|---|
+| 1 | The menu, dictionary, glossary term, copy and search | no |
+| 2 | Explain, Fix and Ask, through an agent the user already has | yes, only when asked |
+| 3 | `zenmd mcp`: other agents read the folder and a shared selection | no (local only) |
+
+## Behaviour
+
+### Phase 1: the menu
+
+1. With text selected in the reader's page or the editor's source, right-click
+   or ⌃-click on the selection opens the selection menu at the pointer.
+   ⇧F10, the context-menu key and Edit › Selection Actions… (⇧⌘A) open it under the
+   end of the selection. Nothing appears on its own when text is selected.
+2. Without a selection, outside it, or with ⇧ held while right-clicking, the
+   system's own menu opens as today, with Look Up, spelling and Services.
+3. Opening the menu keeps the selection. Closing it returns the focus and the
+   selection to where they were. The editor's undo history is not touched.
+4. The items, in this order. A separator sits between groups, never at an end
+   or twice in a row:
+
+   | Group | Item | Where | Shown when |
+   |---|---|---|---|
+   | Clipboard | Cut | editor | always |
+   | | Copy | both | always |
+   | | Paste | editor | always |
+   | | Copy as Quote | both | always |
+   | Words | Add “word” to This Folder's Dictionary; Add “word” to My Dictionary | both | the selection is one word and spelling marks it |
+   | | Open Term “word” | both | a glossary of the folder has the term |
+   | | New Glossary Term… | both | the app can edit, the text can be a term, and no glossary has it |
+   | Find | Find on This Page | both | the `find` feature |
+   | | Search in Folder | reader | a folder is open |
+   | Agent (phase 2) | Explain, Fix…, Ask… | both | the `agents` feature |
+   | | Share with Agents (phase 3) | both | the `agents` feature |
+
+   Items that a build or host does not have are left out, as in ui/sidebar-menu.
+   New Glossary Term… is greyed with the tip "This folder has no glossary page"
+   when the folder has none. The dictionary has two items and no submenu, because
+   the shared menu has none.
+5. The text shown in an item is cut to 24 characters with "…". A selection is
+   **one word** when it has no white space after trimming. It **can be a term**
+   when it is one line, at most 60 characters, and has a letter or a digit.
+6. The menu opens at once. What it has to ask for (is the word marked, is there
+   a term) comes from one call, `selectionInfo`. Items that depend on it
+   are in place but disabled until it answers. After 300 ms without an answer they stay disabled.
+7. Copy as Quote copies the selected text as a markdown quote (`> ` before each
+   line) followed by a link to the page, `— [Title](path.md)`.
+8. Text from inside controls, the page's chrome (`data-zen-ui`) and plugin
+   iframes does not open the menu. Code, tables and blocks do.
+
+### Phase 1: the dictionary
+
+9. `dictionary:` is a list of words in `.zenmd.yml` (this folder) and
+   `config.yml` (all folders). The two lists are joined. A value that is not a
+   list of words warns, names the file and is ignored.
+10. A spelling alert (`Vale.Spelling`, or a check whose name ends in
+    `.Spelling`) whose match is in the dictionary is dropped, in the reader,
+    the editor, Problems and the Inspector. Other alerts on the word stay.
+11. A word in lower case also covers its capitalised form ("widget" covers
+    "Widget"). A word with a capital covers that spelling only ("GitHub" does
+    not cover "Github"). Letters are compared after Unicode normalisation.
+12. Adding a word changes only the `dictionary:` key. Comments, order, line
+    endings and the other keys stay byte for byte. A missing `.zenmd.yml` is
+    created. Words are kept sorted, and a word already there is not added
+    twice. A file that is not valid YAML is left as it is, and the error says so.
+13. After a word is added the marks update without reloading the page, in every
+    window. A status line says "Added “word” to this folder's dictionary" with Undo.
+14. `zenmd dictionary add <word>… [--global]`, `remove <word>… [--global]` and
+    `list [--global] [--json]` do the same from the command line.
+15. A folder's `.vale.ini` and its vocabularies keep working and are never written.
+
+### Phase 1: the glossary term
+
+16. New Glossary Term… opens the existing New Term dialog with the selected text
+    in the field, white space collapsed. With more than one glossary the dialog
+    has a Glossary choice. The default is the nearest one above the page's
+    folder, else the first by path.
+17. Create behaves as New Term… does now: it writes the term's page from the
+    template and opens it in the editor. The page the text came from is not changed.
+18. A term matches when its title is equal, ignoring case and accents
+    (`index.Fold`). Open Term “word” goes to its page in the reader. From the
+    editor it opens the term in its own editor window.
+
+### Phase 2: ask an agent
+
+19. Zenmark does not talk to a model itself and stores no key. It runs a
+    **command-line agent the user has installed and signed in to**, passes the
+    prompt on its standard input and shows what it prints. `agents` is a feature
+    (kit/features) that needs `reader` and `inspector`. The App Store build leaves it out.
+20. Agents are set in `config.yml` only. `agents:` in a folder's `.zenmd.yml`
+    is ignored with a warning, so that opening a folder never decides what is run:
+
+    ```yaml
+    agents:
+      default: claude
+      commands:
+        claude: { preset: claude }
+        local:  { run: [/opt/homebrew/bin/my-agent, --stdin], env: [MY_AGENT_HOME] }
+    ```
+
+21. The `claude` preset runs Claude Code in print mode with no tools, no MCP
+    servers and no saved session. A program is looked up in `PATH`, then in
+    `~/.local/bin`, `/opt/homebrew/bin` and `/usr/local/bin`, because an app
+    started from Finder has a short `PATH`.
+22. The three actions:
+
+    | Item | What is asked | What can be done with the answer |
+    |---|---|---|
+    | Explain | what the text means, in the context of the page's title | Copy |
+    | Fix… | the text with spelling, grammar and clarity corrected, same meaning, same markdown, and nothing else | Replace (editor), Copy |
+    | Ask… | a question the user types | Copy; Replace (editor) |
+
+23. Sent: the selected text, the page's title and the instruction. The rest of
+    the page, its path and the folder are not sent. A selection over 8,000
+    characters is refused with a message that says the limit.
+24. The first time an agent is used, a dialog names the agent and its command,
+    shows the exact text that will be sent, and says that the agent may pass it to its
+    provider. Cancel is the default. Allow is remembered for that agent and
+    command. Changing the command asks again.
+25. Answers are in the Inspector's **Agent** tab: the requests of this window on
+    the left, newest first, the chosen one's text, answer and buttons on the
+    right. The answer streams in as plain text. Closing the window forgets them.
+26. Cancel stops the agent and the programs it started. An agent is stopped
+    after 120 s without output or at 256 KB of answer. One runs at a time per
+    window. A second request waits, and its row says so.
+27. Replace puts the answer in place of the selection as one undo step. It works
+    only while the original text is still at that place. Otherwise the button is
+    disabled and says "The text has changed". Nothing is ever replaced without a click.
+28. In the reader, Fix… and Ask… offer Copy and Open in Editor, not Replace,
+    because a rendered selection has no exact place in the source.
+29. `zenmd ask explain|fix [--agent <id>] [--title <text>] [--yes]` reads the
+    text on stdin and prints the answer. `zenmd ask "<question>"` asks that
+    question. Without a remembered Allow it asks in a terminal, and fails
+    without one unless `--yes` is given. `zenmd ask --list` lists the agents
+    and whether their program was found.
+30. Settings › Agents lists the agents on the left. On the right are the command, whether
+    it was found, Use as Default, a Test button that sends a fixed sentence,
+    and Forget Permission. Commands are edited in `config.yml` (Open config.yml). With no
+    agent set, the left column says "No agents" and the right explains how to add one.
+31. With no agent set up, the menu has one item for the group, Set Up an Agent…, which
+    opens that section.
+
+### Phase 3: MCP
+
+32. `zenmd mcp [folder]` is an MCP server on stdin and stdout for one folder.
+    The agent starts it. It opens no port, needs no window and runs no plugin scripts.
+33. It only reads. The tools:
+
+    | Tool | Arguments | Answer |
+    |---|---|---|
+    | `list_pages` | `glob?` | path and title of each page |
+    | `read_page` | `path` | the page's markdown |
+    | `search` | `query`, `case?`, `word?` | matches by page, with line numbers |
+    | `check` | `path?` | structure and link problems, as `zenmd check` |
+    | `glossary` | `folder?` | terms with their definitions |
+    | `selection` | – | the text the user shared last, with its page and title |
+
+34. Paths are relative to the folder. Anything outside it, hidden files and
+    files that are not markdown are refused. Answers are capped at 256 KB and say when they were cut.
+35. Share with Agents writes the selection, its page and the time to one file in
+    Zenmark's own state folder, readable only by the user. The status line says "Shared
+    with agents" with Stop Sharing. Sharing again replaces it.
+    Zenmark removes it when it quits.
+36. `selection` answers only for the folder the server was started for, and only
+    for a share less than an hour old. Otherwise it answers that nothing is shared.
+37. Settings › Agents has a Connect row, "Let an agent read this folder", with
+    the setup command for the open folder and a Copy button.
+
+## Architecture
+
+- **Menu.** `kit/ui/src/selection/` has the feature: `index.ts` listens for
+  `contextmenu` and the shortcut, `entries.ts` builds the list from a
+  `SelectionContext` and the host (pure, so it is tested without a window), and
+  `menu.ts` adapts `openMenu` of `kit/ui/src/nav/menu.ts`. The menu
+  component is used as it is, not copied. Items are data, so phases 2 and 3 add
+  entries and change no existing one.
+- **Selection.** The reader uses the document's `Selection` inside the article.
+  The editor uses the textarea's `selectionStart` and `selectionEnd`. Both give a
+  `SelectionContext`. The editor's carries the range, which Replace needs.
+- **Engine.** `Session.SelectionInfo` answers from the linter's last result, the
+  dictionary and `GlossaryFiles.List`. `engine/session/lint.go` drops
+  dictionary words after Vale returns, so Vale's own configuration is not
+  changed. `engine/config/dictionary_edit.go` edits YAML the way `checkedit.go` does, with a parse-back check.
+- **Agents.** `engine/agents` is headless: the config, the prompts, finding the
+  program, the process (its own process group, a temporary empty working
+  directory, a small environment) and the stream. `zenmd ask` and the app call it. It imports no UI and no Wails.
+- **MCP.** `engine/mcp` is JSON-RPC 2.0, one message per line, with the standard
+  library only. It is built on `engine/session`'s readers and `engine/search`. Nothing but
+  protocol messages goes to stdout. Logs go to stderr.
+- **Data flow.** Menu → host method → `apps/zenmark` (one line each) → engine.
+  A word added → config written → `dictionary:changed` → each window lints again.
+  An agent's output → `agent:output` events → the Agent tab.
+
+## Interfaces
+
+```go
+// engine/config
+func AddWords(src []byte, words []string) ([]byte, error)    // the dictionary: key only
+func RemoveWords(src []byte, words []string) ([]byte, error)
+func (c *Config) Dictionary() []string                       // both files, joined and sorted
+
+// engine/session
+type SelectionInfo struct {
+	Misspelt   bool     `json:"misspelt"`   // one word, marked by spelling
+	Term       string   `json:"term"`       // the term's page, "" when there is none
+	Glossaries []string `json:"glossaries"` // glossary folders, the nearest to the page first
+}
+func (s *Session) SelectionInfo(path, text string) (SelectionInfo, error)
+func (s *Session) AddWord(word string, global bool) error
+func (s *Session) RemoveWord(word string, global bool) error
+
+// engine/agents (phase 2)
+type Agent struct {
+	ID    string
+	Run   []string // program and arguments
+	Env   []string // names of extra variables to pass
+	Found string   // the program's full path, "" when it is missing
+}
+type Request struct{ Action, Title, Text, Question string } // Action: explain, fix, ask
+const MaxText = 8000
+func List(c *config.Config) ([]Agent, error)
+func Prompt(r Request) (string, error)
+func Ask(ctx context.Context, a Agent, r Request, out io.Writer) error
+
+// engine/mcp (phase 3)
+func Serve(ctx context.Context, s *session.Session, shared func() (Shared, bool), in io.Reader, out io.Writer) error
+type Shared struct {
+	Root, Path, Title, Text string
+	At                      time.Time
+}
+
+// apps/zenmark (service)
+func (z *Zen) SelectionInfo(path, text string) (session.SelectionInfo, error)
+func (z *Zen) AddWord(word string, global bool) error
+func (z *Zen) RemoveWord(word string, global bool) error
+func (z *Zen) Agents() ([]AgentInfo, error)                    // phase 2
+func (z *Zen) AllowAgent(id string) error
+func (z *Zen) AskAgent(agent string, r agents.Request) (id string, err error)
+func (z *Zen) CancelAgent(id string) error
+func (z *Zen) ShareSelection(path, title, text string) error   // phase 3; "" stops sharing
+```
+
+```ts
+// kit/ui/src/selection
+export type SelectionContext = {
+  text: string; path: string; title: string; where: "reader" | "editor";
+  range?: { start: number; end: number }; // the editor's
+};
+export function selectionEntries(c: SelectionContext, host: KitHost, info: SelectionInfo | null, act: SelectionActions): MenuEntry[];
+
+// KitHost (all optional; an item whose method is missing is left out)
+selectionInfo?(path: string, text: string): Promise<SelectionInfo>;
+addWord?(word: string, global: boolean): Promise<void>;
+removeWord?(word: string, global: boolean): Promise<void>;
+askAgent?(agent: string, r: AgentRequest): Promise<string>;
+cancelAgent?(id: string): Promise<void>;
+shareSelection?(path: string, title: string, text: string): Promise<void>;
+// Ctx: the text fills the New Term dialog
+newTerm?(folder: string, term?: string): void;
+```
+
+```text
+zenmd dictionary add <word>… [--global]
+zenmd dictionary remove <word>… [--global]
+zenmd dictionary list [--global] [--json]
+zenmd ask explain|fix|"<question>" [--agent <id>] [--title <text>] [--yes]
+zenmd ask --list
+zenmd mcp [folder]
+```
+
+Events: `dictionary:changed` (phase 1), `agent:output` `{ id, text, done, error }` (phase 2). Menu: Edit › Selection Actions…, ⇧⌘A.
+Config keys: `dictionary`, `agents`.
+
+## Tests
+
+Written first and committed failing, phase by phase.
+
+| # | Behaviour | Test |
+|---|---|---|
+| 1 | 1–3, 8 opening, system menu kept, selection and focus restored | `kit/ui/src/selection/index.test.ts` |
+| 2 | 4–6 items by place, host and answer; separators; disabled until known | `kit/ui/src/selection/entries.test.ts` |
+| 3 | 7 Copy as Quote, with many lines and brackets in the title | `kit/ui/src/selection/entries.test.ts` |
+| 4 | 9, 11 both lists joined, case rules, bad values warn | `engine/config/dictionary_edit_test.go: TestDictionary` |
+| 5 | 12 only the key changes; refuses broken YAML | `engine/config/dictionary_edit_test.go: TestAddWords, TestRemoveWords, TestAddWordsRefuses` |
+| 6 | 10, 13 alerts dropped, others kept, event sent | `engine/session/dictionary_test.go: TestLintDictionary, TestAddWordEvent` |
+| 7 | 15 `.vale.ini` and vocabularies untouched | `engine/session/dictionary_test.go: TestValeFilesUntouched` |
+| 8 | 14 the command and its exit codes | `internal/cli/dictionary_test.go: TestDictionaryCommand` |
+| 9 | 16–18 nearest glossary, existing term, folded match | `engine/session/selection_test.go: TestSelectionInfo` |
+| 10 | 16, 17 the dialog is filled and has the choice | `apps/zenmark/frontend/src/shell/newterm.test.ts` |
+| 11 | 19, 20 feature needs; a folder's `agents:` is ignored | `engine/agents/agents_test.go: TestFolderCannotSetAgents`, `kit/assembly/assembly_test.go: TestAgentsFeature` |
+| 12 | 21 the preset's arguments; lookup order | `engine/agents/agents_test.go: TestClaudePreset, TestFind` |
+| 13 | 22, 23 prompts; size limit; only the named fields | `engine/agents/agents_test.go: TestPrompt, TestPromptSendsNoPath` |
+| 14 | 26 cancel stops children; silence and size limits | `engine/agents/run_test.go: TestCancelKillsGroup, TestLimits` |
+| 15 | 24 permission asked, remembered, asked again after a change | `apps/zenmark/agents_test.go: TestAllowAgent` |
+| 16 | 25, 27, 28 the tab, Replace as one undo, changed text | `kit/ui/src/selection/ask.test.ts` |
+| 17 | 29 stdin, `--yes`, no terminal, `--list` | `internal/cli/ask_test.go: TestAskCommand` |
+| 18 | 30, 31 Settings › Agents, empty state | `apps/zenmark/frontend/src/shell/agents.test.ts` |
+| 19 | 32, 33 handshake, tool list, each tool | `engine/mcp/mcp_test.go: TestHandshake, TestTools` |
+| 20 | 34 refused paths; caps | `engine/mcp/mcp_test.go: TestRefusesPaths, TestCapped` |
+| 21 | 35, 36 sharing, other folder, expired, removed on quit | `apps/zenmark/share_test.go: TestShareSelection`, `engine/mcp/mcp_test.go: TestSelectionTool` |
+| 22 | Security: arguments, environment, working directory | `engine/agents/run_test.go: TestPromptNotInArguments, TestEnvironment, TestEmptyWorkingDir` |
+| 23 | Security: nothing selected, asked or answered is logged | `apps/zenmark/selection_test.go: TestSelectionNotLogged` (phase 1), `apps/zenmark/agents_test.go: TestAgentNotLogged` (phase 2) |
+| 24 | 37 the setup command quotes the folder's path | `apps/zenmark/frontend/src/shell/agents.test.ts` |
+
+Edge cases to cover: a selection that starts in one block and ends in another;
+only white space; emoji and combining accents; right-to-left text; "don't" and
+"widget's"; a word that is a YAML keyword (`no`, `null`, `1.0`); a selection in a
+read-only app and in a page opened alone (no folder: My Dictionary, the Clipboard group and Find only);
+a term whose title has brackets; the page changing on disk while the menu is open;
+an agent that prints nothing, prints to stderr only, or exits with an error; a
+folder path with spaces and quotes; malformed and very long JSON-RPC lines.
+
+## UI
+
+**UI consistency:** no new pattern.
+
+| View | Pattern it reuses |
+|---|---|
+| The menu | the sidebar's context menu (`openMenu`, `.zen-menu`): look, keyboard, placing, dismissal |
+| New Term | the dialog that exists, with its field filled |
+| First use of an agent | `confirmDialog`, with the text to be sent in a scrolling block |
+| Answers | an Inspector tab with the panel's two resizable columns and its empty, loading and error styles |
+| Settings › Agents | the Settings frame: items on the left, details on the right, empty text in the left column |
+| "Added to dictionary", "Shared" | the status line of the sidebar menu, with one quiet button |
+
+- **No floating toolbar.** UI.md asks for quiet chrome, where nothing moves unless the
+  user moved it, so selecting text shows nothing. The Edit menu item makes the menu discoverable.
+- **States.** Menu: open, item disabled, item waiting. Agent tab: no requests
+  yet, waiting, streaming, done, cancelled, failed (the agent's message, and Try Again).
+- **Keyboard.** ⇧F10, the context-menu key or ⇧⌘A to open. ↑ ↓ Home End Enter Esc as in
+  ui/sidebar-menu. Replace, Copy and Cancel are buttons in tab order.
+- **Accessibility.** `role="menu"` named "Selection". The answer is an
+  `aria-live="polite"` region that announces the end, not each piece. Focus
+  returns to the selection. The disabled Replace says why through `aria-describedby`.
+- Tokens only. No colour, and no AI icon or sparkle. `prefers-reduced-motion` needs nothing, as nothing animates.
+
+## Security
+
+| Risk | Mitigation | Test |
+|---|---|---|
+| A folder makes Zenmark run a program | agents come from `config.yml` only; a folder's `agents:` is ignored | `TestFolderCannotSetAgents` |
+| Shell injection through the selection | the program is started with an argument list, never a shell; the text goes on stdin | `TestPromptNotInArguments` |
+| Text is sent without the user knowing | the first use shows the exact text and the command; Cancel is the default; nothing is sent unasked | `TestAllowAgent`, `ask.test.ts` |
+| The page gives the agent orders (prompt injection) | the preset turns tools and MCP servers off; an empty working directory; the prompt marks the text as data; the answer is only text, and changes nothing without a click | `TestClaudePreset`, `TestEmptyWorkingDir` |
+| A custom command has tools of its own | Zenmark cannot prevent that: the first-use dialog and the docs say so | `ask.test.ts` (the wording is shown) |
+| The answer puts HTML or scripts into the page | `textContent` only; a replacement is source text and goes through the sanitiser when it is rendered | `ask.test.ts` |
+| Secrets reach the agent through the environment | only `HOME`, `USER`, `PATH`, `TMPDIR`, `LANG` and the names listed in `env:` are passed | `TestEnvironment` |
+| An agent runs on after Cancel or quit | its own process group, stopped on cancel, window close and quit | `TestCancelKillsGroup` |
+| MCP reads outside the folder | every path goes through `workspace.Resolve`; markdown only; links out of the folder refused | `TestRefusesPaths` |
+| MCP exposes what was not shared | no port; `selection` needs an explicit share, the same folder and less than an hour; the file is mode 0600 | `TestSelectionTool`, `TestShareSelection` |
+| A dictionary edit damages the config | only the key changes, with a parse-back check, else the file is left alone; atomic write | `TestAddWordsRefuses` |
+| Selected text in logs | the text, prompts and answers are never logged, only sizes and outcomes | `TestSelectionNotLogged`, `TestAgentNotLogged` |
+
+## Notes
+
+- **Decisions (approved 2026-12-14):**
+  1. *Agents are the user's own command-line tools, not an API key in Zenmark.*
+     It keeps keys and network code out of the app and works with any provider.
+     The cost is that the user needs such a tool. A built-in provider (a key in the
+     Keychain, as docs/wiki/ADDONS.md sketches for `assistant`) can come later as one more kind of agent.
+  2. *The dictionary is ours (`dictionary:`), not Vale's vocabulary.* It works
+     without a `.vale.ini` and in one format for both scopes. Someone who runs
+     `vale` by hand keeps a separate list.
+  3. *MCP only reads.* Letting an agent write needs a review view in the app, in its own spec.
+- **To check first (phase 1):** Paste from an in-page menu. The macOS web view may show
+  its own Paste button when a page reads the clipboard. If it does, leave Paste out: ⌘V and the system's menu (⇧) still have it.
+- **To check first (phase 2):** the `claude` preset is meant to be
+  `claude -p --restricted --tools "" --strict-mcp-config --no-session-persistence --output-format text`.
+  These options are in the help of the version installed while this was written, but
+  the line has not been run. Confirm that it answers while signed in, and that no tool is available.
+- **To check first (phase 3):** the MCP protocol revision to support, and the
+  setup command that behaviour 37 shows, against the current documentation.
+- **Out of scope:** writing through MCP; agents that edit several pages; chat with
+  memory; Look Up, Translate and Read Aloud; spelling suggestions (the system's menu has
+  them: hold ⇧); linking a word to its term in the page; a menu in exported sites;
+  highlights and notes; Replace from the reader.
+- **Integration (done by the lead at merge):**
+  - *Phase 1:* `kit/ui/src/host.ts` the three host methods; `kit/ui/src/shell/types.ts`
+    `newTerm?(folder, term?)`; `kit/ui/src/page/index.ts` and `kit/ui/src/editor/index.ts`
+    mount the selection menu; `kit/ui/src/index.ts` the export and the CSS;
+    `apps/zenmark/frontend/src/api/{index,wails,fake}.ts`; `apps/zenmark/frontend/src/shell/shell.ts`
+    passes the term; `apps/zenmark/menu.go` Edit › Selection Actions… (⇧⌘A) and its greying in `menustate.go`;
+    `engine/config/config.go` the `dictionary` key; `internal/cli/{cli,reference}.go` the command;
+    the method list of `TestServiceMethodsUnchanged` and the bindings.
+  - *Phase 2:* `kit/assembly/{catalog,assembly}.go` the `agents` feature (needs `reader` and
+    `inspector`, left out of the App Store channel), then regenerate; `apps/zenmark/app-assembly.yml`;
+    `FEATURE_IDS` in `kit/ui/src/shell/types.ts`; `engine/config/config.go` `agents` (global only, as `updates`);
+    the Inspector's tab list; `apps/zenmark/frontend/src/shell/settings.ts`; `engine/agents` in
+    `TestPackageLayout`; `internal/cli/{cli,reference}.go`.
+  - *Phase 3:* `engine/mcp` in `TestPackageLayout`; `internal/cli/{cli,reference}.go`; the quit hook in `apps/zenmark/app.go`.
+  - *Each phase:* its row in `specs/README.md`, `docs/wiki/UI.md` (Views, the selection menu),
+    the generated CLI reference, and a how-to in `docs/public/zenmd/how-tos/`. Phases 2 and 3 also move the
+    `mcp` and `assistant` ideas of `docs/wiki/ADDONS.md` to this spec.
+- **App Store / sandbox:** phase 1 works there. A sandboxed app cannot start the
+  user's programs, so the `agents` feature is left out: no Agent group, tab or settings.
+  `zenmd mcp` belongs to the command-line tool, not the store build.
+- **Changelog:** under Unreleased, Added:
+  - *Phase 1:* "Right-click selected text in a page or the editor to add a word to the
+    dictionary, make a glossary term, copy it as a quote or search for it; `dictionary:` in
+    `.zenmd.yml` and `config.yml`, and `zenmd dictionary add|remove|list` (ui/selection-menu)."
+  - *Phase 2:* "Explain, fix or ask about selected text with a command-line agent you
+    have installed, such as Claude Code; `agents:` in `config.yml`, Settings › Agents and `zenmd ask` (ui/selection-menu)."
+  - *Phase 3:* "`zenmd mcp` lets agents read a folder's pages, search, problems and glossary,
+    and the selection you share with them (ui/selection-menu)."
+
+## Prompt
+
+One brief per phase. A phase starts when the one before it is merged.
+
+> **Phase 1.** Implement behaviours 1–18 of `specs/ui/selection-menu/spec.md`
+> following the rules in `specs/README.md`. Context: the menu component is
+> `kit/ui/src/nav/menu.ts` (use it, do not copy it); glossary code is
+> `engine/session/glossary.go` and `apps/zenmark/frontend/src/shell/newterm.ts`; spelling
+> alerts come from `engine/session/lint.go`; config edits follow `engine/config/checkedit.go`.
+> Edit only the phase 1 paths in *Owns* and report the Integration lines. Tests first,
+> committed failing (rows 1–10, and 23). No new dependencies. Do not launch the app, start
+> servers, push or touch `main`. Done when `go vet ./... && go test ./...`,
+> `npx tsc --noEmit` and `npx vitest run` pass, and the items, keys and empty cases
+> in the tables have tests.
+
+> **Phase 2.** Implement behaviours 19–31 of the same spec. Context: process
+> groups and limits follow `engine/scriptplugins`; the Inspector's tabs are in
+> `kit/ui/src/inspector` and the Settings frame in `kit/ui/src/shell/settings.ts`;
+> global-only config keys follow `updates` in `engine/config/config.go`. Test with a small
+> script as the agent, never with a real one, and never send anything over the network. Edit only
+> the phase 2 paths. Tests first (rows 11–18, 22 and 23). Every row of the Security table that
+> names an agent has a passing test. The same rules and checks as phase 1.
+
+> **Phase 3.** Implement behaviours 32–37 of the same spec. Context: the readers are
+> `engine/session`, `engine/search` and `workspace.Resolve`; the server uses only the
+> standard library. The lead gives you the protocol revision to support. Test
+> `Serve` with in-memory pipes. Edit only the phase 3 paths. Tests first (rows 19–21 and 24).
+> The same rules and checks as phase 1.
