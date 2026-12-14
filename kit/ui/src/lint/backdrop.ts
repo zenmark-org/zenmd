@@ -19,6 +19,11 @@ export type Backdrop = {
   mark(i: number): HTMLElement | null;
   /** Focuses the textarea, selects alert i and scrolls it into view. */
   select(i: number): void;
+  /**
+   * Draws [start, end) as selected, until null: a textarea shows its own selection only while it has the focus, which a
+   * menu on that selection takes. As elements, not a ::highlight: WebKit draws one wrongly in text that cannot be selected.
+   */
+  paint(range: { start: number; end: number } | null): void;
   destroy(): void;
 };
 
@@ -89,6 +94,7 @@ export function backdrop(ta: HTMLTextAreaElement, opts: BackdropOptions = {}): B
   let ranges: Range[] = [];
   let text = ta.value;
   let marks: HTMLElement[] = [];
+  let selected: { start: number; end: number } | null = null;
 
   /** Moves ranges computed for `from` onto `to`; ranges touching the edit are dropped. */
   function remap(from: string, to: string, list: Range[]): Range[] {
@@ -114,7 +120,7 @@ export function backdrop(ta: HTMLTextAreaElement, opts: BackdropOptions = {}): B
   function render(): void {
     ensureSynced();
     marks = [];
-    if (!ranges.length && !decorated) {
+    if (!ranges.length && !decorated && !selected) {
       mirror.replaceChildren();
       return;
     }
@@ -123,6 +129,7 @@ export function backdrop(ta: HTMLTextAreaElement, opts: BackdropOptions = {}): B
     const cuts = new Set<number>([0, text.length]);
     for (const t of toks) { cuts.add(t.start); cuts.add(t.end); }
     for (const r of ranges) { cuts.add(r.start); cuts.add(r.end); }
+    if (selected) { cuts.add(selected.start); cuts.add(selected.end); }
     if (opts.lineNumbers) {
       for (let i = text.indexOf("\n"); i >= 0; i = text.indexOf("\n", i + 1)) { cuts.add(i); cuts.add(i + 1); }
     }
@@ -161,6 +168,12 @@ export function backdrop(ta: HTMLTextAreaElement, opts: BackdropOptions = {}): B
       const tok = ti < toks.length && toks[ti].start <= a ? toks[ti] : null;
       const r = ri < ranges.length && ranges[ri].start <= a ? ranges[ri] : null;
       let node: Node = doc.createTextNode(piece);
+      if (selected && a >= selected.start && b <= selected.end) {
+        const span = doc.createElement("span");
+        span.className = "zen-ed-selected";
+        span.append(node);
+        node = span;
+      }
       if (tok) {
         const span = doc.createElement("span");
         span.className = tok.cls;
@@ -294,6 +307,12 @@ export function backdrop(ta: HTMLTextAreaElement, opts: BackdropOptions = {}): B
           syncScroll();
         }
       }
+    },
+    paint(range) {
+      refresh();
+      if (!range && !selected) return;
+      selected = range;
+      render();
     },
     destroy() {
       ta.removeEventListener("input", onInput);

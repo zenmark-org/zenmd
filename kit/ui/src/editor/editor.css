@@ -173,6 +173,8 @@
   background: color-mix(in srgb, var(--fg) 18%, transparent);
   -webkit-text-fill-color: transparent;
 }
+/* The same selection, drawn by the mirror while a menu has the focus (lint/backdrop.ts paint). */
+.zen-ed-selected { background-color: color-mix(in srgb, var(--fg) 18%, transparent); }
 .zen-lint-mirror.is-highlighted { color: var(--fg); }
 .zen-lint-mirror.is-highlighted mark.zen-lint { color: inherit; }
 .zen-lint-mirror.has-line-numbers {

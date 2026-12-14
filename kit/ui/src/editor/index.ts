@@ -532,6 +532,7 @@ export const editorFeature: Feature = {
     const selectionMenu = config ? null : mountSelectionMenu({
       doc: document, host: api, where: "editor", target: ta,
       page: () => ({ path: current, title: /^#[ \t]+(.+?)[ \t]*#*[ \t]*$/m.exec(ta.value)?.[1] ?? (current.split("/").pop() ?? current) }),
+      paint: (range) => lintView.paint(range),
       newTerm: ctx.newTerm,
       find: hasFeature(api, "find") ? (text) => find.open(text) : undefined,
       cut: ({ start, end }) => applyEdit(ta, { text: ta.value.slice(0, start) + ta.value.slice(end), selStart: start, selEnd: start }),

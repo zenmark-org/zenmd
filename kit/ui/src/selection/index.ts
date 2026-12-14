@@ -35,6 +35,8 @@ export type SelectionMenuOptions = {
   find?(text: string): void;
   /** Editor: removes the range as one undo step (after the text was copied). */
   cut?(range: { start: number; end: number }): void;
+  /** Editor: draws the range as selected while the menu has the focus (a textarea without it shows no selection); null: stop. */
+  paint?(range: { start: number; end: number } | null): void;
   /** Whether this window is the one in front (for the menu event); default document.hasFocus(). */
   hasFocus?(): boolean;
 };
@@ -74,6 +76,7 @@ export function mountSelectionMenu(o: SelectionMenuOptions): SelectionMenu {
   const editor = o.where === "editor";
   const ta = editor ? (o.target as HTMLTextAreaElement) : null;
   let menu: MenuHandle | null = null;
+  let destroyed = false;
 
   /** The text that is selected now, in this page or this editor; null when there is none the menu is for. */
   function capture(): Captured | null {
@@ -87,7 +90,7 @@ export function mountSelectionMenu(o: SelectionMenuOptions): SelectionMenu {
       return {
         ctx: { text, path: page.path, title: page.title, where: "editor", range: { start, end } },
         restore() {
-          ta.focus();
+          ta.focus({ preventScroll: true });
           ta.setSelectionRange(start, end, dir);
         },
         hit: () => true,
@@ -201,10 +204,17 @@ export function mountSelectionMenu(o: SelectionMenuOptions): SelectionMenu {
         waiting = false;
         clearTimeout(timer);
         if (menu === handle) menu = null;
-        if (restored) c.restore(); // a click outside has its own idea of the selection and the focus
+        o.paint?.(null);
+        // The page's selection is still there after a click outside, a scroll or a blur. The editor's shows only with the
+        // focus, so it gets it back; a click outside then moves the focus and the selection as it likes.
+        if (restored || (editor && !destroyed)) c.restore();
       },
     });
     menu = handle;
+    if (editor) o.paint?.(c.ctx.range!);
+    // WebKit drops the page's selection each time the focus leaves a menu item, and when an item is pressed.
+    else handle.el.addEventListener("focusin", () => c.restore());
+    handle.el.addEventListener("mousedown", (e) => e.preventDefault());
     if (host.selectionInfo) {
       timer = setTimeout(() => { waiting = false; }, SELECTION_WAIT);
       host.selectionInfo(c.ctx.path, c.ctx.text).then((answer) => {
@@ -279,6 +289,7 @@ export function mountSelectionMenu(o: SelectionMenuOptions): SelectionMenu {
   const handle: SelectionMenu = {
     open: openAtEnd,
     destroy() {
+      destroyed = true;
       if (mounted.get(o.target) === handle) mounted.delete(o.target);
       o.target.removeEventListener("contextmenu", onContext);
       doc.removeEventListener("keydown", onKey);

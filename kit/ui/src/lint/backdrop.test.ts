@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 import { alertRange, backdrop } from "./backdrop";
 import { alert } from "./test-util";
 
@@ -233,40 +233,34 @@ describe("backdrop typography sync", () => {
 });
 
 describe("paint", () => {
-  afterEach(() => vi.unstubAllGlobals());
-  function painted() {
-    const registry = new Map<string, { ranges: Range[] }>();
-    vi.stubGlobal("CSS", { highlights: registry });
-    vi.stubGlobal("Highlight", class { ranges: Range[]; constructor(...r: Range[]) { this.ranges = r; } });
-    return () => registry.get("zen-selection")?.ranges.map((r) => r.toString()) ?? null;
-  }
   for (const lineNumbers of [true, false]) {
-    it(`draws a range of the text over tokens and lines (line numbers ${lineNumbers})`, () => {
-      const now = painted();
+    it(`draws a range of the text over tokens, alerts and lines (line numbers ${lineNumbers})`, () => {
       const ta = document.createElement("textarea");
       document.body.append(ta);
       ta.value = "one two\n\nthree four\nlast";
       const bd = backdrop(ta, { lineNumbers, highlight: () => [{ start: 4, end: 7, cls: "md-strong" }] });
-      const flat = () => now()?.map((t) => t.replace(/[\n\u200b]/g, ""));
+      const now = () => Array.from(bd.mirror.querySelectorAll(".zen-ed-selected")).map((e) => e.textContent!.replace(/\n/g, "")).join("");
+      const before = bd.mirror.innerHTML;
+      const all = bd.mirror.textContent;
       bd.paint({ start: 5, end: 14 });
-      expect(flat()).toEqual(["wothree"]);
-      bd.paint({ start: 4, end: 7 });
-      expect(now()).toEqual(["two"]);
-      // drawn again (an alert came in): the range is on the new nodes
-      bd.update([alert({ line: 1, col: 1, endCol: 3 })]);
-      expect(now()).toEqual(["two"]);
-      bd.paint({ start: 0, end: ta.value.length });
-      expect(flat()).toEqual(["one twothree fourlast"]);
+      expect(now()).toBe("wothree");
+      expect(bd.mirror.textContent).toBe(all); // only wrapped: nothing moves
+      bd.paint({ start: 0, end: 7 });
+      expect(now()).toBe("one two");
+      // an alert that comes in meanwhile is drawn too, and the range stays
+      bd.update([alert({ match: "one" })]);
+      expect(now()).toBe("one two");
+      expect(bd.mark(0)!.textContent).toBe("one");
+      bd.update([]);
       bd.paint(null);
-      expect(now()).toBeNull();
-      bd.paint({ start: 4, end: 7 });
-      bd.destroy();
-      expect(now()).toBeNull();
+      expect(bd.mirror.innerHTML).toBe(before);
     });
   }
-  it("does nothing without the Custom Highlight API", () => {
-    vi.stubGlobal("CSS", {});
+  it("draws on a mirror that shows nothing else", () => {
     const { bd } = setup("one two");
-    expect(() => bd.paint({ start: 0, end: 3 })).not.toThrow();
+    bd.paint({ start: 4, end: 7 });
+    expect(bd.mirror.querySelector(".zen-ed-selected")!.textContent).toBe("two");
+    bd.paint(null);
+    expect(bd.mirror.childNodes.length).toBe(0);
   });
 });
