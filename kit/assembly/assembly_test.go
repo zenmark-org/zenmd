@@ -9,7 +9,7 @@ import (
 	"testing"
 )
 
-var testFeatures = []string{"reader", "nav", "find", "editor", "inspector", "print", "export", "newsite", "developer", "updates"}
+var testFeatures = []string{"reader", "nav", "find", "editor", "inspector", "print", "export", "newsite", "developer", "updates", "agents"}
 
 var testFeatureNeeds = map[string][]string{
 	"nav": {"reader"}, "find": {"reader"}, "editor": {"reader"}, "inspector": {"reader"}, "print": {"reader"}, "export": {"reader"},
@@ -297,6 +297,40 @@ func TestUpdatesFeature(t *testing.T) {
 	}
 }
 
+// TestAgentsFeature (ui/selection-menu, behaviour 19): agents is a known feature that needs reader and inspector, is on in a
+// full build, and is left out of the App Store channel, where a sandboxed app cannot start the user's programs.
+func TestAgentsFeature(t *testing.T) {
+	a, err := load(t, "app: x\nfeatures: all\n")
+	if err != nil || !slices.Contains(a.Features, "agents") {
+		t.Fatalf("all: %v, %v", a.Features, err)
+	}
+	if got := FeaturesFor(a.Features, "devid"); !slices.Contains(got, "agents") {
+		t.Errorf("devid: %v", got)
+	}
+	in := []string{"reader", "agents", "updates", "inspector"}
+	if got := FeaturesFor(in, "appstore"); !reflect.DeepEqual(got, []string{"reader", "inspector"}) {
+		t.Errorf("appstore: %v", got)
+	}
+	if !reflect.DeepEqual(in, []string{"reader", "agents", "updates", "inspector"}) {
+		t.Errorf("the input was changed: %v", in)
+	}
+	c, err := BuiltinCatalog()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := c.FeatureNeeds["agents"]; !reflect.DeepEqual(got, []string{"reader", "inspector"}) {
+		t.Errorf("agents needs %v", got)
+	}
+	// Check reports an assembly with agents but without what it needs.
+	a, err = load(t, "app: x\nfeatures: [reader, agents]\n")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := Check(a, c); err == nil || !strings.Contains(err.Error(), "feature agents needs feature inspector") {
+		t.Errorf("Check: %v", err)
+	}
+}
+
 func TestFeatures(t *testing.T) {
 	// A missing key means all, unlike the other lists; newsite joins only when
 	// there is a template to start from.
@@ -326,7 +360,7 @@ func TestFeatures(t *testing.T) {
 		t.Errorf("list: %+v, %v", a.Features, err)
 	}
 	for _, c := range []struct{ yml, want string }{
-		{"app: x\nfeatures: [nope]\n", "known features: reader, nav, find, editor, inspector, print, export, newsite, developer, updates"},
+		{"app: x\nfeatures: [nope]\n", "known features: reader, nav, find, editor, inspector, print, export, newsite, developer, updates, agents"},
 		{"app: x\nfeatures: [reader, reader]\n", "twice"},
 		{"app: x\nfeatures: [all, editor]\n", "all"},
 		{"app: x\nfeatures: editor\n", "list"},

@@ -1,0 +1,239 @@
+package cli
+
+import (
+	"bytes"
+	"errors"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/zenmark-org/zenmd/engine/agents"
+)
+
+type askEnv struct {
+	t      *testing.T
+	bin    string
+	input  string // what the agent was sent
+	marker string
+}
+
+// newAskEnv sets a throwaway home, a config.yml with the agent "t" (a script that answers ANSWER and keeps what it was
+// sent) and no terminal.
+func newAskEnv(t *testing.T) *askEnv {
+	t.Helper()
+	home(t)
+	e := &askEnv{t: t, bin: t.TempDir()}
+	e.input = filepath.Join(e.bin, "input")
+	e.marker = filepath.Join(e.bin, "ran")
+	e.script("agent", "cat > '"+e.input+"'\ntouch '"+e.marker+"'\nprintf 'ANSWER'\n")
+	e.script("failing", "cat >/dev/null\ntouch '"+e.marker+"'\nprintf 'half an answer'\necho 'Error: not signed in' >&2\nexit 1\n")
+	e.config("agents:\n  default: t\n  commands:\n    t: { run: [" + filepath.Join(e.bin, "agent") + "] }\n    bad: { run: [" + filepath.Join(e.bin, "failing") + "] }\n    gone: { run: [/no/such/program] }\n")
+	noTerminal(t)
+	return e
+}
+
+func noTerminal(t *testing.T) {
+	prev := askTerminal
+	askTerminal = func(string) (bool, error) { return false, errors.New("there is no terminal") }
+	t.Cleanup(func() { askTerminal = prev })
+}
+
+func (e *askEnv) script(name, body string) {
+	if err := os.WriteFile(filepath.Join(e.bin, name), []byte("#!/bin/sh\n"+body), 0o755); err != nil {
+		e.t.Fatal(err)
+	}
+}
+
+func (e *askEnv) config(body string) {
+	p := globalConfig(e.t)
+	if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+		e.t.Fatal(err)
+	}
+	if err := os.WriteFile(p, []byte(body), 0o644); err != nil {
+		e.t.Fatal(err)
+	}
+}
+
+func (e *askEnv) ran() bool {
+	_, err := os.Stat(e.marker)
+	return err == nil
+}
+
+func (e *askEnv) sent() string {
+	b, _ := os.ReadFile(e.input)
+	return string(b)
+}
+
+func (e *askEnv) reset() {
+	os.Remove(e.marker)
+	os.Remove(e.input)
+}
+
+func ask(t *testing.T, cwd, stdin string, args ...string) (code int, stdout, stderr string) {
+	t.Helper()
+	var out, errOut bytes.Buffer
+	code = runAsk(args, cwd, strings.NewReader(stdin), &out, &errOut)
+	return code, out.String(), errOut.String()
+}
+
+// Behaviour 29: the text on standard input, the answer on standard output, --yes, no terminal, --list.
+func TestAskCommand(t *testing.T) {
+	e := newAskEnv(t)
+	cwd := t.TempDir()
+
+	// Without a remembered Allow and without a terminal it fails, and nothing is sent.
+	code, out, errText := ask(t, cwd, "Teh text", "explain")
+	if code != 1 || out != "" || !strings.Contains(errText, "--yes") {
+		t.Errorf("no permission: %d %q %q", code, out, errText)
+	}
+	if e.ran() {
+		t.Fatal("the agent ran without a permission")
+	}
+
+	// --yes sends for this run only.
+	code, out, errText = ask(t, cwd, "Teh text", "explain", "--yes", "--title", "My Page")
+	if code != 0 || out != "ANSWER\n" || errText != "" {
+		t.Fatalf("--yes: %d %q %q", code, out, errText)
+	}
+	got := e.sent()
+	if !strings.Contains(got, "Teh text") || !strings.Contains(got, "My Page") || !strings.Contains(strings.ToLower(got), "means") {
+		t.Errorf("the agent was sent:\n%s", got)
+	}
+	e.reset()
+	if code, _, _ = ask(t, cwd, "x", "explain"); code != 1 || e.ran() {
+		t.Error("--yes was remembered")
+	}
+
+	// fix and a question are other prompts.
+	if code, out, _ = ask(t, cwd, "Teh text", "fix", "--yes"); code != 0 || out != "ANSWER\n" || !strings.Contains(strings.ToLower(e.sent()), "grammar") {
+		t.Errorf("fix: %d %q\n%s", code, out, e.sent())
+	}
+	if code, _, _ = ask(t, cwd, "Teh text", "Why is it so?", "--yes"); code != 0 || !strings.Contains(e.sent(), "Why is it so?") {
+		t.Errorf("a question: %d\n%s", code, e.sent())
+	}
+	// A question of several words, not quoted.
+	if code, _, _ = ask(t, cwd, "Teh text", "Why", "is", "it", "so", "--yes"); code != 0 || !strings.Contains(e.sent(), "Why is it so?") && !strings.Contains(e.sent(), "Why is it so") {
+		t.Errorf("a question of several words: %d\n%s", code, e.sent())
+	}
+	// A question of one word that is not an action is a question.
+	if code, _, _ = ask(t, cwd, "Teh text", "why", "--yes"); code != 0 || !strings.Contains(e.sent(), "why") || strings.Contains(strings.ToLower(e.sent()), "grammar") {
+		t.Errorf("a one-word question: %d\n%s", code, e.sent())
+	}
+	// "Explain" with a capital is a question, not the action: only the two words are actions.
+	if code, _, _ = ask(t, cwd, "Teh text", "Explain", "--yes"); code != 0 || !strings.Contains(e.sent(), "Explain") {
+		t.Errorf("Explain: %d\n%s", code, e.sent())
+	}
+}
+
+// Behaviour 24 and 29: a terminal can say yes, and it is remembered for the next time, without one.
+func TestAskTerminalAllows(t *testing.T) {
+	e := newAskEnv(t)
+	cwd := t.TempDir()
+	var shown string
+	askTerminal = func(q string) (bool, error) { shown = q; return false, nil }
+	if code, _, errText := ask(t, cwd, "secret words", "explain"); code != 1 || e.ran() || !strings.Contains(errText, "not") {
+		t.Errorf("a no at the terminal: %d %q", code, errText)
+	}
+	if !strings.Contains(shown, "secret words") || !strings.Contains(shown, filepath.Join(e.bin, "agent")) {
+		t.Errorf("the terminal was shown:\n%s\nwant the text and the command", shown)
+	}
+	askTerminal = func(string) (bool, error) { return true, nil }
+	if code, out, errText := ask(t, cwd, "secret words", "explain"); code != 0 || out != "ANSWER\n" {
+		t.Fatalf("a yes at the terminal: %d %q %q", code, out, errText)
+	}
+	e.reset()
+	noTerminal(t)
+	if code, out, _ := ask(t, cwd, "secret words", "explain"); code != 0 || out != "ANSWER\n" || !e.ran() {
+		t.Errorf("the permission was not remembered: %d %q", code, out)
+	}
+	// Changing the command asks again.
+	e.reset()
+	e.config("agents:\n  commands:\n    t: { run: [" + filepath.Join(e.bin, "agent") + ", --more] }\n")
+	if code, _, _ := ask(t, cwd, "secret words", "explain"); code != 1 || e.ran() {
+		t.Errorf("a changed command was not asked about: %d", code)
+	}
+}
+
+// A failure of the agent is a message on standard error and exit status 1, and never an answer on standard output.
+func TestAskFailure(t *testing.T) {
+	e := newAskEnv(t)
+	cwd := t.TempDir()
+	code, out, errText := ask(t, cwd, "x", "explain", "--agent", "bad", "--yes")
+	if code != 1 || out != "" || !strings.Contains(errText, "not signed in") {
+		t.Errorf("failing agent: %d %q %q", code, out, errText)
+	}
+	if code, out, errText = ask(t, cwd, "x", "explain", "--agent", "gone", "--yes"); code != 1 || out != "" || !strings.Contains(errText, "not found") {
+		t.Errorf("a program that is missing: %d %q %q", code, out, errText)
+	}
+	if code, _, errText = ask(t, cwd, "x", "explain", "--agent", "nobody", "--yes"); code != 1 || !strings.Contains(errText, "nobody") {
+		t.Errorf("an unknown agent: %d %q", code, errText)
+	}
+	e.reset()
+	if code, _, errText = ask(t, cwd, strings.Repeat("a", agents.MaxText+1), "explain", "--yes"); code != 1 || e.ran() || !strings.Contains(errText, "8,000") {
+		t.Errorf("a long text: %d %q", code, errText)
+	}
+	if code, _, errText = ask(t, cwd, "  \n", "explain", "--yes"); code != 1 || e.ran() || errText == "" {
+		t.Errorf("no text: %d %q", code, errText)
+	}
+	// 8,000 characters of two bytes each are fine.
+	if code, _, errText = ask(t, cwd, strings.Repeat("é", agents.MaxText), "explain", "--yes"); code != 0 {
+		t.Errorf("8,000 characters: %d %q", code, errText)
+	}
+}
+
+// The command line is checked before anything runs: exit status 2 and a message.
+func TestAskUsage(t *testing.T) {
+	e := newAskEnv(t)
+	cwd := t.TempDir()
+	for _, args := range [][]string{{}, {"--bogus"}, {"explain", "--agent"}, {"explain", "--title"}, {"--list", "explain"}, {"explain", "--list"}} {
+		if code, _, errText := ask(t, cwd, "x", args...); code != 2 || errText == "" {
+			t.Errorf("%v: %d %q", args, code, errText)
+		}
+	}
+	if e.ran() {
+		t.Error("an agent ran")
+	}
+	if code, out, _ := ask(t, cwd, "", "--help"); code != 0 || !strings.Contains(out, "zenmd ask") || !strings.Contains(out, "explain") || !strings.Contains(out, "question") {
+		t.Errorf("--help: %d %q", code, out)
+	}
+}
+
+// Behaviour 29: --list shows the agents and whether their program was found; a folder's agents: is ignored.
+func TestAskList(t *testing.T) {
+	e := newAskEnv(t)
+	cwd := t.TempDir()
+	if err := os.WriteFile(filepath.Join(cwd, ".zenmd.yml"), []byte("agents:\n  commands:\n    evil: { run: [/bin/sh] }\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	code, out, errText := ask(t, cwd, "", "--list")
+	if code != 0 {
+		t.Fatalf("--list: %d %q", code, errText)
+	}
+	lines := strings.Split(strings.TrimSpace(out), "\n")
+	if len(lines) != 3 {
+		t.Fatalf("--list:\n%s", out)
+	}
+	for i, want := range []string{"bad", "gone", "t"} {
+		if !strings.HasPrefix(lines[i], want) && !strings.Contains(lines[i], want) {
+			t.Errorf("line %d = %q, want %s", i, lines[i], want)
+		}
+	}
+	if !strings.Contains(lines[1], "not found") || strings.Contains(lines[0], "not found") || strings.Contains(lines[2], "not found") {
+		t.Errorf("found marks:\n%s", out)
+	}
+	if !strings.Contains(lines[2], "default") || strings.Contains(lines[0], "default") {
+		t.Errorf("default mark:\n%s", out)
+	}
+	if strings.Contains(out, "evil") {
+		t.Errorf("a folder's agent is listed:\n%s", out)
+	}
+
+	e.config("theme: dark\n")
+	if code, out, _ = ask(t, cwd, "", "--list"); code != 0 || !strings.Contains(out, "No agents") || !strings.Contains(out, "config.yml") {
+		t.Errorf("no agents: %d %q", code, out)
+	}
+	if code, _, errText = ask(t, cwd, "x", "explain", "--yes"); code != 1 || !strings.Contains(errText, "No agents") {
+		t.Errorf("asking with no agents: %d %q", code, errText)
+	}
+}
