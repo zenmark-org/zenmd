@@ -4,7 +4,7 @@
 // (kit/ui/test/boundary.test.ts); an app gives it a KitHost.
 export { hasAddon, hasFeature } from "./host";
 export type {
-  AddonInfo, Alert, BuildInfo, CheckInfo, Crumb, DialectInfo, Draft, FileNode, FileTree, KitHost, SearchMatch, SearchOptions, SearchPage, SearchResult, LayoutSource, LintResult, LogEntry, LogLevel, NavNode, NewTermResult, OpenProgress, Page, PageInfo, PageLayoutRef, PluginStreamEvent, Workspace,
+  AddonInfo, Alert, BuildInfo, CheckInfo, Crumb, DialectInfo, Draft, FileNode, FileTree, KitHost, SearchMatch, SearchOptions, SearchPage, SearchResult, LayoutSource, LintResult, LogEntry, LogLevel, NavNode, NewTermResult, OpenProgress, Page, PageInfo, PageLayoutRef, PluginStreamEvent, SelectionInfo, Workspace,
 } from "./host";
 export { button, el, iconButton, logo } from "./shell/dom";
 export { icon, type IconName } from "./shell/icons";
@@ -23,6 +23,7 @@ export { FOLDER_ONLY_TIP, fileName, isSingle, mountSingleSidebar, outlineOf, win
 export { applyTheme, followTheme, setTheme, storedTheme, THEME_KEY, type Theme } from "./shell/theme";
 export { FEATURE_IDS, type AppState, type Ctx, type Feature, type FeatureId, type Slots, type Store } from "./shell/types";
 export { navFeature } from "./nav";
+export { mountSelectionMenu, selectionEntries, SELECTION_WAIT, type SelectionMenu, type SelectionMenuOptions } from "./selection";
 export { SEARCH_OPEN } from "./nav/search";
 export { FIND_ON_PAGE } from "./page";
 export { handleLinkClick, mountPage, pageFeature, pageHooks } from "./page";

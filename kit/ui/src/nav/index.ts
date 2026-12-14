@@ -271,16 +271,18 @@ export const navFeature: Feature = {
       doc.dispatchEvent(new CustomEvent(SEARCH_AVAILABLE, { detail: on }));
     };
     let beforeSearch: { host: HTMLElement; scroll: number; path: string } | null = null;
-    const openSearch = () => {
+    const openSearch = (e?: Event) => {
       const w = ctx.store.get().workspace;
       if (!w || !searchAvailable()) return;
+      const asked = (e as CustomEvent<{ query?: unknown } | null> | undefined)?.detail?.query;
+      const query = typeof asked === "string" && asked.trim() ? asked : undefined; // the selection menu's Search in Folder
       if (!searchView.shown()) {
         const host = filesShown() ? filesTree : treeHost;
         const focused = doc.activeElement?.closest<HTMLElement>("[role=treeitem]");
         beforeSearch = { host: filesShown() ? filesHost : treeHost, scroll: (filesShown() ? filesHost : treeHost).scrollTop, path: focused && host.contains(focused) ? focused.dataset.path ?? "" : "" };
         menu?.close();
       }
-      searchView.show(w.root);
+      searchView.show(w.root, query);
       showViews();
     };
     /** Hides the view; with restore, the tree that was shown comes back with its scroll and its focus. */

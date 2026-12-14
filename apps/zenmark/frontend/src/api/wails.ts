@@ -471,6 +471,16 @@ const api: Api = {
     const r = ((await call(Zen.NewTerm(folder, term))) as Raw | null) ?? {};
     return { path: String(r.path ?? ""), existed: Boolean(r.existed) };
   },
+  async selectionInfo(path, text) {
+    const r = ((await call(Zen.SelectionInfo(path, text))) as Raw | null) ?? {};
+    return { misspelt: Boolean(r.misspelt), term: String(r.term ?? ""), glossaries: strings(r.glossaries) };
+  },
+  async addWord(word, global) {
+    await call(Zen.AddWord(word, global));
+  },
+  async removeWord(word, global) {
+    await call(Zen.RemoveWord(word, global));
+  },
   async openEditor(path) {
     await call(Zen.OpenEditor(path));
   },
@@ -556,7 +566,7 @@ const api: Api = {
       if (list.length) fn(list);
     });
   },
-  on(event: "workspace:changed" | "page:changed" | "workspace:opened" | "page:draft" | "plugin:stream" | "plugins:changed" | "layouts:changed" | "menu:new-page" | "menu:settings" | "menu:close-folder" | "workspace:opening" | "menu:new-site" | "menu:build-website" | "build:progress" | "pdf:export" | "menu:print-page" | "menu:find" | "menu:find-next" | "menu:find-previous" | "menu:zoom-in" | "menu:zoom-out" | "menu:zoom-reset" | "menu:search-folder" | "menu:updates" | "updates:changed", fn: (p: any) => void): () => void {
+  on(event: "workspace:changed" | "page:changed" | "workspace:opened" | "page:draft" | "plugin:stream" | "plugins:changed" | "layouts:changed" | "menu:new-page" | "menu:settings" | "menu:close-folder" | "workspace:opening" | "menu:new-site" | "menu:build-website" | "build:progress" | "pdf:export" | "menu:print-page" | "menu:find" | "menu:find-next" | "menu:find-previous" | "menu:zoom-in" | "menu:zoom-out" | "menu:zoom-reset" | "menu:search-folder" | "menu:selection-actions" | "dictionary:changed" | "menu:updates" | "updates:changed", fn: (p: any) => void): () => void {
     if (event === "menu:updates") return Events.On("menu:updates", () => fn(undefined));
     if (event === "updates:changed") return Events.On("updates:changed", (e: { data: unknown }) => fn(updateStatus(payload(e.data) as Raw)));
     if (event === "menu:new-page") return Events.On("menu:new-page", () => fn(undefined));
@@ -566,6 +576,7 @@ const api: Api = {
     if (event === "menu:build-website") return Events.On("menu:build-website", () => fn(undefined));
     if (event === "menu:print-page") return Events.On("menu:print-page", () => fn(undefined));
     if (event === "menu:find" || event === "menu:find-next" || event === "menu:find-previous") return Events.On(event, () => fn(undefined));
+    if (event === "menu:selection-actions" || event === "dictionary:changed") return Events.On(event, () => fn(undefined));
     if (event === "menu:zoom-in" || event === "menu:zoom-out" || event === "menu:zoom-reset") return Events.On(event, () => fn(undefined));
     if (event === "build:progress") {
       return Events.On("build:progress", (e: { data: unknown }) => {

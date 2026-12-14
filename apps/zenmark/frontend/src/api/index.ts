@@ -1,6 +1,6 @@
 // The typed client for the Go services. Types and the Api interface mirror
 // docs/wiki/PLAN.md "Service API" exactly; UI features import only from here.
-import type { FileTree, SearchOptions, SearchResult, NewTermResult, AddonInfo, Alert, BuildInfo, CheckInfo, DialectInfo, Draft, KitHost, LayoutSource, LintResult, OpenProgress, Page, PageInfo, PluginStreamEvent, Workspace as KitWorkspace } from "@zenmd/kit";
+import type { FileTree, SearchOptions, SearchResult, NewTermResult, AddonInfo, Alert, BuildInfo, CheckInfo, DialectInfo, Draft, KitHost, LayoutSource, LintResult, OpenProgress, Page, PageInfo, PluginStreamEvent, SelectionInfo, Workspace as KitWorkspace } from "@zenmd/kit";
 import type { UpdatePrefs, UpdateStatus } from "../shell/updates";
 import { createFakeApi, sampleWorkspace, type FakeOptions } from "./fake";
 import { inApp, wailsReady } from "./detect";
@@ -91,7 +91,7 @@ export type BuildProgress = { done: number; total: number };
 export type PageLayout = string;
 
 /** The data types the kit declares (kit/ui/src/host.ts); the app's api speaks them. */
-export type { AddonInfo, Alert, BuildInfo, CheckInfo, Crumb, DialectInfo, Draft, FileNode, FileTree, SearchMatch, SearchOptions, SearchPage, SearchResult, LayoutSource, LintResult, NavNode, OpenProgress, Page, PageInfo, PageLayoutRef, PluginStreamEvent } from "@zenmd/kit";
+export type { AddonInfo, Alert, BuildInfo, CheckInfo, Crumb, DialectInfo, Draft, FileNode, FileTree, SearchMatch, SearchOptions, SearchPage, SearchResult, LayoutSource, LintResult, NavNode, OpenProgress, Page, PageInfo, PageLayoutRef, PluginStreamEvent, SelectionInfo } from "@zenmd/kit";
 /** The open folder; `title` and `logo` are what the sidebar header shows (ui/nav-panel). */
 export type Workspace = KitWorkspace & {
   /** The home page's first heading, else the folder's name. */
@@ -228,6 +228,12 @@ export interface Api extends KitHost {
   glossaryFolders(): Promise<string[]>;
   /** New Term…: <folder>/<slug>.md from the term template ("" is the top level); an existing term is not touched. */
   newTerm(folder: string, term: string): Promise<NewTermResult>;
+  /** The selection menu (ui/selection-menu): what the engine knows about the text selected in `path`. */
+  selectionInfo(path: string, text: string): Promise<SelectionInfo>;
+  /** Adds a word to the dictionary of the open folder, or of every folder (global). Rejects without the editor feature. */
+  addWord(word: string, global: boolean): Promise<void>;
+  /** Takes the word out again (Undo of the status line). */
+  removeWord(word: string, global: boolean): Promise<void>;
   /** Every built-in and external plugin, for Settings › Plugins (ui/plugins). */
   plugins(): Promise<PluginInfo[]>;
   /** Every built-in and external layout, for Settings › Layouts and File › New Page (core/layouts). */
@@ -281,6 +287,8 @@ export interface Api extends KitHost {
   on(event: "menu:find" | "menu:find-next" | "menu:find-previous", fn: () => void): () => void;
   /** View › Actual Size, Zoom In, Zoom Out (⌘0, ⌘+, ⌘−): sent to every window, the one in front steps the zoom (ui/accessibility). */
   on(event: "menu:zoom-in" | "menu:zoom-out" | "menu:zoom-reset" | "menu:search-folder", fn: () => void): () => void;
+  /** Edit › Selection Actions… (⇧⌘A) and a word added to or removed from the dictionary, in any window (ui/selection-menu). */
+  on(event: "menu:selection-actions" | "dictionary:changed", fn: () => void): () => void;
 }
 
 /**

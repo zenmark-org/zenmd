@@ -8,12 +8,12 @@ type Method = "startup" | "appReady" | "pickFolder" | "cancelOpen" | "closeFolde
   | "siteTemplates" | "pickSiteFolder" | "createSite" | "revealTemplates" | "templatesDir"
   | "pageTemplates" | "updateTemplate" | "revealPageTemplates" | "copyPageTemplate" | "openPageTemplate"
   | "buildOptions" | "buildWebsite" | "cancelBuild" | "saveBuildDefaults" | "pickBuildFolder" | "openBuiltSite" | "revealBuiltSite"
-  | "printPage" | "printSite" | "printWindow" | "exportPdf" | "revealExport" | "printReady" | "printFailed" | "pdfDefaults" | "savePdfDefaults" | "pickPdfFile" | "runPdfExport" | "previewPdf" | "openExport" | "pdfExportFailed" | "page" | "source" | "preview" | "save" | "openExternal" | "openEditor" | "lint" | "pageInfo" | "revealInFinder" | "openConfig" | "createPage" | "suggestPageName" | "newTerm" | "glossaryFolders"
+  | "printPage" | "printSite" | "printWindow" | "exportPdf" | "revealExport" | "printReady" | "printFailed" | "pdfDefaults" | "savePdfDefaults" | "pickPdfFile" | "runPdfExport" | "previewPdf" | "openExport" | "pdfExportFailed" | "page" | "source" | "preview" | "save" | "openExternal" | "openEditor" | "lint" | "pageInfo" | "revealInFinder" | "openConfig" | "createPage" | "suggestPageName" | "newTerm" | "glossaryFolders" | "selectionInfo" | "addWord" | "removeWord"
   | "plugins" | "pluginTrust" | "pluginStorageGet" | "pluginStorageSet" | "pluginInvoke" | "pluginStream" | "pluginCancel" | "pluginStorageKeys"
   | "reorderNav" | "setNavHidden" | "fileTree" | "search" | "dialects" | "setDialect" | "dialectHint" | "dismissDialectHint" | "checks" | "setCheck"
   | "updateStatus" | "checkForUpdates" | "downloadUpdate" | "restartToUpdate" | "openReleasePage" | "setUpdatePrefs"
   | "logs" | "layouts" | "layoutTrust" | "layoutStorageGet" | "layoutStorageSet" | "layoutStorageKeys";
-type Events = { "workspace:changed": Workspace; "page:changed": { path: string; dependent?: boolean }; "workspace:opened": Startup; "page:draft": Draft; "plugin:stream": PluginStreamEvent; "plugins:changed": undefined; "layouts:changed": undefined; "menu:new-page": undefined; "menu:settings": undefined; "menu:close-folder": undefined; "workspace:opening": OpenProgress; "menu:new-site": undefined; "menu:build-website": undefined; "build:progress": BuildProgress; "pdf:export": PdfExported; "menu:print-page": undefined; "menu:find": undefined; "menu:find-next": undefined; "menu:find-previous": undefined; "menu:zoom-in": undefined; "menu:zoom-out": undefined; "menu:zoom-reset": undefined; "menu:search-folder": undefined; "menu:updates": undefined; "updates:changed": UpdateStatus };
+type Events = { "workspace:changed": Workspace; "page:changed": { path: string; dependent?: boolean }; "workspace:opened": Startup; "page:draft": Draft; "plugin:stream": PluginStreamEvent; "plugins:changed": undefined; "layouts:changed": undefined; "menu:new-page": undefined; "menu:settings": undefined; "menu:close-folder": undefined; "workspace:opening": OpenProgress; "menu:new-site": undefined; "menu:build-website": undefined; "build:progress": BuildProgress; "pdf:export": PdfExported; "menu:print-page": undefined; "menu:find": undefined; "menu:find-next": undefined; "menu:find-previous": undefined; "menu:zoom-in": undefined; "menu:zoom-out": undefined; "menu:zoom-reset": undefined; "menu:search-folder": undefined; "menu:selection-actions": undefined; "dictionary:changed": undefined; "menu:updates": undefined; "updates:changed": UpdateStatus };
 
 /** A plugin as tests write it: the help and what it adds default to nothing. */
 export type PluginSeed = Omit<PluginInfo, "help" | "blocks" | "inlines" | "layouts" | "options" | "category" | "categoryLabel"> & Partial<Pick<PluginInfo, "help" | "blocks" | "inlines" | "layouts" | "options" | "category" | "categoryLabel">>;
@@ -56,6 +56,8 @@ export type FakeOptions = {
   checks?: CheckInfo[];
   /** The dialect id dialectHint() answers: the folder looks written for it. Default: none. */
   dialectHint?: string;
+  /** The words selectionInfo() calls misspelt, until they are added to the dictionary. Default: none. */
+  misspelt?: string[];
   /** What lint() resolves to. Default: Vale unavailable. */
   lint?: LintResult;
   /** Development only: computes lint() from the content instead (api/index.ts). */
@@ -280,6 +282,8 @@ export function createFakeApi(options: FakeOptions = {}): FakeApi {
     "menu:zoom-out": new Set(),
     "menu:zoom-reset": new Set(),
     "menu:search-folder": new Set(),
+    "menu:selection-actions": new Set(),
+    "dictionary:changed": new Set(),
     "menu:updates": new Set(),
     "updates:changed": new Set(),
   };
@@ -295,6 +299,8 @@ export function createFakeApi(options: FakeOptions = {}): FakeApi {
     api.emit("workspace:changed", { ...base, tree: copyTree(tree) });
   };
 
+  /** The words addWord() added (the fake does not tell the two files apart). */
+  const dictionary = new Set<string>();
   /** Plugin storage: plugin id -> key -> JSON text. */
   const storage = new Map<string, Map<string, string>>();
   /** Layout storage: layout id -> key -> JSON text (apart from the plugins'). */
@@ -466,6 +472,20 @@ export function createFakeApi(options: FakeOptions = {}): FakeApi {
         if (/^(index|readme)\.md$/i.test(p.split("/").pop()!) && /^---\n(?:[^]*?\n)?layout: glossary\s*\n/.test(src)) out.add(p.includes("/") ? p.slice(0, p.lastIndexOf("/")) : "");
       }
       return Array.from(out).sort();
+    }),
+    selectionInfo: (path, text) => call("selectionInfo", [path, text], () => {
+      const word = text.trim();
+      const folders = Array.from(new Set(Object.keys(sources).filter((p) => /^(index|readme)\.md$/i.test(p.split("/").pop()!) && /^---\n(?:[^]*?\n)?layout: glossary\s*\n/.test(sources[p])).map((p) => (p.includes("/") ? p.slice(0, p.lastIndexOf("/")) : "")))).sort();
+      const term = Object.keys(sources).find((p) => new RegExp(`^# ${word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\s*$`, "im").test(sources[p]) && /layout: term/.test(sources[p])) ?? "";
+      return { misspelt: !!word && !/\s/.test(word) && !dictionary.has(word) && options.misspelt?.includes(word) === true, term, glossaries: folders };
+    }),
+    addWord: (word, global) => call("addWord", [word, global], () => {
+      dictionary.add(word);
+      api.emit("dictionary:changed", undefined);
+    }),
+    removeWord: (word, global) => call("removeWord", [word, global], () => {
+      dictionary.delete(word);
+      api.emit("dictionary:changed", undefined);
     }),
     newTerm: (folder, term) => call("newTerm", [folder, term], () => {
       const name = term.replace(/\s+/g, " ").trim();
