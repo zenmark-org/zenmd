@@ -161,7 +161,7 @@ func TestAddWords(t *testing.T) {
 		t.Errorf("crlf: %q", got)
 	}
 	// words YAML would read as something else are quoted and come back as words
-	words := []string{"no", "null", "1.0", "yes", "true", "~", "-", "a: b", "#x", "{x}", "it's", "e.g.", "Zoë", "😀"}
+	words := []string{"no", "null", "1.0", "yes", "true", "~", "-", "a:b", "#x", "{x}", "it's", "e.g.", "Zoë", "😀"}
 	out := add("", words...)
 	got2 := wordsOf(t, out)
 	if len(got2) != len(words) {
@@ -232,8 +232,13 @@ func TestAddWordsRefuses(t *testing.T) {
 		"a number in the list": "dictionary: [a, 2]\n",
 	}
 	for name, src := range bad {
+		// the word is not in the list for add and is for remove, so the edit has something to do
 		for op, f := range map[string]func([]byte, []string) ([]byte, error){"add": AddWords, "remove": RemoveWords} {
-			out, err := f([]byte(src), []string{"a"})
+			word := "zzz"
+			if op == "remove" {
+				word = "a"
+			}
+			out, err := f([]byte(src), []string{word})
 			if err == nil {
 				t.Errorf("%s %s: no error, got %q", op, name, out)
 			}
@@ -248,7 +253,7 @@ func TestAddWordsRefuses(t *testing.T) {
 	if _, err := AddWords([]byte("dictionary: [a\n"), []string{"b"}); err == nil || !strings.Contains(err.Error(), "YAML") {
 		t.Errorf("the error says the file is not YAML: %v", err)
 	}
-	for _, w := range []string{"", " ", "two words", "a\nb", "tab\t", strings.Repeat("x", 200)} {
+	for _, w := range []string{"", " ", "two words", "a\nb", "ta\tb", strings.Repeat("x", 200)} {
 		if out, err := AddWords([]byte("x: 1\n"), []string{w}); err == nil || out != nil {
 			t.Errorf("%q is not a word: %q %v", w, out, err)
 		}

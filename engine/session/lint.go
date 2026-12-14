@@ -139,12 +139,22 @@ func (s *Session) lint(l TextLinter, path, content string) (LintResult, error) {
 		return LintResult{}, errors.New(strings.ReplaceAll(msg, root, "."))
 	}
 	out := LintResult{Available: true, Alerts: make([]LintAlert, 0, len(alerts))}
+	var marked []string
 	for _, a := range alerts {
+		// The dictionary (ui/selection-menu) takes the words of spelling alerts out; alerts of other checks on the
+		// same word stay. What spelling marked is kept for SelectionInfo.
+		if spellingCheck(a.Check) {
+			marked = append(marked, a.Match)
+			if cfg.InDictionary(a.Match) {
+				continue
+			}
+		}
 		out.Alerts = append(out.Alerts, LintAlert{
 			Line: a.Line, Col: a.Col, EndCol: a.EndCol, Severity: a.Severity,
 			Check: a.Check, Message: a.Message, Match: a.Match,
 			Description: a.Description, Link: a.Link,
 		})
 	}
+	s.spelling.remember(root, path, marked)
 	return out, nil
 }
