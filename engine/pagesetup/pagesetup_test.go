@@ -33,6 +33,17 @@ func TestPaper(t *testing.T) {
 }
 
 // One to four lengths as in CSS, units mm cm in pt, a bare number is an error, margins are bounded.
+func TestSize(t *testing.T) {
+	for _, c := range []struct {
+		in   string
+		w, h float64
+	}{{"a4", 595, 842}, {"letter", 612, 792}, {"", 0, 0}, {"auto", 0, 0}, {"napkin", 0, 0}} {
+		if w, h := Size(c.in); w != c.w || h != c.h {
+			t.Errorf("Size(%q) = %v x %v, want %v x %v", c.in, w, h, c.w, c.h)
+		}
+	}
+}
+
 func TestMargins(t *testing.T) {
 	if p, err := ParseLength("20mm"); err != nil || !near(p, 56.69) {
 		t.Errorf("20mm = %v %v", p, err)

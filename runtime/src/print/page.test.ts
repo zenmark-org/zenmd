@@ -149,12 +149,23 @@ test("in the app, printing goes through the native service with the page title, 
   vi.spyOn(document, "hasFocus").mockReturnValue(true);
   menu!();
   await advance(200);
-  expect(printWindow).toHaveBeenCalledWith("Install — Zenmark");
+  expect(printWindow).toHaveBeenCalledWith("Install — Zenmark", "");
   expect(print).not.toHaveBeenCalled();
   // the page stays prepared while the sheet is up, and is put back on the next interaction
   expect(document.querySelector("details")!.open).toBe(true);
   document.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true }));
   expect(document.querySelector("details")!.open).toBe(false);
+  off();
+});
+
+test("a page on its own paper prints at that size: the native service gets the paper's name", async () => {
+  article('<div data-zen-layout="handout"><div class="zl-handout zl-paper-letter" data-zen-paper="letter">x</div></div>');
+  document.title = "Sheet";
+  const printWindow = vi.fn(async () => {});
+  const off = installPagePrint(document, { on: () => () => {}, printWindow }, { quiet: 0 });
+  key({ key: "p", metaKey: true });
+  await advance(200);
+  expect(printWindow).toHaveBeenCalledWith("Sheet", "letter");
   off();
 });
 
