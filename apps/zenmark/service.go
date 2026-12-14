@@ -9,6 +9,7 @@ import (
 	"sync"
 
 	"github.com/zenmark-org/zenmd/apps/zenmark/cliset"
+	"github.com/zenmark-org/zenmd/engine/agents"
 	"github.com/zenmark-org/zenmd/engine/layouts"
 	"github.com/zenmark-org/zenmd/engine/plugins"
 	"github.com/zenmark-org/zenmd/engine/session"
@@ -59,7 +60,11 @@ type Zen struct {
 	logs    *desktop.LogRing // nil without the Developer panel's log (tests, headless)
 	menu    *menuState       // enabled state of the folder-only menu items; nil headless
 	export  exportState      // the last PDF export (exportpdf.go)
-	ro      bool             // read-only: no editor windows, no config files (kit/features)
+
+	globalPath  string        // config.yml: the agents and their permission file are read beside it (agents.go)
+	agentRuns   agentRuns     // the agents that are running
+	agentLimits agents.Limits // the limits of an agent run; zero fields are the defaults (tests make them small)
+	ro          bool          // read-only: no editor windows, no config files (kit/features)
 
 	initialDir  string // opened by openInitial when DeferOpen
 	initialOnce sync.Once
@@ -110,6 +115,8 @@ func newZen(o zenOptions) (*Zen, error) {
 		dialogs: o.Dialogs,
 		open:    o.Open,
 		logs:    o.Logs,
+
+		globalPath: o.GlobalPath,
 	}
 	if z.mode != "edit" {
 		z.mode = "read"
@@ -125,7 +132,10 @@ func newZen(o zenOptions) (*Zen, error) {
 	return z, nil
 }
 
-func (z *Zen) close() { z.s.Close() }
+func (z *Zen) close() {
+	z.agentRuns.stopAll() // an agent does not outlive the app
+	z.s.Close()
+}
 
 // The built-in plugins, layouts and dialects this app includes are the generated
 // assembly's (cliset/assembly_gen.go, shared with the command-line zenmd); tests of the package

@@ -1,0 +1,241 @@
+package cli
+
+import (
+	"bufio"
+	"bytes"
+	"context"
+	"errors"
+	"fmt"
+	"io"
+	"os"
+	"os/signal"
+	"path/filepath"
+	"strings"
+	"unicode/utf8"
+
+	"github.com/zenmark-org/zenmd/engine/agents"
+	"github.com/zenmark-org/zenmd/engine/config"
+)
+
+const askUsage = `Usage: zenmd ask explain|fix [--agent <id>] [--title <text>] [--yes]
+       zenmd ask "<question>" [--agent <id>] [--title <text>] [--yes]
+       zenmd ask --list
+
+Ask a command-line agent you have installed (Claude Code, say) about some text. The text is read from standard input
+and the answer is printed on standard output. Zenmark does not talk to a model and keeps no key: it runs the agent that
+config.yml names under agents: (see the configuration reference), the same one the app's Explain, Fix and Ask use.
+
+  explain     what the text means
+  fix         the text with its spelling, grammar and clarity corrected
+  question    anything else is a question about the text; "explain" and "fix" alone are the actions
+  --agent     the agent to use (default: agents.default, else the first)
+  --title     the title of the page the text is from, so the agent knows its context
+  --yes       send without asking, for this run only
+  --list      list the agents and whether their program was found
+
+The first time an agent is used, zenmd shows the command and the text that will be sent, and asks in the terminal;
+a yes is remembered for that command, in the same file the app uses. Without a terminal it fails unless --yes is given.
+At most 8,000 characters are sent. The agent may pass the text to its provider. Exit code 0 with an answer, 1 when the
+agent failed or was not allowed, 2 for a wrong request.
+`
+
+// askTerminal asks a yes or no question of the person at the terminal (not on standard input, which holds the text). The
+// tests replace it.
+var askTerminal = func(question string) (bool, error) {
+	tty, err := os.OpenFile("/dev/tty", os.O_RDWR, 0)
+	if err != nil {
+		return false, errors.New("there is no terminal to ask in")
+	}
+	defer tty.Close()
+	fmt.Fprint(tty, question)
+	line, err := bufio.NewReader(tty).ReadString('\n')
+	if err != nil && line == "" {
+		return false, err
+	}
+	switch strings.ToLower(strings.TrimSpace(line)) {
+	case "y", "yes":
+		return true, nil
+	}
+	return false, nil
+}
+
+// runAsk is `zenmd ask explain|fix|"<question>" [--agent <id>] [--title <text>] [--yes]` and `zenmd ask --list`
+// (ui/selection-menu). The agents are those of config.yml: a folder's .zenmd.yml cannot set them. The text and the
+// answer are never logged or kept.
+func runAsk(args []string, cwd string, stdin io.Reader, stdout, stderr io.Writer) int {
+	var agentID, title string
+	var yes, list bool
+	var words []string
+	for i := 0; i < len(args); i++ {
+		arg := args[i]
+		value := func(name string) (string, bool) {
+			if v, ok := strings.CutPrefix(arg, name+"="); ok {
+				return v, true
+			}
+			if arg == name {
+				if i+1 >= len(args) {
+					return "", false
+				}
+				i++
+				return args[i], true
+			}
+			return "", false
+		}
+		switch {
+		case arg == "-h" || arg == "--help":
+			fmt.Fprint(stdout, askUsage)
+			return 0
+		case arg == "--yes":
+			yes = true
+		case arg == "--list":
+			list = true
+		case arg == "--agent" || strings.HasPrefix(arg, "--agent="):
+			v, ok := value("--agent")
+			if !ok || v == "" {
+				return fail(stderr, usageError("--agent needs an agent id"))
+			}
+			agentID = v
+		case arg == "--title" || strings.HasPrefix(arg, "--title="):
+			v, ok := value("--title")
+			if !ok {
+				return fail(stderr, usageError("--title needs the title of the page"))
+			}
+			title = v
+		case strings.HasPrefix(arg, "-") && arg != "-":
+			return fail(stderr, usageError("unknown option "+arg))
+		default:
+			words = append(words, arg)
+		}
+	}
+	if list && (len(words) > 0 || agentID != "" || title != "" || yes) {
+		return fail(stderr, usageError("zenmd ask --list takes nothing else"))
+	}
+	if !list && len(words) == 0 {
+		return fail(stderr, usageError("zenmd ask what? give explain, fix or a question (zenmd ask --help)"))
+	}
+
+	gp, err := config.GlobalPath()
+	if err != nil {
+		return fail(stderr, err)
+	}
+	// Only config.yml: a folder's agents: is never read, so a folder cannot decide what is run.
+	cfg := config.Load(gp, "")
+	for _, w := range cfg.Warnings() {
+		if strings.Contains(w, "agents") {
+			fmt.Fprintln(stderr, "zenmd: "+w)
+		}
+	}
+	if w := folderAgentsWarning(cwd); w != "" {
+		fmt.Fprintln(stderr, "zenmd: "+w)
+	}
+	found, err := agents.List(cfg)
+	if err != nil {
+		return fail(stderr, err)
+	}
+	store := agents.NewStore(filepath.Dir(gp))
+
+	if list {
+		if len(found) == 0 {
+			fmt.Fprintln(stdout, "No agents are set up. Add one under agents: in "+gp+" (zenmd ask --help).")
+			return 0
+		}
+		def, _ := agents.Pick(cfg, "")
+		for _, a := range found {
+			note := "found"
+			if a.Found == "" {
+				note = "not found"
+			}
+			if a.ID == def.ID {
+				note += ", default"
+			}
+			fmt.Fprintf(stdout, "%-12s %s  (%s)\n", a.ID, a.Command(), note)
+		}
+		return 0
+	}
+
+	if len(found) == 0 {
+		return fail(stderr, errors.New("No agents are set up. Add one under agents: in "+gp+" (zenmd ask --help)"))
+	}
+	agent, err := agents.Pick(cfg, agentID)
+	if err != nil {
+		return fail(stderr, err)
+	}
+
+	r := agents.Request{Title: title}
+	if len(words) == 1 && (words[0] == "explain" || words[0] == "fix") {
+		r.Action = words[0]
+	} else {
+		r.Action, r.Question = "ask", strings.Join(words, " ")
+	}
+	// Read a little more than the limit, so that a text that is too long is told so rather than cut.
+	text, err := io.ReadAll(io.LimitReader(stdin, int64(agents.MaxText)*4+8))
+	if err != nil {
+		return fail(stderr, fmt.Errorf("could not read the text: %v", err))
+	}
+	r.Text = strings.ToValidUTF8(string(bytes.TrimPrefix(text, []byte("\xEF\xBB\xBF"))), "\uFFFD")
+	if utf8.RuneCountInString(r.Text) > agents.MaxText {
+		// Prompt says it with the count; the text may have been cut by the read, so give the limit only.
+		r.Text = strings.Repeat("x", agents.MaxText+1)
+	}
+	prompt, err := agents.Prompt(r)
+	if err != nil {
+		if strings.TrimSpace(r.Text) == "" {
+			return fail(stderr, errors.New("There is no text to send: give it on standard input (echo text | zenmd ask explain)"))
+		}
+		return fail(stderr, err)
+	}
+	if agent.Found == "" {
+		return fail(stderr, fmt.Errorf("The program of the agent %s was not found (%s). Install it, or give its full path in config.yml.", agent.ID, agent.Command()))
+	}
+
+	if !yes && !store.Allowed(agent) {
+		question := fmt.Sprintf("zenmd will run the agent %s:\n  %s\n\nand send it this text, which it may pass to its provider:\n\n%s\n"+
+			"Allow it, and remember the permission? [y/N] ", agent.ID, agent.Command(), indent(prompt))
+		ok, err := askTerminal(question)
+		if err != nil {
+			return fail(stderr, fmt.Errorf("The agent %s has not been allowed, and zenmd cannot ask (%v). Allow it in Zenmark's Settings › Agents, or give --yes to send this once.", agent.ID, err))
+		}
+		if !ok {
+			return fail(stderr, fmt.Errorf("The agent %s was not allowed, so nothing was sent.", agent.ID))
+		}
+		if err := store.Allow(agent); err != nil {
+			return fail(stderr, err)
+		}
+	}
+
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
+	defer stop()
+	var answer bytes.Buffer
+	if err := agents.Ask(ctx, agent, r, &answer); err != nil {
+		return fail(stderr, err)
+	}
+	out := answer.String()
+	if !strings.HasSuffix(out, "\n") {
+		out += "\n"
+	}
+	fmt.Fprint(stdout, out)
+	return 0
+}
+
+// folderAgentsWarning says that the folder's .zenmd.yml has an agents: key, which is ignored.
+func folderAgentsWarning(cwd string) string {
+	rootDir := root(cwd)
+	if rootDir == "" {
+		return ""
+	}
+	c := config.Load("", rootDir)
+	for _, w := range c.Warnings() {
+		if strings.Contains(w, "agents") {
+			return w
+		}
+	}
+	return ""
+}
+
+func indent(s string) string {
+	lines := strings.Split(strings.TrimRight(s, "\n"), "\n")
+	for i, l := range lines {
+		lines[i] = "    " + l
+	}
+	return strings.Join(lines, "\n") + "\n"
+}
