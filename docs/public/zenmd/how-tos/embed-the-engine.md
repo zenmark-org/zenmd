@@ -76,9 +76,9 @@ The module path is `github.com/zenmark-org/zenmd`. The browser runtime is part o
 4. Fetch what it needs and run it on a folder of markdown:
    ```sh
    go mod tidy
-   go run . ../my-docs ./site
+   go run . ../my-docs "$PWD/site"
    ```
-   It prints the folder's name and home page, the home page's title, and `true` when the site was built. `./site/index.html` is the website.
+   It prints the folder's name and home page, the home page's title, and `true` when the site was built. `site/index.html` is the website. Give the output folder as a full path: `Build` reads a relative one from the docs folder, not from where you run the program.
 
 The function `run` is the same code as the compiled example `Example_program` in [engine/session/example_test.go](https://github.com/zenmark-org/zenmd/blob/main/engine/session/example_test.go), which `go test ./engine/session/` runs on every change.
 
