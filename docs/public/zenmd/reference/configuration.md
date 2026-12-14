@@ -11,6 +11,7 @@ it, and a page's frontmatter wins over both.
 | `version` | number | `1` | The file format version. |
 | `logo` | path | none | An image in the folder, shown beside its title in the sidebar (`.svg`, `.png`, `.jpg`, `.gif`, `.webp`). |
 | `layout` | layout id | `article` | The default layout of every page. |
+| `layouts` | map | none | Path rules: which layout the pages that match use, such as `"blog/**": post`. Tried in file order, the first match wins; a page's own `layout:` wins over them, and they win over `layout`. See [Layouts](layouts/index.md#turn-a-layout-on). |
 | `plugins.<id>` | `true`, `false` or options | on | Turns a plugin on or off, or sets its options. |
 | `check.spelling` | `true`/`false` | `true` | Spelling and style alerts from Vale (a build with the Vale add-on). `plugins.lint: false` is the old way to say the same; `check.spelling` wins when both are given. |
 | `check.structure` | `true`/`false` | `true` | The sections a page's template or layout needs. |
@@ -38,7 +39,8 @@ A check that is off is not computed and not shown: no Problems rows, no squiggle
 |---|---|---|
 | `title` | text | The title, only for a page with no H1, such as slides. Otherwise the H1 is the title. |
 | `slug` | words and `/` | A stable address for links: `slug: guides/install`. |
-| `layout` | layout id | This page's layout. |
+| `layout` | layout id | This page's layout. `layout: { name: docs, toc: false }` gives its options too. |
+| `layoutOptions` | map | The layout's options, such as `{ toc: false }`. A key here wins over the same key under `layout:`. |
 | `nav.title` | text | The page's name in the sidebar. |
 | `nav.order` | number | Its place among its siblings. |
 | `nav.parent` | path or slug | The page it sits under, in the place of that page's link to it (before `nav.order`). |
@@ -67,5 +69,40 @@ export:
   lini: static   # auto (the default), static or browser: how Lini figures are drawn
 ```
 
-> **Missing:** every plugin's own options, such as `codeblock: { lineNumbers: true }`,
-> in one table. They are spread over the plugin pages of the demo guide.
+## Plugin options
+
+A plugin's own options go under its id in `plugins:`, in a page's frontmatter,
+in `.zenmd.yml` or in the global `config.yml`:
+
+```yaml
+plugins:
+  codeblock: { lineNumbers: true }
+```
+
+An option that the plugin does not have, or whose value has the wrong type, is
+reported on the page and the default stays. Only four built-in plugins have
+options of their own:
+
+| Plugin | Option | Type | Default | What it does | Set in |
+|---|---|---|---|---|---|
+| [`codeblock`](plugins/codeblock.md) | `style` | text | `zen` | The highlight style. Only `zen` is shipped. | any |
+| [`codeblock`](plugins/codeblock.md) | `lineNumbers` | `true`/`false` | `false` | A line-number gutter on code blocks. | any |
+| [`codeblock`](plugins/codeblock.md) | `wrap` | `true`/`false` | `false` | Wrap long lines at first. The Wrap button changes it for one block. | any |
+| [`diagram`](plugins/diagram.md) | `theme` | `neutral`, `dark` or `default` | `neutral` | The Mermaid theme. Any other text draws `neutral`. | any |
+| [`sandbox`](plugins/sandbox.md) | `images` | map of keys to image references | none | The image keys a block may name. | global `config.yml` only |
+| [`sandbox`](plugins/sandbox.md) | `timeout` | whole number | `30` | Seconds a run may take, 1 to 600. A value outside that gives `30`. | global `config.yml` only |
+| [`sandbox`](plugins/sandbox.md) | `network` | `true`/`false` | `false` | Give the container network access. | global `config.yml` only |
+| [`sandbox`](plugins/sandbox.md) | `memory` | text | `512M` | The memory limit: digits and an optional `K`, `M` or `G`, such as `1G`. Anything else gives `512M`. | global `config.yml` only |
+| [`sandbox`](plugins/sandbox.md) | `cpus` | whole number | `1` | CPUs for the container, 1 to 8. A value outside that gives `1`. | global `config.yml` only |
+| [`specs`](plugins/specs.md) | `root` | folder path | `specs` | The folder whose `<root>/**/spec.md` pages are the specs. A path with `*`, `?`, `[`, `{` or `..` gives `specs`. A `:::spec-board` block's own `root` attribute wins. | any |
+
+An option marked "global `config.yml` only" is ignored, with a warning, in a
+folder's `.zenmd.yml` or a page's frontmatter. An exported site does not use
+it: the export notes it once and leaves it out.
+
+These plugins take no options of their own, besides being on or off with
+`plugins.<id>: true` or `false`: `aside`, `callout`, `cards`, `check`,
+`dropdown`, `figure`, `include`, `lini`, `math`, `openapi`, `quiz`, `quote`,
+`rating`, `steps` (off by default), `table`, `tabs`, `terms`, `text`, `todo`
+and `xref`. What a block of these takes, such as `max` for `rating`, is in the
+plugin's page.

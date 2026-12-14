@@ -15,7 +15,7 @@ docs in markdown and for developers who build on the engine.
 - **Blueprints and page templates.** Start a folder from a blueprint such as Technical documentation, and every new page from the right page template.
 - **More than one markdown.** CommonMark and GFM always, and MyST when a folder turns it on.
 
-> **Missing:** a screenshot of Zenmark showing a folder, and one of an exported site.
+![A website made by zenmd export site: the sidebar on the left, a page in the middle and its contents on the right](assets/images/exported-site.png)
 
 ## Where to go next
 

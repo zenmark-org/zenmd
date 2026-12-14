@@ -13,7 +13,7 @@ Underneath is **zenmd**, the engine (format, rendering, plugins, layouts, build,
 print, blueprints), with the command line tool `zenmd`. Zenmark is the first app
 built on it ([docs/wiki/ENGINE.md](docs/wiki/ENGINE.md)).
 
-Website: [zenmark.org](https://zenmark.org) · Code: [github.com/zenmark-org/zenmd](https://github.com/zenmark-org/zenmd) · Status: alpha, `0.4.0` (see [CHANGELOG.md](CHANGELOG.md)).
+Website: [zenmark.org](https://zenmark.org) · Code: [github.com/zenmark-org/zenmd](https://github.com/zenmark-org/zenmd) · Status: alpha (see [CHANGELOG.md](CHANGELOG.md)).
 
 © 2026 Zenmark Studios. All rights reserved; the code is proprietary ([LICENSE](LICENSE)).
 

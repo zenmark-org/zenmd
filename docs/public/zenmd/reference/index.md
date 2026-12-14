@@ -9,3 +9,4 @@ tagline: Exact facts to look up
 - [Export options](export-options.md)
 - [Built-in plugins and layouts](builtins.md)
 - [One page for each plugin](plugins/index.md)
+- [One page for each layout](layouts/index.md)

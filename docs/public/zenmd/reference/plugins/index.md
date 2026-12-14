@@ -8,6 +8,8 @@ them in one table, with the MyST names each one owns.
 |---|---|
 | [codeblock](codeblock.md) | Coloured code, with Copy and Wrap buttons. |
 | [diagram](diagram.md) | Mermaid diagrams. |
+| [lini](lini.md) | Lini figures. |
+| [steps](steps.md) | A figure built one part at a time. Off by default. |
 | [check](check.md) | Checklists. |
 | [quiz](quiz.md) | Questions with answers and scores. |
 | [sandbox](sandbox.md) | Code you can run, in a container. |
