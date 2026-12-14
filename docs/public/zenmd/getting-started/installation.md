@@ -16,9 +16,6 @@ Download `Zenmark-<version>.dmg` from the
 drag Zenmark to Applications. Releases are signed and notarised, so the app
 opens without a warning.
 
-> **Missing:** the public download page on zenmark.org, and whether releases
-> stay on GitHub once the repository is private.
-
 ## Step 2: Put `zenmd` on your path
 
 The `zenmd` command lives inside the app. In Zenmark, choose **Zenmark ›
@@ -50,7 +47,7 @@ ln -sf /Applications/Zenmark.app/Contents/MacOS/zenmd ~/.local/bin/zenmd
 zenmd version
 ```
 
-You should see `zenmd` and a version number, such as `zenmd 0.5.1`.
+You should see `zenmd` and a version number, such as `zenmd 0.9.0`.
 
 ## Install zenmd on Linux
 
