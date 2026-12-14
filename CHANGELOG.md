@@ -9,6 +9,9 @@ follows [Semantic Versioning](https://semver.org) (see docs/wiki/VERSIONING.md).
 ### Added
 - Docs: how-tos for embedding the engine in a Go program and writing a plugin, a page for each layout, a table of plugin options, exit codes for each command, what works without the app, and a contributing guide (#44).
 
+### Changed
+- Go API: `NativePrint` and `PrintFromContext` in `kit/desktop` take the name of the paper to print on as a last argument; pass `""` for the system's default paper.
+
 ### Fixed
 - A `:::` block that is indented, such as one in a list item, is drawn instead of shown as text; blocks in a list item, MyST directives too, stay inside the item instead of splitting the list.
 - A handout prints on the paper of its `paper` option, A4 or Letter, from Zenmark and from an exported site; it always asked for A4. `zenmd export pdf --page-size` sets the paper on Macs where the size was ignored and the PDF came out on the default paper.
