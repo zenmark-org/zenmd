@@ -1,8 +1,10 @@
 // Package runtime embeds the built browser runtime: zen.js (a classic script
 // that mounts plugin and layout scripts on a built page) and zen.css. Both
 // are built from runtime/src by `npm run build` (the Taskfile does it before
-// any Go build); runtime/dist is git-ignored. The package imports only the
-// standard library.
+// any Go build). runtime/dist is committed, so that a program which fetches
+// this module can compile it without npm: commit it with every change to
+// runtime/src (runtime/test/build.test.ts finds a stale one). The package
+// imports only the standard library.
 package runtime
 
 import (

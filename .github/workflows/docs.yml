@@ -17,14 +17,6 @@ jobs:
       - uses: actions/setup-go@v7
         with:
           go-version-file: go.mod
-      # cmd/zenmd embeds the browser runtime (runtime/dist, git-ignored): build it first.
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 24
-      - name: build the browser runtime
-        run: |
-          (cd apps/zenmark/frontend && npm ci)
-          (cd runtime && npm run build)
       - uses: ./
         with:
           folder: docs/public/zenmd

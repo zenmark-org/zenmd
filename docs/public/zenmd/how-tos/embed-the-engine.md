@@ -7,24 +7,20 @@ The engine has no windows, menus or dialogs. Its front door is the Go package `e
 ## Before you start
 
 - **Go 1.26 or newer** (the `go` line of the module's `go.mod`).
-- **Node 22 or newer**, once, to build the browser runtime. `engine/session` embeds it, and the repository does not hold it (it is build output, `runtime/dist`).
-- **A clone of the repository**, `https://github.com/zenmark-org/zenmd`.
+- **zenmd newer than 0.9.0.** Version 0.9.0 and earlier do not compile from `go get`: the browser runtime that `engine/session` embeds was missing from the module.
 
-The module path is `github.com/zenmark-org/zenmd`. Fetching it with `go get` alone does not compile today: `runtime/embed.go` embeds `runtime/dist`, which is not in the repository, and Go stops with `pattern dist: no matching files found`. That is why the steps point your module at a clone where the runtime is built.
+The module path is `github.com/zenmark-org/zenmd`. The browser runtime is part of it, so you need neither Node nor a clone.
 
 ## Steps
 
-1. Clone the repository and build the runtime, as `.github/workflows/docs.yml` does:
-   ```sh
-   git clone https://github.com/zenmark-org/zenmd
-   (cd zenmd/apps/zenmark/frontend && npm ci)
-   (cd zenmd/runtime && npm run build)
-   ```
-2. Make a module for your program, next to the clone, and point it at the clone:
+1. Make a module for your program:
    ```sh
    mkdir render && cd render
    go mod init example.com/render
-   go mod edit -require github.com/zenmark-org/zenmd@v0.9.0 -replace github.com/zenmark-org/zenmd=../zenmd
+   ```
+2. Fetch the engine. Until a version after 0.9.0 is released, take the `main` branch; after that, use `@latest`:
+   ```sh
+   go get github.com/zenmark-org/zenmd@main
    ```
 3. Save this as `main.go`:
    ```go
@@ -77,12 +73,12 @@ The module path is `github.com/zenmark-org/zenmd`. Fetching it with `go get` alo
    	return nil
    }
    ```
-4. Fetch what it needs and run it on a folder:
+4. Fetch what it needs and run it on a folder of markdown:
    ```sh
    go mod tidy
-   go run . ../zenmd/examples/showcase ./site
+   go run . ../my-docs "$PWD/site"
    ```
-   It prints the folder's name and home page, the home page's title, and `true` when the site was built. `./site/index.html` is the website.
+   It prints the folder's name and home page, the home page's title, and `true` when the site was built. `site/index.html` is the website. Give the output folder as a full path: `Build` reads a relative one from the docs folder, not from where you run the program.
 
 The function `run` is the same code as the compiled example `Example_program` in [engine/session/example_test.go](https://github.com/zenmark-org/zenmd/blob/main/engine/session/example_test.go), which `go test ./engine/session/` runs on every change.
 
@@ -95,7 +91,7 @@ The function `run` is the same code as the compiled example `Example_program` in
 
 ## Plugins of the folder do not run
 
-A session without a `Prompter` never asks and never allows. A folder's own plugins and layouts (`.zen/plugins`, `.zen/layouts`) stay undecided and are not run; `Build` reports each one, for the showcase for instance `plugin "banner" is not allowed for this folder`. Built-in plugins always run. To let a folder's plugins run, pass a `Prompter` whose `Confirm` asks your user, and only then say yes. See [Why plugins ask first](../explanation/plugin-trust.md).
+A session without a `Prompter` never asks and never allows. A folder's own plugins and layouts (`.zen/plugins`, `.zen/layouts`) stay undecided and are not run; `Build` reports each one, for instance `plugin "banner" is not allowed for this folder`. Built-in plugins always run. To let a folder's plugins run, pass a `Prompter` whose `Confirm` asks your user, and only then say yes. See [Why plugins ask first](../explanation/plugin-trust.md).
 
 ## What is promised
 
@@ -104,11 +100,10 @@ A session without a `Prompter` never asks and never allows. A folder's own plugi
 - The JSON types of `session` (`Workspace`, `Page`, `BuildOptions` and the others) and its event names are the contract with the Zenmark frontend; they do not change without a frontend change.
 - Each package under `engine/` is public, with a documented purpose. Only `session` is described here, because most programs need nothing else.
 
-Not promised: a stable build of the module through `go get` (see the start of this page), or any API outside `engine/` and `builtins/`.
+Not promised: any API outside `engine/` and `builtins/`.
 
 ## Troubleshooting
 
-- **`pattern dist: no matching files found`**: the runtime is not built in the clone your `replace` points to. Run step 1 again.
+- **`pattern dist: no matching files found`**: your module uses zenmd 0.9.0 or earlier. Fetch a newer one, as in step 2.
 - **`plugin "<id>": the script plugin crashed`, or script plugins listed as invalid**: the first lines of `main` are missing, so the program cannot serve as the script helper.
 - **`... is not allowed for this folder`**: expected for a folder's own plugins, as explained above.
-- **Warnings in the output of the showcase**: the showcase is a feature tour, and one of its links (in `reading/navigation.md`) does not resolve. That warning is about the showcase, not your program.
