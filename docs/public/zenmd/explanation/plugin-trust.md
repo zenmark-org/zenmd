@@ -17,6 +17,4 @@ and asks again.
 - **A sandbox wasn't the answer.** Plugins are useful because they can run real tools. Asking once, for an exact version, keeps that and keeps you in charge.
 - **Pages can't approve anything.** Only zenmd's own dialog can allow a plugin; a script on a page can't.
 
-> **Missing:** the plugin guide for authors (writing a plugin, its manifest,
-> its backend). It lives in the repository's docs/wiki/PLUGINS.md and isn't
-> published as user docs yet.
+To write a plugin of your own, and to see how it is allowed, follow [Write a plugin](../how-tos/write-a-plugin.md).
