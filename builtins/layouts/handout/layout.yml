@@ -7,7 +7,7 @@ fields:
   date:   { type: date, description: Date shown in the header and footer }
   author: { type: string, description: Name shown in the header }
 options:
-  paper: { type: string, default: a4, description: "Sheet size: a4 or letter" }
+  paper: { type: string, default: a4, description: "Sheet size, on screen and in print: a4 or letter" }
 structure:
   fields:
     date:   { type: date }
@@ -16,7 +16,7 @@ structure:
     max-words: { words: 600, severity: suggestion }
     image-alt: true
 help:
-  summary: "A printable one-pager: on screen the page sits on a white sheet (A4 or Letter) with a header and a footer showing the title and date; File, Print prints just the sheet at the right size. Frontmatter fields: date and author. Option: paper (a4 or letter)."
+  summary: "A printable one-pager: on screen the page sits on a white sheet (A4 or Letter) with a header with the author and the date and a footer with the title and the date; File, Print prints just the sheet, on the paper the option names. Frontmatter fields: date and author. Option: paper (a4 or letter)."
   snippets:
     - title: A handout
       markdown: "---\nlayout: handout\ndate: 2026-11-17\nauthor: Ada\n---\n# Workshop handout\n\n## Steps\n\n1. Open the folder\n2. Read the first page\n"

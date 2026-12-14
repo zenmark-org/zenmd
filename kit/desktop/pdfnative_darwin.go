@@ -22,13 +22,54 @@ WKWebView *zenFindWebView(NSView *v) {
 	return nil;
 }
 
-// zenNewPrintInfoSized is the paper setup of Export PDF: portrait, fitted to the page width, with the paper
+static BOOL zenIsPaper(NSPrintInfo *info, double w, double h) {
+	return fabs(info.paperSize.width - w) < 1 && fabs(info.paperSize.height - h) < 1;
+}
+
+// zenSetPaper gives info a paper of w by h points. Setting paperSize alone can leave the default paper as it was
+// (seen on macOS 27), so the result is checked, and the paper is then taken from the printer's own list, or
+// made when it has none of that size. A borderless paper is the last choice of the list.
+static void zenSetPaper(NSPrintInfo *info, double w, double h) {
+	info.paperSize = NSMakeSize(w, h);
+	if (zenIsPaper(info, w, h)) return;
+	PMPrinter printer = NULL;
+	if (PMSessionGetCurrentPrinter(info.PMPrintSession, &printer) != noErr || printer == NULL) return;
+	PMPaper paper = NULL, made = NULL;
+	CFArrayRef list = NULL;
+	if (PMPrinterGetPaperList(printer, &list) == noErr && list != NULL) {
+		for (CFIndex i = 0; i < CFArrayGetCount(list); i++) {
+			PMPaper p = (PMPaper)CFArrayGetValueAtIndex(list, i);
+			double pw = 0, ph = 0;
+			PMPaperMargins m = {0, 0, 0, 0};
+			if (PMPaperGetWidth(p, &pw) != noErr || PMPaperGetHeight(p, &ph) != noErr) continue;
+			if (fabs(pw - w) >= 1 || fabs(ph - h) >= 1) continue;
+			PMPaperGetMargins(p, &m);
+			BOOL bordered = m.top > 0 || m.bottom > 0 || m.left > 0 || m.right > 0;
+			if (paper == NULL || bordered) paper = p;
+			if (bordered) break;
+		}
+	}
+	if (paper == NULL) {
+		PMPaperMargins m = {18, 18, 18, 18};
+		NSString *name = [NSString stringWithFormat:@"%.0f x %.0f pt", w, h];
+		if (PMPaperCreateCustom(printer, (__bridge CFStringRef)name, (__bridge CFStringRef)name, w, h, &m, &made) != noErr) return;
+		paper = made;
+	}
+	PMPageFormat format = NULL;
+	if (PMCreatePageFormatWithPMPaper(&format, paper) == noErr) {
+		if (PMCopyPageFormat(format, info.PMPageFormat) == noErr) [info updateFromPMPageFormat];
+		PMRelease(format);
+	}
+	if (made != NULL) PMRelease(made);
+}
+
+// zenNewPrintInfoSized is the paper setup of Print and Export PDF: portrait, fitted to the page width, with the paper
 // w by h points (0 for the system's default paper) and the margins in points.
 // window.print() does nothing in WKWebView, and Wails' own Print() forces landscape.
 NSPrintInfo *zenNewPrintInfoSized(double w, double h, double top, double right, double bottom, double left) {
 	NSPrintInfo *info = [[NSPrintInfo sharedPrintInfo] copy];
 	info.orientation = NSPaperOrientationPortrait;
-	if (w > 0 && h > 0) info.paperSize = NSMakeSize(w, h);
+	if (w > 0 && h > 0) zenSetPaper(info, w, h);
 	info.horizontalPagination = NSPrintingPaginationModeFit;
 	info.verticalPagination = NSPrintingPaginationModeAutomatic;
 	info.horizontallyCentered = NO;
@@ -39,10 +80,6 @@ NSPrintInfo *zenNewPrintInfoSized(double w, double h, double top, double right, 
 	info.bottomMargin = bottom;
 	return info;
 }
-
-// zenNewPrintInfo is the setup of Print (the system's default paper, half-inch margins), which Export PDF
-// has by default too.
-NSPrintInfo *zenNewPrintInfo(void) { return zenNewPrintInfoSized(0, 0, 36, 36, 36, 36); }
 
 @interface ZenPDFJob : NSObject
 @property (atomic) int state; // 0 running, 1 written, 2 failed

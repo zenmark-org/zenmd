@@ -11,6 +11,7 @@ follows [Semantic Versioning](https://semver.org) (see docs/wiki/VERSIONING.md).
 
 ### Fixed
 - A `:::` block that is indented, such as one in a list item, is drawn instead of shown as text; blocks in a list item, MyST directives too, stay inside the item instead of splitting the list.
+- A handout prints on the paper of its `paper` option, A4 or Letter, from Zenmark and from an exported site; it always asked for A4. `zenmd export pdf --page-size` sets the paper on Macs where the size was ignored and the PDF came out on the default paper.
 
 ## [0.9.0] - 2026-12-10
 

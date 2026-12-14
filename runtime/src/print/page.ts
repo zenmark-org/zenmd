@@ -8,7 +8,7 @@ import { whenReady, type ReadyOptions } from "./ready";
 export type PagePrintApi = {
   on(event: "menu:print-page", fn: () => void): () => void;
   /** The app's native print panel for the calling window (absent in a browser). */
-  printWindow?(title: string): Promise<void>;
+  printWindow?(title: string, paper: string): Promise<void>;
 };
 
 export type PagePrintOptions = ReadyOptions & {
@@ -23,6 +23,11 @@ function rootOf(doc: Document, given?: HTMLElement): HTMLElement {
     ?? doc.querySelector<HTMLElement>(".zen-editor-preview")
     ?? doc.querySelector<HTMLElement>("article.zen-page, .zen-page")
     ?? doc.body;
+}
+
+/** The paper the page asks for (data-zen-paper, which a layout such as handout sets), "" for the system's. */
+function paperOf(doc: Document, given?: HTMLElement): string {
+  return rootOf(doc, given).querySelector<HTMLElement>("[data-zen-paper]")?.dataset.zenPaper ?? "";
 }
 
 /**
@@ -91,7 +96,7 @@ export function installPagePrint(doc: Document, api: PagePrintApi, opts: PagePri
   const run = () => {
     if (busy) return;
     busy = true;
-    const printer = opts.printer ?? (api.printWindow ? () => api.printWindow!(doc.title) : undefined);
+    const printer = opts.printer ?? (api.printWindow ? () => api.printWindow!(doc.title, paperOf(doc, opts.root)) : undefined);
     void printPage(doc, { ...opts, printer })
       .catch((err) => console.error("zen: printing failed", err))
       .finally(() => { busy = false; });

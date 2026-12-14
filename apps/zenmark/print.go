@@ -39,14 +39,15 @@ func (z *Zen) PrintPage() (err error) {
 // PrintWindow opens the print panel for the window that calls it (Print
 // Page, Print Site), once the page has prepared itself for paper.
 // window.print() does nothing in the macOS web view, so the frontend calls
-// this instead. title becomes the job name (and the suggested PDF file name).
-func (z *Zen) PrintWindow(ctx context.Context, title string) (err error) {
+// this instead. title becomes the job name (and the suggested PDF file name); paper is the paper
+// the page asks for (a4, letter…), "" or an unknown name for the system's.
+func (z *Zen) PrintWindow(ctx context.Context, title, paper string) (err error) {
 	defer z.logCall("PrintWindow", &err)
 	if err := requireFeature("print"); err != nil {
 		return err
 	}
 	desktop.LogApp(slog.LevelInfo, "print panel opened")
-	return desktop.PrintFromContext(ctx, title, Name)
+	return desktop.PrintFromContext(ctx, title, Name, paper)
 }
 
 // PrintSite opens the Print Preview window for the whole folder, or focuses

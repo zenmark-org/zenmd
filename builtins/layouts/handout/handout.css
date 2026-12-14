@@ -45,9 +45,13 @@
   [data-zen-layout="handout"] .zl-handout { padding: var(--space-3) var(--space-2) 64px; }
   [data-zen-layout="handout"] .zl-sheet { padding: var(--space-5) var(--space-4); min-height: 0; }
 }
-@page { size: A4; margin: 0; }
+/* A browser prints on the option's paper: one named page per paper. The app's web view has no @page size;
+   there the print flow reads data-zen-paper and sets the paper of the print panel. */
+@page zen-handout-a4 { size: A4; margin: 0; }
+@page zen-handout-letter { size: letter; margin: 0; }
 @media print {
-  [data-zen-layout="handout"] .zl-handout { padding: 0; background: none; }
+  [data-zen-layout="handout"] .zl-handout { page: zen-handout-a4; padding: 0; background: none; }
+  [data-zen-layout="handout"] .zl-paper-letter { page: zen-handout-letter; }
   [data-zen-layout="handout"] .zl-sheet {
     width: auto;
     min-height: 0;

@@ -366,8 +366,8 @@ const api: Api = {
   async printSite() {
     await call(Zen.PrintSite());
   },
-  async printWindow(title) {
-    await call(Zen.PrintWindow(title));
+  async printWindow(title, paper) {
+    await call(Zen.PrintWindow(title, paper));
   },
   async exportPdf(title, auto) {
     return String((await call(Zen.ExportPDF(title, auto === true))) ?? "");

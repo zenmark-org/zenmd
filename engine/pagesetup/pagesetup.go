@@ -77,6 +77,13 @@ var papers = map[string]paper{
 	"legal":  {612, 1008},
 }
 
+// Size is the width and height in points of the paper called name; 0, 0 (the system's default paper) for auto,
+// empty and unknown names.
+func Size(name string) (w, h float64) {
+	p := papers[strings.ToLower(strings.TrimSpace(name))]
+	return p.w, p.h
+}
+
 // Papers are the paper names, in the order the form lists them.
 var Papers = []string{"auto", "a4", "a5", "letter", "legal"}
 

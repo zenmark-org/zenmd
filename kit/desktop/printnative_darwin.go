@@ -10,16 +10,16 @@ package desktop
 
 // Shared with SavePDF (pdfnative_darwin.go): the web view of a window and the paper setup.
 WKWebView *zenFindWebView(NSView *v);
-NSPrintInfo *zenNewPrintInfo(void);
+NSPrintInfo *zenNewPrintInfoSized(double w, double h, double top, double right, double bottom, double left);
 
 // zenPrintWindow shows the print panel as a sheet on the window, for its web
-// view: portrait, half-inch margins, fitted to the page width. window.print()
+// view: portrait, on paper pw by ph points (0 for the system's default), half-inch margins, fitted to the page width. window.print()
 // does nothing in WKWebView, and Wails' own Print() forces landscape.
-static int zenPrintWindow(void *window, const char *title) {
+static int zenPrintWindow(void *window, const char *title, double pw, double ph) {
 	NSWindow *w = (__bridge NSWindow *)window;
 	WKWebView *wv = zenFindWebView(w.contentView);
 	if (wv == nil) return 1;
-	NSPrintInfo *info = zenNewPrintInfo();
+	NSPrintInfo *info = zenNewPrintInfoSized(pw, ph, 36, 36, 36, 36);
 	NSPrintOperation *po = [wv printOperationWithPrintInfo:info];
 	po.showsPrintPanel = YES;
 	po.showsProgressPanel = YES;
@@ -40,8 +40,8 @@ import (
 	"github.com/wailsapp/wails/v3/pkg/application"
 )
 
-// nativePrint opens the macOS print panel for w's web view, on the main thread.
-func nativePrint(w application.Window, title string) error {
+// nativePrint opens the macOS print panel for w's web view, on the main thread, with paper width by height points.
+func nativePrint(w application.Window, title string, width, height float64) error {
 	ptr := w.NativeWindow()
 	if ptr == nil {
 		return errors.New("the window is not ready")
@@ -49,7 +49,7 @@ func nativePrint(w application.Window, title string) error {
 	ct := C.CString(title)
 	defer C.free(unsafe.Pointer(ct))
 	var code C.int
-	application.InvokeSync(func() { code = C.zenPrintWindow(ptr, ct) })
+	application.InvokeSync(func() { code = C.zenPrintWindow(ptr, ct, C.double(width), C.double(height)) })
 	if code != 0 {
 		return errors.New("this window has nothing to print")
 	}

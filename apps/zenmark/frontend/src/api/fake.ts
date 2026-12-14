@@ -399,7 +399,7 @@ export function createFakeApi(options: FakeOptions = {}): FakeApi {
     revealBuiltSite: (out) => call("revealBuiltSite", [out], () => undefined),
     printPage: () => call("printPage", [], () => undefined),
     printSite: () => call("printSite", [], () => undefined),
-    printWindow: (title) => call("printWindow", [title], () => { (globalThis as { print?: () => void }).print?.(); }),
+    printWindow: (title, paper) => call("printWindow", [title, paper], () => { (globalThis as { print?: () => void }).print?.(); }),
     exportPdf: (title, auto) => call("exportPdf", auto ? [title, true] : [title], () => (typeof api.exportPath === "function" ? api.exportPath() : api.exportPath)).then((p) => p),
     pdfDefaults: () => call("pdfDefaults", [], () => ({ ...api.pdfDefaultsValue })),
     savePdfDefaults: (o, confirm) => call("savePdfDefaults", [o, confirm], () => "Nothing to change"),

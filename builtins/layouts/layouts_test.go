@@ -221,6 +221,8 @@ func TestHandoutPrintsOnItsPaper(t *testing.T) {
 	mustHave(t, p.HTML, `data-zen-paper="a4"`)
 	p = page(t, nil, "---\nlayout: { name: handout, paper: letter }\n---\n# Sheet\n")
 	mustHave(t, p.HTML, `data-zen-paper="letter"`)
+	p = page(t, nil, "---\nlayout: { name: handout, paper: a5 }\n---\n# Sheet\n")
+	mustHave(t, p.HTML, `data-zen-paper="a4"`) // the sheet it is drawn on
 
 	b, err := files.ReadFile("handout/handout.css")
 	if err != nil {
