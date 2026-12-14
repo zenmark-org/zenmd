@@ -96,6 +96,20 @@ test("the button's event again, with the view open, focuses the field; a second 
   expect(document.activeElement).toBe(field());
 });
 
+// ui/selection-menu: Search in Folder on selected text opens the view with that text in the field.
+test("the event can carry the text to search for: it fills the field and searches", () => {
+  mount();
+  document.dispatchEvent(new CustomEvent(SEARCH_OPEN, { detail: { query: "needle in a haystack" } }));
+  expect(view().hidden).toBe(false);
+  expect(field().value).toBe("needle in a haystack");
+  vi.advanceTimersByTime(0);
+  expect(search).toHaveBeenCalledWith("needle in a haystack", expect.anything());
+  // an event with no text leaves the last query as it was; one that is not text is ignored
+  key(field(), "Escape");
+  document.dispatchEvent(new CustomEvent(SEARCH_OPEN, { detail: { query: 42 } }));
+  expect(field().value).toBe("needle in a haystack");
+});
+
 test("toggles: Aa, ab and Hidden pages are aria-pressed buttons in the Settings segment style", () => {
   mount();
   open();
