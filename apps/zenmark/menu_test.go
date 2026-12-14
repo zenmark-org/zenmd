@@ -86,6 +86,7 @@ func TestMenuSpecProduction(t *testing.T) {
 		"  Find Next [CmdOrCtrl+G]",
 		"  Find Previous [CmdOrCtrl+Shift+G]",
 		"Search in Folder… [CmdOrCtrl+Shift+F]",
+		"Selection Actions… [CmdOrCtrl+Shift+A]",
 		"# View",
 		"Actual Size [CmdOrCtrl+0]",
 		"Zoom In [CmdOrCtrl+Plus]",
@@ -385,7 +386,7 @@ func TestMenuPerFeature(t *testing.T) {
 		feature string
 		gone    []string // rows (prefix) that must not be there without the feature
 	}{
-		{"reader", nil}, // nothing of its own in the menu bar
+		{"reader", []string{"Selection Actions…"}}, // the selection menu (ui/selection-menu)
 		{"nav", []string{"Search in Folder…"}},
 		{"find", []string{"> Find", "  Find…", "  Find Next", "  Find Previous"}},
 		{"editor", []string{"New Page…"}},

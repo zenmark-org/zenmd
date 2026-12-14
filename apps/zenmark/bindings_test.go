@@ -18,9 +18,10 @@ var serviceMethods = []string{
 	"PrintPage", "PrintSite", "PrintWindow", "Reload", "ReorderNav", "RevealBuiltSite", "RevealExport", "RevealInFinder", "RevealTemplates", "Save", "SaveBuildDefaults", "SetCheck", "SetDialect",
 	"SetNavHidden", "SiteTemplates", "Source", "Startup", "SuggestPageName", "TemplatesDir",
 	"CopyPageTemplate", "OpenPageTemplate", "PageTemplates", "RevealPageTemplates", "UpdateTemplate",
-	"OpenEnclosingFolder", // app/single-file
-	"FileTree",            // ui/files-view
-	"Search",              // ui/folder-search
+	"OpenEnclosingFolder",                    // app/single-file
+	"FileTree",                               // ui/files-view
+	"Search",                                 // ui/folder-search
+	"SelectionInfo", "AddWord", "RemoveWord", // ui/selection-menu
 }
 
 func TestServiceMethodsUnchanged(t *testing.T) {

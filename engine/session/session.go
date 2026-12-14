@@ -206,6 +206,7 @@ type Session struct {
 	site       *layoutSite        // where pages sit in the folder (guarded by mu)
 	ext        *extState          // guarded by mu
 	streams    streams            // running plugin streams (stream.go)
+	spelling   spellingMemory     // the words spelling marked in each page, for SelectionInfo (dictionary.go)
 	reloadMu   sync.Mutex         // serialises loading the external plugins (open, trust changes, plugin edits)
 	life       context.Context
 	stop       context.CancelFunc // ends every plugin call (the session closes)

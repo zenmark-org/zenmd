@@ -6,7 +6,7 @@ import "sync"
 // open file): it is greyed out on the home screen (app/menu).
 func folderOnly(label string) bool {
 	switch label {
-	case labelNewPage, labelCloseFolder, labelPrintPage, labelExport, labelExportWebsite, labelExportPDF, labelFind, labelFindNext, labelFindPrevious, labelSearchFolder:
+	case labelNewPage, labelCloseFolder, labelPrintPage, labelExport, labelExportWebsite, labelExportPDF, labelFind, labelFindNext, labelFindPrevious, labelSearchFolder, labelSelectionActions:
 		return true
 	}
 	return false

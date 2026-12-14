@@ -27,6 +27,9 @@ Every `zenmd` command and what it does. `zenmd help` prints the same, and `zenmd
 | `zenmd plugins [folder] [--json]` | List the plugins a folder renders with, grouped by category, with whether each is on and where it comes from. |
 | `zenmd glossary add "<Term>" [--folder <folder>] [--definition <text>] [--open]` | Add a term: <folder>/<slug>.md from the term template (the folder is found when there is one glossary). |
 | `zenmd glossary list [folder]` | List the terms A to Z with their definitions. |
+| `zenmd dictionary add <word>… [--global]` | Add words to the dictionary of this folder (dictionary: in .zenmd.yml), or with --global of every folder (config.yml); spelling alerts on them are dropped. |
+| `zenmd dictionary remove <word>… [--global]` | Take words out of the dictionary. |
+| `zenmd dictionary list [--global] [--json]` | List the words, one per line (both files, or only config.yml with --global); --json prints a JSON list. |
 | `zenmd release import [changelog] [--folder <dir>] [--force] [--dry-run]` | Write a release page for each version of a Keep a Changelog file (releases.changelog, default CHANGELOG.md) into releases.folder (default releases), and a draft for the unreleased changes; pages edited by hand are kept. |
 | `zenmd update [--check] [--yes]` | Check for a new version of Zenmark; --check only reports (exit 0 up to date, 10 an update is available, 1 an error); without it, download, check and install it, or tell the running app to install it when it quits; --yes skips the question; macOS app only. |
 | `zenmd help [--markdown]` | Show this help; --markdown prints the commands and options as a markdown reference. |

@@ -47,11 +47,13 @@ type Config struct {
 	notices    []string // the old names still in use: the settings file, the old build: key (Notices)
 	limits     Limits
 	layouts    LayoutDefaults
-	dialects   []string        // markdown.dialects of the folder's .zenmd.yml
-	logo       string          // logo: a folder-relative image path (the folder's, else the global one)
-	navFolders string          // nav.folders: "off" turns folder groups in the sidebar off; "" and "auto" leave them on
-	checks     map[string]bool // check: the switches the files set (spelling, structure, links, lini); a missing one is on
-	releases   Releases        // releases: the defaults of zenmd release import (the folder's .zenmd.yml)
+	dialects   []string            // markdown.dialects of the folder's .zenmd.yml
+	logo       string              // logo: a folder-relative image path (the folder's, else the global one)
+	navFolders string              // nav.folders: "off" turns folder groups in the sidebar off; "" and "auto" leave them on
+	checks     map[string]bool     // check: the switches the files set (spelling, structure, links, lini); a missing one is on
+	releases   Releases            // releases: the defaults of zenmd release import (the folder's .zenmd.yml)
+	dictionary []string            // dictionary: the words of both files (dictionary_edit.go)
+	dictSet    map[string]struct{} // the words as InDictionary compares them; built by Load
 
 	templates     any            // the global templates: key ({ dir }), read by TemplatesDir
 	templateRules []TemplateRule // the folder's templates: path rules (pattern to page template)
@@ -430,6 +432,7 @@ func Load(globalPath, workspaceRoot string) *Config {
 		}
 		c.loadFile(path, false)
 	}
+	c.dictSet = dictionarySet(c.dictionary)
 	return c
 }
 
@@ -675,6 +678,8 @@ func (c *Config) loadFile(path string, global bool) {
 			c.parseCheck(v, warn)
 		case "nav":
 			c.parseNav(v, warn)
+		case "dictionary":
+			c.dictionary = append(c.dictionary, parseDictionary(v, warn)...)
 		case "releases":
 			if global {
 				warn("releases can only be set in a folder's .zenmd.yml")
