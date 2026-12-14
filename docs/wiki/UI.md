@@ -111,6 +111,14 @@ Spacing scale 4/8/12/16/24/32/48. Radius 6px. No shadows except the modal.
   navigate in place and push history (⌘[ back, ⌘] forward). External links
   call `openExternal` (Go shows "Open https://… in your browser?"). Broken
   links are muted with a dotted underline and do nothing.
+- **Selection menu.** Right-click or ⌃-click on text that is already selected, in
+  the page or the editor's source, or Edit › Selection Actions… (⇧⌘A), opens the
+  sidebar's in-page menu (`nav/menu.ts`) in three groups: Cut (editor), Copy, Copy
+  as Quote; Add to This Folder's Dictionary and to My Dictionary (a word the spelling
+  check marks), Open Term or New Glossary Term…; Find on This Page, Search in Folder
+  (reader). What the build or the host lacks is left out. A right-click with nothing
+  selected, or outside the selection, and any with ⇧ held gives the system's menu. A
+  status line confirms, with Undo after a dictionary change (ui/selection-menu).
 - **States.** Loading: keep the old page, show a 2px progress line under the
   top bar after 150 ms. Error: message in the page area with a Retry button.
   File changed on disk: page re-renders in place, scroll position kept.

@@ -7,6 +7,7 @@ follows [Semantic Versioning](https://semver.org) (see docs/wiki/VERSIONING.md).
 ## [Unreleased]
 
 ### Added
+- Right-click selected text in a page or the editor (or Edit › Selection Actions…, ⇧⌘A) to add a word to the dictionary, make a glossary term, copy it as a quote or search for it; hold ⇧ for the system's menu. `dictionary:` in `.zenmd.yml` and `config.yml`, and `zenmd dictionary add|remove|list` (ui/selection-menu).
 - Docs: how-tos for embedding the engine in a Go program and writing a plugin, a page for each layout, a table of plugin options, exit codes for each command, what works without the app, and a contributing guide (#44).
 
 ### Changed
