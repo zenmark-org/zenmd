@@ -8,7 +8,7 @@ let root: HTMLElement;
 let shell: Shell | undefined;
 let log: string[];
 
-const fullBuild = () => expect(ZENMARK_BUILD.features).toEqual(["reader", "nav", "find", "editor", "inspector", "print", "export", "newsite", "developer", "updates"]);
+const fullBuild = () => expect(ZENMARK_BUILD.features).toEqual(["reader", "nav", "find", "editor", "inspector", "print", "export", "newsite", "developer", "updates", "agents"]);
 
 function recorder(id: Feature["id"]): Feature {
   return {

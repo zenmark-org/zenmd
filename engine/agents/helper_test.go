@@ -80,10 +80,11 @@ func TestHelperAgent(t *testing.T) {
 	case "answer":
 		out("The answer.")
 	case "answer-slow":
-		for _, w := range []string{"one ", "two ", "three"} {
+		for _, w := range []string{"one ", "two ", "three "} {
 			out(w)
-			time.Sleep(20 * time.Millisecond)
+			time.Sleep(600 * time.Millisecond)
 		}
+		out("four")
 	case "answer-id":
 		out("answer " + os.Getenv("ZEN_HELPER_ID"))
 	case "silent":

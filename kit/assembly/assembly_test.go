@@ -12,7 +12,7 @@ import (
 var testFeatures = []string{"reader", "nav", "find", "editor", "inspector", "print", "export", "newsite", "developer", "updates", "agents"}
 
 var testFeatureNeeds = map[string][]string{
-	"nav": {"reader"}, "find": {"reader"}, "editor": {"reader"}, "inspector": {"reader"}, "print": {"reader"}, "export": {"reader"},
+	"nav": {"reader"}, "find": {"reader"}, "editor": {"reader"}, "inspector": {"reader"}, "print": {"reader"}, "export": {"reader"}, "agents": {"reader", "inspector"},
 }
 
 func testCatalog() Catalog {
@@ -321,13 +321,9 @@ func TestAgentsFeature(t *testing.T) {
 	if got := c.FeatureNeeds["agents"]; !reflect.DeepEqual(got, []string{"reader", "inspector"}) {
 		t.Errorf("agents needs %v", got)
 	}
-	// Check reports an assembly with agents but without what it needs.
-	a, err = load(t, "app: x\nfeatures: [reader, agents]\n")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := Check(a, c); err == nil || !strings.Contains(err.Error(), "feature agents needs feature inspector") {
-		t.Errorf("Check: %v", err)
+	// An assembly with agents but without what it needs is refused.
+	if _, err := load(t, "app: x\nfeatures: [reader, agents]\n"); err == nil || !strings.Contains(err.Error(), "feature agents needs feature inspector") {
+		t.Errorf("load: %v", err)
 	}
 }
 

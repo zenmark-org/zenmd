@@ -141,7 +141,7 @@ var assemblyInfo = cliset.Info
 
 // allFeatures are the features of a full build, in catalog order (a test
 // compares them with kit/assembly's catalog).
-var allFeatures = []string{"reader", "nav", "find", "editor", "inspector", "print", "export", "newsite", "developer", "updates"}
+var allFeatures = []string{"reader", "nav", "find", "editor", "inspector", "print", "export", "newsite", "developer", "updates", "agents"}
 
 // featureMissing is the error of a binding whose feature this build leaves out.
 type featureMissing struct{ id string }

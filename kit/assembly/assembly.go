@@ -3,7 +3,7 @@
 // templates and theme; the build includes exactly that (specs/kit/assembly).
 //
 //	app: zenmark
-//	features: all   # or a list: reader, nav, find, editor, inspector, print, export, newsite, developer, updates
+//	features: all   # or a list: reader, nav, find, editor, inspector, print, export, newsite, developer, updates, agents
 //	addons: [vale]
 //	plugins: all
 //	layouts: [article, docs, course]
@@ -152,13 +152,14 @@ func parse(data []byte, cat Catalog) (Assembly, error) {
 }
 
 // FeaturesFor is the features a build for channel really has: the Mac App Store build (channel
-// "appstore") has no updates, because the store updates the app (specs/app/updates, 1). The
+// "appstore") has no updates, because the store updates the app (specs/app/updates, 1), and no agents,
+// because a sandboxed app cannot start the user's programs (ui/selection-menu). The
 // generated assembly is the same for every channel, so the channel is applied where the app runs.
 func FeaturesFor(features []string, channel string) []string {
 	if channel != "appstore" {
 		return features
 	}
-	return slices.DeleteFunc(slices.Clone(features), func(f string) bool { return f == "updates" })
+	return slices.DeleteFunc(slices.Clone(features), func(f string) bool { return f == "updates" || f == "agents" })
 }
 
 func hasKey(m *yaml.Node, key string) bool {

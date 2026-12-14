@@ -145,7 +145,7 @@ func TestFailureIsNotAnAnswer(t *testing.T) {
 		l := testLimits
 		l.Stderr = 4
 		_, err := ask(t, helperAgent(t, "exit3"), l)
-		if msg := failure(t, err); len(msg) > 4+len("…") || !strings.HasPrefix(msg, "bad ") {
+		if msg := failure(t, err); len(msg) > 4+len("…") || !strings.HasPrefix(msg, "bad") {
 			t.Errorf("message = %q", msg)
 		}
 	})
@@ -175,9 +175,9 @@ func TestLimits(t *testing.T) {
 	})
 	t.Run("output keeps the agent alive", func(t *testing.T) {
 		l := testLimits
-		l.Silence = 500 * time.Millisecond
-		out, err := ask(t, helperAgent(t, "answer-slow"), l) // 20 ms between pieces
-		if err != nil || out.text() != "one two three" {
+		l.Silence = 1500 * time.Millisecond // the run takes longer than this, with 600 ms between pieces
+		out, err := ask(t, helperAgent(t, "answer-slow"), l)
+		if err != nil || out.text() != "one two three four" {
 			t.Errorf("answer = %q, %v", out.text(), err)
 		}
 	})

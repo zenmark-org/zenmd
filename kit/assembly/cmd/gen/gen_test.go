@@ -167,14 +167,14 @@ func TestFeaturesGenerated(t *testing.T) {
 		src, _ := os.ReadFile(filepath.Join(dir, "assembly_gen.go"))
 		return string(src)
 	}
-	const noNewsite = `Features:  []string{"reader", "nav", "find", "editor", "inspector", "print", "export", "developer", "updates"}`
+	const noNewsite = `Features:  []string{"reader", "nav", "find", "editor", "inspector", "print", "export", "developer", "updates", "agents"}`
 	if got := read("app: demo\nfeatures: all\n"); !strings.Contains(got, noNewsite) {
 		t.Errorf("features all (no templates, so no newsite):\n%s", got)
 	}
 	if got := read("app: demo\n"); !strings.Contains(got, noNewsite) {
 		t.Errorf("missing features means all:\n%s", got)
 	}
-	if got := read("app: demo\nblueprints: [learning]\nlayouts: all\nplugins: all\n"); !strings.Contains(got, `"export", "newsite", "developer", "updates"}`) {
+	if got := read("app: demo\nblueprints: [learning]\nlayouts: all\nplugins: all\n"); !strings.Contains(got, `"export", "newsite", "developer", "updates", "agents"}`) {
 		t.Errorf("features all with templates:\n%s", got)
 	}
 	if got := read("app: demo\nfeatures: [reader, nav]\n"); !strings.Contains(got, `Features:  []string{"reader", "nav"}`) {

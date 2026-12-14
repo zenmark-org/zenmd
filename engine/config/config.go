@@ -54,6 +54,7 @@ type Config struct {
 	releases   Releases            // releases: the defaults of zenmd release import (the folder's .zenmd.yml)
 	dictionary []string            // dictionary: the words of both files (dictionary_edit.go)
 	dictSet    map[string]struct{} // the words as InDictionary compares them; built by Load
+	agents     AgentSettings       // agents: the command-line agents of config.yml (agents.go); a folder cannot set them
 
 	templates     any            // the global templates: key ({ dir }), read by TemplatesDir
 	templateRules []TemplateRule // the folder's templates: path rules (pattern to page template)
@@ -712,6 +713,13 @@ func (c *Config) loadFile(path string, global bool) {
 			for _, r := range rules {
 				c.templateRules = append(c.templateRules, TemplateRule{r.Pattern, r.Name})
 			}
+		case "agents":
+			// Which programs Zenmark runs is a setting of this Mac: a folder cannot decide it (ui/selection-menu).
+			if !global {
+				warn("agents: is a setting of this Mac (config.yml); the key in .zenmd.yml is ignored")
+				continue
+			}
+			c.agents = parseAgents(v, warn)
 		case "updates":
 			// Zenmark's own updates (apps/zenmark, the updates feature) read check, download and install from
 			// config.yml themselves; the key is a setting of this Mac, not of a folder.
