@@ -1465,3 +1465,37 @@ test("the dialog of an edit or insert shows the whole prompt from Go, guide and 
   expect(d.querySelector(".zen-agent-sent")!.textContent).toBe(full); // not cut, not rebuilt
   expect(agentPrompt).toHaveBeenCalledWith(request); // with the path, the page and the line: Go finds the guide and the facts
 });
+
+// The thread stays at the bottom when it was there: the buttons and the check line of a finished answer are in view.
+test("a thread at the bottom stays there when the answer ends and when the check line appears; one scrolled up stays put", async () => {
+  const host = checkHost();
+  mountPanel(host);
+  const s = session(host);
+  const thread = tab().querySelector<HTMLElement>(".zen-agent-thread")!;
+  let top = 0;
+  Object.defineProperty(thread, "scrollHeight", { value: 1000, configurable: true });
+  Object.defineProperty(thread, "clientHeight", { value: 200, configurable: true });
+  Object.defineProperty(thread, "scrollTop", { get: () => top, set: (v: number) => { top = v; }, configurable: true });
+  const d = later();
+  assistCheck = vi.fn(() => d.promise);
+  const value = { text: NOTE_PAGE };
+  s.ask(insertReq(3), insertOrigin(value, 3));
+  await settle();
+  top = 800; // at the bottom
+  emit("id1", "A note.", true);
+  await settle();
+  expect(top).toBe(1000);
+  top = 800;
+  d.resolve({ new: [], fixed: 1 });
+  await settle();
+  expect(checkEl()!.textContent).toBe("1 problem fixed");
+  expect(top).toBe(1000);
+  // Scrolled up: left alone.
+  assistCheck = vi.fn(async () => ({ new: [], fixed: 1 }));
+  s.ask(insertReq(3), insertOrigin({ text: NOTE_PAGE }, 3));
+  await settle();
+  top = 100;
+  emit("id2", "Another.", true);
+  await settle();
+  expect(top).toBe(100);
+});
