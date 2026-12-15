@@ -2,12 +2,12 @@
 
 | | |
 |---|---|
-| Status | in progress (phases 1, 2 and 2b done; phase 2c, a model server on this Mac, and phase 3 specified) |
-| Target version | 0.10.0 (phases 1, 2, 2b and 2c), 0.11.0 (phase 3) |
-| Branch | `feature/ui-selection-menu` (phase 1), `feature/ui-selection-agents` (phase 2), `feature/ui-agent-panel` (phase 2b), `feature/agents-endpoint` (phase 2c), `feature/cli-mcp` (phase 3) |
-| Wave | 83 (phase 1), 84 (phase 2), 84b (phase 2b), 84c (phase 2c), 85 (phase 3) |
+| Status | in progress (phases 1, 2 and 2b done; phases 2c (a model server on this Mac), 2d (a conversation in the Agent panel) and 3 specified) |
+| Target version | 0.10.0 (phases 1, 2, 2b, 2c and 2d), 0.11.0 (phase 3) |
+| Branch | `feature/ui-selection-menu` (phase 1), `feature/ui-selection-agents` (phase 2), `feature/ui-agent-panel` (phase 2b), `feature/agents-local-chat` (phases 2c and 2d, one branch: they share files), `feature/cli-mcp` (phase 3) |
+| Wave | 83 (phase 1), 84 (phase 2), 84b (phase 2b), 84c (phases 2c and 2d), 85 (phase 3) |
 | Depends on | ui/sidebar-menu (the menu), ui/find, ui/folder-search, ui/editor, ui/lint, ui/inspector, ui/settings-layout, kit/features, engine/session |
-| Owns | **Phase 1:** `kit/ui/src/selection/{index,entries,menu,selection.css}` (+ tests, new), `engine/session/{selection,dictionary}.go` (+ tests, new), `engine/session/lint.go`, `engine/config/dictionary_edit.go` (+ test, new), `internal/cli/dictionary.go` (+ test, new), `apps/zenmark/selection.go` (+ test, new), `apps/zenmark/frontend/src/shell/newterm.ts` (+ test). **Phase 2:** `engine/agents/**` (new), `internal/cli/ask.go` (+ test, new), `apps/zenmark/agents.go` (+ test, new), `kit/ui/src/selection/ask.ts` (+ test, new), `apps/zenmark/frontend/src/shell/agents.ts` (+ test, new). **Phase 2b:** `kit/ui/src/shell/sidepanel.{ts,css}` (+ test, new), `kit/ui/src/shell/layout.ts` (+ test), `kit/ui/src/shell/icons.ts` (+ test), `kit/ui/src/selection/ask.ts` (+ test), `kit/ui/src/inspector/{index,events}.ts` (+ tests; the Agent tab leaves), `apps/zenmark/frontend/src/shell/shell.ts`, `apps/zenmark/menu.go` and `menustate.go` (+ tests), `docs/public/zenmd/how-tos/ask-an-agent.md`, `examples/demo/features/agents.md`. **Phase 2c:** `engine/agents/endpoint.go` (+ test, new), `engine/agents/{agents,allow,run}.go` (+ tests), `engine/config/agents.go` (+ test), `apps/zenmark/agents.go` (+ test), `internal/cli/ask.go` (+ test), `kit/ui/src/selection/ask.ts` (+ test; the first-use dialog), `apps/zenmark/frontend/src/shell/agents.ts` (+ test), `docs/public/zenmd/how-tos/ask-an-agent.md`, `docs/public/zenmd/reference/configuration.md`. **Phase 3:** `engine/mcp/**` (new), `internal/cli/mcp.go` (+ test, new), `apps/zenmark/share.go` (+ test, new) |
+| Owns | **Phase 1:** `kit/ui/src/selection/{index,entries,menu,selection.css}` (+ tests, new), `engine/session/{selection,dictionary}.go` (+ tests, new), `engine/session/lint.go`, `engine/config/dictionary_edit.go` (+ test, new), `internal/cli/dictionary.go` (+ test, new), `apps/zenmark/selection.go` (+ test, new), `apps/zenmark/frontend/src/shell/newterm.ts` (+ test). **Phase 2:** `engine/agents/**` (new), `internal/cli/ask.go` (+ test, new), `apps/zenmark/agents.go` (+ test, new), `kit/ui/src/selection/ask.ts` (+ test, new), `apps/zenmark/frontend/src/shell/agents.ts` (+ test, new). **Phase 2b:** `kit/ui/src/shell/sidepanel.{ts,css}` (+ test, new), `kit/ui/src/shell/layout.ts` (+ test), `kit/ui/src/shell/icons.ts` (+ test), `kit/ui/src/selection/ask.ts` (+ test), `kit/ui/src/inspector/{index,events}.ts` (+ tests; the Agent tab leaves), `apps/zenmark/frontend/src/shell/shell.ts`, `apps/zenmark/menu.go` and `menustate.go` (+ tests), `docs/public/zenmd/how-tos/ask-an-agent.md`, `examples/demo/features/agents.md`. **Phase 2c:** `engine/agents/endpoint.go` (+ test, new), `engine/agents/{agents,allow,run}.go` (+ tests), `engine/config/agents.go` (+ test), `apps/zenmark/agents.go` (+ test), `internal/cli/ask.go` (+ test), `kit/ui/src/selection/ask.ts` (+ test; the first-use dialog), `apps/zenmark/frontend/src/shell/agents.ts` (+ test), `docs/public/zenmd/how-tos/ask-an-agent.md`, `docs/public/zenmd/reference/configuration.md`. **Phase 2d:** the phase 2c paths, `engine/agents/prompt.go` (+ test), `kit/ui/src/selection/{ask.ts,selection.css}` (+ test), `kit/ui/src/selection/chat.ts` (+ test, new). **Phase 3:** `engine/mcp/**` (new), `internal/cli/mcp.go` (+ test, new), `apps/zenmark/share.go` (+ test, new) |
 
 ## Purpose
 
@@ -139,7 +139,8 @@ It is built in three phases. Each one is useful alone and merges on its own:
     | Ask… | a question the user types | Copy; Replace (editor) |
 
 23. Sent: the selected text, the page's title and the instruction. The rest of
-    the page, its path and the folder are not sent. A selection over 8,000
+    the page, its path and the folder are not sent (the conversation of phase 2d
+    sends the page only when its Page chip is on, behaviour 56). A selection over 8,000
     characters is refused with a message that says the limit.
 24. The first time an agent is used, a dialog names the agent and its command,
     shows the exact text that will be sent, and says that the agent may pass it to its
@@ -243,6 +244,49 @@ It is built in three phases. Each one is useful alone and merges on its own:
     `zenmd ask --list` shows the same check, and `zenmd ask --agent <id>` uses it as any other.
 53. `AgentInfo` gains `kind` (`"preset" | "run" | "endpoint"`) and, for an endpoint,
     `endpoint` and `model`; `command` stays the text shown for the other kinds.
+
+### Phase 2d: a conversation in the Agent panel
+
+54. The bottom of the Agent panel has a text box, "Ask about this page…", and Send.
+    The box grows with its text up to 8 lines, then scrolls. ↩ sends, ⇧↩ starts a new
+    line. Send is disabled while the box is empty or while a request runs (Stop shows
+    in its place). The box keeps what was typed when the panel closes and opens.
+55. Above the box is the **Page chip**, "Page: <title>", with × to leave the page out
+    and a click to put it back. It follows the page shown in the window (or the page
+    being edited) and is on by default. With no page open it is absent.
+56. What a question sends: the question; with the chip on, the page's title and its
+    markdown source, as shown (the editor's draft, unsaved changes included); and the
+    earlier turns of the conversation (behaviour 57). The page's path and the folder are
+    not sent. The page is marked as data with the markers of behaviour 23. A page over
+    48,000 characters is cut there, and the chip says "Only the first 48,000 characters
+    are sent". The question is at most 4,000 characters.
+57. **Follow-ups remember.** The questions and answers of the box form one
+    conversation; each new question also sends the earlier turns, oldest dropped first
+    when they pass 96,000 characters together (the chip's page is always sent whole, up
+    to its limit, with the newest question). The page is sent once per question, as it is
+    then, not once per turn. A failed or cancelled turn is not kept; Try Again sends it
+    again.
+58. **New Conversation** (a header button, and ⌘N while the focus is in the panel)
+    starts again with no earlier turns. Closing the window forgets the conversation. It
+    is never written to disk.
+59. Turns show in the panel's column as a thread: the question, then the answer
+    streaming in, with Copy; Stop while it runs; Try Again after a failure. Explain,
+    Fix… and Ask… from the selection menu stay one-off requests (behaviour 22) and show
+    as their own blocks; they are not part of the conversation and do not read it.
+60. How each kind of agent gets the turns: an `endpoint:` agent gets them as
+    `messages` with `user` and `assistant` roles (the page and the markers in the newest
+    user message); the `claude` preset and `run:` agents get one prompt with the earlier
+    turns written out under a "Conversation so far" heading, inside their own markers,
+    as data. No agent keeps a session of its own (`--no-session-persistence` stays).
+61. Permission as behaviour 24: an agent not yet allowed asks first, and the dialog
+    shows the prompt as it will be sent, the page included (scrolling).
+62. `zenmd ask "<question>" --page <file.md>` asks with that page as context, under the
+    same limits; without `--page` nothing but the question is sent. The command line has
+    no conversation: each call stands alone.
+63. Accessibility: the box is a labelled `textarea` ("Ask the agent"); the chip is a
+    toggle button with `aria-pressed`; each new answer is announced at its end through
+    the panel's live region. Esc in the box empties it if it has text, else closes the
+    panel (behaviour 40).
 
 ### Phase 3: MCP
 
@@ -445,6 +489,12 @@ Written first and committed failing, phase by phase.
 | 30 | 47 a non-loopback address, a name resolving elsewhere, a proxy, a redirect: refused | `engine/agents/endpoint_test.go: TestEndpointLoopbackOnly, TestEndpointNoProxy, TestEndpointNoRedirect` |
 | 31 | 48, 49 the request body, no Authorization; streamed and one-object answers | `engine/agents/endpoint_test.go: TestEndpointRequest, TestEndpointStream, TestEndpointJSON` |
 | 32 | 50 nothing listening, an error status, a cut stream, the limits, cancel | `engine/agents/endpoint_test.go: TestEndpointFailures, TestEndpointLimits, TestEndpointCancel` |
+| 34 | 54, 55, 63 the box, ↩ and ⇧↩, Send's states, the chip follows the page and toggles | `kit/ui/src/selection/chat.test.ts` |
+| 35 | 56 what is sent: the draft, no path, the markers, the 48,000 cut, the question limit | `engine/agents/prompt_test.go: TestChatPrompt`, `kit/ui/src/selection/chat.test.ts` |
+| 36 | 57, 58 earlier turns sent, oldest dropped past 96,000, failed turns not kept, New Conversation | `engine/agents/prompt_test.go: TestChatHistory`, `kit/ui/src/selection/chat.test.ts` |
+| 37 | 59 the thread; menu requests stay separate | `kit/ui/src/selection/chat.test.ts` |
+| 38 | 60 roles for an endpoint, one prompt for the others | `engine/agents/endpoint_test.go: TestEndpointConversation`, `engine/agents/prompt_test.go: TestChatPromptTurns` |
+| 39 | 62 `--page` | `internal/cli/ask_test.go: TestAskPage` |
 | 33 | 51, 52, 53 permission key, the dialog, Settings' check, `--list` | `engine/agents/allow_test.go: TestAllowedEndpoint`, `apps/zenmark/agents_test.go`, `internal/cli/ask_test.go`, `kit/ui/src/selection/ask.test.ts`, `apps/zenmark/frontend/src/shell/agents.test.ts` |
 
 Edge cases to cover: a selection that starts in one block and ends in another;
@@ -499,6 +549,9 @@ folder path with spaces and quotes; malformed and very long JSON-RPC lines.
 | MCP reads outside the folder | every path goes through `workspace.Resolve`; markdown only; links out of the folder refused | `TestRefusesPaths` |
 | MCP exposes what was not shared | no port; `selection` needs an explicit share, the same folder and less than an hour; the file is mode 0600 | `TestSelectionTool`, `TestShareSelection` |
 | A dictionary edit damages the config | only the key changes, with a parse-back check, else the file is left alone; atomic write | `TestAddWordsRefuses` |
+| The whole page is sent without the user meaning to | only from the box, only with the Page chip on (visible, toggled per question); the first use shows the full prompt; the path is never sent | `chat.test.ts`, `TestChatPrompt` |
+| A page gives the agent orders | the page and earlier turns are inside the markers as data, as the selection is | `TestChatPrompt` |
+| The conversation is kept | in memory only, per window; never written to disk or logged | `chat.test.ts`, `TestAgentNotLogged` |
 | Selected text in logs | the text, prompts and answers are never logged, only sizes and outcomes | `TestSelectionNotLogged`, `TestAgentNotLogged` |
 
 ## Notes
@@ -522,8 +575,8 @@ folder path with spaces and quotes; malformed and very long JSON-RPC lines.
   inside the marked text as text to correct.
 - **To check first (phase 3):** the MCP protocol revision to support, and the
   setup command that behaviour 37 shows, against the current documentation.
-- **Out of scope:** writing through MCP; agents that edit several pages; chat with
-  memory; Look Up, Translate and Read Aloud; spelling suggestions (the system's menu has
+- **Out of scope:** writing through MCP; agents that edit several pages; a conversation kept
+  after the window closes, or sent with Explain and Fix; Look Up, Translate and Read Aloud; spelling suggestions (the system's menu has
   them: hold ⇧); linking a word to its term in the page; a menu in exported sites;
   highlights and notes; Replace from the reader.
 - **Integration (done by the lead at merge):**
@@ -546,6 +599,8 @@ folder path with spaces and quotes; malformed and very long JSON-RPC lines.
   - *Phase 2c:* `kit/ui/src/host.ts` `AgentInfo` (behaviour 53) and the fake api's agent list; `engine/config/config.go`
     needs nothing (the key is parsed in `agents.go`); the bindings if `AgentInfo`'s Go type changes; `docs/wiki/UI.md` Agents
     bullet: "a program or a server on this Mac".
+  - *Phase 2d:* `kit/ui/src/host.ts` `AgentRequest` gains `page?` and `history?`; the Go `agents.Request` the same
+    (`Page`, `History []Turn`), so the bindings are regenerated; `docs/wiki/UI.md` Agents bullet: the box and the chip.
   - *Phase 3:* `engine/mcp` in `TestPackageLayout`; `internal/cli/{cli,reference}.go`; the quit hook in `apps/zenmark/app.go`.
   - *Each phase:* its row in `specs/README.md`, `docs/wiki/UI.md` (Views, the selection menu),
     the generated CLI reference, and a how-to in `docs/public/zenmd/how-tos/`. Phases 2 and 3 also move the
@@ -563,6 +618,8 @@ folder path with spaces and quotes; malformed and very long JSON-RPC lines.
     answer streams into a panel beside the page, and Replace puts a fix in the editor…".
   - *Phase 2c:* "Ask a model server running on your Mac, such as mlx_lm.server, Ollama or LM Studio: `endpoint:` in
     `config.yml` agents (ui/selection-menu)."
+  - *Phase 2d:* "Talk with an agent about the open page from a box in the Agent panel; follow-up questions remember the
+    conversation, and `zenmd ask --page` sends a page with a question (ui/selection-menu)."
   - *Phase 3:* "`zenmd mcp` lets agents read a folder's pages, search, problems and glossary,
     and the selection you share with them (ui/selection-menu)."
 
@@ -610,6 +667,14 @@ One brief per phase. A phase starts when the one before it is merged.
 > phase 2; a failure is never an answer. Update the how-to and the configuration reference with a
 > `mlx_lm.server` example and one for Ollama. Edit only the phase 2c paths and report the Integration lines.
 > Tests first (rows 29–33). The same rules and checks as phase 1.
+
+> **Phase 2d** (same branch, after 2c). Implement behaviours 54–63: a text box at the bottom of the Agent panel
+> with the Page chip, sending the page as context, and a conversation whose earlier turns are sent with
+> each question. Context: the panel in `kit/ui/src/selection/ask.ts` (put the box and the thread in a new
+> `chat.ts`), the side panel in `kit/ui/src/shell/sidepanel.ts`, the prompt in `engine/agents/prompt.go`
+> (keep its markers and limits), and 2c's endpoint for the roles. The page's source is `host.source(path)`,
+> or the editor's text when the page is being edited (drafts are shared through `page:draft`). Tests
+> first (rows 34–39). The same rules and checks as phase 1.
 
 > **Phase 3.** Implement behaviours 32–37 of the same spec. Context: the readers are
 > `engine/session`, `engine/search` and `workspace.Resolve`; the server uses only the
