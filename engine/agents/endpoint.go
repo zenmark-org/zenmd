@@ -305,17 +305,52 @@ func errorText(raw []byte) string {
 	return strings.TrimSpace(e.Message)
 }
 
+// chatPart is a delta or a message: the answer's text, and the thinking of a reasoning model, which servers send in a
+// field of its own (mlx_lm.server and Ollama: reasoning; LM Studio, vLLM and DeepSeek-style servers: reasoning_content).
+type chatPart struct {
+	Content          *string `json:"content"`
+	Reasoning        *string `json:"reasoning"`
+	ReasoningContent *string `json:"reasoning_content"`
+}
+
+func (p chatPart) reasoning() string {
+	if p.Reasoning != nil && *p.Reasoning != "" {
+		return *p.Reasoning
+	}
+	if p.ReasoningContent != nil {
+		return *p.ReasoningContent
+	}
+	return ""
+}
+
+// think gives a piece of a reasoning model's thinking to the answer, inside one leading <think>…</think> section, which
+// the panel folds as Thinking and Replace leaves out. It does not count as the answer.
+func (s *state) think(text string) {
+	if text == "" {
+		return
+	}
+	if !s.thinking {
+		s.thinking = true
+		s.put("<think>", false)
+	}
+	s.put(text, false)
+}
+
+// endThinking closes an open <think> section.
+func (s *state) endThinking() {
+	if s.thinking {
+		s.thinking = false
+		s.put("</think>", false)
+	}
+}
+
 type chatChunk struct {
 	Error   json.RawMessage `json:"error"`
 	Choices []struct {
-		Delta struct {
-			Content *string `json:"content"`
-		} `json:"delta"`
-		Message struct {
-			Content *string `json:"content"`
-		} `json:"message"`
-		Text         *string `json:"text"`
-		FinishReason *string `json:"finish_reason"`
+		Delta        chatPart `json:"delta"`
+		Message      chatPart `json:"message"`
+		Text         *string  `json:"text"`
+		FinishReason *string  `json:"finish_reason"`
 	} `json:"choices"`
 }
 
@@ -333,15 +368,26 @@ func (s *state) apply(c *chatChunk) (end bool, err error) {
 		return false, nil
 	}
 	ch := c.Choices[0]
+	s.think(ch.Delta.reasoning())
+	s.think(ch.Message.reasoning())
+	var text *string
 	switch {
 	case ch.Delta.Content != nil:
-		s.emit(*ch.Delta.Content)
+		text = ch.Delta.Content
 	case ch.Message.Content != nil:
-		s.emit(*ch.Message.Content)
+		text = ch.Message.Content
 	case ch.Text != nil:
-		s.emit(*ch.Text)
+		text = ch.Text
 	}
-	return ch.FinishReason != nil && *ch.FinishReason != "", nil
+	if text != nil && *text != "" {
+		s.endThinking()
+		s.emit(*text)
+	}
+	end = ch.FinishReason != nil && *ch.FinishReason != ""
+	if end {
+		s.endThinking()
+	}
+	return end, nil
 }
 
 // readEvents reads server-sent events: each data: line's choices[0].delta.content is a piece of the answer, and
@@ -355,6 +401,7 @@ func (s *state) readEvents(br *bufio.Reader) (done bool, err error) {
 			if payload, ok := strings.CutPrefix(l, "data:"); ok {
 				payload = strings.TrimSpace(payload)
 				if payload == "[DONE]" {
+					s.endThinking()
 					return true, nil
 				}
 				var c chatChunk

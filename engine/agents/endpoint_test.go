@@ -626,3 +626,57 @@ func TestEndpointConversation(t *testing.T) {
 		t.Errorf("an empty question: %v", err)
 	}
 }
+
+func reasoningChunk(field, text string) string {
+	b, _ := json.Marshal(map[string]any{"choices": []any{map[string]any{"index": 0, "delta": map[string]any{field: text}, "finish_reason": nil}}})
+	return "data: " + string(b)
+}
+
+// Reasoning models (Qwen3 on mlx_lm.server, DeepSeek-style servers, LM Studio) send their thinking in a field of its own,
+// delta.reasoning or delta.reasoning_content, not in content. It reaches the answer as one leading <think>…</think>
+// section, which the panel folds as Thinking (behaviour 71) and Replace leaves out (behaviour 68).
+func TestEndpointReasoning(t *testing.T) {
+	for _, field := range []string{"reasoning", "reasoning_content"} {
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			io.Copy(io.Discard, r.Body)
+			sse(w, reasoningChunk(field, "\n"), reasoningChunk(field, "Okay, "), reasoningChunk(field, "2+2 is 4."), chunk("\n\nFour"), chunk("."), finish("stop"))
+		}))
+		var out bytes.Buffer
+		err := Ask(context.Background(), endpointAgent(srv.URL), endpointReq, &out)
+		srv.Close()
+		if err != nil {
+			t.Fatalf("%s: %v", field, err)
+		}
+		if want := "<think>\nOkay, 2+2 is 4.</think>\n\nFour."; out.String() != want {
+			t.Errorf("%s: answer = %q, want %q", field, out.String(), want)
+		}
+	}
+
+	// Thinking that never reaches an answer is closed, and is not an answer: the server printed nothing.
+	only := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		io.Copy(io.Discard, r.Body)
+		sse(w, reasoningChunk("reasoning", "Hmm."), finish("length"))
+	}))
+	defer only.Close()
+	var out bytes.Buffer
+	err := Ask(context.Background(), endpointAgent(only.URL), endpointReq, &out)
+	var f *Failure
+	if !errors.As(err, &f) {
+		t.Errorf("thinking only: err = %v, want a failure", err)
+	}
+
+	// One JSON object with message.reasoning_content.
+	obj := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		io.Copy(io.Discard, r.Body)
+		w.Header().Set("Content-Type", "application/json")
+		io.WriteString(w, `{"choices":[{"message":{"role":"assistant","reasoning_content":"Let me see.","content":"Four."},"finish_reason":"stop"}]}`)
+	}))
+	defer obj.Close()
+	var out2 bytes.Buffer
+	if err := Ask(context.Background(), endpointAgent(obj.URL), endpointReq, &out2); err != nil {
+		t.Fatal(err)
+	}
+	if want := "<think>Let me see.</think>Four."; out2.String() != want {
+		t.Errorf("one object: answer = %q, want %q", out2.String(), want)
+	}
+}
