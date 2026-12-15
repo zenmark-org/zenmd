@@ -1,6 +1,11 @@
 /* spec layout: a header card of the spec's facts above a docs-like reading column with a rail. Tokens only.
    The frame and the button are the plugin kit's; the status badge is plugins/specs' and is not defined here. */
+/* One centred column, as wide as the body and its rail, measured in the page's font: the header card and the body
+   share it, so the card lines up with the text and the rail below it. */
 [data-zen-layout="spec"] .zl-spec {
+  display: grid;
+  grid-template-columns: minmax(0, calc(68ch + 200px + var(--space-7)));
+  justify-content: center;
   padding: var(--space-6) var(--space-6) 96px;
   box-sizing: border-box;
 }
@@ -10,8 +15,8 @@
   align-items: flex-start;
   justify-content: space-between;
   gap: var(--space-3) var(--space-5);
-  max-width: calc(68ch + 200px + var(--space-7));
-  margin: 0 auto var(--space-6);
+  min-width: 0;
+  margin: 0 0 var(--space-6);
   padding: var(--space-3) var(--space-4);
 }
 [data-zen-layout="spec"] .zl-spec-facts {
@@ -110,7 +115,7 @@
 @media print {
   [data-zen-layout="spec"] .zl-spec-actions { display: none; }
   [data-zen-layout="spec"] .zl-spec-head { border: 1px solid var(--fg); background: none; border-radius: 0; break-inside: avoid; }
-  [data-zen-layout="spec"] .zl-spec { padding: 0; }
+  [data-zen-layout="spec"] .zl-spec { display: block; padding: 0; }
   [data-zen-layout="spec"] .zl-spec-main { display: block; }
   [data-zen-layout="spec"] .zl-spec-toc { display: none; }
 }
