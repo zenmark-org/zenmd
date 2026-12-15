@@ -275,3 +275,52 @@ func TestStaticSkipsHugeSource(t *testing.T) {
 		t.Errorf("calls %d", c.static)
 	}
 }
+
+// In a portable build the browser cannot draw (a page opened from disk has no Worker or wasm): browser reads as auto.
+func TestPortableBrowserIsStatic(t *testing.T) {
+	const warn = "lini: browser draws in the reader's browser, which a portable site cannot do; Lini figures are images made by the lini tool"
+	for _, tc := range []struct {
+		name, portable string
+		static         bool
+	}{{"portable", "true", true}, {"hosted", "false", false}, {"unset", "", false}} {
+		t.Run(tc.name, func(t *testing.T) {
+			setCtx(t, "", "", "")
+			var c calls
+			SetStatic(func(context.Context, string, StaticOptions) ([]byte, []Diagnostic, error) {
+				c.static++
+				return []byte(svgDoc), nil, nil
+			})
+			ctx := plugins.Context{Output: "site", Export: map[string]string{"lini": "browser", "portable": tc.portable}}
+			out, warns, err := renderBlk(t, ctx, plugins.Block{Body: "|box| \"A\"\n", Fenced: true})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got := strings.Contains(out, "zen-lini-static"); got != tc.static || (c.static == 1) != tc.static {
+				t.Errorf("static=%v calls=%d: %s", got, c.static, out)
+			}
+			if got := len(warns) == 1 && warns[0] == warn; got != tc.static || (!tc.static && len(warns) != 0) {
+				t.Errorf("warnings %q", warns)
+			}
+		})
+	}
+	// static and auto are unchanged by the flag, and say nothing about it.
+	for _, mode := range []string{"static", "auto"} {
+		setCtx(t, "", "", "")
+		SetStatic(func(context.Context, string, StaticOptions) ([]byte, []Diagnostic, error) {
+			return []byte(svgDoc), nil, nil
+		})
+		ctx := plugins.Context{Output: "site", Export: map[string]string{"lini": mode, "portable": "true"}}
+		out, warns, err := renderBlk(t, ctx, plugins.Block{Body: "x"})
+		if err != nil || !strings.Contains(out, "zen-lini-static") || len(warns) != 0 {
+			t.Errorf("%s: %s %q %v", mode, out, warns, err)
+		}
+	}
+	// No tool: the figure stays source, as today.
+	setCtx(t, "", "", "")
+	SetStatic(func(context.Context, string, StaticOptions) ([]byte, []Diagnostic, error) { return nil, nil, ErrNoTool })
+	ctx := plugins.Context{Output: "site", Export: map[string]string{"lini": "browser", "portable": "true"}}
+	out, _, err := renderBlk(t, ctx, plugins.Block{Body: "x"})
+	if err != nil || !strings.Contains(out, "<pre>") {
+		t.Errorf("no tool: %s %v", out, err)
+	}
+}

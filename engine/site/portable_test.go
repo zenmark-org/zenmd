@@ -77,11 +77,11 @@ func TestPortableModules(t *testing.T) {
 
 func TestPortableRejectsImports(t *testing.T) {
 	for name, src := range map[string]string{
-		"static import":  "import x from './lib.js';\nexport default { mount() { x() } }",
-		"side effect":    "import './lib.js';\nexport default { mount() {} }",
-		"named import":   "import { a } from \"./lib.js\"\nexport default { mount() {} }",
+		"static import":  "import x from 'lib';\nexport default { mount() { x() } }",
+		"side effect":    "import 'lib';\nexport default { mount() {} }",
+		"named import":   "import { a } from \"lib\"\nexport default { mount() {} }",
 		"dynamic import": "export default { async mount() { await import('./lib.js') } }",
-		"re-export":      "export * from './lib.js';\nexport default { mount() {} }",
+		"re-export":      "export * from 'lib';\nexport default { mount() {} }",
 	} {
 		t.Run(name, func(t *testing.T) {
 			rep, out := build(t, portableFake(src), Options{Portable: true})

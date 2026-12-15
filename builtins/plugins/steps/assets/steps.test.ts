@@ -863,3 +863,167 @@ describe("a file", () => {
     expect(w.querySelector("image")!.getAttribute("href")).toBe(png);
   });
 });
+
+// ---- a static Lini figure (plugins/portable-scripts): the lini tool's SVG as a data: image ----
+
+// The shape of `lini` 1.x output: one <style> for the whole figure and data-id on the parts.
+const LINI_SVG =
+  `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="100" height="100"><title>Board</title>` +
+  `<style>@import url("https://evil.example/f.css");.box{fill:#fff;stroke:#000}.wire{fill:none;stroke:#000;background:url(https://evil.example/x.png)}` +
+  `.zen-keep{fill:url(#g)}</style>` +
+  `<defs><linearGradient id="g"><stop offset="0"/></linearGradient></defs>` +
+  `<g data-id="board"><rect class="box" width="100" height="100"/></g>` +
+  `<g data-id="u1"><rect class="box" width="10" height="10"/></g>` +
+  `<g data-id="r1"><rect class="box" width="5" height="5"/></g>` +
+  `<g data-id="w1"><path class="wire" d="M0 0 L10 0"/></g>` +
+  `<g data-id="w2"><path class="wire" d="M0 0 L0 10"/></g>` +
+  `</svg>`;
+const staticFigure = (svg = LINI_SVG, type = "svg+xml") =>
+  `<div class="zen-lini zen-lini-static"><img src="data:image/${type};base64,${btoa(svg)}" alt="Board"></div>`;
+
+function staticPage(svg = LINI_SVG, host: HTMLElement = document.body) {
+  const w = document.createElement("div");
+  w.setAttribute("data-zen-plugin", "steps");
+  w.setAttribute("data-zen-name", "steps");
+  w.innerHTML = `<div class="zen-block zen-steps">${listHtml()}<div class="zen-steps-figure">${staticFigure(svg)}</div></div>`;
+  host.append(w);
+  return w;
+}
+const shadowOf = (w: HTMLElement) => w.querySelector<HTMLElement>(".zen-steps-figure .zen-steps-svg")!.shadowRoot!;
+const sPart = (w: HTMLElement, id: string) => shadowOf(w).querySelector<SVGElement>(`[data-id="${id}"]`)!;
+const sHidden = (w: HTMLElement, id: string) => sPart(w, id).style.display === "none";
+
+describe("a static Lini figure", () => {
+  test("plays a static Lini figure: the svg goes into a shadow root and its parts step", async () => {
+    const w = staticPage();
+    await mount(w);
+    const root = shadowOf(w);
+    expect(root).not.toBeNull();
+    expect(root.querySelector("svg")).not.toBeNull();
+    expect(root.querySelector("style")!.textContent).toContain(".box{fill:#fff;stroke:#000}");
+    // the page does not see the figure's parts or its style
+    expect(document.querySelector("[data-id]")).toBeNull();
+    expect(w.querySelector("svg")).toBeNull();
+    expect(document.querySelector("style")).toBeNull();
+    // the image stays, hidden, as the fallback
+    const img = w.querySelector<HTMLImageElement>("img")!;
+    expect(img).not.toBeNull();
+    expect(img.hasAttribute("hidden") || img.style.display === "none").toBe(true);
+    // steps
+    expect(w.querySelector(".zen-steps-controls")).not.toBeNull();
+    expect(labelOf(w).textContent).toContain("Step 1 of 3");
+    expect(sHidden(w, "board")).toBe(false);
+    expect(sHidden(w, "u1")).toBe(true);
+    expect(sHidden(w, "r1")).toBe(true);
+    expect(sHidden(w, "w1")).toBe(true);
+    expect(calls).toHaveLength(0);
+    click(btn(w, "Next step"));
+    expect(sHidden(w, "u1")).toBe(false);
+    expect(sHidden(w, "r1")).toBe(false);
+    expect(sHidden(w, "w1")).toBe(true);
+    expect(calls.map((c) => c.el)).toEqual(expect.arrayContaining([sPart(w, "u1"), sPart(w, "r1")]));
+    click(btn(w, "Last step"));
+    expect(sHidden(w, "w2")).toBe(false);
+    // a wire is drawn along its length, as in a figure drawn in the browser
+    click(btn(w, "First step"));
+    calls = [];
+    click(btn(w, "Next step"));
+    click(btn(w, "Next step"));
+    expect(calls.some((c) => c.el.localName === "path" && c.kf[0].strokeDashoffset === 100)).toBe(true);
+  });
+
+  test("the figure's own style is cleaned: no @import, no url() that leaves the file", async () => {
+    const w = staticPage();
+    await mount(w);
+    const css = [...shadowOf(w).querySelectorAll("style")].map((s) => s.textContent).join("\n");
+    expect(css).not.toMatch(/@import|evil\.example/);
+    expect(css).toContain("url(#g)");
+    expect(css).toContain(".box{");
+  });
+
+  test("the shadow root carries the rules the parts need, print included", async () => {
+    const w = staticPage();
+    await mount(w);
+    const css = [...shadowOf(w).querySelectorAll("style")].map((s) => s.textContent).join("\n");
+    expect(css).toMatch(/svg\s*\{[^}]*max-width:\s*100%/);
+    expect(css).toMatch(/@media print\s*\{[^}]*\[data-zen-step-hidden\][^}]*display:\s*inline\s*!important/);
+    expect(css).not.toMatch(/#[0-9a-fA-F]{3,8}\b(?![^{]*\{)/); // steps' own rules add no colours
+  });
+
+  test("clean-up gives the image back and removes the inline figure", async () => {
+    const w = staticPage();
+    const off = await mount(w);
+    off();
+    expect(w.querySelector(".zen-steps-svg")).toBeNull();
+    const img = w.querySelector<HTMLImageElement>("img")!;
+    expect(img.hasAttribute("hidden")).toBe(false);
+    expect(img.style.display).not.toBe("none");
+    expect(w.querySelector(".zen-steps-controls")).toBeNull();
+  });
+
+  test("a static Lini figure keeps or skips zoom: it is never half there", async () => {
+    const root = document.body.appendChild(document.createElement("article"));
+    root.className = "zen-page";
+    const dv = installDiagramView(root);
+    try {
+      const w = staticPage(LINI_SVG, root);
+      dv.refresh();
+      await mount(w);
+      dv.refresh();
+      // Skipped: the view cannot reach into a shadow root, so the figure offers no Expand and carries no zoom mark.
+      expect(w.querySelector("[data-zen-zoomable]")).toBeNull();
+      expect(root.querySelector('button[aria-label="Expand"]')).toBeNull();
+      // and the steps keep working
+      click(btn(w, "Next step"));
+      expect(sHidden(w, "u1")).toBe(false);
+    } finally {
+      dv.destroy();
+    }
+  });
+
+  test("reduced motion: steps appear at once, as for any figure", async () => {
+    document.documentElement.dataset.reduceMotion = "on";
+    const w = staticPage();
+    await mount(w);
+    click(btn(w, "Next step"));
+    expect(sHidden(w, "u1")).toBe(false);
+    click(btn(w, "Previous step"));
+    expect(sHidden(w, "u1")).toBe(true);
+    expect(calls).toHaveLength(0);
+  });
+
+  test("an image that is not an SVG, or does not parse, stays an image with the list", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    for (const fig of [staticFigure("xx", "png"), staticFigure("<svg", "svg+xml"), staticFigure(`<html xmlns="http://www.w3.org/1999/xhtml"/>`)]) {
+      const w = document.createElement("div");
+      w.setAttribute("data-zen-plugin", "steps");
+      w.innerHTML = `<div class="zen-block zen-steps">${listHtml()}<div class="zen-steps-figure">${fig}</div></div>`;
+      document.body.append(w);
+      await mount(w);
+      await macro();
+      expect(w.querySelector(".zen-steps-controls")).toBeNull();
+      expect(w.querySelector(".zen-steps-svg")).toBeNull();
+      expect(w.querySelector("img")).not.toBeNull();
+      expect(w.querySelector("ol.zen-steps-list")).not.toBeNull();
+    }
+    warn.mockRestore();
+  });
+
+  test("a figure with no data-id still builds, and warns for every name it cannot find", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const w = staticPage(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1 1"><rect id="board" width="1" height="1"/></svg>`);
+    await mount(w);
+    expect(w.querySelector(".zen-steps-controls")).not.toBeNull();
+    expect(warn).toHaveBeenCalled();
+    warn.mockRestore();
+  });
+
+  test("script, handlers and outside links of the image are removed", async () => {
+    const w = staticPage(LINI_SVG.replace("<defs>", `<script>x()</script><a href="https://evil.example/"><text>t</text></a><defs>`).replace(`<g data-id="u1">`, `<g data-id="u1" onclick="y()">`));
+    await mount(w);
+    const root = shadowOf(w);
+    expect(root.querySelector("script")).toBeNull();
+    expect(root.querySelector("a")!.getAttribute("href")).toBeNull();
+    expect(sPart(w, "u1").getAttribute("onclick")).toBeNull();
+  });
+});

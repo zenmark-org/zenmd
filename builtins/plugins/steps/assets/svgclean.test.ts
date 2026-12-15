@@ -123,3 +123,53 @@ describe("the copies agree", () => {
     });
   }
 });
+
+describe("keepStyle", () => {
+  const css = (svg: Element) => [...svg.querySelectorAll("style")].map((s) => s.textContent ?? "").join("\n");
+  const keep = (inner: string) => cleanSvgText(wrap(inner), document, { keepStyle: true }) as SVGSVGElement;
+
+  test("style elements go by default and stay with keepStyle", () => {
+    expect(has(clean(`<style>.a{fill:red}</style><rect/>`), "style")).toBe(false);
+    const svg = keep(`<style>.a{fill:red}</style><rect class="a"/>`);
+    expect(css(svg)).toContain(".a{fill:red}");
+  });
+
+  test("keepStyle drops @import and outside url()", () => {
+    const svg = keep(
+      `<style>@import url("https://evil.example/a.css");@import "b.css";\n` +
+        `.a{fill:red;background:url(https://evil.example/x.png)}.b{fill:url('x.svg#g')}.c{cursor:url( "//evil.example/c.cur" ), auto}` +
+        `.d{fill:url(#grad);filter:url(#blur)}@font-face{font-family:f;src:url(data:font/woff2;base64,AAAA)}` +
+        `.e{background:image-set("x.png" 1x)}</style><rect/>`,
+    );
+    const out = css(svg);
+    expect(out).not.toMatch(/@import/i);
+    expect(out).not.toMatch(/evil\.example|x\.svg|b\.css|x\.png|data:font|image-set/i);
+    expect(out).toContain("url(#grad)");
+    expect(out).toContain("url(#blur)");
+    expect(out).toContain(".a{fill:red;");
+  });
+
+  test("css escapes cannot hide a url or an import", () => {
+    const svg = keep(`<style>.a{background:\\75rl(https://evil.example/x.png)}@\\69mport "x.css";.k{fill:red}</style><rect/>`);
+    expect(css(svg)).not.toMatch(/evil\.example|x\.css/);
+  });
+
+  test("the rest is still removed with keepStyle on", () => {
+    const svg = keep(
+      `<style>.k{fill:red}</style><script>alert(1)</script><foreignObject><div/></foreignObject><iframe/>` +
+        `<rect id="r" onclick="x()"/><a id="l" href="https://evil.example/"><text>t</text></a><use id="u" href="other.svg#a"/>`,
+    );
+    for (const t of ["script", "foreignObject", "iframe"]) expect(svg.getElementsByTagName(t).length).toBe(0);
+    expect(svg.querySelector("#r")!.getAttribute("onclick")).toBeNull();
+    expect(svg.querySelector("#l")!.getAttribute("href")).toBeNull();
+    expect(has(svg, "#u")).toBe(false);
+    expect(has(svg, "style")).toBe(true);
+  });
+
+  test("two style elements are both kept and cleaned", () => {
+    const svg = keep(`<style>.a{fill:red}</style><g><style>@import "z.css";.b{fill:blue}</style></g>`);
+    expect(svg.querySelectorAll("style").length).toBe(2);
+    expect(css(svg)).not.toContain("z.css");
+    expect(css(svg)).toContain(".b{fill:blue}");
+  });
+});
