@@ -1,0 +1,554 @@
+// Ask an agent (ui/selection-menu, phase 2): the requests of one window, the Agent tab of the Inspector that shows them,
+// and the two dialogs (the first use of an agent, and the question of Ask…).
+//
+// Zenmark does not talk to a model. The host runs a command-line agent the user has installed (engine/agents) and sends
+// its output as agent:output events. What is here is the state of each request, kept so that a request that did not
+// finish well can never be used by Replace, whatever the buttons do: the state says what an answer is.
+//
+// Everything that comes from an agent goes in through textContent. Nothing is ever replaced without a click.
+import { AGENT_NOT_ALLOWED, type AgentInfo, type AgentOutput, type AgentRequest, type KitHost } from "../host";
+import { INSPECTOR_AGENT } from "../inspector/events";
+import { confirmDialog } from "../nav/menu";
+import { panelColumns, panelEmpty } from "../panel";
+import { copyText } from "../shell/clipboard";
+import { button, el } from "../shell/dom";
+import { shortText } from "./entries";
+import { showStatus } from "./status";
+
+/** The longest selection that is sent, in characters (the Go side counts the same way). */
+export const MAX_AGENT_TEXT = 8000;
+/** Set Up an Agent… asks the shell to show Settings › Agents; whoever does it calls preventDefault. detail: { section: "agents" }. */
+export const OPEN_AGENT_SETTINGS = "zen:open-agent-settings";
+
+/** The host calls the agents use; a host that leaves one out gets no agent items. */
+export type AgentHost = Pick<KitHost, "build"> & Partial<Pick<KitHost, "agents" | "agentPrompt" | "allowAgent" | "askAgent" | "cancelAgent" | "on" | "openEditor">>;
+
+/** Where the selected text came from, and what can be done with an answer there. */
+export type AgentOrigin = {
+  where: "reader" | "editor";
+  path: string;
+  /** The selected text as it was when the request was made. */
+  text: string;
+  /** The editor's range, in UTF-16 units of its source. */
+  range?: { start: number; end: number };
+  /** The editor's source as it is now; Replace compares it with `text` at `range`. */
+  source?(): string;
+  /** Replaces the range in the editor's source, as one undo step. */
+  replace?(range: { start: number; end: number }, text: string): void;
+  /** The reader: opens the page in the editor. */
+  openEditor?(): void;
+};
+
+export type AgentStatus = "waiting" | "running" | "done" | "failed" | "cancelled";
+
+/** One request. Its fields are read-only here: only the session changes them. */
+export interface AgentEntry {
+  readonly n: number;
+  readonly request: AgentRequest;
+  readonly origin: AgentOrigin;
+  readonly agent: string;
+  readonly status: AgentStatus;
+  /** What the agent printed so far. An answer only when `status` is "done": use AgentSession.answer. */
+  readonly text: string;
+  /** The failure's message. */
+  readonly error: string;
+  /** Why it is waiting: "turn" (another request runs) or "permission" (the first-use dialog is open). */
+  readonly waitingFor: "turn" | "permission" | "";
+  readonly replaced: boolean;
+}
+
+type Entry = { -readonly [K in keyof AgentEntry]: AgentEntry[K] } & { id: string; dialog: { close(): void } | null };
+
+export type AgentChange = "added" | "status" | "text";
+
+export type AgentSession = {
+  /** Newest first. */
+  entries(): readonly AgentEntry[];
+  /** Makes a request. A text over the limit fails at once, without asking anyone. */
+  ask(request: AgentRequest, origin: AgentOrigin, agent?: string): AgentEntry;
+  /** Cancels a waiting or running request; one that is over is left as it is. */
+  cancel(entry: AgentEntry): void;
+  /** Asks the same again, as a new request. */
+  retry(entry: AgentEntry): AgentEntry;
+  /** The answer: only a request that finished successfully with some text has one. */
+  answer(entry: AgentEntry): string | null;
+  /** Whether Replace can be done now, and if not why (the reason of "The text has changed"; "" when it is not a thing for this request). */
+  replaceState(entry: AgentEntry): { ok: boolean; why: string };
+  /** Replace: puts the answer in place of the selection if the original text is still there. */
+  replace(entry: AgentEntry): "replaced" | "changed" | "unavailable";
+  subscribe(fn: (entry: AgentEntry | null, change: AgentChange) => void): () => void;
+  destroy(): void;
+};
+
+const sessions = new WeakMap<Document, { host: AgentHost; session: AgentSession }>();
+const message = (err: unknown) => (err instanceof Error ? err.message : String(err));
+const isNotAllowed = (err: unknown) => message(err).includes(AGENT_NOT_ALLOWED);
+const count = (s: string) => { let n = 0; for (const _ of s) n++; return n; };
+const group = (n: number) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+
+/** The answer for the place of `original`: the agent's own line ends at the edges are the selection's. */
+function fit(answer: string, original: string): string {
+  const head = /^(\r?\n)+/.exec(original)?.[0] ?? "";
+  const tail = /(\r?\n)+$/.exec(original)?.[0] ?? "";
+  return head + answer.replace(/^(\r?\n)+/, "").replace(/(\r?\n)+$/, "") + tail;
+}
+
+/** The session of a document (a window): made on first use, so the menu and the Agent tab share it. */
+export function agentSession(doc: Document, host: AgentHost): AgentSession {
+  const have = sessions.get(doc);
+  if (have?.host === host) return have.session;
+  have?.session.destroy(); // another host (a window that was set up again): the old requests end with it
+  const list: Entry[] = []; // oldest first
+  const byRemote = new Map<string, Entry>();
+  const early = new Map<string, AgentOutput[]>();
+  const subs = new Set<(e: AgentEntry | null, c: AgentChange) => void>();
+  let active: Entry | null = null;
+  let seq = 0;
+  let destroyed = false;
+
+  const notify = (e: Entry | null, c: AgentChange) => subs.forEach((fn) => fn(e, c));
+  const setStatus = (e: Entry, status: AgentStatus) => { e.status = status; notify(e, "status"); };
+  /** Whether the request is in this state now: the state changes under a running function (cancel, the dialog), so the compiler's narrowing is not to be trusted. */
+  const is = (e: Entry, ...states: AgentStatus[]): boolean => states.includes(e.status);
+
+  function release(e: Entry): void {
+    if (active === e) active = null;
+    early.clear();
+    pump();
+  }
+  function fail(e: Entry, error: string): void {
+    e.error = error;
+    e.waitingFor = "";
+    setStatus(e, "failed");
+    release(e);
+  }
+
+  function pump(): void {
+    if (destroyed || active) return;
+    const next = list.find((e) => e.status === "waiting" && e.waitingFor === "turn");
+    if (!next) return;
+    active = next;
+    void run(next);
+  }
+
+  async function run(e: Entry): Promise<void> {
+    let allowed = false;
+    for (;;) {
+      if (is(e, "cancelled")) return release(e);
+      e.waitingFor = "";
+      setStatus(e, "running");
+      let id: string;
+      try {
+        id = await host.askAgent!(e.agent, e.request);
+      } catch (err) {
+        if (!is(e, "running")) return; // cancelled meanwhile; cancel() released it
+        if (isNotAllowed(err) && !allowed) {
+          allowed = true;
+          e.waitingFor = "permission";
+          setStatus(e, "waiting");
+          const yes = await confirmAgentUse({ doc, host, agent: e.agent, request: e.request, onOpen: (d) => { e.dialog = d; } });
+          e.dialog = null;
+          if (!is(e, "waiting")) return;
+          if (!yes) { cancel(e); return; }
+          try {
+            await host.allowAgent!(await agentId(host, e.agent));
+          } catch (err2) {
+            return fail(e, message(err2));
+          }
+          continue; // ask again, now that it is allowed
+        }
+        return fail(e, message(err));
+      }
+      if (!is(e, "running")) { // cancelled while the call was on its way: stop what started
+        void host.cancelAgent?.(id)?.catch(() => {});
+        return;
+      }
+      e.id = id;
+      byRemote.set(id, e);
+      for (const o of early.get(id) ?? []) apply(e, o);
+      early.delete(id);
+      return;
+    }
+  }
+
+  function apply(e: Entry, o: AgentOutput): void {
+    if (!is(e, "running")) return; // after a cancel, a failure or the end nothing changes the request
+    if (o.text) {
+      e.text += o.text;
+      notify(e, "text");
+    }
+    if (!o.done) return;
+    if (o.error) return fail(e, o.error);
+    if (!e.text.trim()) return fail(e, "The agent printed nothing.");
+    setStatus(e, "done");
+    release(e);
+  }
+
+  const off = host.on?.("agent:output", (o) => {
+    const e = byRemote.get(o.id);
+    if (e) return apply(e, o);
+    if (active && active.status === "running" && !active.id) { // the call that gives the id has not come back yet
+      const q = early.get(o.id) ?? [];
+      q.push(o);
+      early.set(o.id, q);
+    }
+  });
+
+  function cancel(e: Entry): void {
+    if (e.status !== "waiting" && e.status !== "running") return;
+    const wasRunning = e.status === "running";
+    e.waitingFor = "";
+    e.dialog?.close();
+    setStatus(e, "cancelled");
+    if (wasRunning && e.id) void host.cancelAgent?.(e.id)?.catch(() => {});
+    release(e);
+  }
+
+  const onHide = () => { for (const e of list) if (e.status === "running" || e.status === "waiting") cancel(e); };
+  doc.defaultView?.addEventListener("pagehide", onHide);
+
+  const session: AgentSession = {
+    entries: () => list.slice().reverse(),
+    ask(request, origin, agent = "") {
+      const e: Entry = { n: ++seq, request, origin: { ...origin }, agent, status: "waiting", text: "", error: "", waitingFor: "turn", replaced: false, id: "", dialog: null };
+      list.push(e);
+      notify(e, "added");
+      doc.dispatchEvent(new CustomEvent(INSPECTOR_AGENT));
+      const n = count(request.text);
+      if (n > MAX_AGENT_TEXT) {
+        e.error = `The selection has ${group(n)} characters. Zenmark sends at most 8,000: select less.`;
+        e.waitingFor = "";
+        setStatus(e, "failed");
+      } else {
+        pump();
+      }
+      return e;
+    },
+    cancel: (e) => cancel(e as Entry),
+    retry: (e) => session.ask(e.request, e.origin, e.agent),
+    answer: (e) => (e.status === "done" && e.text.trim() ? e.text : null),
+    replaceState(e) {
+      const o = e.origin;
+      if (e.replaced) return { ok: false, why: "Already replaced" };
+      if (session.answer(e) === null || o.where !== "editor" || !o.range || !o.source || !o.replace || e.request.action === "explain") return { ok: false, why: "" };
+      return o.source().slice(o.range.start, o.range.end) === o.text ? { ok: true, why: "" } : { ok: false, why: "The text has changed" };
+    },
+    replace(e) {
+      const answer = session.answer(e);
+      const o = e.origin;
+      const state = session.replaceState(e);
+      if (answer === null || !state.ok) return state.why === "The text has changed" ? "changed" : "unavailable";
+      const text = fit(answer, o.text);
+      const range = o.range!;
+      o.replace!(range, text);
+      (e as Entry).replaced = true;
+      notify(e as Entry, "status");
+      return "replaced";
+    },
+    subscribe(fn) { subs.add(fn); return () => subs.delete(fn); },
+    destroy() {
+      if (destroyed) return;
+      onHide();
+      destroyed = true;
+      off?.();
+      doc.defaultView?.removeEventListener("pagehide", onHide);
+      subs.clear();
+      if (sessions.get(doc)?.session === session) sessions.delete(doc);
+    },
+  };
+  sessions.set(doc, { host, session });
+  return session;
+}
+
+/** The id of the agent a request goes to: the one named, else the default, else the first. */
+async function agentId(host: AgentHost, agent: string): Promise<string> {
+  if (agent) return agent;
+  const list = (await host.agents?.()) ?? [];
+  return (list.find((a) => a.default) ?? list[0])?.id ?? "";
+}
+
+// ---- the first use of an agent (behaviour 24)
+
+export type ConfirmAgentOptions = {
+  doc: Document;
+  /** Lists the agents and builds the exact text: Settings' Test has no more of the host than this. */
+  host: Partial<Pick<KitHost, "agents" | "agentPrompt">>;
+  /** The agent's id; "" is the default one. */
+  agent: string;
+  request: AgentRequest;
+  /** Called with the dialog once it is open (so a cancelled request can close it). */
+  onOpen?(dialog: { close(): void }): void;
+};
+
+/**
+ * The dialog of the first use: it names the agent and its command, shows the exact text that will be sent (asked of the host,
+ * which builds it), and says that the agent may pass it to its provider and that a custom command may have tools of its
+ * own. Cancel is the default; resolves true only for Allow.
+ */
+export async function confirmAgentUse(o: ConfirmAgentOptions): Promise<boolean> {
+  const { doc, host } = o;
+  let info: AgentInfo | undefined;
+  let prompt = "";
+  try {
+    const list = (await host.agents?.()) ?? [];
+    info = o.agent ? list.find((a) => a.id === o.agent) : list.find((a) => a.default) ?? list[0];
+    prompt = (await host.agentPrompt?.(o.request)) ?? "";
+  } catch (err) {
+    showStatus(doc, message(err), { error: true });
+    return false;
+  }
+  if (!info || !prompt) {
+    showStatus(doc, "Zenmark could not show what would be sent, so nothing was sent.", { error: true });
+    return false;
+  }
+  return new Promise<boolean>((resolve) => {
+    let allowed = false;
+    const d = confirmDialog({
+      doc,
+      title: `Run the agent “${info!.id}”?`,
+      message: "Zenmark will start this command and send it the text below on its standard input. The agent may pass the text to its provider.",
+      confirm: "Allow",
+      onConfirm: () => { allowed = true; },
+      onClose: () => queueMicrotask(() => resolve(allowed)), // onConfirm runs just after onClose
+    });
+    const box = d.el.querySelector(".zen-confirm")!;
+    const command = el("p", "zen-agent-command", info!.command);
+    const sent = el("pre", "zen-agent-sent", prompt);
+    sent.tabIndex = 0;
+    sent.setAttribute("aria-label", "The text that will be sent");
+    const caveat = el("p", "zen-confirm-message", info!.preset
+      ? "Zenmark starts it with its tools turned off. You are asked once for this command; changing it asks again."
+      : "This is a command of your own: it may have tools of its own, which Zenmark cannot prevent. You are asked once for this command; changing it asks again.");
+    box.querySelector(".zen-confirm-message")!.after(command, sent, caveat);
+    o.onOpen?.(d);
+  });
+}
+
+// ---- Ask… (behaviour 22)
+
+/** The question dialog of Ask…, the New Page dialog's frame. Resolves with the question, null when it is cancelled. */
+export function askQuestion(doc: Document, selected: string): Promise<string | null> {
+  return new Promise((resolve) => {
+    const back = el("div", "zen-newpage-backdrop");
+    const form = el("form", "zen-newpage zen-agent-question");
+    form.setAttribute("role", "dialog");
+    form.setAttribute("aria-modal", "true");
+    form.noValidate = true;
+    const title = el("h2", "zen-newpage-title", "Ask about the selection");
+    title.id = "zen-agent-question-title";
+    form.setAttribute("aria-labelledby", title.id);
+    const label = el("label", "zen-newpage-label", "Question");
+    const input = el("input", "zen-newpage-name");
+    input.type = "text";
+    input.id = "zen-agent-question-input";
+    input.autocomplete = "off";
+    label.htmlFor = input.id;
+    const hint = el("p", "zen-newpage-hint", `About: ${shortText(selected)}`);
+    const error = el("p", "zen-newpage-error");
+    error.setAttribute("role", "alert");
+    const actions = el("div", "zen-newpage-actions");
+    const cancel = button("Cancel", () => close(null));
+    const send = el("button", "primary", "Ask");
+    send.type = "submit";
+    actions.append(cancel, send);
+    form.append(title, label, input, hint, error, actions);
+    back.append(form);
+    doc.body.append(back);
+    const before = doc.activeElement as HTMLElement | null;
+    input.focus();
+    let closed = false;
+    function close(value: string | null): void {
+      if (closed) return;
+      closed = true;
+      doc.removeEventListener("keydown", onKey, true);
+      back.remove();
+      if (before?.isConnected) before.focus();
+      resolve(value);
+    }
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      e.preventDefault();
+      e.stopPropagation();
+      close(null);
+    };
+    doc.addEventListener("keydown", onKey, true);
+    back.addEventListener("mousedown", (e) => { if (e.target === back) close(null); });
+    form.addEventListener("submit", (e) => {
+      e.preventDefault();
+      const q = input.value.trim();
+      if (!q) {
+        error.textContent = "Type a question.";
+        input.focus();
+        return;
+      }
+      close(q);
+    });
+  });
+}
+
+// ---- the Agent tab
+
+const ACTION: Record<AgentRequest["action"], string> = { explain: "Explain", fix: "Fix", ask: "Ask" };
+const STATUS: Record<AgentStatus, string> = { waiting: "Waiting", running: "Running", done: "Done", failed: "Failed", cancelled: "Cancelled" };
+let tabSeq = 0;
+
+/**
+ * The Agent tab's content: the requests of this window on the left, newest first (the empty text is there too), and on the
+ * right the chosen one's text, answer and buttons. The Inspector's panel columns; nothing of its own.
+ */
+export function createAgentTab(o: { doc: Document; host: AgentHost }): { el: HTMLElement; destroy(): void } {
+  const { doc, host } = o;
+  const session = agentSession(doc, host);
+  const cols = panelColumns({ id: "agent", doc });
+  const id = ++tabSeq;
+  let selected: AgentEntry | null = null;
+  let answerEl: HTMLElement | null = null;
+  let copied: ReturnType<typeof setTimeout> | undefined;
+
+  const rowsOf = () => Array.from(cols.left.querySelectorAll<HTMLElement>(".zen-agent-row"));
+  /** Chooses a request: the rows only change their mark (so the focus stays), the right column is drawn again. */
+  function select(e: AgentEntry | null): void {
+    selected = e;
+    const rows = rowsOf();
+    if (!e || rows.length !== session.entries().length) drawList();
+    else for (const r of rows) {
+      const on = r.dataset.n === String(e.n);
+      r.setAttribute("aria-selected", String(on));
+      r.tabIndex = on ? 0 : -1;
+    }
+    drawDetails();
+  }
+
+  function drawList(): void {
+    const entries = session.entries();
+    if (entries.length === 0) {
+      cols.left.replaceChildren(panelEmpty("No requests yet", "Select text, right-click, and choose Explain, Fix… or Ask…."));
+      return;
+    }
+    const box = el("div", "zen-agent-list");
+    box.setAttribute("role", "listbox");
+    box.setAttribute("aria-label", "Agent requests");
+    for (const e of entries) {
+      const r = el("button", "zen-agent-row");
+      r.type = "button";
+      r.setAttribute("role", "option");
+      r.setAttribute("aria-selected", String(e === selected));
+      r.tabIndex = e === selected ? 0 : -1;
+      r.dataset.n = String(e.n);
+      r.append(el("span", "zen-agent-row-action", ACTION[e.request.action]), el("span", "zen-agent-row-text", shortText(e.request.text)), el("span", "zen-agent-row-status", STATUS[e.status]));
+      r.addEventListener("click", () => select(e));
+      box.append(r);
+    }
+    box.addEventListener("keydown", (k) => {
+      const step = k.key === "ArrowDown" ? 1 : k.key === "ArrowUp" ? -1 : 0;
+      if (!step) return;
+      k.preventDefault();
+      const rows = rowsOf();
+      const next = rows[rows.indexOf(k.target as HTMLElement) + step];
+      if (next) { next.click(); next.focus(); }
+    });
+    cols.left.replaceChildren(box);
+  }
+
+  function drawDetails(): void {
+    answerEl = null;
+    const e = selected;
+    if (!e) {
+      cols.right.replaceChildren();
+      return;
+    }
+    const heading = (t: string) => el("h3", "zen-panel-heading", t);
+    const nodes: HTMLElement[] = [heading(ACTION[e.request.action])];
+    const quoted = el("pre", "zen-agent-quote");
+    quoted.textContent = e.request.text.length > 600 ? e.request.text.slice(0, 600) + "…" : e.request.text;
+    nodes.push(heading("Selected text"), quoted);
+    if (e.request.question) nodes.push(heading("Question"), el("p", "zen-agent-question-text", e.request.question));
+    const busy = e.status === "running" || e.status === "waiting";
+    if (e.status === "running" || e.status === "done") {
+      const a = el("div", "zen-agent-answer", e.text);
+      a.setAttribute("aria-live", "polite"); // it announces the end, not each piece: busy holds it back
+      a.setAttribute("aria-busy", String(busy));
+      answerEl = a;
+      nodes.push(heading("Answer"), a);
+    }
+    if (e.status === "waiting") nodes.push(el("p", "zen-agent-message", e.waitingFor === "permission" ? "Waiting for your answer to the question about running this agent." : "Waiting for the request before it."));
+    if (e.status === "failed") {
+      const m = el("p", "zen-agent-message", e.error);
+      m.setAttribute("role", "alert");
+      nodes.push(m);
+    }
+    if (e.status === "cancelled") nodes.push(el("p", "zen-agent-message", "Cancelled."));
+
+    const actions = el("div", "zen-inspector-actions");
+    const add = (action: string, label: string, run: () => void, disabled = false): HTMLButtonElement => {
+      const b = button(label, run);
+      b.dataset.action = action;
+      b.disabled = disabled;
+      actions.append(b);
+      return b;
+    };
+    if (busy) add("cancel", "Cancel", () => session.cancel(e));
+    if (e.status === "failed" || e.status === "cancelled") add("retry", "Try Again", () => { select(session.retry(e)); });
+    if (e.status === "done") {
+      const text = session.answer(e) ?? "";
+      const copy = add("copy", "Copy", () => {
+        void copyText(doc, text).then((ok) => {
+          if (!ok) return showStatus(doc, "Could not copy to the clipboard", { error: true });
+          copy.textContent = "Copied";
+          clearTimeout(copied);
+          copied = setTimeout(() => { copy.textContent = "Copy"; }, 1500);
+        });
+      });
+      const edits = e.request.action !== "explain";
+      if (edits && e.origin.where === "editor" && e.origin.replace) {
+        const why = el("p", "zen-agent-why");
+        why.id = `zen-agent-why-${id}-${e.n}`;
+        const r = add("replace", "Replace", () => {
+          const done = session.replace(e);
+          if (done === "replaced") showStatus(doc, "Replaced the selection. Undo puts it back.");
+          else if (done === "changed") showStatus(doc, "The text has changed", { error: true });
+          refreshReplace();
+        });
+        r.setAttribute("aria-describedby", why.id);
+        nodes.push(why);
+      }
+      if (edits && e.origin.where === "reader" && e.origin.openEditor) add("open-editor", "Open in Editor", () => e.origin.openEditor!());
+    }
+    nodes.push(actions);
+    cols.right.replaceChildren(...nodes);
+    refreshReplace();
+  }
+
+  /** The Replace button follows the editor's text: it says why it is off. */
+  function refreshReplace(): void {
+    const e = selected;
+    const b = cols.right.querySelector<HTMLButtonElement>('button[data-action="replace"]');
+    if (!e || !b) return;
+    const s = session.replaceState(e);
+    b.disabled = !s.ok;
+    const why = doc.getElementById(b.getAttribute("aria-describedby") ?? "");
+    if (why) why.textContent = s.ok ? "" : s.why;
+  }
+  const onInput = () => refreshReplace();
+  doc.addEventListener("input", onInput, true);
+
+  const off = session.subscribe((e, change) => {
+    if (change === "added") return select(e);
+    if (change === "text") {
+      if (e === selected && answerEl) answerEl.textContent = e!.text;
+      return;
+    }
+    drawList();
+    if (e === selected) drawDetails();
+  });
+  const first = session.entries()[0] ?? null;
+  select(first);
+  return {
+    el: cols.el,
+    destroy() {
+      off();
+      clearTimeout(copied);
+      doc.removeEventListener("input", onInput, true);
+    },
+  };
+}

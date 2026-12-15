@@ -12,13 +12,14 @@ import (
 
 // knownFeatures are the optional pieces of the app itself (specs/kit/features,
 // specs/kit/shell-features), in the order Settings › This build lists them.
-var knownFeatures = []string{"reader", "nav", "find", "editor", "inspector", "print", "export", "newsite", "developer", "updates"}
+var knownFeatures = []string{"reader", "nav", "find", "editor", "inspector", "print", "export", "newsite", "developer", "updates", "agents"}
 
 // featureNeeds says which features a feature requires. newsite needs templates
 // and the PDF items of export need print; Check and the app handle those.
 var featureNeeds = map[string][]string{
 	"nav": {"reader"}, "find": {"reader"}, "editor": {"reader"}, "inspector": {"reader"},
 	"print": {"reader"}, "export": {"reader"},
+	"agents": {"reader", "inspector"},
 }
 
 // addonNeeds says which features an add-on requires (vale's Linting tab shows

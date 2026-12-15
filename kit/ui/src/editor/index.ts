@@ -536,6 +536,7 @@ export const editorFeature: Feature = {
       newTerm: ctx.newTerm,
       find: hasFeature(api, "find") ? (text) => find.open(text) : undefined,
       cut: ({ start, end }) => applyEdit(ta, { text: ta.value.slice(0, start) + ta.value.slice(end), selStart: start, selEnd: start }),
+      replace: ({ start, end }, text) => applyEdit(ta, { text: ta.value.slice(0, start) + text + ta.value.slice(end), selStart: start, selEnd: start + text.length }),
       hasFocus: () => document.hasFocus() && !dialog,
     });
     const offDictionary = api.on("dictionary:changed", () => void lintNow());

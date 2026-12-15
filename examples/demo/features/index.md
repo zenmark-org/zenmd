@@ -15,5 +15,6 @@ What this build of Zenmark can do, one page each, in the order of the build.
 | [Blueprints](blueprints.md) | starts a new folder from a ready-made structure |
 | [Developer](developer.md) | adds the Console and Build tabs to the Inspector |
 | [Updates](updates.md) | keeps Zenmark up to date, and installs the new version when you quit |
+| [Agents](agents.md) | asks a command-line agent about the text you select |
 
 Keyboard keys for all of them are in [Keyboard shortcuts](../intro/shortcuts.md).

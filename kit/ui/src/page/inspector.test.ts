@@ -140,7 +140,7 @@ test("the panel is tabbed and remembers the tab", async () => {
   mount();
   await settle();
   const tabs = Array.from(panel().querySelectorAll('[role="tab"]'));
-  expect(tabs.map((t) => t.getAttribute("aria-selected"))).toEqual(["false", "true", "false", "false"]); // Page Info, Problems, Console and Build (hidden while its switch is off)
+  expect(tabs.map((t) => t.getAttribute("aria-selected"))).toEqual(["false", "true", "false", "false", "false"]); // Page Info, Problems, Console and Build (hidden while its switch is off), Agent
 });
 
 // ---- ui/inspector-polish: warnings go to Problems

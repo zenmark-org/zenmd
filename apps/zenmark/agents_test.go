@@ -1,0 +1,345 @@
+package app
+
+import (
+	"errors"
+	"os"
+	"path/filepath"
+	"strconv"
+	"strings"
+	"syscall"
+	"testing"
+	"time"
+
+	"github.com/zenmark-org/zenmd/engine/agents"
+	"github.com/zenmark-org/zenmd/engine/plugins"
+)
+
+// An agent of these tests is a small shell script: it reads the prompt on standard input, leaves a mark that it ran,
+// and prints. Never a real agent, never the network.
+type agentEnv struct {
+	dir    string // the settings folder: config.yml, the permission file
+	bin    string
+	marker string
+}
+
+func script(t *testing.T, path, body string) {
+	t.Helper()
+	if err := os.WriteFile(path, []byte("#!/bin/sh\n"+body), 0o755); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// agentZen makes the service with a config.yml that has the agent "t" (a script that answers ANSWER) and the folder.
+func agentZen(t *testing.T, body string) (*Zen, *sink, *agentEnv) {
+	t.Helper()
+	e := &agentEnv{dir: t.TempDir(), bin: t.TempDir()}
+	e.marker = filepath.Join(e.bin, "ran")
+	script(t, filepath.Join(e.bin, "agent"), "cat >/dev/null\ntouch '"+e.marker+"'\n"+body)
+	e.config(t, "agents:\n  default: t\n  commands:\n    t: { run: ["+filepath.Join(e.bin, "agent")+"] }\n")
+	ev := &sink{}
+	folder := tree(t, map[string]string{"README.md": "# Home\n"})
+	z, err := newZen(zenOptions{Registry: plugins.NewRegistry(), Dir: folder, Mode: "read", Events: ev, Dialogs: &fakeDialogs{}, GlobalPath: filepath.Join(e.dir, "config.yml")})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(z.close)
+	z.agentLimits = agents.Limits{Silence: 5 * time.Second, Answer: 1 << 16, Line: 1 << 16, Stderr: 1024}
+	return z, ev, e
+}
+
+func (e *agentEnv) config(t *testing.T, body string) {
+	t.Helper()
+	if err := os.WriteFile(filepath.Join(e.dir, "config.yml"), []byte(body), 0o644); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func (e *agentEnv) ran() bool {
+	_, err := os.Stat(e.marker)
+	return err == nil
+}
+
+// finished waits for the last agent:output of id and returns the whole text and the error it ended with.
+func finished(t *testing.T, ev *sink, id string) (text, errText string) {
+	t.Helper()
+	deadline := time.Now().Add(15 * time.Second)
+	for time.Now().Before(deadline) {
+		text = ""
+		for _, e := range ev.all() {
+			o, ok := e.Data.(AgentOutput)
+			if e.Name != "agent:output" || !ok || o.ID != id {
+				continue
+			}
+			text += o.Text
+			if o.Done {
+				return text, o.Error
+			}
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	t.Fatalf("agent %s never finished: %v", id, ev.all())
+	return "", ""
+}
+
+var req = agents.Request{Action: "explain", Title: "Home", Text: "some selected text"}
+
+// Behaviour 24, security row 3: nothing is sent before Allow, the refusal is an error the frontend knows, and a changed
+// command asks again. The Go side is the guard, not the dialog.
+func TestAllowAgent(t *testing.T) {
+	z, ev, e := agentZen(t, "printf 'ANSWER'\n")
+
+	list, err := z.Agents()
+	if err != nil || len(list) != 1 {
+		t.Fatalf("Agents = %+v, %v", list, err)
+	}
+	a := list[0]
+	if a.ID != "t" || !a.Default || a.Allowed || !a.Found || !strings.Contains(a.Command, filepath.Join(e.bin, "agent")) {
+		t.Errorf("agent = %+v", a)
+	}
+
+	if _, err := z.AskAgent("t", req); !errors.Is(err, agents.ErrNotAllowed) || !strings.Contains(err.Error(), agents.NotAllowed) {
+		t.Fatalf("AskAgent before Allow: %v", err)
+	}
+	if e.ran() {
+		t.Fatal("the agent ran without a permission")
+	}
+	if _, err := z.AskAgent("nobody", req); err == nil {
+		t.Error("an unknown agent was asked")
+	}
+
+	// The exact text that is sent, from Go.
+	p, err := z.AgentPrompt(req)
+	if err != nil || !strings.Contains(p, "some selected text") {
+		t.Fatalf("AgentPrompt = %q, %v", p, err)
+	}
+	want, _ := agents.Prompt(req)
+	if p != want {
+		t.Error("AgentPrompt is not what Prompt gives")
+	}
+
+	if err := z.AllowAgent("t"); err != nil {
+		t.Fatal(err)
+	}
+	if list, _ = z.Agents(); !list[0].Allowed {
+		t.Error("Allow was not remembered")
+	}
+	id, err := z.AskAgent("", req) // "" is the default agent
+	if err != nil || id == "" {
+		t.Fatalf("AskAgent after Allow: %q, %v", id, err)
+	}
+	if text, errText := finished(t, ev, id); text != "ANSWER" || errText != "" {
+		t.Errorf("answer = %q, error = %q", text, errText)
+	}
+	if !e.ran() {
+		t.Error("the agent did not run")
+	}
+	if fi, err := os.Stat(filepath.Join(e.dir, "agents-allowed.json")); err != nil || fi.Mode().Perm() != 0o600 {
+		t.Errorf("permission file: %v, %v", fi, err)
+	}
+
+	// The command is changed in config.yml: it asks again.
+	os.Remove(e.marker)
+	e.config(t, "agents:\n  commands:\n    t: { run: ["+filepath.Join(e.bin, "agent")+", --other] }\n")
+	if list, _ = z.Agents(); list[0].Allowed {
+		t.Error("a changed command is still allowed")
+	}
+	if _, err := z.AskAgent("t", req); !errors.Is(err, agents.ErrNotAllowed) {
+		t.Errorf("AskAgent after the command changed: %v", err)
+	}
+	if e.ran() {
+		t.Error("the changed command ran without a permission")
+	}
+
+	// Forget takes the permission back.
+	e.config(t, "agents:\n  commands:\n    t: { run: ["+filepath.Join(e.bin, "agent")+"] }\n")
+	if err := z.AllowAgent("t"); err != nil {
+		t.Fatal(err)
+	}
+	if err := z.ForgetAgent("t"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := z.AskAgent("t", req); !errors.Is(err, agents.ErrNotAllowed) {
+		t.Errorf("AskAgent after Forget: %v", err)
+	}
+	if err := z.AllowAgent("nobody"); err == nil {
+		t.Error("an unknown agent was allowed")
+	}
+}
+
+// A request over the limit is refused before anything runs, whatever was allowed.
+func TestAskAgentRefusesBadRequests(t *testing.T) {
+	z, _, e := agentZen(t, "printf 'ANSWER'\n")
+	if err := z.AllowAgent("t"); err != nil {
+		t.Fatal(err)
+	}
+	long := agents.Request{Action: "explain", Title: "T", Text: strings.Repeat("a", agents.MaxText+1)}
+	if _, err := z.AskAgent("t", long); err == nil || !strings.Contains(err.Error(), "8,000") {
+		t.Errorf("a text over the limit: %v", err)
+	}
+	if _, err := z.AskAgent("t", agents.Request{Action: "nope", Text: "x"}); err == nil {
+		t.Error("an unknown action was accepted")
+	}
+	if e.ran() {
+		t.Error("the agent ran for a refused request")
+	}
+}
+
+// A failure is an event with its message, never an answer; the agent's text is not the error.
+func TestAskAgentFailure(t *testing.T) {
+	z, ev, _ := agentZen(t, "echo 'Error: not signed in'; exit 1\n")
+	if err := z.AllowAgent("t"); err != nil {
+		t.Fatal(err)
+	}
+	id, err := z.AskAgent("t", req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, errText := finished(t, ev, id); !strings.Contains(errText, "not signed in") {
+		t.Errorf("error = %q", errText)
+	}
+}
+
+// Security row 8: Cancel, a closed service and quitting stop the agent and the programs it started.
+func TestCancelAgentStopsProcesses(t *testing.T) {
+	for _, how := range []string{"cancel", "close"} {
+		t.Run(how, func(t *testing.T) {
+			pidfile := filepath.Join(t.TempDir(), "pid")
+			z, ev, _ := agentZen(t, "sleep 300 &\necho $! > '"+pidfile+"'\nsleep 300\n")
+			if err := z.AllowAgent("t"); err != nil {
+				t.Fatal(err)
+			}
+			id, err := z.AskAgent("t", req)
+			if err != nil {
+				t.Fatal(err)
+			}
+			var pid int
+			for i := 0; i < 500 && pid == 0; i++ {
+				if b, err := os.ReadFile(pidfile); err == nil {
+					pid, _ = strconv.Atoi(strings.TrimSpace(string(b)))
+				}
+				time.Sleep(10 * time.Millisecond)
+			}
+			if pid == 0 {
+				t.Fatal("the agent did not start its child")
+			}
+			if how == "cancel" {
+				if err := z.CancelAgent(id); err != nil {
+					t.Fatal(err)
+				}
+				if _, errText := finished(t, ev, id); errText == "" {
+					t.Error("a cancelled agent ended without an error")
+				}
+			} else {
+				z.close() // the window or the app is closing
+			}
+			deadline := time.Now().Add(5 * time.Second)
+			for time.Now().Before(deadline) && syscall.Kill(pid, 0) == nil {
+				time.Sleep(20 * time.Millisecond)
+			}
+			if syscall.Kill(pid, 0) == nil {
+				syscall.Kill(pid, syscall.SIGKILL)
+				t.Error("the agent's child is still running")
+			}
+		})
+	}
+	if err := (&Zen{}).CancelAgent("no-such-request"); err != nil {
+		t.Errorf("cancelling a request that is over: %v", err)
+	}
+}
+
+// The frontend's pieces: one agent:output per piece, in order, and one last with done set.
+func TestAgentOutputEvents(t *testing.T) {
+	z, ev, _ := agentZen(t, "printf 'one '; sleep 0.1; printf 'two'\n")
+	if err := z.AllowAgent("t"); err != nil {
+		t.Fatal(err)
+	}
+	id, err := z.AskAgent("t", req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	finished(t, ev, id)
+	var last AgentOutput
+	n := 0
+	for _, e := range ev.all() {
+		if o, ok := e.Data.(AgentOutput); ok && e.Name == "agent:output" && o.ID == id {
+			if last.Done {
+				t.Error("an event after the last one")
+			}
+			last = o
+			n++
+		}
+	}
+	if !last.Done || n < 2 {
+		t.Errorf("%d events, last = %+v", n, last)
+	}
+}
+
+// Behaviour 30: Use as Default writes agents.default in config.yml, and nothing else.
+func TestSetDefaultAgent(t *testing.T) {
+	z, _, e := agentZen(t, "printf 'x'\n")
+	e.config(t, "# mine\nagents:\n  commands:\n    t: { run: [/bin/true] }\n    u: { run: [/bin/true] }\n")
+	if err := z.SetDefaultAgent("u"); err != nil {
+		t.Fatal(err)
+	}
+	b, _ := os.ReadFile(filepath.Join(e.dir, "config.yml"))
+	if !strings.Contains(string(b), "# mine\n") || !strings.Contains(string(b), "default: u") {
+		t.Errorf("config.yml:\n%s", b)
+	}
+	list, _ := z.Agents()
+	for _, a := range list {
+		if a.Default != (a.ID == "u") {
+			t.Errorf("default flags: %+v", list)
+		}
+	}
+	if err := z.SetDefaultAgent("nobody"); err == nil {
+		t.Error("an unknown agent became the default")
+	}
+}
+
+// Security row 12 (agents): nothing selected, asked or answered is logged, only sizes and outcomes.
+func TestAgentNotLogged(t *testing.T) {
+	const selected, question, answer, failing = "xyzzy-selected", "plugh-question", "grue-answer", "frobozz-error"
+	logs := captureLogs(t)
+	z, ev, e := agentZen(t, "printf 'grue-answer'\n")
+	// A second agent that fails and prints its error.
+	script(t, filepath.Join(e.bin, "bad"), "cat >/dev/null\necho frobozz-error >&2\nexit 2\n")
+	e.config(t, "agents:\n  commands:\n    t: { run: ["+filepath.Join(e.bin, "agent")+"] }\n    bad: { run: ["+filepath.Join(e.bin, "bad")+"] }\n")
+	for _, id := range []string{"t", "bad"} {
+		if err := z.AllowAgent(id); err != nil {
+			t.Fatal(err)
+		}
+	}
+	r := agents.Request{Action: "ask", Title: "Home", Text: selected, Question: question}
+	for _, id := range []string{"t", "bad"} {
+		rid, err := z.AskAgent(id, r)
+		if err != nil {
+			t.Fatal(err)
+		}
+		finished(t, ev, rid)
+	}
+	// Refusals: not allowed, too long, unknown.
+	_ = z.ForgetAgent("t")
+	_, _ = z.AskAgent("t", r)
+	_, _ = z.AskAgent("t", agents.Request{Action: "ask", Text: strings.Repeat(selected, 3000), Question: question})
+	_, _ = z.AskAgent("nobody-"+selected, r)
+	_, _ = z.AgentPrompt(r)
+	time.Sleep(50 * time.Millisecond)
+
+	got := logs.all()
+	for _, secret := range []string{selected, question, answer, failing} {
+		if strings.Contains(got, secret) {
+			t.Errorf("%q is in the log:\n%s", secret, got)
+		}
+	}
+	if !strings.Contains(got, "agent") {
+		t.Errorf("the outcome of a request is not logged at all:\n%s", got)
+	}
+	for _, e := range ev.all() {
+		if e.Name != "agent:output" {
+			continue
+		}
+		if o, ok := e.Data.(AgentOutput); ok && strings.Contains(o.Error, selected+question) {
+			t.Errorf("an event repeats the request: %+v", o)
+		}
+	}
+}

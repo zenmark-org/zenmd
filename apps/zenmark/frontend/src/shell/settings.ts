@@ -10,6 +10,7 @@ import type { Api } from "../api";
 import { createBuildForm, type BuildApi } from "./buildsite";
 import { createPdfForm, type PdfApi } from "./pdfform";
 import { createLayoutsSection } from "./layouthelp";
+import { createAgentsSection } from "./agents";
 import { createChecksSection } from "./checks";
 import { createPluginsSection } from "./pluginhelp";
 import type { UpdatesSection } from "./updates";
@@ -194,6 +195,7 @@ export function createSettingsView(opts: {
   // ---- Layouts, Plugins, Templates
 
   const checks = createChecksSection({ api, hasFolder, canWrite: () => hasFeature(api, "editor") });
+  const agents = createAgentsSection({ api, canOpenConfig: () => hasFeature(api, "editor") });
   const plugins = createPluginsSection({ api });
   const layouts = createLayoutsSection({ api });
   const templates = createTemplatesSection({ api, newsite: hasFeature(api, "newsite") });
@@ -255,6 +257,7 @@ export function createSettingsView(opts: {
         { id: "plugins", label: "Plugins", ...plugins },
       ] : []),
     ] : []),
+    ...(hasFeature(api, "agents") ? [agents] : []),
     ...(hasFeature(api, "export") ? [exportSection] : []),
     ...(hasFeature(api, "updates") && opts.updates ? [opts.updates] : []),
     ...(hasFeature(api, "developer") ? [developerSection({ openConsole: opts.openConsole })] : []),

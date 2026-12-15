@@ -481,6 +481,28 @@ const api: Api = {
   async removeWord(word, global) {
     await call(Zen.RemoveWord(word, global));
   },
+  async agents() {
+    const list = ((await call(Zen.Agents())) as Raw[] | null) ?? [];
+    return list.map((x) => { const a: Raw = x ?? {}; return { id: String(a.id ?? ""), command: String(a.command ?? ""), found: Boolean(a.found), default: Boolean(a.default), allowed: Boolean(a.allowed), preset: Boolean(a.preset) }; });
+  },
+  async agentPrompt(r) {
+    return String((await call(Zen.AgentPrompt(r as never))) ?? "");
+  },
+  async allowAgent(id) {
+    await call(Zen.AllowAgent(id));
+  },
+  async forgetAgent(id) {
+    await call(Zen.ForgetAgent(id));
+  },
+  async setDefaultAgent(id) {
+    await call(Zen.SetDefaultAgent(id));
+  },
+  async askAgent(agent, r) {
+    return String((await call(Zen.AskAgent(agent, r as never))) ?? "");
+  },
+  async cancelAgent(id) {
+    await call(Zen.CancelAgent(id));
+  },
   async openEditor(path) {
     await call(Zen.OpenEditor(path));
   },
@@ -566,7 +588,14 @@ const api: Api = {
       if (list.length) fn(list);
     });
   },
-  on(event: "workspace:changed" | "page:changed" | "workspace:opened" | "page:draft" | "plugin:stream" | "plugins:changed" | "layouts:changed" | "menu:new-page" | "menu:settings" | "menu:close-folder" | "workspace:opening" | "menu:new-site" | "menu:build-website" | "build:progress" | "pdf:export" | "menu:print-page" | "menu:find" | "menu:find-next" | "menu:find-previous" | "menu:zoom-in" | "menu:zoom-out" | "menu:zoom-reset" | "menu:search-folder" | "menu:selection-actions" | "dictionary:changed" | "menu:updates" | "updates:changed", fn: (p: any) => void): () => void {
+  on(event: "workspace:changed" | "page:changed" | "workspace:opened" | "page:draft" | "plugin:stream" | "plugins:changed" | "layouts:changed" | "menu:new-page" | "menu:settings" | "menu:close-folder" | "workspace:opening" | "menu:new-site" | "menu:build-website" | "build:progress" | "pdf:export" | "menu:print-page" | "menu:find" | "menu:find-next" | "menu:find-previous" | "menu:zoom-in" | "menu:zoom-out" | "menu:zoom-reset" | "menu:search-folder" | "menu:selection-actions" | "dictionary:changed" | "menu:updates" | "updates:changed" | "agent:output", fn: (p: any) => void): () => void {
+    if (event === "agent:output") {
+      return Events.On("agent:output", (e: { data: unknown }) => {
+        const d = payload(e.data) as { id?: unknown; text?: unknown; done?: unknown; error?: unknown } | null;
+        if (typeof d?.id !== "string" || !d.id) return;
+        fn({ id: d.id, text: typeof d.text === "string" ? d.text : "", done: d.done === true, error: typeof d.error === "string" ? d.error : "" });
+      });
+    }
     if (event === "menu:updates") return Events.On("menu:updates", () => fn(undefined));
     if (event === "updates:changed") return Events.On("updates:changed", (e: { data: unknown }) => fn(updateStatus(payload(e.data) as Raw)));
     if (event === "menu:new-page") return Events.On("menu:new-page", () => fn(undefined));

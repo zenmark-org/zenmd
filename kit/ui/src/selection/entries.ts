@@ -1,7 +1,7 @@
 // The items of the selection menu (ui/selection-menu) for the text that is selected. Pure: what the build, the host and
 // the engine's answer allow goes in, a list of menu entries comes out, so it is tested without a window. An item that
 // the build or the host does not have is left out, as in the sidebar's menu (nav/entries.ts).
-import { hasFeature, type KitHost, type SelectionInfo } from "../host";
+import { hasFeature, type AgentInfo, type KitHost, type SelectionInfo } from "../host";
 import type { MenuEntry } from "../nav/menu";
 import { copyLink } from "../nav/siblings";
 
@@ -31,6 +31,13 @@ export type SelectionActions = {
   newTerm?(folder: string): void;
   findOnPage?(): void;
   searchFolder?(): void;
+  /** Ask an agent (phase 2): the three requests, and the way to set an agent up when there is none. */
+  explain?(): void;
+  fix?(): void;
+  ask?(): void;
+  setUpAgent?(): void;
+  /** The agents of config.yml: null until the list comes (the items are there, disabled); an empty list has only Set Up an Agent…. */
+  agents?: AgentInfo[] | null;
 };
 
 /** The text of an item is cut to this many characters. */
@@ -115,8 +122,25 @@ export function selectionEntries(c: SelectionContext, host: KitHost, info: Selec
     !editor && act.folder && !!act.searchFolder && !!host.search && hasFeature(host, "nav") && { label: "Search in Folder", run: () => act.searchFolder!() },
   );
 
+  // Agent: a build without the feature, or a host that cannot ask, has no such items.
+  if (hasFeature(host, "agents") && !!host.askAgent && (hasAgentActions(act) || !!act.setUpAgent)) {
+    if (act.agents === null) {
+      add({ label: "Explain", run: () => {}, disabled: true }, { label: "Fix…", run: () => {}, disabled: true }, { label: "Ask…", run: () => {}, disabled: true });
+    } else if (act.agents && act.agents.length === 0) {
+      add(!!act.setUpAgent && { label: "Set Up an Agent…", run: () => act.setUpAgent!() });
+    } else if (act.agents) {
+      add(
+        !!act.explain && { label: "Explain", run: () => act.explain!() },
+        !!act.fix && { label: "Fix…", run: () => act.fix!() },
+        !!act.ask && { label: "Ask…", run: () => act.ask!() },
+      );
+    }
+  }
+
   return groups.flatMap((g, i) => (i ? ["separator" as const, ...g] : g));
 }
+
+const hasAgentActions = (a: SelectionActions): boolean => !!(a.explain || a.fix || a.ask);
 
 function newTermItem(info: SelectionInfo | null, act: SelectionActions): Item {
   const text = "New Glossary Term…";

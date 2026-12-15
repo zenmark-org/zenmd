@@ -22,6 +22,7 @@ var serviceMethods = []string{
 	"FileTree",                               // ui/files-view
 	"Search",                                 // ui/folder-search
 	"SelectionInfo", "AddWord", "RemoveWord", // ui/selection-menu
+	"Agents", "AgentPrompt", "AllowAgent", "AskAgent", "CancelAgent", "ForgetAgent", "SetDefaultAgent", // ui/selection-menu, phase 2
 }
 
 func TestServiceMethodsUnchanged(t *testing.T) {

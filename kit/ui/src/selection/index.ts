@@ -3,16 +3,18 @@
 // system's context-menu gestures (right-click or ⌃-click on the selection, ⇧F10, the context-menu key) and on
 // Edit › Selection Actions… (⇧⌘A). Without a selection, outside it, or with ⇧ held, the system's own menu opens.
 import "./selection.css";
-import type { KitHost } from "../host";
+import { hasFeature, type AgentInfo, type AgentRequest, type KitHost } from "../host";
 import type { MenuHandle } from "../nav/menu";
 import { SEARCH_OPEN } from "../nav/search";
 import { copyText } from "../shell/clipboard";
 import { quote, selectionEntries, shortText, type SelectionActions, type SelectionContext, type SelectionInfo } from "./entries";
+import { agentSession, askQuestion, OPEN_AGENT_SETTINGS, type AgentOrigin } from "./ask";
 import { openSelectionMenu } from "./menu";
 import { hideStatus, showStatus } from "./status";
 
 export { selectionEntries, quote, shortText, isOneWord, canBeTerm, type SelectionActions, type SelectionContext } from "./entries";
 export type { SelectionInfo } from "./entries";
+export { agentSession, confirmAgentUse, MAX_AGENT_TEXT, OPEN_AGENT_SETTINGS, type AgentOrigin, type AgentSession } from "./ask";
 
 /** How long the menu waits for selectionInfo: the items that need it stay disabled when it is later. */
 export const SELECTION_WAIT = 300;
@@ -37,6 +39,8 @@ export type SelectionMenuOptions = {
   cut?(range: { start: number; end: number }): void;
   /** Editor: draws the range as selected while the menu has the focus (a textarea without it shows no selection); null: stop. */
   paint?(range: { start: number; end: number } | null): void;
+  /** Editor: replaces the range with the text as one undo step (an agent's answer, by a click on Replace). Without it Replace is not offered. */
+  replace?(range: { start: number; end: number }, text: string): void;
   /** Whether this window is the one in front (for the menu event); default document.hasFocus(). */
   hasFocus?(): boolean;
 };
@@ -187,14 +191,45 @@ export function mountSelectionMenu(o: SelectionMenuOptions): SelectionMenu {
       newTerm: o.newTerm ? (folder) => o.newTerm!(folder, collapse(text)) : undefined,
       findOnPage: o.find ? () => o.find!(collapse(text)) : undefined,
       searchFolder: editor ? undefined : () => doc.dispatchEvent(new CustomEvent(SEARCH_OPEN, { detail: { query: collapse(text) } })),
+      explain: () => askAgent(c, { action: "explain" }),
+      fix: () => askAgent(c, { action: "fix" }),
+      ask: () => void askQuestion(doc, text).then((q) => { if (q) askAgent(c, { action: "ask", question: q }); }),
+      setUpAgent: () => {
+        const handled = !doc.dispatchEvent(new CustomEvent(OPEN_AGENT_SETTINGS, { detail: { section: "agents" }, cancelable: true }));
+        if (!handled) showStatus(doc, "Add an agent under agents: in config.yml, then choose it in Settings › Agents.");
+      },
     };
+  }
+
+  /** Asks an agent about the captured text. The text and range are the ones captured: the live selection is never read again. */
+  function askAgent(c: Captured, r: Omit<AgentRequest, "title" | "text">): void {
+    const origin: AgentOrigin = editor
+      ? { where: "editor", path: c.ctx.path, text: c.ctx.text, range: c.ctx.range, source: () => ta!.value, replace: o.replace ?? ((range, text) => replaceRange(range, text)) }
+      : { where: "reader", path: c.ctx.path, text: c.ctx.text, openEditor: host.openEditor ? () => void host.openEditor!(c.ctx.path).catch((err) => showStatus(doc, message(err), { error: true })) : undefined };
+    agentSession(doc, host).ask({ ...r, title: c.ctx.title, text: c.ctx.text }, origin);
+  }
+
+  /** The editor's own replacement without an owner's: through the editing command, so undo has it. */
+  function replaceRange({ start, end }: { start: number; end: number }, text: string): void {
+    if (!ta) return;
+    ta.focus();
+    ta.setSelectionRange(start, end);
+    let ok = false;
+    try { ok = typeof doc.execCommand === "function" && doc.execCommand("insertText", false, text); } catch { ok = false; }
+    if (!ok) {
+      ta.setRangeText(text, start, end, "end");
+      ta.dispatchEvent(new Event("input", { bubbles: true }));
+    }
   }
 
   function open(c: Captured, x: number, y: number): void {
     close();
     const act = actions(c);
     let info: SelectionInfo | null = null;
-    let waiting = !!host.selectionInfo;
+    const wantAgents = hasFeature(host, "agents") && !!host.askAgent && !!host.agents;
+    act.agents = wantAgents ? null : undefined;
+    const redraw = () => handle.setEntries(selectionEntries(c.ctx, host, info, act));
+    let waiting = !!host.selectionInfo || wantAgents;
     let timer: ReturnType<typeof setTimeout> | undefined;
     const active = doc.activeElement as HTMLElement | null;
     const returnFocus = active && active !== doc.body && active.isConnected ? active : null;
@@ -215,15 +250,18 @@ export function mountSelectionMenu(o: SelectionMenuOptions): SelectionMenu {
     // WebKit drops the page's selection each time the focus leaves a menu item, and when an item is pressed.
     else handle.el.addEventListener("focusin", () => c.restore());
     handle.el.addEventListener("mousedown", (e) => e.preventDefault());
-    if (host.selectionInfo) {
-      timer = setTimeout(() => { waiting = false; }, SELECTION_WAIT);
-      host.selectionInfo(c.ctx.path, c.ctx.text).then((answer) => {
-        if (!waiting) return; // late, or the menu is gone: what is disabled stays so
-        waiting = false;
-        clearTimeout(timer);
-        info = answer;
-        handle.setEntries(selectionEntries(c.ctx, host, info, act));
-      }, () => { /* the items that need the answer stay disabled */ });
+    if (host.selectionInfo || wantAgents) timer = setTimeout(() => { waiting = false; }, SELECTION_WAIT);
+    host.selectionInfo?.(c.ctx.path, c.ctx.text).then((answer) => {
+      if (!waiting) return; // late, or the menu is gone: what is disabled stays so
+      info = answer;
+      redraw();
+    }, () => { /* the items that need the answer stay disabled */ });
+    if (wantAgents) {
+      host.agents!().then((list: AgentInfo[]) => {
+        if (!waiting) return;
+        act.agents = list;
+        redraw();
+      }, () => { /* the three items stay disabled */ });
     }
   }
 

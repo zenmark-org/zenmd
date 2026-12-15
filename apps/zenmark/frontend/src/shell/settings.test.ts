@@ -113,7 +113,7 @@ test("section list per build", () => {
     s.destroy();
     return n;
   };
-  expect(list()).toEqual(["Configuration", "Appearance", "Accessibility", "Reader", "Checks", "Blueprints", "Templates", "Layouts", "Plugins", "Export", "Developer"]); // the full build; no This build
+  expect(list()).toEqual(["Configuration", "Appearance", "Accessibility", "Reader", "Checks", "Blueprints", "Templates", "Layouts", "Plugins", "Agents", "Export", "Developer"]); // the full build; no This build
   // the starting shell
   expect(list(["reader", "nav", "inspector", "developer"])).toEqual(["Configuration", "Appearance", "Accessibility", "Reader", "Checks", "Blueprints", "Templates", "Layouts", "Plugins", "Developer"]);
   // the bare shell
