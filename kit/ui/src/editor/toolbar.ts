@@ -1,5 +1,6 @@
 // The formatting toolbar: grayscale text glyphs, roving tabindex, arrow keys.
 import { el } from "../shell/dom";
+import type { ProblemCounts } from "../inspector";
 import type { CommandName } from "./commands";
 
 /** `key` is the ⌘ shortcut handled by the editor (lower-case letter). */
@@ -53,7 +54,7 @@ export function createToolbar(run: (id: CommandName) => void): HTMLElement {
   return bar;
 }
 
-export type ProblemCounts = { errors: number; warnings: number; suggestions: number; checking: boolean };
+export type { ProblemCounts };
 
 /** "No problems", "1 problem", "3 problems" (errors and warnings), "2 suggestions" (only when there is nothing else), "Checking…". */
 export function problemCountLabel(c: ProblemCounts): string {

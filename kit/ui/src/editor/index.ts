@@ -180,7 +180,7 @@ export const editorFeature: Feature = {
     // The mirror also draws syntax highlighting and line numbers.
     const lintView = backdrop(ta, { highlight: config ? highlightYaml : highlight, lineNumbers: true });
     // The count at the right end of the toolbar opens the Inspector on Problems, or closes it when it shows them.
-    const count = inspector ? createProblemCount(document, () => {
+    const count = inspector && hasFeature(api, "inspector") ? createProblemCount(document, () => {
       if (inspector!.isOpen && !inspector!.collapsed && inspector!.tab === "problems") inspector!.close();
       else inspector!.openOn("problems");
     }) : null;

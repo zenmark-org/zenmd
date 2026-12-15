@@ -13,7 +13,6 @@ import { createConsoleTab, type ConsoleTab } from "../shell/devpanel";
 import { button, el } from "../shell/dom";
 import { BOTTOM_PANEL_HEIGHT, bindColumns, createTabbedPanel, PANEL_COLLAPSED_KEY, panelColumns, panelEmpty, panelProps } from "../panel";
 import { icon } from "../shell/icons";
-import type { ProblemCounts } from "../editor/toolbar";
 import { INSPECTOR_CLOSE, INSPECTOR_CONSOLE, INSPECTOR_MARK, INSPECTOR_STATE, INSPECTOR_TOGGLE, inspectorLabel, type InspectorState } from "./events";
 import { buildItems } from "./build";
 import { formatDate, formatSize, readingLabel } from "./format";
@@ -22,6 +21,9 @@ import { pageStats, type PageStats } from "./stats";
 
 export { pageStats, type PageStats } from "./stats";
 export { INSPECTOR_CLOSE, INSPECTOR_CONSOLE, INSPECTOR_MARK, INSPECTOR_STATE, INSPECTOR_TOGGLE, type InspectorState, type ProblemTarget } from "./events";
+
+/** What the Problems tab lists, by severity; `checking` while the first lint is on its way. */
+export type ProblemCounts = { errors: number; warnings: number; suggestions: number; checking: boolean };
 
 export const OPEN_KEY = "zen.inspector.open";
 /** The last tab, by id. */
