@@ -2,12 +2,12 @@
 
 | | |
 |---|---|
-| Status | in progress (phases 1, 2 and 2b done; phase 3 specified) |
-| Target version | 0.10.0 (phases 1, 2 and 2b), 0.11.0 (phase 3) |
-| Branch | `feature/ui-selection-menu` (phase 1), `feature/ui-selection-agents` (phase 2), `feature/ui-agent-panel` (phase 2b), `feature/cli-mcp` (phase 3) |
-| Wave | 83 (phase 1), 84 (phase 2), 84b (phase 2b), 85 (phase 3) |
+| Status | in progress (phases 1, 2 and 2b done; phase 2c, a model server on this Mac, and phase 3 specified) |
+| Target version | 0.10.0 (phases 1, 2, 2b and 2c), 0.11.0 (phase 3) |
+| Branch | `feature/ui-selection-menu` (phase 1), `feature/ui-selection-agents` (phase 2), `feature/ui-agent-panel` (phase 2b), `feature/agents-endpoint` (phase 2c), `feature/cli-mcp` (phase 3) |
+| Wave | 83 (phase 1), 84 (phase 2), 84b (phase 2b), 84c (phase 2c), 85 (phase 3) |
 | Depends on | ui/sidebar-menu (the menu), ui/find, ui/folder-search, ui/editor, ui/lint, ui/inspector, ui/settings-layout, kit/features, engine/session |
-| Owns | **Phase 1:** `kit/ui/src/selection/{index,entries,menu,selection.css}` (+ tests, new), `engine/session/{selection,dictionary}.go` (+ tests, new), `engine/session/lint.go`, `engine/config/dictionary_edit.go` (+ test, new), `internal/cli/dictionary.go` (+ test, new), `apps/zenmark/selection.go` (+ test, new), `apps/zenmark/frontend/src/shell/newterm.ts` (+ test). **Phase 2:** `engine/agents/**` (new), `internal/cli/ask.go` (+ test, new), `apps/zenmark/agents.go` (+ test, new), `kit/ui/src/selection/ask.ts` (+ test, new), `apps/zenmark/frontend/src/shell/agents.ts` (+ test, new). **Phase 2b:** `kit/ui/src/shell/sidepanel.{ts,css}` (+ test, new), `kit/ui/src/shell/layout.ts` (+ test), `kit/ui/src/shell/icons.ts` (+ test), `kit/ui/src/selection/ask.ts` (+ test), `kit/ui/src/inspector/{index,events}.ts` (+ tests; the Agent tab leaves), `apps/zenmark/frontend/src/shell/shell.ts`, `apps/zenmark/menu.go` and `menustate.go` (+ tests), `docs/public/zenmd/how-tos/ask-an-agent.md`, `examples/demo/features/agents.md`. **Phase 3:** `engine/mcp/**` (new), `internal/cli/mcp.go` (+ test, new), `apps/zenmark/share.go` (+ test, new) |
+| Owns | **Phase 1:** `kit/ui/src/selection/{index,entries,menu,selection.css}` (+ tests, new), `engine/session/{selection,dictionary}.go` (+ tests, new), `engine/session/lint.go`, `engine/config/dictionary_edit.go` (+ test, new), `internal/cli/dictionary.go` (+ test, new), `apps/zenmark/selection.go` (+ test, new), `apps/zenmark/frontend/src/shell/newterm.ts` (+ test). **Phase 2:** `engine/agents/**` (new), `internal/cli/ask.go` (+ test, new), `apps/zenmark/agents.go` (+ test, new), `kit/ui/src/selection/ask.ts` (+ test, new), `apps/zenmark/frontend/src/shell/agents.ts` (+ test, new). **Phase 2b:** `kit/ui/src/shell/sidepanel.{ts,css}` (+ test, new), `kit/ui/src/shell/layout.ts` (+ test), `kit/ui/src/shell/icons.ts` (+ test), `kit/ui/src/selection/ask.ts` (+ test), `kit/ui/src/inspector/{index,events}.ts` (+ tests; the Agent tab leaves), `apps/zenmark/frontend/src/shell/shell.ts`, `apps/zenmark/menu.go` and `menustate.go` (+ tests), `docs/public/zenmd/how-tos/ask-an-agent.md`, `examples/demo/features/agents.md`. **Phase 2c:** `engine/agents/endpoint.go` (+ test, new), `engine/agents/{agents,allow,run}.go` (+ tests), `engine/config/agents.go` (+ test), `apps/zenmark/agents.go` (+ test), `internal/cli/ask.go` (+ test), `kit/ui/src/selection/ask.ts` (+ test; the first-use dialog), `apps/zenmark/frontend/src/shell/agents.ts` (+ test), `docs/public/zenmd/how-tos/ask-an-agent.md`, `docs/public/zenmd/reference/configuration.md`. **Phase 3:** `engine/mcp/**` (new), `internal/cli/mcp.go` (+ test, new), `apps/zenmark/share.go` (+ test, new) |
 
 ## Purpose
 
@@ -103,9 +103,10 @@ It is built in three phases. Each one is useful alone and merges on its own:
 
 ### Phase 2: ask an agent
 
-19. Zenmark does not talk to a model itself and stores no key. It runs a
+19. Zenmark stores no key and never sends text across the network itself. It runs a
     **command-line agent the user has installed and signed in to**, passes the
-    prompt on its standard input and shows what it prints. `agents` is a feature
+    prompt on its standard input and shows what it prints, or (phase 2c) asks a
+    **model server running on this Mac** (behaviours 46–53). `agents` is a feature
     (kit/features) that needs `reader` and `inspector`. The App Store build leaves it out.
 20. Agents are set in `config.yml` only. `agents:` in a folder's `.zenmd.yml`
     is ignored with a warning, so that opening a folder never decides what is run:
@@ -116,6 +117,7 @@ It is built in three phases. Each one is useful alone and merges on its own:
       commands:
         claude: { preset: claude }
         local:  { run: [/opt/homebrew/bin/my-agent, --stdin], env: [MY_AGENT_HOME] }
+    mlx:    { endpoint: http://127.0.0.1:8080, model: mlx-community/Qwen3-4B-4bit }   # phase 2c
     ```
 
 21. The `claude` preset runs Claude Code in print mode with no tools, no MCP
@@ -202,6 +204,46 @@ It is built in three phases. Each one is useful alone and merges on its own:
 45. The Inspector has no Agent tab any more. The panel is part of the `agents` feature:
     a build without it has no panel, button, menu item or shortcut.
 
+### Phase 2c: a model server on this Mac
+
+46. A third kind of agent, beside `preset:` and `run:`: `endpoint:` is the address of a
+    server on this Mac that speaks the OpenAI chat API (`/v1/chat/completions`), such as
+    `mlx_lm.server`, Ollama, LM Studio or llama.cpp's `llama-server`. `model:` is optional
+    and is sent as given; without it the server uses the model it was started with. An
+    agent has exactly one of `preset:`, `run:` and `endpoint:`; `env:` does not go with
+    `endpoint:`.
+47. **This Mac only.** The address is `http://` with the host `localhost`, `127.0.0.1` or
+    `[::1]`, a port, and no path other than an optional `/v1`, no user, query or fragment.
+    Anything else is ignored with a warning that names the rule. When connecting, the
+    address the host resolves to must be a loopback address, or the request fails. No
+    proxy is used (the environment's `HTTP_PROXY` included), and redirects are not followed.
+48. The request is a `POST` to `<endpoint>/v1/chat/completions` with
+    `{ "model"?, "messages": [{ "role": "user", "content": <the prompt of behaviour 23> }],
+    "stream": true }` and no `Authorization` header. The prompt is the same text a program
+    gets on stdin, markers included.
+49. The answer is read as server-sent events: each `data:` line's
+    `choices[0].delta.content` is a piece of the answer as it comes; `data: [DONE]` or a
+    `finish_reason` ends it. A server that answers with one JSON object instead of a stream
+    is accepted (`choices[0].message.content`). Other lines are skipped.
+50. Failures follow behaviour 26, so a failure is never an answer and offers Try Again:
+    - nothing listening: "No server answers at http://127.0.0.1:8080. Start it, for
+      example with mlx_lm.server, and try again.";
+    - a status other than 200: the server's `error.message`, or the first 2000 bytes of
+      its body, with the status;
+    - a stream that ends without `[DONE]` or a `finish_reason`: "The server stopped before
+      the answer was complete.".
+    The limits are the same (120 s without output, 256 KB of answer, 4 MB per line).
+    Cancel closes the connection.
+51. The first use asks as for a program (behaviour 24). The dialog shows the address and
+    the model where it shows a command, and says the text goes to a server on this Mac.
+    The permission is for the id, the address and the model; changing either asks again.
+52. Settings › Agents shows an endpoint agent with its address and model. In place of
+    "found" it checks whether the server answers (`GET <endpoint>/v1/models`, 2 s): "Server
+    answering", or "No server at …" with how to start one. Test sends the fixed sentence.
+    `zenmd ask --list` shows the same check, and `zenmd ask --agent <id>` uses it as any other.
+53. `AgentInfo` gains `kind` (`"preset" | "run" | "endpoint"`) and, for an endpoint,
+    `endpoint` and `model`; `command` stays the text shown for the other kinds.
+
 ### Phase 3: MCP
 
 32. `zenmd mcp [folder]` is an MCP server on stdin and stdout for one folder.
@@ -246,6 +288,10 @@ It is built in three phases. Each one is useful alone and merges on its own:
 - **Agents.** `engine/agents` is headless: the config, the prompts, finding the
   program, the process (its own process group, a temporary empty working
   directory, a small environment) and the stream. `zenmd ask` and the app call it. It imports no UI and no Wails.
+- **Endpoint.** `engine/agents/endpoint.go` is the HTTP client for behaviours 46–50, with
+  the standard library only: an `http.Client` with `Proxy: nil`, `CheckRedirect` that
+  refuses, and a `net.Dialer` whose `Control` refuses any address that is not loopback.
+  `Ask` chooses the process or the endpoint by the agent's kind; the callers do not change.
 - **MCP.** `engine/mcp` is JSON-RPC 2.0, one message per line, with the standard
   library only. It is built on `engine/session`'s readers and `engine/search`. Nothing but
   protocol messages goes to stdout. Logs go to stderr.
@@ -395,6 +441,11 @@ Written first and committed failing, phase by phase.
 | 26 | 39 stays open with Settings, Export and the Inspector; one side panel at a time | `kit/ui/src/shell/layout.test.ts` |
 | 27 | 40, 41 opens on a request; button, menu, ⌥⌘A, ×, Esc; closing cancels nothing; the notice | `kit/ui/src/selection/ask.test.ts`, `apps/zenmark/menu_test.go` |
 | 28 | 44, 45 empty and no-agent text; no Agent tab; nothing without the feature | `kit/ui/src/selection/ask.test.ts`, `kit/ui/src/inspector/inspector.test.ts` |
+| 29 | 46, 47 the `endpoint:` key, one kind per agent, the address rules | `engine/config/agents_test.go: TestAgentEndpoint` |
+| 30 | 47 a non-loopback address, a name resolving elsewhere, a proxy, a redirect: refused | `engine/agents/endpoint_test.go: TestEndpointLoopbackOnly, TestEndpointNoProxy, TestEndpointNoRedirect` |
+| 31 | 48, 49 the request body, no Authorization; streamed and one-object answers | `engine/agents/endpoint_test.go: TestEndpointRequest, TestEndpointStream, TestEndpointJSON` |
+| 32 | 50 nothing listening, an error status, a cut stream, the limits, cancel | `engine/agents/endpoint_test.go: TestEndpointFailures, TestEndpointLimits, TestEndpointCancel` |
+| 33 | 51, 52, 53 permission key, the dialog, Settings' check, `--list` | `engine/agents/allow_test.go: TestAllowedEndpoint`, `apps/zenmark/agents_test.go`, `internal/cli/ask_test.go`, `kit/ui/src/selection/ask.test.ts`, `apps/zenmark/frontend/src/shell/agents.test.ts` |
 
 Edge cases to cover: a selection that starts in one block and ends in another;
 only white space; emoji and combining accents; right-to-left text; "don't" and
@@ -443,6 +494,8 @@ folder path with spaces and quotes; malformed and very long JSON-RPC lines.
 | The answer puts HTML or scripts into the page | `textContent` only; a replacement is source text and goes through the sanitiser when it is rendered | `ask.test.ts` |
 | Secrets reach the agent through the environment | only `HOME`, `USER`, `PATH`, `TMPDIR`, `LANG` and the names listed in `env:` are passed | `TestEnvironment` |
 | An agent runs on after Cancel or quit | its own process group, stopped on cancel, window close and quit | `TestCancelKillsGroup` |
+| The text leaves the Mac through an endpoint | `http://` with a loopback host only; the dialed address must be loopback (a name that resolves elsewhere fails); no proxy; no redirects | `TestEndpointLoopbackOnly`, `TestEndpointNoProxy`, `TestEndpointNoRedirect` |
+| Another program listens on that port | the user named the address and allowed it once; the dialog shows it; the answer is only text and changes nothing without a click | `TestAllowedEndpoint` |
 | MCP reads outside the folder | every path goes through `workspace.Resolve`; markdown only; links out of the folder refused | `TestRefusesPaths` |
 | MCP exposes what was not shared | no port; `selection` needs an explicit share, the same folder and less than an hour; the file is mode 0600 | `TestSelectionTool`, `TestShareSelection` |
 | A dictionary edit damages the config | only the key changes, with a parse-back check, else the file is left alone; atomic write | `TestAddWordsRefuses` |
@@ -451,7 +504,7 @@ folder path with spaces and quotes; malformed and very long JSON-RPC lines.
 ## Notes
 
 - **Decisions (approved 2026-12-14):**
-  1. *Agents are the user's own command-line tools, not an API key in Zenmark.*
+  1. *Agents are the user's own command-line tools or a model server on this Mac (phase 2c, decided 2026-12-15), not an API key in Zenmark.*
      It keeps keys and network code out of the app and works with any provider.
      The cost is that the user needs such a tool. A built-in provider (a key in the
      Keychain, as docs/wiki/ADDONS.md sketches for `assistant`) can come later as one more kind of agent.
@@ -490,6 +543,9 @@ folder path with spaces and quotes; malformed and very long JSON-RPC lines.
     files need nothing new; `docs/wiki/UI.md`: a **Side panels** line in Principles (beside the page, away from
     the sidebar, not in the view group, one at a time, `sidepanel.ts`), the Agents bullet and the top bar's
     action list; the phase 2 CHANGELOG line says the answer streams into a panel beside the page.
+  - *Phase 2c:* `kit/ui/src/host.ts` `AgentInfo` (behaviour 53) and the fake api's agent list; `engine/config/config.go`
+    needs nothing (the key is parsed in `agents.go`); the bindings if `AgentInfo`'s Go type changes; `docs/wiki/UI.md` Agents
+    bullet: "a program or a server on this Mac".
   - *Phase 3:* `engine/mcp` in `TestPackageLayout`; `internal/cli/{cli,reference}.go`; the quit hook in `apps/zenmark/app.go`.
   - *Each phase:* its row in `specs/README.md`, `docs/wiki/UI.md` (Views, the selection menu),
     the generated CLI reference, and a how-to in `docs/public/zenmd/how-tos/`. Phases 2 and 3 also move the
@@ -505,6 +561,8 @@ folder path with spaces and quotes; malformed and very long JSON-RPC lines.
     have installed, such as Claude Code; `agents:` in `config.yml`, Settings › Agents and `zenmd ask` (ui/selection-menu)."
   - *Phase 2b:* no new line (phase 2 is not released yet); the phase 2 line becomes "…such as Claude Code: the
     answer streams into a panel beside the page, and Replace puts a fix in the editor…".
+  - *Phase 2c:* "Ask a model server running on your Mac, such as mlx_lm.server, Ollama or LM Studio: `endpoint:` in
+    `config.yml` agents (ui/selection-menu)."
   - *Phase 3:* "`zenmd mcp` lets agents read a folder's pages, search, problems and glossary,
     and the selection you share with them (ui/selection-menu)."
 
@@ -542,6 +600,16 @@ One brief per phase. A phase starts when the one before it is merged.
 > docs/wiki/UI.md first: tokens only, the panel's header tools and states, no animation. Edit only the
 > phase 2b paths, and update the how-to and the demo page, which still describe the Agent tab. Tests first (rows 16 and 25–28). The engine, `zenmd ask` and Settings › Agents do not
 > change. The same rules and checks as phase 1.
+
+> **Phase 2c.** Implement behaviours 46–53 of the same spec: an agent that is a model server on this Mac,
+> with `endpoint:` and `model:`. Context: `engine/agents` (`Agent`, `Ask`, `Key`, the limits and failure
+> types of `run.go`) and `engine/config/agents.go` (`parseAgent`). Use only the standard library: `net/http`
+> with `Proxy: nil`, a refusing `CheckRedirect` and a `net.Dialer` whose `Control` rejects any address that
+> is not loopback. Test with `httptest` servers on 127.0.0.1 only; never contact a real model or any other
+> host, and download nothing. Keep the prompt, the permission store, the limits and the failure rules of
+> phase 2; a failure is never an answer. Update the how-to and the configuration reference with a
+> `mlx_lm.server` example and one for Ollama. Edit only the phase 2c paths and report the Integration lines.
+> Tests first (rows 29–33). The same rules and checks as phase 1.
 
 > **Phase 3.** Implement behaviours 32–37 of the same spec. Context: the readers are
 > `engine/session`, `engine/search` and `workspace.Resolve`; the server uses only the
