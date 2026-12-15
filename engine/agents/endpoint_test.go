@@ -680,3 +680,72 @@ func TestEndpointReasoning(t *testing.T) {
 		t.Errorf("one object: answer = %q, want %q", out2.String(), want)
 	}
 }
+
+// Behaviour 82: a model server gets the rule as the system message, the base page as the first user message, "Understood.",
+// then each turn; only the newest message is new from one turn to the next. Behaviour 84: a marker it repeats is removed.
+func TestEndpointStablePrefix(t *testing.T) {
+	const seed = "0123456789abcdef0123456789abcdef"
+	p1 := pageOf(30, nil)
+	p2 := pageOf(30, map[int]string{4: "FOURTH CHANGED"})
+	r1 := Request{Action: "chat", Title: "Guide", Question: "first?", Page: p1, Marker: seed}
+	r2 := Request{Action: "chat", Title: "Guide", Question: "second?", Page: p2, Marker: seed,
+		History: []Turn{{Question: "first?", Answer: "one.", Page: p1}}}
+	r3 := Request{Action: "chat", Title: "Guide", Question: "third?", Page: p2, Marker: seed,
+		History: []Turn{{Question: "first?", Answer: "one.", Page: p1}, {Question: "second?", Answer: "two.", Page: p2}}}
+	m1, err := Messages(r1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	m2, _ := Messages(r2)
+	m3, _ := Messages(r3)
+	roles := func(ms []Message) string {
+		var b strings.Builder
+		for _, m := range ms {
+			b.WriteString(m.Role[:1])
+		}
+		return b.String()
+	}
+	if roles(m1) != "suau" || roles(m2) != "suauau" || roles(m3) != "suauauau" {
+		t.Fatalf("roles: %s %s %s", roles(m1), roles(m2), roles(m3))
+	}
+	if !strings.Contains(m1[0].Content, "Never repeat the marker lines in your answer.") || strings.Contains(m1[0].Content, "line number 3 of the page") {
+		t.Errorf("the system message:\n%s", m1[0].Content)
+	}
+	if !strings.Contains(m1[1].Content, "line number 3 of the page") || m1[2].Content != "Understood." {
+		t.Errorf("the base: %+v %+v", m1[1], m1[2])
+	}
+	// Only the newest message is new: every earlier message is the same bytes in the next request.
+	for i := 0; i < len(m1)-1; i++ {
+		if m1[i] != m2[i] {
+			t.Errorf("message %d changed between turn 1 and 2:\n%+v\n%+v", i, m1[i], m2[i])
+		}
+	}
+	// Turn 2's user message is replaced by itself (the diff is part of it) and its answer follows in turn 3.
+	for i := 0; i < len(m2); i++ {
+		if m2[i] != m3[i] {
+			t.Errorf("message %d changed between turn 2 and 3:\n%+v\n%+v", i, m2[i], m3[i])
+		}
+	}
+	if !strings.Contains(m2[len(m2)-1].Content, "FOURTH CHANGED") || !strings.Contains(m2[len(m2)-1].Content, "second?") || strings.Contains(m2[len(m2)-1].Content, "line number 20 of the page") {
+		t.Errorf("the newest message:\n%s", m2[len(m2)-1].Content)
+	}
+	if strings.Contains(m3[len(m3)-1].Content, "The page changed") {
+		t.Error("an unchanged page has a diff")
+	}
+
+	// A server that repeats the marker has it removed.
+	var s seen
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		s.record(r)
+		mark := markersIn(m1[1].Content)[0]
+		sse(w, chunk("Answer start\n"+mark[:15]), chunk(mark[15:]+"\nAnswer end"), finish("stop"))
+	}))
+	defer srv.Close()
+	var out bytes.Buffer
+	if err := Ask(context.Background(), endpointAgent(srv.URL), r1, &out); err != nil {
+		t.Fatal(err)
+	}
+	if out.String() != "Answer start\nAnswer end" {
+		t.Errorf("the answer = %q", out.String())
+	}
+}

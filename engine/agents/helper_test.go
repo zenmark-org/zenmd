@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"encoding/json"
 	"fmt"
+	"io"
 	"os"
 	"os/exec"
 	"sort"
@@ -79,6 +80,14 @@ func TestHelperAgent(t *testing.T) {
 		out(string(b))
 	case "answer":
 		out("The answer.")
+	case "echo-marker":
+		// reads the prompt and repeats its first marker, in two pieces, on a line of its own
+		raw, _ := io.ReadAll(os.Stdin)
+		i := strings.Index(string(raw), "ZENMARK-DATA-")
+		mark := string(raw[i : i+len("ZENMARK-DATA-")+24])
+		out("Before\n" + mark[:20])
+		time.Sleep(50 * time.Millisecond)
+		out(mark[20:] + "\nAfter the marker\n")
 	case "answer-slow":
 		for _, w := range []string{"one ", "two ", "three "} {
 			out(w)

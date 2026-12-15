@@ -1,6 +1,7 @@
 package agents
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -325,5 +326,20 @@ func TestTwoRequestsInARow(t *testing.T) {
 	two, err2 := ask(t, a, testLimits)
 	if err1 != nil || err2 != nil || one.text() != "answer first" || two.text() != "answer second" {
 		t.Errorf("answers = %q (%v), %q (%v)", one.text(), err1, two.text(), err2)
+	}
+}
+
+// Behaviour 84: an agent that repeats a marker line has it removed from the stream, whole, as the answer comes.
+func TestEchoedMarkerRemoved(t *testing.T) {
+	r := Request{Action: "chat", Title: "T", Question: "Q?", Page: "PAGE BODY"}
+	var out bytes.Buffer
+	if err := Ask(context.Background(), helperAgent(t, "echo-marker"), r, &out); err != nil {
+		t.Fatal(err)
+	}
+	if got := out.String(); got != "Before\nAfter the marker\n" {
+		t.Errorf("the answer = %q", got)
+	}
+	if strings.Contains(out.String(), "ZENMARK") {
+		t.Error("a marker is in the answer")
 	}
 }
