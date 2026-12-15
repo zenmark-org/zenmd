@@ -418,3 +418,100 @@ test("the Inspector has no Agent tab, with the agents feature and a host that ca
   document.dispatchEvent(new CustomEvent("zen:agent-panel", { detail: { open: true } }));
   expect(i.isOpen).toBe(false);
 });
+
+// ---- ui/editor-panels: the details the Problems console showed, openOn, onIssues
+
+const rowsOf = (i: Inspector) => Array.from(i.el.querySelectorAll<HTMLElement>(".zen-problem"));
+const details = (i: Inspector) => i.el.querySelector<HTMLElement>(".zen-problem-details")!;
+function withHost(extra: Record<string, unknown>): Inspector {
+  return make({ ...host, ...extra } as never);
+}
+
+test("spelling details show reason and rule link", async () => {
+  const openExternal = vi.fn(async () => undefined);
+  const i = withHost({ openExternal });
+  i.setPage("docs/a.md", page(), article());
+  i.open();
+  i.setIssues([alert({ match: "teh", message: "Did you really mean 'the'?", description: "Checks spelling against a dictionary.", link: "https://vale.sh/docs/spelling" })]);
+  rowsOf(i)[0].click();
+  const d = details(i);
+  expect(d.querySelector('[data-field="message"]')!.textContent).toBe("Did you really mean 'the'?");
+  expect(d.querySelector('[data-field="rule"]')!.textContent).toBe("Vale.Spelling");
+  expect(d.querySelector('[data-field="reason"]')!.textContent).toBe("Checks spelling against a dictionary.");
+  const more = Array.from(d.querySelectorAll("button")).find((b) => b.textContent === "Learn more about this rule")!;
+  more.click();
+  expect(openExternal).toHaveBeenCalledWith("https://vale.sh/docs/spelling");
+});
+
+test("the reason is left out when it equals the message", () => {
+  const i = withHost({ openExternal: vi.fn() });
+  i.setPage("docs/a.md", page(), article());
+  i.open();
+  i.setIssues([alert({ match: "teh", message: "Same", description: "Same" }), alert({ match: "x", line: 2, message: "Other", description: "" })]);
+  rowsOf(i)[0].click();
+  expect(details(i).querySelector('[data-field="reason"]')).toBeNull();
+  rowsOf(i)[1].click();
+  expect(details(i).querySelector('[data-field="reason"]')).toBeNull();
+});
+
+test("a non-https link is not shown", () => {
+  const i = withHost({ openExternal: vi.fn() });
+  i.setPage("docs/a.md", page(), article());
+  i.open();
+  for (const link of ["http://vale.sh/x", "javascript:alert(1)", ""]) {
+    i.setIssues([alert({ match: "teh", link })]);
+    rowsOf(i)[0].click();
+    expect(Array.from(details(i).querySelectorAll("button")).some((b) => /Learn more/.test(b.textContent ?? ""))).toBe(false);
+  }
+});
+
+test("alert text is not parsed as HTML", () => {
+  const i = withHost({ openExternal: vi.fn() });
+  i.setPage("docs/a.md", page(), article());
+  i.open();
+  i.setIssues([alert({ match: "teh", message: "<img src=x onerror=alert(1)>", description: "<b>bold</b>", link: "https://vale.sh/<i>" })]);
+  rowsOf(i)[0].click();
+  expect(details(i).querySelector("img, b, i")).toBeNull();
+  expect(details(i).textContent).toContain("<b>bold</b>");
+});
+
+test("selecting an alert selects its range", () => {
+  const i = make();
+  i.setPage("docs/a.md", page(), article());
+  i.open();
+  const a = alert({ match: "teh", col: 5 });
+  i.setIssues([a]);
+  rowsOf(i)[0].click();
+  expect(select).toHaveBeenCalledWith(a, 0);
+});
+
+test("openOn opens the panel on a tab, expanded, and focuses it", () => {
+  const i = make();
+  i.setPage("docs/a.md", page(), article());
+  expect(i.isOpen).toBe(false);
+  i.setCollapsed(true);
+  i.openOn("problems");
+  expect(i.isOpen).toBe(true);
+  expect(i.collapsed).toBe(false);
+  expect(i.tab).toBe("problems");
+  expect(document.activeElement).toBe(i.el.querySelector('[role="tab"][data-tab="problems"]'));
+  i.openOn("info");
+  expect(i.tab).toBe("info");
+});
+
+test("onIssues reports errors, warnings, suggestions and checking, and can be stopped", () => {
+  const i = make();
+  i.setPage("docs/a.md", page({ warnings: ["unknown layout x"] }), article());
+  const seen: unknown[] = [];
+  const off = i.onIssues((c) => seen.push(c));
+  seen.length = 0;
+  i.setIssues("checking");
+  expect(seen.at(-1)).toMatchObject({ checking: true });
+  i.setIssues([alert({ match: "a" }), alert({ match: "b", line: 2, severity: "warning" }), alert({ match: "c", line: 3, severity: "suggestion" })]);
+  // the page warning counts as a warning; the alerts add one error, one warning, one suggestion
+  expect(seen.at(-1)).toEqual({ errors: 1, warnings: 2, suggestions: 1, checking: false });
+  off();
+  const n = seen.length;
+  i.setIssues([]);
+  expect(seen.length).toBe(n);
+});

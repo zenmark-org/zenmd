@@ -53,10 +53,10 @@ afterEach(() => {
 });
 
 describe("editor inspector: button, panel, shortcut", () => {
-  it("E1: the button is in the actions before Split and Done; the panel sits before the main pane", async () => {
+  it("E1: the button is in the actions after Split and before Done; the panel sits before the main pane", async () => {
     s = await setup();
     const names = Array.from(s.slots.actions.querySelectorAll("button")).map((b) => b.getAttribute("aria-label") ?? label(b));
-    expect(names).toEqual(["Inspector", "Split", "Done"]);
+    expect(names).toEqual(["Split", "Inspector", "Done"]);
     expect(toggle(s)!.hidden).toBe(false);
     expect(panel(s)!.hidden).toBe(true);
     expect(panel(s)!.nextElementSibling).toBe(s.slots.main);
@@ -104,7 +104,7 @@ describe("editor inspector: button, panel, shortcut", () => {
 });
 
 describe("editor inspector: issues", () => {
-  it("E2: shows the alerts of the editor's lint next to the problems console, and selecting one selects it in the source", async () => {
+  it("E2: shows the alerts of the editor's lint in the Problems tab, and selecting one selects it in the source", async () => {
     const api = createFakeApi();
     api.lintResult = { available: true, alerts: [ALERT] };
     s = await setup("README.md", api);
@@ -113,7 +113,7 @@ describe("editor inspector: issues", () => {
     expect(toggle(s)!.querySelector(".zen-inspector-badge")!.textContent).toBe("1");
     const item = issuesBody().querySelector<HTMLElement>(".zen-problem")!;
     expect(item.title).toContain("Weak word");
-    expect(s.slots.main.querySelector(".zen-lint-console")).not.toBeNull(); // the console stays
+    expect(s.slots.main.querySelector(".zen-lint-console")).toBeNull(); // no console: the Inspector is the one place
     item.click(); // one click selects it and shows it: the source selects the word
     expect(s.ta.selectionStart).toBe(2);
     expect(s.ta.selectionEnd).toBe(6);

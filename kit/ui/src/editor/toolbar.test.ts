@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { describe, expect, it, vi } from "vitest";
-import { createToolbar, TOOLS } from "./toolbar";
+import { createProblemCount, createToolbar, problemCountLabel, TOOLS } from "./toolbar";
 
 describe("toolbar", () => {
   it("has the toolbar role and one labelled button per command", () => {
@@ -48,5 +48,35 @@ describe("toolbar", () => {
     key("End");
     expect(document.activeElement).toBe(buttons[buttons.length - 1]);
     bar.remove();
+  });
+});
+
+describe("problem count", () => {
+  const none = { errors: 0, warnings: 0, suggestions: 0, checking: false };
+
+  it("problemCountLabel", () => {
+    expect(problemCountLabel(none)).toBe("No problems");
+    expect(problemCountLabel({ ...none, errors: 1 })).toBe("1 problem");
+    expect(problemCountLabel({ ...none, errors: 1, warnings: 2 })).toBe("3 problems");
+    expect(problemCountLabel({ ...none, suggestions: 2 })).toBe("2 suggestions");
+    expect(problemCountLabel({ ...none, suggestions: 1 })).toBe("1 suggestion");
+    expect(problemCountLabel({ ...none, errors: 1, suggestions: 4 })).toBe("1 problem");
+    expect(problemCountLabel({ ...none, checking: true })).toBe("Checking…");
+  });
+
+  it("an error count carries the mark and aria-label", () => {
+    const on = vi.fn();
+    const c = createProblemCount(document, on);
+    expect(c.el.getAttribute("aria-live")).toBe("polite");
+    expect(c.el.textContent).toBe("No problems");
+    c.update({ ...none, errors: 1, warnings: 2 });
+    expect(c.el.textContent).toBe("● 3 problems");
+    expect(c.el.getAttribute("aria-label")).toBe("Problems: 3, open in Inspector");
+    expect(c.el.classList.contains("is-error")).toBe(true);
+    c.update({ ...none, warnings: 1 });
+    expect(c.el.textContent).toBe("1 problem");
+    expect(c.el.classList.contains("is-error")).toBe(false);
+    c.el.click();
+    expect(on).toHaveBeenCalledTimes(1);
   });
 });
