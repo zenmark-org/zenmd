@@ -524,3 +524,103 @@ func TestAgentChat(t *testing.T) {
 		t.Errorf("the outcome of the request is not logged:\n%s", got)
 	}
 }
+
+// agentZenFolder is agentZen on a folder with these files and the built-in plugins, the agent printing what it was sent.
+func agentZenFolder(t *testing.T, files map[string]string) (*Zen, *sink, *agentEnv) {
+	t.Helper()
+	e := &agentEnv{dir: t.TempDir(), bin: t.TempDir()}
+	e.marker = filepath.Join(e.bin, "ran")
+	script(t, filepath.Join(e.bin, "agent"), "cat >'"+filepath.Join(e.bin, "input")+"'\ntouch '"+e.marker+"'\nprintf 'ANSWER'\n")
+	e.config(t, "agents:\n  default: t\n  commands:\n    t: { run: ["+filepath.Join(e.bin, "agent")+"] }\n")
+	ev := &sink{}
+	z, err := newZen(zenOptions{Dir: tree(t, files), Mode: "read", Events: ev, Dialogs: &fakeDialogs{}, GlobalPath: filepath.Join(e.dir, "config.yml")})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(z.close)
+	z.agentLimits = agents.Limits{Silence: 5 * time.Second, Answer: 1 << 16, Line: 1 << 16, Stderr: 1024}
+	return z, ev, e
+}
+
+// Behaviours 75, 76, 78: an edit or an insert with the page's path gets the guide and the facts from the folder, in the dialog's
+// prompt and in what is sent; the path itself is never sent; a request without a path, or an Ask, gets neither.
+func TestAssistService(t *testing.T) {
+	logs := captureLogs(t)
+	z, ev, e := agentZenFolder(t, map[string]string{
+		"README.md":      "# Home\n\n- [guide](guide/page.md)\n- [other](guide/other.md)\n",
+		"guide/page.md":  "# Install\n\nSee [x](nope-zz.md).\n\nSecond.\n",
+		"guide/other.md": "# The other page\n",
+	})
+	page := "# Install\n\nSee [x](nope-zz.md).\n\nSecond.\n"
+	r := agents.Request{Action: "edit", Title: "Install", Text: "See [x](nope-zz.md).", Instruction: "fix the link", Path: "guide/page.md", Page: page, From: 3, To: 3, Target: "selection"}
+	p, err := z.AgentPrompt(r)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"fix the link", "Blocks this page can use", "use these blocks as shown", "line 3: broken link", "nope-zz.md", "README.md — Home", "other.md — The other page"} {
+		if !strings.Contains(p, want) {
+			t.Errorf("the dialog's prompt lacks %q:\n%s", want, p)
+		}
+	}
+	if strings.Contains(p, "guide/page.md") || strings.Contains(p, "Second.") {
+		t.Errorf("the page's own path or text outside the target was sent:\n%s", p)
+	}
+	// The same through AskAgent, after Allow.
+	if err := z.AllowAgent("t"); err != nil {
+		t.Fatal(err)
+	}
+	id, err := z.AskAgent("t", r)
+	if err != nil {
+		t.Fatal(err)
+	}
+	finished(t, ev, id)
+	sent, _ := os.ReadFile(filepath.Join(e.bin, "input"))
+	if string(sent) != p {
+		t.Errorf("what was sent is not what the dialog showed:\n%s\n---\n%s", sent, p)
+	}
+	// Insert: the page list but no problems.
+	ins := agents.Request{Action: "insert", Title: "Install", Text: "# Install\n\nSee [x](nope-zz.md).", Instruction: "add a note", Path: "guide/page.md", Page: page, Line: 3}
+	ip, err := z.AgentPrompt(ins)
+	if err != nil || !strings.Contains(ip, "other.md — The other page") || strings.Contains(ip, "broken link") || !strings.Contains(ip, "after line 3") {
+		t.Errorf("insert prompt: %v\n%s", err, ip)
+	}
+	// Without a path, no guide and no facts; an Ask never has them.
+	r.Path = ""
+	if np, _ := z.AgentPrompt(r); strings.Contains(np, "Blocks this page can use") || strings.Contains(np, "README.md — Home") {
+		t.Errorf("a request without a path has the guide:\n%s", np)
+	}
+	chat := agents.Request{Action: "chat", Title: "Install", Question: "what?", Path: "guide/page.md", Page: page}
+	if cp, _ := z.AgentPrompt(chat); strings.Contains(cp, "Blocks this page can use") || strings.Contains(cp, "README.md — Home") {
+		t.Errorf("an ask has the guide:\n%s", cp)
+	}
+	// A path that is not a page: the prompt is made without facts.
+	r.Path = "../outside.md"
+	if _, err := z.AgentPrompt(r); err != nil {
+		t.Errorf("a bad path: %v", err)
+	}
+	// Nothing of it is logged: not the instruction, the page, the problems or the list.
+	time.Sleep(50 * time.Millisecond)
+	got := logs.all()
+	for _, secret := range []string{"fix the link", "nope-zz.md", "The other page", "ANSWER"} {
+		if strings.Contains(got, secret) {
+			t.Errorf("%q is in the log:\n%s", secret, got)
+		}
+	}
+}
+
+// Behaviour 77: the check of an answer, over the service.
+func TestAssistCheckService(t *testing.T) {
+	logs := captureLogs(t)
+	z, _, _ := agentZenFolder(t, map[string]string{"README.md": "# Home\n\n[a](gone-qq.md)\n", "x.md": "# X\n"})
+	r, err := z.AssistCheck("README.md", "# Home\n\n[a](gone-qq.md)\n", "# Home\n\n[b](other-qq.md)\n\n[c](third-qq.md)\n")
+	if err != nil || len(r.New) != 2 || r.Fixed != 1 {
+		t.Errorf("check = %+v, %v", r, err)
+	}
+	if _, err := z.AssistCheck("notes.txt", "a", "b"); err == nil {
+		t.Error("a check of a file that is not a page")
+	}
+	time.Sleep(50 * time.Millisecond)
+	if got := logs.all(); strings.Contains(got, "other-qq.md") || strings.Contains(got, "gone-qq.md") {
+		t.Errorf("the page's text is in the log:\n%s", got)
+	}
+}

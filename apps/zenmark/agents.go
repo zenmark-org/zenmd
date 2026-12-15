@@ -13,6 +13,7 @@ import (
 
 	"github.com/zenmark-org/zenmd/engine/agents"
 	"github.com/zenmark-org/zenmd/engine/config"
+	"github.com/zenmark-org/zenmd/engine/session"
 	"github.com/zenmark-org/zenmd/kit/desktop"
 )
 
@@ -170,13 +171,45 @@ func (z *Zen) Agents() (out []AgentInfo, err error) {
 	return out, nil
 }
 
-// AgentPrompt is the exact text that AskAgent sends for r: the first-use dialog shows it.
+// assist adds what an Edit or an Insert needs from the open folder (ui/selection-menu, phase 2f): the syntax guide of the
+// plugins switched on for the page, and the facts, the problems in the target and the folder's pages. The page is r.Path,
+// its text r.Page (or, for an edit of the whole page, r.Text). A request without a path, or a folder that cannot say, gets
+// neither: the prompt is then as phase 2e made it. The frontend cannot give a guide or facts itself (they are not in the
+// request's JSON).
+func (z *Zen) assist(r *agents.Request) {
+	r.Guide, r.Facts = nil, nil
+	if (r.Action != agents.ActionEdit && r.Action != agents.ActionInsert) || r.Path == "" {
+		return
+	}
+	content := r.Page
+	if content == "" && r.Whole {
+		content = r.Text
+	}
+	r.Guide = z.s.AssistPlugins(r.Path, content)
+	if f, err := z.s.AssistFacts(r.Path, content, r.From, r.To); err == nil {
+		r.Facts = &f
+	}
+}
+
+// AgentPrompt is the exact text that AskAgent sends for r: the first-use dialog shows it, guide and facts included.
 func (z *Zen) AgentPrompt(r agents.Request) (p string, err error) {
 	defer z.logCall("AgentPrompt", &err)
 	if err := requireFeature("agents"); err != nil {
 		return "", err
 	}
+	z.assist(&r)
 	return agents.Prompt(r)
+}
+
+// AssistCheck is the check of an answer before it is accepted (behaviour 77): the problems the page would have with the
+// answer in place (after) that it has not now (before), and how many it fixes. Both are the unsaved text of the page at
+// path. An error means nothing can be said, and the panel shows nothing.
+func (z *Zen) AssistCheck(path, before, after string) (r session.AssistCheckResult, err error) {
+	defer z.logCall("AssistCheck", &err)
+	if err := requireFeature("agents"); err != nil {
+		return session.AssistCheckResult{}, err
+	}
+	return z.s.AssistCheck(path, before, after)
 }
 
 // AllowAgent remembers that the user allows the agent, as it is now (its program, arguments and env:), to receive text.
@@ -255,6 +288,7 @@ func (z *Zen) AskAgent(agent string, r agents.Request) (id string, err error) {
 	if !store.Allowed(a) {
 		return "", fmt.Errorf("%w: %s", agents.ErrNotAllowed, a.ID)
 	}
+	z.assist(&r)
 	if _, err := agents.Prompt(r); err != nil {
 		return "", err
 	}
