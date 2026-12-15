@@ -26,7 +26,7 @@
   display: flex;
   align-items: flex-start;
   gap: var(--space-2);
-  max-width: 68ch;
+  max-width: 94ch;
   width: 100%;
   margin: var(--space-4) auto 0;
   padding: var(--space-2) var(--space-3);
@@ -50,11 +50,12 @@
 .zen-page-error-message { color: var(--fg-muted); margin: 0 0 var(--space-4); }
 
 /* The side padding is inside the width, so a page narrower than the measure never overflows its window; max-width
-   adds it back so the text keeps its 68ch measure. A narrow screen changes --zen-page-pad-x, not the padding. */
+   adds it back so the text keeps its 94ch measure, the app's default (about GitHub's column), so a built site reads
+   as the app does. Print has no max-width: the paper sets the measure. A narrow screen changes --zen-page-pad-x, not the padding. */
 .zen-page {
   --zen-page-pad-x: var(--space-6);
   width: 100%;
-  max-width: calc(68ch + 2 * var(--zen-page-pad-x));
+  max-width: calc(94ch + 2 * var(--zen-page-pad-x));
   margin: 0 auto;
   padding: var(--space-7) var(--zen-page-pad-x) 96px;
   box-sizing: border-box;

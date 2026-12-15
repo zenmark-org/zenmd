@@ -490,7 +490,7 @@ h4.zen-plugin-help-title { font-size: 14px; }
    stylesheet they have. Set on <html> by shell/a11y.ts: data-reduce-motion, data-contrast, data-link-underline
    and the reading variables. */
 
-/* The reader's text. The defaults are the page's own, apart from the measure: 94ch on screen in the app (about GitHub's column), while a built site, print and PDF keep 68ch. */
+/* The reader's text. The defaults are the page's own: 94ch on screen (about GitHub's column), as a built site has; Settings › Accessibility › Line width changes it in the app only. */
 :root {
   --zen-text-size: 17px;
   --zen-line-height: 1.65;

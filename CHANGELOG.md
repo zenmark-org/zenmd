@@ -18,6 +18,7 @@ follows [Semantic Versioning](https://semver.org) (see docs/wiki/VERSIONING.md).
 - MyST `toctree` now shapes the sidebar: listed pages sit under the page in the toctree's order, `:hidden:` toctrees too; it also takes `:glob:`, `:reversed:`, `:numbered:`, `:maxdepth:`, `self` and paths from the folder's root, and a ```{toctree} in a folder without MyST says how to turn it on (engine/myst-toctree).
 
 ### Changed
+- A built site reads at the app's width: 94ch of text on screen (about GitHub's column) instead of 68ch; print and PDF are unchanged.
 - Go API: `NativePrint` and `PrintFromContext` in `kit/desktop` take the name of the paper to print on as a last argument; pass `""` for the system's default paper.
 
 ### Fixed

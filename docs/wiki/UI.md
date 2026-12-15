@@ -22,7 +22,7 @@ for behaviour. Implemented by the `ui/*` specs.
   lint signal colours (wavy squiggles: red error, amber warning, blue suggestion)
   and the code colours (`--code-*`) used for syntax highlighting in the reader
   and the editor.
-- **Editorial.** Body text in a serif; the app reads at 94ch by default (about GitHub's column; Settings › Accessibility › Line width), built sites at 68ch;
+- **Editorial.** Body text in a serif; the app and built sites read at 94ch by default (about GitHub's column; Settings › Accessibility › Line width changes the app's);
   chrome in the system sans at small sizes. Generous whitespace, thin rules.
 - **Yin and yang.** Light and dark themes are exact inversions of each
   other; the logo mark is the ☯ idea reduced to two shapes. Follows the
