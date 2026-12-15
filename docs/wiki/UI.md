@@ -129,9 +129,13 @@ Spacing scale 4/8/12/16/24/32/48. Radius 6px. No shadows except the modal.
   unchanged). The column is oldest at the top, newest at the bottom beside the box. At the
   bottom, a box ("Ask about this page…", ↩ sends, ⇧↩ new line, up to 8 lines) with the Page
   chip above it, a toggle that follows the page shown, holds a conversation whose follow-ups
-  remember earlier turns; New Conversation is in the header and on ⌘N inside the panel. Edit… (editor only) and the box's Edit
-  toggle beside Send ask for new text for the selection, or the whole page; the chip then reads "Page: <title>"
-  or "Selection: <n> words", and the answer offers "Replace Page (n lines changed)" or "No changes". A
+  remember earlier turns; New Conversation is in the header and on ⌘N inside the panel. Edit… (editor only) asks for new text for
+  the selection. In the editor the box has three modes beside Send (`.zen-choice` radios, ⌘1–⌘3): Ask, Edit and
+  Insert. The target follows the cursor: the selection, else the section at the cursor, else the page; the chip
+  reads "Selection: <n> words", "Section: <heading>" or "Page: <title>" (its ▾ menu widens it), and "At line n" in
+  Insert. An Edit answer offers "Replace Selection", "Replace Section" or "Replace Page (n lines changed)"; an
+  Insert answer "Insert at Line n". A quiet line under the answer lists the problems the change would add
+  ("Checking…" while it runs). An empty Ask sends "Explain this page.". A
   leading reasoning section of any answer is folded as "Thinking". Editor windows have the same panel,
   through `createSidePanelHost`. Settings › Agents uses the Settings frame: agents on the left, details on
   the right, and `emptyDetail` text in the left column when there are none.
