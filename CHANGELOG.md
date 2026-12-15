@@ -20,6 +20,7 @@ follows [Semantic Versioning](https://semver.org) (see docs/wiki/VERSIONING.md).
 
 ### Fixed
 - Fix… in an editor window shows its answer again: editor windows have the Agent panel (ui/selection-menu).
+- The thinking of a reasoning model on a model server (Qwen3 on mlx_lm.server; servers that send `reasoning` or `reasoning_content`) shows folded as Thinking instead of being dropped (ui/selection-menu).
 - A `:::` block that is indented, such as one in a list item, is drawn instead of shown as text; blocks in a list item, MyST directives too, stay inside the item instead of splitting the list.
 - A handout prints on the paper of its `paper` option, A4 or Letter, from Zenmark and from an exported site; it always asked for A4. `zenmd export pdf --page-size` sets the paper on Macs where the size was ignored and the PDF came out on the default paper.
 - A Go program can import `github.com/zenmark-org/zenmd/engine/session` with `go get` alone: the built browser runtime is now part of the module, so no clone, npm build or `replace` is needed (#44).
