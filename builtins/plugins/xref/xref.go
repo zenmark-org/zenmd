@@ -10,8 +10,9 @@
 //
 // A page link or a file link is written by the page's own link handling
 // (Context.Markdown), so it is the same markup as a link in the text. Paths
-// are relative to the page and never leave the folder: no .., no absolute
-// path, no scheme. A {ref} is turned into a link when the page is finished
+// are relative to the page and never leave the folder: no absolute path (a
+// toctree entry may start with / for the folder's root), no scheme. The toctree
+// is also a plugins.LinkHook, so the pages it lists shape the sidebar. A {ref} is turned into a link when the page is finished
 // (HTML), because the numbers of figures, tables and equations are known only
 // then; xref is registered after them for that reason.
 package xref
@@ -28,6 +29,8 @@ import (
 	"strings"
 	"unicode"
 
+	"github.com/zenmark-org/zenmd/builtins/dialects/myst"
+	"github.com/zenmark-org/zenmd/engine/config"
 	"github.com/zenmark-org/zenmd/engine/plugins"
 	xhtml "golang.org/x/net/html"
 )
@@ -49,7 +52,7 @@ func (plugin) Manifest() plugins.Manifest {
 		Description: "Cross-references: {ref}, {numref}, {doc}, {download} and toctree",
 		Default:     true,
 		Help: plugins.Help{
-			Summary: "Links inside a page and inside the folder. The {ref} role (or :ref[label]) links to a (label)= target or a :name: of the page and shows its text; {numref} (or :numref[label]) shows the number of a figure, table or equation, and takes Fig. %s as its text. {doc} (or :doc[path]) links to a page of the folder and shows its title; {download} (or :download[path]) links to a file of the folder. All of them take a title as {doc}`the guide <guide/start>`. The {toctree} directive (or :::toctree) is a list of links to pages with their titles, options caption, maxdepth, hidden, name and class. Paths are relative to the page and stay in the folder. An unknown label, page or file shows a warning.",
+			Summary: "Links inside a page and inside the folder. The {ref} role (or :ref[label]) links to a (label)= target or a :name: of the page and shows its text; {numref} (or :numref[label]) shows the number of a figure, table or equation, and takes Fig. %s as its text. {doc} (or :doc[path]) links to a page of the folder and shows its title; {download} (or :download[path]) links to a file of the folder. All of them take a title as {doc}`the guide <guide/start>`. The {toctree} directive (or :::toctree) is a list of links to pages with their titles, options caption, hidden, name, class, glob, reversed, numbered, maxdepth, includehidden and titlesonly; the pages it lists sit under the page in the sidebar. A path starting with / is from the folder's root; self is the page itself. Paths stay in the folder. An unknown label, page or file shows a warning.",
 			Snippets: []plugins.Snippet{
 				{Title: "A link to a label", Markdown: "(setup)=\n## Setup\n\nSee :ref[setup], or :ref[the setup section <setup>].\n"},
 				{Title: "A link to a label, MyST form", Markdown: "(setup)=\n## Setup\n\nSee {ref}`setup`, or {ref}`the setup section <setup>`.\n"},
@@ -424,6 +427,323 @@ var knownOptions = map[string]bool{
 
 var classRE = regexp.MustCompile(`^[A-Za-z][A-Za-z0-9_-]{0,40}$`)
 
+const (
+	maxToctreeDepth = 4   // the deepest :maxdepth: counts
+	maxNested       = 200 // entries a toctree lists below its own, in all
+	maxNestedReads  = 200 // pages read for them
+)
+
+type entryKind int
+
+const (
+	kindPage entryKind = iota
+	kindExternal
+	kindSelf
+)
+
+// entry is one line of a toctree after its title, path and glob were read.
+type entry struct {
+	kind     entryKind
+	title    string  // the title written in the entry, or ""
+	dest     string  // what the link points to: for a page, relative to the page being rendered
+	ws       string  // a page's workspace path, as the entry names it
+	children []entry // the entries of the page's own toctrees (maxdepth)
+}
+
+// toctreeOptions are the options of one toctree block.
+type toctreeOptions struct {
+	glob, reversed, numbered, hidden, includeHidden bool
+	maxdepth                                        int
+}
+
+func isSet(attrs map[string]string, key string) bool {
+	v, ok := attrs[key]
+	return ok && !strings.EqualFold(strings.TrimSpace(v), "false")
+}
+
+// optionsOf reads the options of a toctree. A maxdepth that is not a whole
+// number warns and counts as 1.
+func optionsOf(ctx plugins.Context, attrs map[string]string) toctreeOptions {
+	o := toctreeOptions{
+		glob: isSet(attrs, "glob"), reversed: isSet(attrs, "reversed"), numbered: isSet(attrs, "numbered"),
+		hidden: isSet(attrs, "hidden"), includeHidden: isSet(attrs, "includehidden"), maxdepth: 1,
+	}
+	if v, ok := attrs["maxdepth"]; ok {
+		n, err := strconv.Atoi(strings.TrimSpace(v))
+		switch {
+		case err != nil:
+			warn(ctx, "toctree: :maxdepth: needs a whole number, not "+clip(v)+"; 1 is used")
+		case n > maxToctreeDepth:
+			o.maxdepth = maxToctreeDepth
+		case n > 1:
+			o.maxdepth = n
+		}
+	}
+	return o
+}
+
+// charsOK reports whether p holds only file-name text (and, for a pattern, the
+// glob characters).
+func charsOK(p string) bool {
+	if p == "" || len(p) > 500 || strings.Contains(p, "//") {
+		return false
+	}
+	for _, r := range p {
+		switch {
+		case unicode.IsLetter(r) || unicode.IsDigit(r):
+		case strings.ContainsRune(" _-./()+,@=*?[]", r):
+		default:
+			return false
+		}
+	}
+	return true
+}
+
+// workspacePath is the path of entry p written on the page owner, from the
+// folder's root: p starts with "/" for a path from the root, else it is
+// relative to the owner's folder, and .. may climb only to the root.
+func workspacePath(owner, p string) (string, bool) {
+	if strings.HasPrefix(p, "~") || !charsOK(strings.TrimPrefix(p, "/")) {
+		return "", false
+	}
+	base := path.Dir(owner)
+	if strings.HasPrefix(p, "/") {
+		base = ""
+	}
+	j := path.Join(base, strings.TrimPrefix(p, "/"))
+	if j == "." || j == ".." || strings.HasPrefix(j, "../") {
+		return "", false
+	}
+	return j, true
+}
+
+// relativeTo writes the workspace path target relative to the page from.
+func relativeTo(from, target string) string {
+	var fd []string
+	if d := path.Dir(from); d != "." {
+		fd = strings.Split(d, "/")
+	}
+	td := strings.Split(target, "/")
+	i := 0
+	for i < len(fd) && i < len(td)-1 && fd[i] == td[i] {
+		i++
+	}
+	return strings.Repeat("../", len(fd)-i) + strings.Join(td[i:], "/")
+}
+
+// pageKey names a page for comparing: its path with .md.
+func pageKey(ws string) string {
+	switch strings.ToLower(path.Ext(ws)) {
+	case ".md", ".markdown":
+		return ws
+	}
+	return ws + ".md"
+}
+
+// parseToctree reads the entries of the toctree b, written on the page owner
+// (the page being rendered, or one of its entries when maxdepth looks inside it).
+// Paths in the result are for ctx.Path. verify checks, with Context.PageTitle,
+// that a page exists and takes its title.
+// With quiet no warning is given (entries of other pages).
+func parseToctree(ctx plugins.Context, b plugins.Block, owner string, o toctreeOptions, verify, quiet bool) []entry {
+	w := func(msg string) {
+		if !quiet {
+			warn(ctx, msg)
+		}
+	}
+	var out []entry
+	seen := 0
+	for _, line := range strings.Split(b.Body, "\n") {
+		line = strings.TrimSpace(line)
+		if line == "" || strings.HasPrefix(line, "#") {
+			continue
+		}
+		seen++
+		title, dest := split(line)
+		switch {
+		case external(dest):
+			out = append(out, entry{kind: kindExternal, title: title, dest: dest})
+			continue
+		case dest == "self":
+			out = append(out, entry{kind: kindSelf, title: title, ws: owner, dest: relativeTo(ctx.Path, owner)})
+			continue
+		}
+		if strings.ContainsAny(dest, "*?[") {
+			if !o.glob {
+				w("toctree: the pattern " + clip(dest) + " needs the option :glob: to be expanded")
+				continue
+			}
+			out = append(out, globEntries(ctx, owner, dest, w, seen)...)
+			continue
+		}
+		ws, ok := workspacePath(owner, dest)
+		if !ok {
+			w("toctree: entry " + strconv.Itoa(seen) + " is not a page of this folder (paths are relative to the page, or from the folder's root with /, and stay in the folder)")
+			continue
+		}
+		rel := dest
+		if owner != ctx.Path || strings.HasPrefix(dest, "/") {
+			rel = relativeTo(ctx.Path, ws)
+		}
+		e := entry{kind: kindPage, title: title, dest: rel, ws: ws}
+		if verify && ctx.PageTitle != nil {
+			t, ok := ctx.PageTitle(rel)
+			if !ok {
+				w("toctree: " + clip(dest) + " is not a page of this folder")
+				continue
+			}
+			e.title = firstNonEmpty(title, t)
+		}
+		out = append(out, e)
+		if len(out) >= plugins.MaxPages {
+			break
+		}
+	}
+	if o.reversed {
+		for i, j := 0, len(out)-1; i < j; i, j = i+1, j-1 {
+			out[i], out[j] = out[j], out[i]
+		}
+	}
+	return out
+}
+
+// globEntries expands the pattern dest, written on the page owner, into the
+// pages that match it, in path order, without the page itself.
+func globEntries(ctx plugins.Context, owner, dest string, w func(string), seen int) []entry {
+	pat, ok := workspacePath(owner, dest)
+	if !ok {
+		w("toctree: entry " + strconv.Itoa(seen) + " is not a page of this folder (paths are relative to the page, or from the folder's root with /, and stay in the folder)")
+		return nil
+	}
+	var out []entry
+	if ctx.Pages != nil {
+		for _, pi := range ctx.Pages(pat) {
+			if pi.Path == owner || pi.Path == "" {
+				continue
+			}
+			out = append(out, entry{kind: kindPage, title: pi.Title, dest: relativeTo(ctx.Path, pi.Path), ws: pi.Path})
+			if len(out) >= plugins.MaxPages {
+				break
+			}
+		}
+	}
+	if len(out) == 0 {
+		w("toctree: " + clip(dest) + " matches no page")
+	}
+	return out
+}
+
+// BlockLinks is the LinkHook: the pages a toctree lists, for the sidebar. A
+// hidden toctree counts too; self and links to sites do not.
+func (plugin) BlockLinks(ctx plugins.Context, b plugins.Block) []string {
+	ctx.Warn = nil
+	var out []string
+	for _, e := range parseToctree(ctx, b, ctx.Path, optionsOf(ctx, b.Attrs), true, true) {
+		if e.kind == kindPage {
+			out = append(out, e.dest)
+		}
+	}
+	return out
+}
+
+// toctreeBlocks finds the toctree blocks of a page's source (Zen's :::toctree
+// and MyST's fence), in source order.
+func toctreeBlocks(src []byte) []plugins.Block {
+	_, body, _ := config.SplitFrontmatter(src)
+	spans := plugins.ScanContainers(body)
+	for _, d := range myst.New().Scan(body) {
+		if d.Name == "toctree" && !d.Code && d.Start != d.End {
+			spans = append(spans, d.Span)
+		}
+	}
+	sort.SliceStable(spans, func(i, j int) bool {
+		if spans[i].Start != spans[j].Start {
+			return spans[i].Start < spans[j].Start
+		}
+		return spans[i].End > spans[j].End
+	})
+	var out []plugins.Block
+	last := 0
+	for _, sp := range spans {
+		if sp.Start < last {
+			continue
+		}
+		last = sp.End
+		if sp.Name == "toctree" {
+			out = append(out, plugins.Block{Name: "toctree", Body: sp.Body, Attrs: sp.Attrs})
+		}
+	}
+	return out
+}
+
+// nester reads the entries of the pages a toctree lists, for :maxdepth:.
+type nester struct {
+	ctx         plugins.Context
+	includeHide bool
+	maxdepth    int
+	room, reads int
+}
+
+// fill lists, below each page entry of es, the entries of that page's own
+// toctrees, down to maxdepth levels. chain holds the pages above, so a page is
+// never listed below itself.
+func (n *nester) fill(es []entry, level int, chain map[string]bool) {
+	if level >= n.maxdepth || n.ctx.ReadFile == nil {
+		return
+	}
+	for i := range es {
+		e := &es[i]
+		if e.kind != kindPage || n.room <= 0 || n.reads >= maxNestedReads {
+			continue
+		}
+		key := pageKey(e.ws)
+		src, ws := n.read(e.ws)
+		if src == nil {
+			continue
+		}
+		next := make(map[string]bool, len(chain)+1)
+		for k := range chain {
+			next[k] = true
+		}
+		next[key] = true
+		for _, b := range toctreeBlocks(src) {
+			if isSet(b.Attrs, "hidden") && !n.includeHide {
+				continue
+			}
+			for _, c := range parseToctree(n.ctx, b, ws, optionsOf(plugins.Context{}, b.Attrs), true, true) {
+				if c.kind == kindPage && next[pageKey(c.ws)] {
+					continue
+				}
+				if c.kind == kindSelf || n.room <= 0 {
+					continue
+				}
+				n.room--
+				e.children = append(e.children, c)
+			}
+		}
+		n.fill(e.children, level+1, next)
+	}
+}
+
+// read reads the page ws names (with .md when it has no extension).
+func (n *nester) read(ws string) ([]byte, string) {
+	cands := []string{ws}
+	switch strings.ToLower(path.Ext(ws)) {
+	case ".md", ".markdown":
+	case "":
+		cands = []string{ws + ".md"}
+	default:
+		return nil, ""
+	}
+	for _, c := range cands {
+		n.reads++
+		if b, err := n.ctx.ReadFile("/" + c); err == nil {
+			return b, c
+		}
+	}
+	return nil, ""
+}
+
 func (plugin) RenderBlock(ctx plugins.Context, b plugins.Block) (string, error) {
 	keys := make([]string, 0, len(b.Attrs))
 	for k := range b.Attrs {
@@ -435,46 +755,21 @@ func (plugin) RenderBlock(ctx plugins.Context, b plugins.Block) (string, error) 
 			warn(ctx, "option :"+k+": is not supported on toctree and was ignored")
 		}
 	}
-	if v, ok := b.Attrs["hidden"]; ok && !strings.EqualFold(v, "false") {
-		return "", nil // MyST keeps a hidden toctree out of the page
+	o := optionsOf(ctx, b.Attrs)
+	if o.hidden {
+		// MyST keeps a hidden toctree out of the page; its entries still shape the sidebar
+		parseToctree(ctx, b, ctx.Path, o, true, false) // for the warnings of broken entries
+		return "", nil
 	}
 
-	var md strings.Builder
-	n, seen := 0, 0
-	for _, line := range strings.Split(b.Body, "\n") {
-		line = strings.TrimSpace(line)
-		if line == "" || strings.HasPrefix(line, "#") {
-			continue
-		}
-		seen++
-		title, dest := split(line)
-		if strings.ContainsAny(dest, "*?[") {
-			warn(ctx, "toctree: the pattern "+clip(dest)+" is not supported (glob entries are not expanded)")
-			continue
-		}
-		if external(dest) {
-			md.WriteString("- [" + escapePunct(firstNonEmpty(title, dest)) + "](<" + dest + ">)\n")
-			n++
-			continue
-		}
-		if !safePath(ctx.Path, dest) {
-			warn(ctx, "toctree: entry "+strconv.Itoa(seen)+" is not a page of this folder (paths are relative to the page and stay in the folder)")
-			continue
-		}
-		shown := title
-		if ctx.PageTitle != nil {
-			t, ok := ctx.PageTitle(dest)
-			if !ok {
-				warn(ctx, "toctree: "+clip(dest)+" is not a page of this folder")
-				continue
-			}
-			shown = firstNonEmpty(title, t)
-		}
-		shown = firstNonEmpty(shown, fileName(dest))
-		md.WriteString("- [" + escapePunct(shown) + "](<" + strings.NewReplacer(`\`, `\\`, `&`, `\&`).Replace(dest) + ">)\n")
-		n++
+	entries := parseToctree(ctx, b, ctx.Path, o, true, false)
+	if o.maxdepth > 1 {
+		n := &nester{ctx: ctx, includeHide: o.includeHidden, maxdepth: o.maxdepth, room: maxNested}
+		n.fill(entries, 1, map[string]bool{pageKey(ctx.Path): true})
 	}
-	if n == 0 {
+	var md strings.Builder
+	count := writeEntries(&md, ctx, entries, o.numbered, 0)
+	if count == 0 {
 		warn(ctx, "toctree has no entries to list")
 		return "", nil
 	}
@@ -504,6 +799,42 @@ func (plugin) RenderBlock(ctx plugins.Context, b plugins.Block) (string, error) 
 		caption = `<p class="zx-caption">` + html.EscapeString(c) + `</p>`
 	}
 	return `<div class="` + strings.Join(classes, " ") + `"` + idAttr + `><div class="zen-block-body">` + caption + list + `</div></div>`, nil
+}
+
+// writeEntries writes the entries as a markdown list (ordered when numbered),
+// nested entries indented, and returns how many it wrote.
+func writeEntries(md *strings.Builder, ctx plugins.Context, es []entry, numbered bool, depth int) int {
+	n := 0
+	marker := "- "
+	if numbered {
+		marker = "1. "
+	}
+	for _, e := range es {
+		shown := e.title
+		switch e.kind {
+		case kindExternal:
+			shown = firstNonEmpty(shown, e.dest)
+		default:
+			if shown == "" && ctx.PageTitle != nil {
+				if t, ok := ctx.PageTitle(e.dest); ok {
+					shown = t
+				}
+			}
+			shown = firstNonEmpty(shown, fileName(e.dest))
+		}
+		text := escapePunct(shown)
+		if t := strings.TrimSpace(shown); strings.EqualFold(t, "x") {
+			text = "&#" + strconv.Itoa(int(t[0])) + ";" // [x] at the start of an item would be a task checkbox
+		}
+		dest := e.dest
+		if e.kind == kindSelf {
+			dest = path.Base(ctx.Path)
+		}
+		md.WriteString(strings.Repeat("    ", depth) + marker + "[" + text + "](<" + strings.NewReplacer(`\`, `\\`, `&`, `\&`).Replace(dest) + ">)\n")
+		n++
+		n += writeEntries(md, ctx, e.children, numbered, depth+1)
+	}
+	return n
 }
 
 func external(s string) bool {

@@ -2,8 +2,11 @@ package xref
 
 import (
 	"os"
+	"path"
 	"path/filepath"
 	"regexp"
+	"sort"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -370,4 +373,342 @@ func TestParentFolderStaysInsideTheFolder(t *testing.T) {
 	if warned(p, "{doc} needs") != 1 {
 		t.Errorf("warnings %v", p.Warnings)
 	}
+}
+
+// ---- toctree: sidebar links, root paths, self, glob, reversed, numbered, maxdepth ----
+
+// tocRenderer makes a folder of files (MyST on) and a renderer that also gives
+// built-ins Context.Pages, answered from the files.
+func tocRenderer(t *testing.T, files map[string]string) *render.Renderer {
+	t.Helper()
+	dir := t.TempDir()
+	if _, ok := files[".zenmd.yml"]; !ok {
+		files[".zenmd.yml"] = "markdown:\n  dialects: [myst]\n"
+	}
+	var names []string
+	for n, c := range files {
+		p := filepath.Join(dir, n)
+		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(p, []byte(c), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		if strings.HasSuffix(n, ".md") {
+			names = append(names, n)
+		}
+	}
+	sort.Strings(names)
+	ws, err := workspace.Open(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	reg := plugins.NewRegistry()
+	if err := reg.Register(New()); err != nil {
+		t.Fatal(err)
+	}
+	dr, err := dialects.NewRegistry(myst.New())
+	if err != nil {
+		t.Fatal(err)
+	}
+	pages := func(glob string) []plugins.PageInfo {
+		var out []plugins.PageInfo
+		for _, n := range names {
+			if plugins.MatchGlob(glob, n) {
+				title, _, _ := strings.Cut(strings.TrimPrefix(files[n], "# "), "\n")
+				out = append(out, plugins.PageInfo{Path: n, Title: title})
+			}
+		}
+		return out
+	}
+	return render.New(reg, config.Load("", dir), ws).WithDialects(dr).WithPages(pages, nil)
+}
+
+func tocRender(t *testing.T, files map[string]string, at, src string) render.Page {
+	t.Helper()
+	p, err := tocRenderer(t, files).Render(at, []byte(src))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return p
+}
+
+// order is the link texts of the page, in order.
+func order(h string) []string {
+	var out []string
+	for _, m := range regexp.MustCompile(`(?s)<a [^>]*>(.*?)</a>`).FindAllStringSubmatch(h, -1) {
+		out = append(out, m[1])
+	}
+	return out
+}
+
+func same(t *testing.T, got, want []string) {
+	t.Helper()
+	if strings.Join(got, "|") != strings.Join(want, "|") {
+		t.Errorf("got %q, want %q", got, want)
+	}
+}
+
+// fakeCtx is a Context over a set of page paths, to call BlockLinks directly.
+func fakeCtx(at string, pages ...string) plugins.Context {
+	has := func(p string) bool {
+		for _, x := range pages {
+			if x == p {
+				return true
+			}
+		}
+		return false
+	}
+	return plugins.Context{
+		Path: at,
+		PageTitle: func(p string) (string, bool) {
+			j := path.Join(path.Dir(at), p)
+			return p, has(j) || has(j+".md")
+		},
+		Pages: func(glob string) []plugins.PageInfo {
+			var out []plugins.PageInfo
+			sorted := append([]string(nil), pages...)
+			sort.Strings(sorted)
+			for _, x := range sorted {
+				if plugins.MatchGlob(glob, x) {
+					out = append(out, plugins.PageInfo{Path: x})
+				}
+			}
+			return out
+		},
+	}
+}
+
+func blockLinks(t *testing.T, ctx plugins.Context, attrs map[string]string, body string) []string {
+	t.Helper()
+	h, ok := New().(plugins.LinkHook)
+	if !ok {
+		t.Fatal("xref is not a plugins.LinkHook")
+	}
+	if attrs == nil {
+		attrs = map[string]string{}
+	}
+	return h.BlockLinks(ctx, plugins.Block{Name: "toctree", Body: body, Attrs: attrs})
+}
+
+func TestToctreeHiddenLinks(t *testing.T) {
+	files := map[string]string{"a.md": "# A\n", "b.md": "# B\n"}
+	p := tocRender(t, files, "index.md", "```{toctree}\n:hidden:\n\na\nB page <b>\n```\n")
+	lacks(t, p.HTML, "<a ", "<ul>")
+	if len(p.Warnings) != 0 {
+		t.Errorf("warnings %v", p.Warnings)
+	}
+	got := blockLinks(t, fakeCtx("index.md", "a.md", "b.md"), map[string]string{"hidden": ""}, "a\nB page <b>\nnope\nhttps://example.com\nself\n")
+	same(t, got, []string{"a", "b"})
+}
+
+func TestToctreeRootPath(t *testing.T) {
+	r := folder(t)
+	p, err := r.Render("guide/sub/p.md", []byte("```{toctree}\n/guide/start\nThe plain one </plain>\n/../x\n/guide/../../x\n```\n"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	contains(t, p.HTML, `data-path="guide/start.md"`, `data-path="plain.md"`, ">Getting started</a>", ">The plain one</a>")
+	if warned(p, "toctree:") != 2 {
+		t.Errorf("want two warnings, got %v", p.Warnings)
+	}
+	got := blockLinks(t, fakeCtx("guide/sub/p.md", "guide/start.md"), nil, "/guide/start\n/../x\n")
+	same(t, got, []string{"../start"})
+}
+
+func TestToctreeSelf(t *testing.T) {
+	files := map[string]string{"index.md": "# Home\n", "a.md": "# A\n"}
+	p := tocRender(t, files, "index.md", "```{toctree}\nself\na\nThis page <self>\n```\n")
+	same(t, order(p.HTML), []string{"Home", "A", "This page"})
+	contains(t, p.HTML, `data-path="index.md"`)
+	same(t, blockLinks(t, fakeCtx("index.md", "index.md", "a.md"), nil, "self\na\n"), []string{"a"})
+}
+
+func TestToctreeGlob(t *testing.T) {
+	files := map[string]string{"index.md": "# Home\n", "guide/start.md": "# Start\n", "guide/advanced.md": "# Advanced\n", "guide/sub/deep.md": "# Deep\n", "plain.md": "# Plain\n"}
+	p := tocRender(t, files, "index.md", "```{toctree}\n:glob:\n\nguide/*\nplain\n*\n```\n")
+	// path order, the page itself left out, the plain entry stays plain
+	same(t, order(p.HTML), []string{"Advanced", "Start", "Plain", "Plain"})
+	if len(p.Warnings) != 0 {
+		t.Errorf("warnings %v", p.Warnings)
+	}
+	// from the root, and beyond
+	p = tocRender(t, files, "guide/start.md", "```{toctree}\n:glob:\n\n/guide/sub/*\n*\n```\n")
+	same(t, order(p.HTML), []string{"Deep", "Advanced"})
+	ctx := fakeCtx("index.md", "index.md", "guide/start.md", "guide/advanced.md", "x.md")
+	same(t, blockLinks(t, ctx, map[string]string{"glob": ""}, "guide/*\n"), []string{"guide/advanced.md", "guide/start.md"})
+	// never outside the folder
+	p = tocRender(t, files, "index.md", "```{toctree}\n:glob:\n\n../*\n/../*\n```\n")
+	lacks(t, p.HTML, "<a ")
+	if warned(p, "toctree:") < 2 {
+		t.Errorf("warnings %v", p.Warnings)
+	}
+	same(t, blockLinks(t, ctx, map[string]string{"glob": ""}, "../*\n"), nil)
+	// a pattern with a limit
+	var many []string
+	for i := 0; i < 6000; i++ {
+		many = append(many, "d/"+strconv.Itoa(10000+i)+".md")
+	}
+	if n := len(blockLinks(t, fakeCtx("index.md", many...), map[string]string{"glob": ""}, "d/*\n")); n != plugins.MaxPages {
+		t.Errorf("5000 at most, got %d", n)
+	}
+}
+
+func TestToctreeGlobNoMatch(t *testing.T) {
+	files := map[string]string{"index.md": "# Home\n", "plain.md": "# Plain\n"}
+	p := tocRender(t, files, "index.md", "```{toctree}\n:glob:\n\nnothing/*\nplain\n```\n")
+	if warned(p, "nothing/* matches no page") != 1 {
+		t.Errorf("warnings %v", p.Warnings)
+	}
+	contains(t, p.HTML, ">Plain</a>")
+	// without :glob: a pattern is a warning, as before
+	p = tocRender(t, files, "index.md", "```{toctree}\n*\nplain\n```\n")
+	if warned(p, "toctree:") != 1 {
+		t.Errorf("warnings %v", p.Warnings)
+	}
+	same(t, order(p.HTML), []string{"Plain"})
+}
+
+func TestToctreeReversed(t *testing.T) {
+	files := map[string]string{"index.md": "# Home\n", "a.md": "# A\n", "b.md": "# B\n", "c.md": "# C\n"}
+	p := tocRender(t, files, "index.md", "```{toctree}\n:reversed:\n\nc\na\nb\n```\n")
+	same(t, order(p.HTML), []string{"B", "A", "C"})
+	p = tocRender(t, files, "index.md", "```{toctree}\n:glob:\n:reversed:\n\n?.md\n```\n")
+	same(t, order(p.HTML), []string{"C", "B", "A"})
+	ctx := fakeCtx("index.md", "a.md", "b.md", "c.md")
+	same(t, blockLinks(t, ctx, map[string]string{"reversed": ""}, "c\na\nb\n"), []string{"b", "a", "c"})
+}
+
+func TestToctreeNumbered(t *testing.T) {
+	files := map[string]string{"index.md": "# Home\n", "a.md": "# A\n"}
+	for _, opt := range []string{":numbered:", ":numbered: 2"} {
+		p := tocRender(t, files, "index.md", "```{toctree}\n"+opt+"\n\na\n```\n")
+		contains(t, p.HTML, "<ol>", "</ol>")
+		lacks(t, p.HTML, "<ul>")
+	}
+	contains(t, tocRender(t, files, "index.md", "```{toctree}\na\n```\n").HTML, "<ul>")
+}
+
+var chain = map[string]string{
+	"index.md": "# Home\n",
+	"a.md":     "# A\n\n```{toctree}\nb\n```\n",
+	"b.md":     "# B\n\n```{toctree}\nc\n```\n",
+	"c.md":     "# C\n\n```{toctree}\nd\n```\n",
+	"d.md":     "# D\n\n```{toctree}\ne\n```\n",
+	"e.md":     "# E\n",
+}
+
+func TestToctreeMaxdepth(t *testing.T) {
+	cases := map[string][]string{
+		"":                           {"A"},
+		":maxdepth: 1":               {"A"},
+		":maxdepth: 2":               {"A", "B"},
+		":maxdepth: 3":               {"A", "B", "C"},
+		":maxdepth: 4":               {"A", "B", "C", "D"},
+		":maxdepth: 9":               {"A", "B", "C", "D"},
+		":maxdepth: 2\n:titlesonly:": {"A", "B"},
+	}
+	for opt, want := range cases {
+		p := tocRender(t, chain, "index.md", "```{toctree}\n"+opt+"\n\na\n```\n")
+		same(t, order(p.HTML), want)
+		if len(p.Warnings) != 0 {
+			t.Errorf("%q: warnings %v", opt, p.Warnings)
+		}
+	}
+	// nested lists in the same block
+	p := tocRender(t, chain, "index.md", "```{toctree}\n:maxdepth: 3\n\na\n```\n")
+	if strings.Count(p.HTML, "<ul>") != 3 || strings.Count(p.HTML, "zx-toctree") != 1 {
+		t.Errorf("nesting:\n%s", p.HTML)
+	}
+	// the zen form reads the same
+	p = tocRender(t, chain, "index.md", ":::toctree{maxdepth=2}\na\n:::\n")
+	same(t, order(p.HTML), []string{"A", "B"})
+}
+
+func TestToctreeMaxdepthBad(t *testing.T) {
+	for _, v := range []string{"x", "2.5", "", "-"} {
+		p := tocRender(t, chain, "index.md", "```{toctree}\n:maxdepth: "+v+"\n\na\n```\n")
+		if warned(p, "maxdepth") != 1 {
+			t.Errorf("%q: warnings %v", v, p.Warnings)
+		}
+		same(t, order(p.HTML), []string{"A"})
+	}
+}
+
+func TestToctreeMaxdepthCycle(t *testing.T) {
+	files := map[string]string{
+		"index.md": "# Home\n",
+		"x.md":     "# X\n\n```{toctree}\ny\nx\nindex\n```\n",
+		"y.md":     "# Y\n\n```{toctree}\nx\n```\n",
+	}
+	p := tocRender(t, files, "index.md", "```{toctree}\n:maxdepth: 4\n\nx\n```\n")
+	same(t, order(p.HTML), []string{"X", "Y"})
+	// a page that lists itself
+	p = tocRender(t, files, "x.md", "```{toctree}\n:maxdepth: 4\n\nx\ny\n```\n")
+	same(t, order(p.HTML), []string{"X", "Y", "Home", "Y"})
+}
+
+func TestToctreeIncludeHidden(t *testing.T) {
+	files := map[string]string{
+		"index.md": "# Home\n",
+		"a.md":     "# A\n\n```{toctree}\n:hidden:\n\nb\n```\n\n```{toctree}\nc\n```\n",
+		"b.md":     "# B\n",
+		"c.md":     "# C\n",
+	}
+	p := tocRender(t, files, "index.md", "```{toctree}\n:maxdepth: 2\n\na\n```\n")
+	same(t, order(p.HTML), []string{"A", "C"})
+	p = tocRender(t, files, "index.md", "```{toctree}\n:maxdepth: 2\n:includehidden:\n\na\n```\n")
+	same(t, order(p.HTML), []string{"A", "B", "C"})
+}
+
+func TestToctreeMaxdepthLimit(t *testing.T) {
+	files := map[string]string{"index.md": "# Home\n"}
+	var big strings.Builder
+	big.WriteString("# Big\n\n```{toctree}\n")
+	for i := 0; i < 300; i++ {
+		name := "p" + strconv.Itoa(i)
+		files[name+".md"] = "# " + name + "\n"
+		big.WriteString(name + "\n")
+	}
+	big.WriteString("```\n")
+	files["big.md"] = big.String()
+	p := tocRender(t, files, "index.md", "```{toctree}\n:maxdepth: 2\n\nbig\n```\n")
+	if n := len(order(p.HTML)); n < 2 || n > 1+200 {
+		t.Errorf("nested entries: %d", n)
+	}
+}
+
+func TestToctreeTitlesOnly(t *testing.T) {
+	files := map[string]string{"index.md": "# Home\n", "a.md": "# A\n"}
+	p := tocRender(t, files, "index.md", "```{toctree}\n:titlesonly:\n\na\n```\n")
+	if len(p.Warnings) != 0 {
+		t.Errorf("warnings %v", p.Warnings)
+	}
+	p = tocRender(t, files, "index.md", "```{toctree}\n:titlesonly:\n:bogus: 1\n\na\n```\n")
+	if warned(p, "bogus") != 1 {
+		t.Errorf("warnings %v", p.Warnings)
+	}
+}
+
+func TestToctreeBroken(t *testing.T) {
+	files := map[string]string{"index.md": "# Home\n", "a.md": "# A\n"}
+	p := tocRender(t, files, "index.md", "```{toctree}\na\nmissing\n../out\n```\n")
+	same(t, order(p.HTML), []string{"A"})
+	if warned(p, "toctree:") != 2 {
+		t.Errorf("warnings %v", p.Warnings)
+	}
+	same(t, blockLinks(t, fakeCtx("index.md", "a.md"), nil, "a\nmissing\n../out\n"), []string{"a"})
+	// nothing left
+	p = tocRender(t, files, "index.md", "```{toctree}\nmissing\n```\n")
+	if warned(p, "toctree has no entries to list") != 1 {
+		t.Errorf("warnings %v", p.Warnings)
+	}
+}
+
+func TestToctreeTitleEscaped(t *testing.T) {
+	files := map[string]string{"index.md": "# Home\n", "a.md": "# A\n"}
+	p := tocRender(t, files, "index.md", "```{toctree}\n<b onmouseover=x>hi</b> <a>\na <b> <a>\n```\n")
+	inert(t, p.HTML)
+	contains(t, p.HTML, "a &lt;b&gt;")
+	lacks(t, p.HTML, "<b>", "<b ")
 }
