@@ -587,7 +587,7 @@ export function createAgentPanel(o: {
   let opened = false;
   let before: HTMLElement | null = null; // where the focus was when the panel was opened by hand
 
-  const chat = createChat({ doc, host, session, pages: o.pages, agent: () => "" });
+  const chat = createChat({ doc, host, session, pages: o.pages });
   const fresh = button("New Conversation", () => chat.newConversation(), { className: "ghost" });
   fresh.dataset.action = "new-conversation";
   fresh.title = "Start again with no earlier questions (⌘N in the panel)";
@@ -927,10 +927,15 @@ export function createAgentPanel(o: {
       const next = list ?? [];
       const changed = known === null || next.length !== known.length || next.some((a, i) => a.id !== known![i].id || a.default !== known![i].default);
       known = next;
-      chat.setAgents(next.length);
+      chat.setAgents(next);
       if (opened && changed) draw();
     }, () => {});
   }
+
+  // A new default in Settings, or a changed list: the box follows at once, and when the window comes back (behaviour 89).
+  const offAgents = host.on?.("agents:changed", () => refreshAgents());
+  const onFocus = () => refreshAgents();
+  doc.defaultView?.addEventListener("focus", onFocus);
 
   function notice(e: AgentEntry): void {
     if (opened) return;
@@ -1010,6 +1015,8 @@ export function createAgentPanel(o: {
     hasFocus: () => sp.el.contains(doc.activeElement),
     destroy() {
       off();
+      offAgents?.();
+      doc.defaultView?.removeEventListener("focus", onFocus);
       chat.destroy();
       doc.removeEventListener(AGENT_PANEL, onEvent);
       doc.removeEventListener("input", onInput, true);

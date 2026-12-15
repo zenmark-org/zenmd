@@ -264,6 +264,8 @@ export interface KitHost extends RuntimeHost {
   on(event: "menu:print-page", fn: () => void): () => void;
   /** A word was added to or removed from the dictionary, in any window: check the page again (ui/selection-menu). */
   on(event: "dictionary:changed", fn: () => void): () => void;
+  /** The agents or the default changed in Settings › Agents (Use as Default, Allow, Forget), in any window: read the list again (ui/selection-menu). */
+  on(event: "agents:changed", fn: () => void): () => void;
   /** What an agent printed, a piece at a time, then its end (ui/selection-menu). Every window gets every request's events; the id says whose. */
   on(event: "agent:output", fn: (e: AgentOutput) => void): () => void;
   /** Edit › Selection Actions… (⇧⌘A, ui/selection-menu); sent to every window, the one in front acts. */

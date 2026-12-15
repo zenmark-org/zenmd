@@ -1214,13 +1214,15 @@ test("the chosen agent gets the next messages, kept for the window; the default 
   withTwo();
   mount();
   await settle();
-  await ask("First?");
+  const first = await ask("First?");
   expect(askAgent.mock.calls.at(-1)![0]).toBe("");
+  await answer(first, "One.");
   chooseAgent(/codex/);
   expect(agentBtn()!.textContent).toBe("codex ▾");
   expect(agentBtn()!.getAttribute("aria-label")).toBe("Agent: codex");
-  await ask("Second?");
+  const second = await ask("Second?");
   expect(askAgent.mock.calls.at(-1)![0]).toBe("codex");
+  await answer(second, "Two.");
   expect(blocks()[0].querySelector(".zen-agent-block-title")!.textContent).toContain("codex");
   // A new panel in the same window starts as the last one was left.
   panels.pop()!.destroy();

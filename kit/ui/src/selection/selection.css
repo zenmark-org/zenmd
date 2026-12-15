@@ -168,3 +168,15 @@
 .zen-diff-row.is-added .zen-diff-text { font-weight: 600; }
 .zen-diff-fold { display: block; width: 100%; padding: 0 var(--space-2); text-align: left; font: inherit; color: var(--fg-muted); background: transparent; border-radius: 0; }
 .zen-diff-fold:hover { color: var(--fg); background: var(--bg-subtle); }
+/* Behaviour 89: the agent the next message goes to, on the right of the chip row: a quiet button with a menu, or plain text. */
+.zen-chat-agent, .zen-chat-agent-name { margin-left: auto; flex: none; font-size: 12px; color: var(--fg-muted); }
+.zen-chat-agent { padding: 2px var(--space-2); border: 1px solid transparent; border-radius: var(--radius); background: none; cursor: pointer; }
+.zen-chat-agent:hover { background: var(--btn-bg-hover); color: var(--fg); }
+.zen-chat-agent:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.zen-chat-agent[hidden], .zen-chat-agent-name[hidden] { display: none; }
+/* Behaviour 89: the agent the next message goes to, on the right of the chip row: a quiet button with a menu, or plain text. */
+.zen-chat-agent, .zen-chat-agent-name { margin-left: auto; flex: none; font-size: 12px; color: var(--fg-muted); }
+.zen-chat-agent { padding: 2px var(--space-2); border: 1px solid transparent; border-radius: var(--radius); background: none; cursor: pointer; }
+.zen-chat-agent:hover { background: var(--btn-bg-hover); color: var(--fg); }
+.zen-chat-agent:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.zen-chat-agent[hidden], .zen-chat-agent-name[hidden] { display: none; }
