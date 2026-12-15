@@ -2,12 +2,12 @@
 
 | | |
 |---|---|
-| Status | in progress (phases 1 and 2 done; phase 3 specified) |
-| Target version | 0.10.0 (phases 1 and 2), 0.11.0 (phase 3) |
-| Branch | `feature/ui-selection-menu` (phase 1), `feature/ui-selection-agents` (phase 2), `feature/cli-mcp` (phase 3) |
-| Wave | 83 (phase 1), 84 (phase 2), 85 (phase 3) |
+| Status | in progress (phases 1 and 2 done; phase 2b, the agent panel, and phase 3 specified) |
+| Target version | 0.10.0 (phases 1, 2 and 2b), 0.11.0 (phase 3) |
+| Branch | `feature/ui-selection-menu` (phase 1), `feature/ui-selection-agents` (phase 2), `feature/ui-agent-panel` (phase 2b), `feature/cli-mcp` (phase 3) |
+| Wave | 83 (phase 1), 84 (phase 2), 84b (phase 2b), 85 (phase 3) |
 | Depends on | ui/sidebar-menu (the menu), ui/find, ui/folder-search, ui/editor, ui/lint, ui/inspector, ui/settings-layout, kit/features, engine/session |
-| Owns | **Phase 1:** `kit/ui/src/selection/{index,entries,menu,selection.css}` (+ tests, new), `engine/session/{selection,dictionary}.go` (+ tests, new), `engine/session/lint.go`, `engine/config/dictionary_edit.go` (+ test, new), `internal/cli/dictionary.go` (+ test, new), `apps/zenmark/selection.go` (+ test, new), `apps/zenmark/frontend/src/shell/newterm.ts` (+ test). **Phase 2:** `engine/agents/**` (new), `internal/cli/ask.go` (+ test, new), `apps/zenmark/agents.go` (+ test, new), `kit/ui/src/selection/ask.ts` (+ test, new), `apps/zenmark/frontend/src/shell/agents.ts` (+ test, new). **Phase 3:** `engine/mcp/**` (new), `internal/cli/mcp.go` (+ test, new), `apps/zenmark/share.go` (+ test, new) |
+| Owns | **Phase 1:** `kit/ui/src/selection/{index,entries,menu,selection.css}` (+ tests, new), `engine/session/{selection,dictionary}.go` (+ tests, new), `engine/session/lint.go`, `engine/config/dictionary_edit.go` (+ test, new), `internal/cli/dictionary.go` (+ test, new), `apps/zenmark/selection.go` (+ test, new), `apps/zenmark/frontend/src/shell/newterm.ts` (+ test). **Phase 2:** `engine/agents/**` (new), `internal/cli/ask.go` (+ test, new), `apps/zenmark/agents.go` (+ test, new), `kit/ui/src/selection/ask.ts` (+ test, new), `apps/zenmark/frontend/src/shell/agents.ts` (+ test, new). **Phase 2b:** `kit/ui/src/shell/sidepanel.{ts,css}` (+ test, new), `kit/ui/src/shell/layout.ts` (+ test), `kit/ui/src/shell/icons.ts` (+ test), `kit/ui/src/selection/ask.ts` (+ test), `kit/ui/src/inspector/{index,events}.ts` (+ tests; the Agent tab leaves), `apps/zenmark/frontend/src/shell/shell.ts`, `apps/zenmark/menu.go` and `menustate.go` (+ tests), `docs/public/zenmd/how-tos/ask-an-agent.md`, `examples/demo/features/agents.md`. **Phase 3:** `engine/mcp/**` (new), `internal/cli/mcp.go` (+ test, new), `apps/zenmark/share.go` (+ test, new) |
 
 ## Purpose
 
@@ -144,9 +144,9 @@ It is built in three phases. Each one is useful alone and merges on its own:
     provider. Cancel is the default. Allow is remembered for that agent and
     command (the program's full path, its arguments and its `env:` names), in one file beside
     `config.yml`, mode 0600, which the app and `zenmd ask` share. Changing the command asks again.
-25. Answers are in the Inspector's **Agent** tab: the requests of this window on
-    the left, newest first, the chosen one's text, answer and buttons on the
-    right. The answer streams in as plain text. Closing the window forgets them.
+25. Answers are in the **Agent panel** beside the page (behaviours 38–45; phase 2
+    first put them in an Inspector tab, which phase 2b replaces). The answer streams in
+    as plain text. Closing the window forgets them.
 26. Cancel stops the agent and the programs it started. An agent is stopped
     after 120 s without output or at 256 KB of answer. One runs at a time per
     window. A second request waits, and its row says so. A request that failed (the agent
@@ -168,6 +168,39 @@ It is built in three phases. Each one is useful alone and merges on its own:
     agent set, the left column says "No agents" and the right explains how to add one.
 31. With no agent set up, the menu has one item for the group, Set Up an Agent…, which
     opens that section.
+
+### Phase 2b: the agent panel
+
+38. The Agent panel is a **side panel**: a column of the window beside the page, on the
+    side away from the sidebar (on the right, or on the left when Settings › Appearance ›
+    Navigation puts the sidebar on the right). The page keeps its place and gets narrower;
+    nothing covers it.
+39. Side panels are not in the view group of Settings, Export and the Inspector. The Agent
+    panel stays open while Settings, Export or the Inspector is shown, and none of them
+    closes it. At most one side panel is open at a time, so a later side panel replaces it.
+40. It opens by itself when a request starts (Explain, Fix…, Ask…), and with its button
+    in the top bar, View › Agent Panel or ⌥⌘A. The button is an icon button of the top
+    bar's action group, between Print and the Inspector, with `aria-expanded`. The same
+    button, the shortcut, the × in the panel's header and Esc inside the panel close it.
+    Closing it cancels nothing.
+41. While it is closed and a request runs or ends, its button carries the view buttons'
+    notice dot (`setNotice`), "Answer ready" or "Agent failed". Opening the panel clears it.
+42. Its width is 360 px by default, resizable by dragging its inner edge between 280
+    and 560 px, and remembered like the sidebar's. The page never gets narrower than
+    480 px: when the window is too narrow for both, the panel gets narrower first, and
+    below 280 px it does not open beside the page but replaces it until it is closed.
+43. The panel shows this window's requests as one column, newest at the top. Each
+    request is a block: the action and agent ("Fix · claude"), the selected text as a
+    quote cut to three lines (the whole text on Show More), the question for Ask…, the
+    answer, and its buttons: Stop while it runs; Copy, Replace (behaviours 27, 28) or Open
+    in Editor, and Try Again after a failure. A request that waits says so. Older
+    requests stay until the window closes, with a Clear button in the header that removes
+    the finished ones.
+44. With no request yet, the panel says "Select text, then choose Explain, Fix or Ask
+    from its menu (⇧⌘A)." With no agent set up, it says so and has Set Up an Agent…,
+    which opens Settings › Agents (behaviour 31).
+45. The Inspector has no Agent tab any more. The panel is part of the `agents` feature:
+    a build without it has no panel, button, menu item or shortcut.
 
 ### Phase 3: MCP
 
@@ -218,7 +251,12 @@ It is built in three phases. Each one is useful alone and merges on its own:
   protocol messages goes to stdout. Logs go to stderr.
 - **Data flow.** Menu → host method → `apps/zenmark` (one line each) → engine.
   A word added → config written → `dictionary:changed` → each window lints again.
-  An agent's output → `agent:output` events → the Agent tab.
+  An agent's output → `agent:output` events → the Agent panel.
+- **Side panel.** `kit/ui/src/shell/sidepanel.ts` is the shared side panel: a header
+  (title, extra header buttons, ×), a body, the resize edge, the width memory and the
+  narrow-window rule. `Layout.setSidePanel` places it in the frame. The agent code
+  fills its body and owns nothing of the frame. A later side panel (an outline, notes)
+  reuses it.
 
 ## Interfaces
 
@@ -297,8 +335,31 @@ zenmd ask --list
 zenmd mcp [folder]
 ```
 
-Events: `dictionary:changed` (phase 1), `agent:output` `{ id, text, done, error }` (phase 2). Menu: Edit › Selection Actions…, ⇧⌘A.
+Events: `dictionary:changed` (phase 1), `agent:output` `{ id, text, done, error }` (phase 2); the page event `zen:agent-panel` (`{ open?: boolean }`, phase 2b, in place of `zen:inspector-agent`). Menu: Edit › Selection Actions…, ⇧⌘A; View › Agent Panel, ⌥⌘A (phase 2b).
 Config keys: `dictionary`, `agents`.
+
+Phase 2b, in kit/ui:
+
+```ts
+// kit/ui/src/shell/sidepanel.ts
+export type SidePanelOptions = {
+  id: string;                 // "agent"; the width is remembered per id
+  title: string;              // "Agent"
+  headerButtons?: HTMLButtonElement[]; // before the ×, e.g. Clear
+  onClose(): void;            // the ×, Esc inside the panel
+};
+export type SidePanel = { el: HTMLElement; body: HTMLElement; width(): number; destroy(): void };
+export function createSidePanel(doc: Document, o: SidePanelOptions): SidePanel;
+
+// kit/ui/src/shell/layout.ts, added to Layout
+/** Puts a side panel beside the page, on the side away from the sidebar; null removes it. Not in the view group. */
+setSidePanel(panel: SidePanel | null): void;
+
+// kit/ui/src/selection/ask.ts: replaces createAgentTab
+export function createAgentPanel(o: { doc: Document; host: AgentHost; layout: Pick<Layout, "setSidePanel" | "setNotice"> }):
+  { open(): void; close(): void; toggle(): void; isOpen(): boolean; destroy(): void };
+export const AGENT_PANEL = "zen:agent-panel"; // detail { open?: boolean }: open, close or toggle
+```
 
 ## Tests
 
@@ -321,7 +382,7 @@ Written first and committed failing, phase by phase.
 | 13 | 22, 23 prompts; size limit; only the named fields | `engine/agents/agents_test.go: TestPrompt, TestPromptSendsNoPath` |
 | 14 | 26 cancel stops children; silence and size limits; a failure is no answer | `engine/agents/run_test.go: TestCancelKillsGroup, TestLimits, TestFailureIsNotAnAnswer` |
 | 15 | 24 permission asked, remembered, asked again after a change | `engine/agents/allow_test.go: TestAllowed`, `apps/zenmark/agents_test.go: TestAllowAgent` |
-| 16 | 25, 27, 28 the tab, Replace as one undo, changed text | `kit/ui/src/selection/ask.test.ts` |
+| 16 | 25, 27, 28, 43 the panel's requests, Replace as one undo, changed text | `kit/ui/src/selection/ask.test.ts` |
 | 17 | 29 stdin, `--yes`, no terminal, `--list` | `internal/cli/ask_test.go: TestAskCommand` |
 | 18 | 30, 31 Settings › Agents, empty state | `apps/zenmark/frontend/src/shell/agents.test.ts` |
 | 19 | 32, 33 handshake, tool list, each tool | `engine/mcp/mcp_test.go: TestHandshake, TestTools` |
@@ -330,6 +391,10 @@ Written first and committed failing, phase by phase.
 | 22 | Security: arguments, environment, working directory | `engine/agents/run_test.go: TestPromptNotInArguments, TestEnvironment, TestEmptyWorkingDir` |
 | 23 | Security: nothing selected, asked or answered is logged | `apps/zenmark/selection_test.go: TestSelectionNotLogged` (phase 1), `apps/zenmark/agents_test.go: TestAgentNotLogged` (phase 2) |
 | 24 | 37 the setup command quotes the folder's path | `apps/zenmark/frontend/src/shell/agents.test.ts` |
+| 25 | 38, 42 the side, the width limits, the remembered width, the narrow window | `kit/ui/src/shell/sidepanel.test.ts`, `kit/ui/src/shell/layout.test.ts` |
+| 26 | 39 stays open with Settings, Export and the Inspector; one side panel at a time | `kit/ui/src/shell/layout.test.ts` |
+| 27 | 40, 41 opens on a request; button, menu, ⌥⌘A, ×, Esc; closing cancels nothing; the notice | `kit/ui/src/selection/ask.test.ts`, `apps/zenmark/menu_test.go` |
+| 28 | 44, 45 empty and no-agent text; no Agent tab; nothing without the feature | `kit/ui/src/selection/ask.test.ts`, `kit/ui/src/inspector/inspector.test.ts` |
 
 Edge cases to cover: a selection that starts in one block and ends in another;
 only white space; emoji and combining accents; right-to-left text; "don't" and
@@ -341,26 +406,29 @@ folder path with spaces and quotes; malformed and very long JSON-RPC lines.
 
 ## UI
 
-**UI consistency:** no new pattern.
+**UI consistency:** one new pattern in phase 2b, the side panel: a shared component in kit/ui that the next side panel reuses, with its rule written into docs/wiki/UI.md's Principles. Everything else reuses what exists.
 
 | View | Pattern it reuses |
 |---|---|
 | The menu | the sidebar's context menu (`openMenu`, `.zen-menu`): look, keyboard, placing, dismissal |
 | New Term | the dialog that exists, with its field filled |
 | First use of an agent | `confirmDialog`, with the text to be sent in a scrolling block |
-| Answers | an Inspector tab with the panel's two resizable columns and its empty, loading and error styles |
+| Answers | the side panel (phase 2b, new shared component `sidepanel.ts`), with the panel's header tools, padding and empty, loading and error styles |
 | Settings › Agents | the Settings frame: items on the left, details on the right, empty text in the left column |
 | "Added to dictionary", "Shared" | the status line of the sidebar menu, with one quiet button |
 
 - **No floating toolbar.** UI.md asks for quiet chrome, where nothing moves unless the
   user moved it, so selecting text shows nothing. The Edit menu item makes the menu discoverable.
-- **States.** Menu: open, item disabled, item waiting. Agent tab: no requests
-  yet, waiting, streaming, done, cancelled, failed (the agent's message, and Try Again).
+- **States.** Menu: open, item disabled, item waiting. Agent panel: no requests
+  yet, no agent set up, waiting, streaming, done, cancelled, failed (the agent's message, and Try Again).
 - **Keyboard.** ⇧F10, the context-menu key or ⇧⌘A to open. ↑ ↓ Home End Enter Esc as in
-  ui/sidebar-menu. Replace, Copy and Cancel are buttons in tab order.
+  ui/sidebar-menu. Replace, Copy and Cancel are buttons in tab order. ⌥⌘A opens or closes the Agent panel; opening it by
+  hand puts the focus in it, opening it on a request leaves the focus at the selection; Esc in it closes it and returns the focus.
 - **Accessibility.** `role="menu"` named "Selection". The answer is an
   `aria-live="polite"` region that announces the end, not each piece. Focus
   returns to the selection. The disabled Replace says why through `aria-describedby`.
+- **Agent panel.** `<aside aria-label="Agent">`; its resize edge is a `role="separator"` with `aria-valuenow`, moved
+  with ← → as the sidebar's. The button's icon is a plain speech bubble (`icons.ts`), not a sparkle.
 - Tokens only. No colour, and no AI icon or sparkle. `prefers-reduced-motion` needs nothing, as nothing animates.
 
 ## Security
@@ -418,6 +486,10 @@ folder path with spaces and quotes; malformed and very long JSON-RPC lines.
     `FEATURE_IDS` in `kit/ui/src/shell/types.ts`; `engine/config/config.go` `agents` (global only, as `updates`);
     the Inspector's tab list; `apps/zenmark/frontend/src/shell/settings.ts`; `engine/agents` in
     `TestPackageLayout`; `internal/cli/{cli,reference}.go`.
+  - *Phase 2b:* `kit/ui/src/index.ts` exports `createSidePanel` and the CSS; `kit/ui/src/host.ts` and the api
+    files need nothing new; `docs/wiki/UI.md`: a **Side panels** line in Principles (beside the page, away from
+    the sidebar, not in the view group, one at a time, `sidepanel.ts`), the Agents bullet and the top bar's
+    action list; the phase 2 CHANGELOG line says the answer streams into a panel beside the page.
   - *Phase 3:* `engine/mcp` in `TestPackageLayout`; `internal/cli/{cli,reference}.go`; the quit hook in `apps/zenmark/app.go`.
   - *Each phase:* its row in `specs/README.md`, `docs/wiki/UI.md` (Views, the selection menu),
     the generated CLI reference, and a how-to in `docs/public/zenmd/how-tos/`. Phases 2 and 3 also move the
@@ -431,6 +503,8 @@ folder path with spaces and quotes; malformed and very long JSON-RPC lines.
     `.zenmd.yml` and `config.yml`, and `zenmd dictionary add|remove|list` (ui/selection-menu)."
   - *Phase 2:* "Explain, fix or ask about selected text with a command-line agent you
     have installed, such as Claude Code; `agents:` in `config.yml`, Settings › Agents and `zenmd ask` (ui/selection-menu)."
+  - *Phase 2b:* no new line (phase 2 is not released yet); the phase 2 line becomes "…such as Claude Code: the
+    answer streams into a panel beside the page, and Replace puts a fix in the editor…".
   - *Phase 3:* "`zenmd mcp` lets agents read a folder's pages, search, problems and glossary,
     and the selection you share with them (ui/selection-menu)."
 
@@ -456,6 +530,18 @@ One brief per phase. A phase starts when the one before it is merged.
 > script as the agent, never with a real one, and never send anything over the network. Edit only
 > the phase 2 paths. Tests first (rows 11–18, 22 and 23). Every row of the Security table that
 > names an agent has a passing test. The same rules and checks as phase 1.
+
+> **Phase 2b.** Implement behaviours 38–45 of the same spec: move the agent's answers from the
+> Inspector's Agent tab into a side panel. Build the shared side panel first
+> (`kit/ui/src/shell/sidepanel.ts`, its CSS and `Layout.setSidePanel`), as a component any later side
+> panel can use, with nothing agent-specific in it; then `createAgentPanel` in `ask.ts` on top of it,
+> reusing the request session, Replace and Try Again of phase 2 as they are. Context: the sidebar's
+> resize and width memory in `kit/ui/src/shell/layout.ts`; the view group and `setNotice` in the same
+> file; the top bar's icon buttons and `icons.ts`; the Inspector's Agent tab in
+> `kit/ui/src/inspector/index.ts`, which goes; the menu in `apps/zenmark/menu.go`. Read
+> docs/wiki/UI.md first: tokens only, the panel's header tools and states, no animation. Edit only the
+> phase 2b paths, and update the how-to and the demo page, which still describe the Agent tab. Tests first (rows 16 and 25–28). The engine, `zenmd ask` and Settings › Agents do not
+> change. The same rules and checks as phase 1.
 
 > **Phase 3.** Implement behaviours 32–37 of the same spec. Context: the readers are
 > `engine/session`, `engine/search` and `workspace.Resolve`; the server uses only the
