@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { lineChanges, replacePageLabel } from "./changes";
+import { diffCounts, diffRows, foldRows, lineChanges, replacePageLabel, type DiffRow } from "./changes";
 
 // Behaviour 69 (phase 2e): "Replace Page (12 lines changed)" is the lines added plus the lines removed, by a line diff.
 
@@ -48,4 +48,58 @@ test("a page of thousands of lines is compared quickly, with no dependency", () 
   const y = Array.from({ length: 24000 }, (_, i) => `b${i}`).join("\n");
   expect(lineChanges(x, y)).toBe(48000);
   expect(Date.now() - t).toBeLessThan(3000);
+});
+
+// ---- phase 2g, behaviour 86: the lines that change
+
+const show = (rows: DiffRow[]) => rows.map((r) => `${r.kind === "del" ? "-" : r.kind === "add" ? "+" : " "}${r.kind === "add" ? r.new : r.kind === "del" ? r.old : r.new} ${r.text}`);
+
+test("diffRows: removed lines, added lines and the lines that stay, each with its number", () => {
+  const rows = diffRows(lines("a", "b", "c", "d"), lines("a", "B", "B2", "d"), 10);
+  expect(show(rows)).toEqual([" 10 a", "-11 b", "-12 c", "+11 B", "+12 B2", " 13 d"]);
+  expect(rows[0]).toMatchObject({ kind: "same", old: 10, new: 10 });
+  expect(rows[1]).toMatchObject({ kind: "del", old: 11 });
+  expect(rows[1].new).toBeUndefined();
+  expect(rows[3]).toMatchObject({ kind: "add", new: 11 });
+  // lines added before an unchanged one move its number in the new text only
+  const moved = diffRows(lines("x", "y"), lines("x", "n1", "n2", "y"), 1);
+  expect(moved.map((r) => [r.kind, r.old, r.new])).toEqual([["same", 1, 1], ["add", undefined, 2], ["add", undefined, 3], ["same", 2, 4]]);
+  // the same text has nothing but unchanged lines; nothing to nothing has no rows
+  expect(diffRows("a\nb", "a\nb").every((r) => r.kind === "same")).toBe(true);
+  expect(diffRows("", "")).toEqual([]);
+  // a common trailing line end is not a line; a text without one still compares
+  expect(show(diffRows("a\nb\n", "a\nc\n"))).toEqual([" 1 a", "-2 b", "+2 c"]);
+  expect(show(diffRows("a\nb", "a\nc\n"))).toEqual([" 1 a", "-2 b", "+2 c", "+3 "]);
+  // a reorder: the longest common run stays
+  expect(diffCounts(diffRows(lines("a", "b", "c"), lines("c", "b", "a")))).toEqual({ removed: 2, added: 2 });
+  expect(diffCounts(diffRows(lines("a", "b", "c"), lines("a", "B", "c")))).toEqual({ removed: 1, added: 1 });
+  // the counts are those of lineChanges
+  expect(diffCounts(diffRows("x", "y\nz"))).toEqual({ removed: 1, added: 2 });
+});
+
+test("diffRows stays quick on a big change", () => {
+  const a = Array.from({ length: 5000 }, (_, i) => `a${i}`).join("\n");
+  const b = Array.from({ length: 5000 }, (_, i) => `b${i}`).join("\n");
+  const t = Date.now();
+  expect(diffCounts(diffRows(a, b))).toEqual({ removed: 5000, added: 5000 });
+  expect(Date.now() - t).toBeLessThan(3000);
+});
+
+test("foldRows folds the unchanged lines away from a change, two lines of context around it", () => {
+  const before = Array.from({ length: 30 }, (_, i) => `line ${i + 1}`);
+  const after = before.slice();
+  after[14] = "changed";
+  const items = foldRows(diffRows(before.join("\n"), after.join("\n")));
+  const kinds = items.map((i) => ("rows" in i ? `fold ${i.rows.length}` : `${i.kind} ${i.text}`));
+  expect(kinds).toEqual(["fold 12", "same line 13", "same line 14", "del line 15", "add changed", "same line 16", "same line 17", "fold 13"]);
+  // a change at the edge folds one side only
+  const two = foldRows(diffRows(lines("a", "b", "c", "d", "e", "f"), lines("a", "b", "c", "d", "e", "F")));
+  expect(two.map((i) => ("rows" in i ? `fold ${i.rows.length}` : i.kind))).toEqual(["fold 3", "same", "same", "del", "add"]);
+  // one hidden line is shown, not folded
+  const near = foldRows(diffRows(lines("a", "b", "c", "d", "e", "f", "g"), lines("a", "b", "c", "D", "e", "f", "g")));
+  expect(near.every((i) => !("rows" in i))).toBe(true);
+  expect(near).toHaveLength(8);
+  expect(foldRows([])).toEqual([]);
+  // no change at all: the unchanged lines are one fold
+  expect(foldRows(diffRows("a\nb", "a\nb"))).toHaveLength(1);
 });

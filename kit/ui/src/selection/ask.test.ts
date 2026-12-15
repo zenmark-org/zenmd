@@ -5,6 +5,7 @@ import { createLayout } from "../shell/layout";
 import { icon } from "../shell/icons";
 import { createSidePanel } from "../shell/sidepanel";
 import type { MenuEntry } from "../nav/menu";
+import type { Page } from "../host";
 import { agentSession, AGENT_PANEL, createAgentPanel, MAX_AGENT_TEXT, OPEN_AGENT_SETTINGS, type AgentOrigin, type AgentSession } from "./ask";
 import { selectionEntries, type SelectionActions, type SelectionContext } from "./entries";
 import { mountSelectionMenu } from "./index";
@@ -21,6 +22,8 @@ let allowAgent: Mock<(...a: any[]) => any>;
 let agentPrompt: Mock<(...a: any[]) => any>;
 let agentList: AgentInfo[];
 let nextId = 0;
+let previewFn: Mock<(...a: any[]) => any> | null;
+let openExternal: Mock<(...a: any[]) => any>;
 let clip: string[];
 let sessions: AgentSession[];
 let panels: { destroy(): void }[];
@@ -34,6 +37,7 @@ function makeHost(features = FEATURES): KitHost {
     allowAgent: (...a: unknown[]) => allowAgent(...a),
     agentPrompt: (...a: unknown[]) => agentPrompt(...a),
     openEditor: vi.fn(async () => undefined),
+    ...(previewFn ? { preview: (...a: unknown[]) => previewFn!(...a), openExternal: (...a: unknown[]) => openExternal(...a) } : {}),
     selectionInfo: async () => ({ misspelt: false, term: "", glossaries: [] }),
     on: (event: string, fn: (e: AgentOutput) => void) => {
       if (event !== "agent:output") return () => {};
@@ -52,6 +56,8 @@ beforeEach(() => {
   listeners = new Set();
   agentList = [AGENT];
   nextId = 0;
+  previewFn = null;
+  openExternal = vi.fn(async () => undefined);
   clip = [];
   sessions = [];
   panels = [];
@@ -71,9 +77,12 @@ afterEach(() => {
 });
 
 const req = (o: Partial<AgentRequest> = {}): AgentRequest => ({ action: "fix", title: "The Page", text: "Teh quick fox", ...o });
-function editorOrigin(value: { text: string }, range = { start: 6, end: 19 }, o: Partial<AgentOrigin> = {}): AgentOrigin & { replaced: string[] } {
+function editorOrigin(value: { text: string }, range = { start: 6, end: 19 }, o: Partial<AgentOrigin> = {}): AgentOrigin & { replaced: string[]; selected: string[] } {
   const replaced: string[] = [];
+  const selected: string[] = [];
   return {
+    select: (r) => { selected.push(`${r.start}-${r.end}`); },
+    selected,
     where: "editor", path: "docs/page.md", text: value.text.slice(range.start, range.end), range,
     source: () => value.text,
     replace: (r, text) => { replaced.push(`${r.start}-${r.end}:${text}`); value.text = value.text.slice(0, r.start) + text + value.text.slice(r.end); },
@@ -1498,4 +1507,207 @@ test("a thread at the bottom stays there when the answer ends and when the check
   emit("id2", "Another.", true);
   await settle();
   expect(top).toBe(100);
+});
+
+
+// ---- phase 2g: answers in markdown (behaviour 85)
+
+const htmlPage = (html: string): Page => ({
+  path: "docs/page.md", title: "T", html, frontmatter: {}, breadcrumb: [], assets: { css: [], js: [] }, warnings: [],
+  layout: { name: "article", source: "" },
+});
+const renderedPreview = () => vi.fn(async (_p: string, md: string) => htmlPage(`<p class="rendered">${md.replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>")}</p>`));
+
+test("a finished answer of Explain, Ask or the box is rendered by the host; while it streams it is plain text", async () => {
+  previewFn = renderedPreview();
+  const host = makeHost();
+  mountPanel(host);
+  const s = session(host);
+  const e = s.ask(req({ action: "explain", text: "Teh" }), readerOrigin());
+  await settle();
+  emit("id1", "It is **bold**");
+  await settle();
+  expect(answer()!.textContent).toBe("It is **bold**"); // plain while running
+  expect(answer()!.querySelector(".zen-page")).toBeNull();
+  expect(previewFn).not.toHaveBeenCalled();
+  emit("id1", "", true);
+  await settle();
+  expect(previewFn).toHaveBeenCalledWith("docs/page.md", "It is **bold**");
+  const rendered = answer()!.querySelector(".zen-page")!;
+  expect(rendered.querySelector("strong")!.textContent).toBe("bold");
+  expect(answer()!.textContent).not.toContain("**");
+  // Copy gives the source, not the rendered text
+  btn("copy")!.click();
+  await settle();
+  expect(clip).toEqual(["It is **bold**"]);
+  expect(s.answer(e)).toBe("It is **bold**");
+});
+
+test("an answer that cannot be rendered keeps its plain text; Fix and the reasoning are never rendered", async () => {
+  previewFn = vi.fn(async () => { throw new Error("no render"); });
+  const host = makeHost();
+  mountPanel(host);
+  const s = session(host);
+  s.ask(req({ action: "ask", question: "why?" }), readerOrigin());
+  await settle();
+  emit("id1", "<think>hmm **x**</think>The *answer*", true);
+  await settle();
+  expect(previewFn).toHaveBeenCalledWith("docs/page.md", "The *answer*"); // the reasoning is not part of it
+  expect(answer()!.textContent).toBe("The *answer*");
+  expect(answer()!.querySelector(".zen-page")).toBeNull();
+  expect(tab().querySelector(".zen-agent-thinking-text")!.textContent).toBe("hmm **x**");
+  // Fix gives text for Replace: plain
+  previewFn.mockClear();
+  s.ask(req({ action: "fix" }), readerOrigin());
+  await settle();
+  emit("id2", "Fixed **text**", true);
+  await settle();
+  expect(previewFn).not.toHaveBeenCalled();
+});
+
+test("a rendered answer's links: a page of the folder opens, others go to the external check", async () => {
+  previewFn = vi.fn(async () => htmlPage('<p><a data-zen-link="internal" data-path="a/b.md" data-anchor="x" href="/q">in</a> <a data-zen-link="external" href="https://example.com">out</a></p>'));
+  const host = makeHost();
+  const layout = createLayout();
+  document.body.append(layout.el);
+  const openPage = vi.fn();
+  const ap = createAgentPanel({ doc: document, host, layout, openPage });
+  panels.push(ap);
+  ap.open();
+  const s = session(host);
+  s.ask(req({ action: "explain" }), readerOrigin());
+  await settle();
+  emit("id1", "see links", true);
+  await settle();
+  const links = answer()!.querySelectorAll("a");
+  links[0].dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true }));
+  expect(openPage).toHaveBeenCalledWith("a/b.md", "x");
+  links[1].dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true }));
+  expect(openExternal).toHaveBeenCalledWith("https://example.com");
+});
+
+test("echoed markers are removed from what Copy, Replace and the answer give", async () => {
+  const host = makeHost();
+  mountPanel(host);
+  const s = session(host);
+  const m = "ZENMARK-DATA-0123456789abcdef01234567";
+  const e = s.ask(req({ action: "fix", text: "Teh" }), readerOrigin());
+  await settle();
+  emit("id1", `Fixed text\n${m}\nmore\n`, true);
+  await settle();
+  expect(s.answer(e)).toBe("Fixed text\nmore\n");
+  expect(answer()!.textContent).toBe("Fixed text\nmore\n");
+});
+
+// ---- phase 2g: the lines that change (behaviours 86 and 87)
+
+const headerText = () => tab().querySelector(".zen-agent-change-head")?.textContent ?? "";
+const diffText = () => Array.from(tab().querySelectorAll(".zen-diff-row")).map((r) => `${r.querySelector(".zen-diff-mark")!.textContent}${r.querySelector(".zen-diff-n")!.textContent} ${r.querySelector(".zen-diff-text")!.textContent}`);
+
+test("an Edit of the whole page shows the lines it changes, with a Preview toggle", async () => {
+  previewFn = renderedPreview();
+  const host = makeHost();
+  mountPanel(host);
+  const s = session(host);
+  const value = { text: PAGE };
+  s.ask(editReq(), wholeOrigin(value));
+  await settle();
+  emit("id1", "# Guide\n\nThe page has a typo.\n\nAnd more.\n", true);
+  await settle();
+  expect(headerText()).toBe("Whole page: 1 removed, 1 added");
+  expect(diffText()).toEqual([" 1 # Guide", " 2 ", "−3 Teh page has a typo.", "+3 The page has a typo.", " 4 ", " 5 And more."]);
+  expect(tab().querySelector(".zen-agent-diff")).not.toBeNull();
+  // the toggle shows the new text, rendered, instead
+  const toggle = btn("preview")!;
+  expect(toggle.textContent).toBe("Preview");
+  expect(toggle.getAttribute("aria-pressed")).toBe("false");
+  toggle.click();
+  await settle();
+  expect(previewFn).toHaveBeenCalledWith("docs/page.md", "# Guide\n\nThe page has a typo.\n\nAnd more.\n");
+  expect(tab().querySelector(".zen-agent-diff")).toBeNull();
+  expect(tab().querySelector(".zen-agent-answer .zen-page")).not.toBeNull();
+  expect(btn("preview")!.getAttribute("aria-pressed")).toBe("true");
+  btn("preview")!.click();
+  await settle();
+  expect(tab().querySelector(".zen-agent-diff")).not.toBeNull();
+  // Copy still gives the new text as it is
+  btn("copy")!.click();
+  await settle();
+  expect(clip).toEqual(["# Guide\n\nThe page has a typo.\n\nAnd more.\n"]);
+});
+
+test("an Edit of a selection says its lines; a section says its heading; without a Preview from the host there is no toggle", async () => {
+  const host = makeHost();
+  mountPanel(host);
+  const s = session(host);
+  const doc = { text: "# Top\n\n## Install\n\nOld one.\nOld two.\n\n## Last\n" };
+  const origin = editorOrigin(doc, { start: 7, end: 38 }, { text: "## Install\n\nOld one.\nOld two.\n\n", whole: false });
+  s.ask({ action: "edit", title: "T", text: "## Install\n\nOld one.\nOld two.\n\n", instruction: "x", target: "section", path: "docs/page.md", from: 3, to: 7 }, origin);
+  await settle();
+  emit("id1", "## Install\n\nNew one.\n\n", true);
+  await settle();
+  expect(headerText()).toBe("Section Install, lines 3–7: 2 removed, 1 added");
+  expect(btn("preview")).toBeNull();
+  const value = { text: "Teh quick fox jumps" };
+  s.ask(req({ action: "edit", instruction: "fix", from: 1, to: 1, path: "docs/page.md" }), editorOrigin(value, { start: 0, end: 13 }, { text: "Teh quick fox" }));
+  await settle();
+  emit("id2", "The quick fox", true);
+  await settle();
+  expect(blocks()[0].querySelector(".zen-agent-change-head")!.textContent).toBe("Line 1: 1 removed, 1 added");
+});
+
+test("an Insert shows how many lines it adds and where, rendered, with a Source toggle", async () => {
+  previewFn = renderedPreview();
+  const host = makeHost();
+  mountPanel(host);
+  const s = session(host);
+  const value = { text: NOTE_PAGE };
+  s.ask(insertReq(3), insertOrigin(value, 3));
+  await settle();
+  emit("id1", "A **note**.\n\nTwo paragraphs.\n", true);
+  await settle();
+  expect(headerText()).toBe("Adds 3 lines at line 3");
+  expect(tab().querySelector(".zen-agent-answer .zen-page strong")!.textContent).toBe("note");
+  const source = btn("source")!;
+  expect(source.textContent).toBe("Source");
+  expect(source.getAttribute("aria-pressed")).toBe("false");
+  source.click();
+  await settle();
+  expect(tab().querySelector(".zen-agent-answer .zen-page")).toBeNull();
+  expect(answer()!.textContent).toBe("A **note**.\n\nTwo paragraphs.\n");
+  expect(btn("source")!.getAttribute("aria-pressed")).toBe("true");
+});
+
+test("the header's range selects the lines in the editor, and is off when the text has changed", async () => {
+  const host = makeHost();
+  mountPanel(host);
+  const s = session(host);
+  const value = { text: PAGE };
+  const origin = wholeOrigin(value);
+  s.ask(editReq(), origin);
+  await settle();
+  emit("id1", "# Guide\n\nThe page has a typo.\n\nAnd more.\n", true);
+  await settle();
+  const lines = btn("show-lines")!;
+  expect(lines.textContent).toBe("Whole page");
+  expect(lines.disabled).toBe(false);
+  lines.click();
+  expect(origin.selected).toEqual([`0-${PAGE.length}`]); // selected and revealed by the editor, nothing changed
+  expect(value.text).toBe(PAGE);
+  // the text changes: the button is off and says why
+  value.text = "Something else entirely.\n";
+  document.dispatchEvent(new Event("input"));
+  expect(btn("show-lines")!.disabled).toBe(true);
+  expect(btn("show-lines")!.title).toBe("The text has changed");
+  btn("show-lines")!.click();
+  expect(origin.selected).toHaveLength(1);
+  // an origin that cannot select leaves plain text in the header
+  const plain = { text: PAGE };
+  const noSelect = wholeOrigin(plain, { select: undefined });
+  s.ask(editReq(), noSelect);
+  await settle();
+  emit("id2", "# Guide\n\nNew.\n", true);
+  await settle();
+  expect(blocks()[0].querySelector('button[data-action="show-lines"]')).toBeNull();
+  expect(blocks()[0].querySelector(".zen-agent-change-head")!.textContent).toMatch(/^Whole page: /);
 });

@@ -403,14 +403,15 @@ test("each new question sends the earlier turns, and the page once per question"
   expect(lastRequest().history ?? []).toEqual([]);
   await answer(a, "One.");
   const b = await ask("Second?");
-  expect(lastRequest().history).toEqual([{ question: "First?", answer: "One." }]);
+  // phase 2g: the first turn carries the page it saw; a turn that saw the same page as the one before carries none
+  expect(lastRequest().history).toEqual([{ question: "First?", answer: "One.", page: GUIDE }]);
   expect(lastRequest().page).toBe(GUIDE);
   await answer(b, "Two.");
   await ask("Third?");
-  expect(lastRequest().history).toEqual([{ question: "First?", answer: "One." }, { question: "Second?", answer: "Two." }]);
+  expect(lastRequest().history).toEqual([{ question: "First?", answer: "One.", page: GUIDE }, { question: "Second?", answer: "Two." }]);
   expect(lastRequest().page).toBe(GUIDE);
-  // The page is in the newest request only, not in the turns.
-  expect(JSON.stringify(lastRequest().history)).not.toContain("body of the guide");
+  // The page goes once in the turns, whatever their number.
+  expect(JSON.stringify(lastRequest().history).split("body of the guide")).toHaveLength(2);
 });
 
 test("a failed or cancelled turn is not kept", async () => {
@@ -427,7 +428,7 @@ test("a failed or cancelled turn is not kept", async () => {
   expect(lastRequest().history ?? []).toEqual([]);
   await answer(c, "Yes.");
   await ask("Next?");
-  expect(lastRequest().history).toEqual([{ question: "Works?", answer: "Yes." }]);
+  expect(lastRequest().history).toEqual([{ question: "Works?", answer: "Yes.", page: GUIDE }]);
 });
 
 test("turns past 96,000 characters lose the oldest first", async () => {
@@ -1115,4 +1116,50 @@ test("in Ask mode with the editor the chip names what is sent as context, and a 
   expect(lastRequest()).toMatchObject({ action: "chat", question: "What does this say?", page: "## Usage\n\nUse it well." });
   expect(lastRequest().path).toBeUndefined(); // an ask has no guide and no facts: no path
   expect(lastRequest().from).toBeUndefined();
+});
+
+
+// ---- phase 2g: the page once per conversation, markers per conversation (behaviours 81 and 83)
+
+test("a turn's page goes with it only when it differs from the one before; a turn without the page says so", async () => {
+  mount();
+  await settle();
+  const a = await ask("First?");
+  await answer(a, "One.");
+  sources["docs/guide.md"] = GUIDE + "\nA new paragraph.\n"; // the page changes between two questions
+  fire("page:changed", { path: "docs/guide.md" });
+  await settle();
+  const b = await ask("Second?");
+  await answer(b, "Two.");
+  expect(lastRequest().page).toBe(GUIDE + "\nA new paragraph.\n");
+  chip()!.click(); // the chip off: the question is sent without the page
+  const c = await ask("Third?");
+  expect(lastRequest().page).toBeUndefined();
+  await answer(c, "Three.");
+  chip()!.click();
+  await ask("Fourth?");
+  expect(lastRequest().history).toEqual([
+    { question: "First?", answer: "One.", page: GUIDE },
+    { question: "Second?", answer: "Two.", page: GUIDE + "\nA new paragraph.\n" },
+    { question: "Third?", answer: "Three.", nopage: true },
+  ]);
+  expect(lastRequest().page).toBe(GUIDE + "\nA new paragraph.\n");
+});
+
+test("the conversation's marker is made once, goes with every request, and New Conversation makes another", async () => {
+  mount();
+  await settle();
+  const a = await ask("First?");
+  const marker = lastRequest().marker!;
+  expect(marker).toMatch(/^[0-9a-f]{32}$/);
+  await answer(a, "One.");
+  const b = await ask("Second?");
+  expect(lastRequest().marker).toBe(marker);
+  await answer(b, "Two.");
+  newConversation().click();
+  await settle();
+  await ask("Again?");
+  expect(lastRequest().marker).toMatch(/^[0-9a-f]{32}$/);
+  expect(lastRequest().marker).not.toBe(marker);
+  expect(lastRequest().history ?? []).toEqual([]);
 });
