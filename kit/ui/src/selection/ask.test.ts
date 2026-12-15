@@ -8,6 +8,7 @@ import type { MenuEntry } from "../nav/menu";
 import { agentSession, AGENT_PANEL, createAgentPanel, MAX_AGENT_TEXT, OPEN_AGENT_SETTINGS, type AgentOrigin, type AgentSession } from "./ask";
 import { selectionEntries, type SelectionActions, type SelectionContext } from "./entries";
 import { mountSelectionMenu } from "./index";
+import { lineStart } from "./section";
 
 const FEATURES = ["reader", "nav", "find", "editor", "inspector", "agents"];
 const AGENT: AgentInfo = { id: "claude", command: "/opt/homebrew/bin/claude -p --restricted", found: true, default: true, allowed: true, preset: true, kind: "preset" };
@@ -1227,4 +1228,240 @@ test("a reader has no Edit…", async () => {
   await settle();
   expect(menuItems().map((x) => x.textContent)).not.toContain("Edit…");
   expect(menuItems().map((x) => x.textContent)).toContain("Fix…");
+});
+
+// ---- Phase 2f: Insert (behaviour 74), the check of an answer (77), the dialog (78)
+
+const NOTE_PAGE = "# A\n\nOne.\n\n## B\n\nTwo.\n";
+const lineAt = (text: string, line: number) => ({ start: lineStart(text, line), end: lineStart(text, line) + text.split("\n")[line - 1].length });
+/** The origin of an insert after line `line`: what the editor captured is that line, to see that it is still there. */
+function insertOrigin(value: { text: string }, line: number, o: Partial<AgentOrigin> = {}): AgentOrigin & { replaced: string[] } {
+  const range = lineAt(value.text, line);
+  return editorOrigin(value, range, o);
+}
+const insertReq = (line: number, o: Partial<AgentRequest> = {}): AgentRequest => ({ action: "insert", title: "A", text: NOTE_PAGE, instruction: "add a note", line, path: "docs/page.md", page: NOTE_PAGE, ...o });
+
+test("Insert at Line n puts the answer after that line, on lines of its own, as one undo step", async () => {
+  const host = makeHost();
+  mountPanel(host);
+  const s = session(host);
+  const value = { text: NOTE_PAGE };
+  const origin = insertOrigin(value, 3);
+  const e = s.ask(insertReq(3), origin);
+  await settle();
+  expect(blocks()[0].querySelector(".zen-agent-block-title")!.textContent).toBe("Insert · claude");
+  emit("id1", "<think>hm</think>```markdown\nA note.\n```\n", true);
+  await settle();
+  expect(s.answer(e)).toBe("A note.\n"); // cleaned as an edit's answer is
+  const b = btn("replace")!;
+  expect(b.textContent).toBe("Insert at Line 3");
+  expect(b.disabled).toBe(false);
+  b.click();
+  const at = lineAt(NOTE_PAGE, 3).end;
+  expect(origin.replaced).toEqual([`${at}-${at}:\n\nA note.`]); // one call: one undo step; nothing is removed
+  expect(value.text).toBe("# A\n\nOne.\n\nA note.\n\n## B\n\nTwo.\n");
+  expect(s.replace(e)).not.toBe("replaced"); // once
+  expect(btn("replace")!.disabled).toBe(true);
+});
+
+test("Insert is off, with The text has changed, when the line at that place is no longer the captured one", async () => {
+  const host = makeHost();
+  mountPanel(host);
+  const s = session(host);
+  const value = { text: NOTE_PAGE };
+  const origin = insertOrigin(value, 3);
+  const e = s.ask(insertReq(3), origin);
+  await settle();
+  emit("id1", "A note.", true);
+  await settle();
+  expect(s.replaceState(e)).toEqual({ ok: true, why: "" });
+  value.text = "# A\n\nOne, edited.\n\n## B\n\nTwo.\n"; // the line changed
+  expect(s.replaceState(e)).toEqual({ ok: false, why: "The text has changed" });
+  expect(s.replace(e)).toBe("changed");
+  expect(origin.replaced).toEqual([]);
+  // A line added before it moves the place: that is a change too.
+  value.text = "New first line.\n" + NOTE_PAGE;
+  expect(s.replaceState(e).ok).toBe(false);
+  // Nothing before or after matters when the line is the same.
+  value.text = NOTE_PAGE.replace("Two.", "Three.");
+  expect(s.replaceState(e).ok).toBe(true);
+  const why = tab().querySelector<HTMLElement>(".zen-agent-why");
+  expect(why).not.toBeNull();
+});
+
+test("Insert on the first and last line, into an empty page, and after a blank line", async () => {
+  const host = makeHost();
+  mountPanel(host);
+  const s = session(host);
+  for (const [text, line, answer, want] of [
+    [NOTE_PAGE, 1, "Under the title.", "# A\n\nUnder the title.\n\nOne.\n\n## B\n\nTwo.\n"],
+    [NOTE_PAGE, 7, "At the end.", "# A\n\nOne.\n\n## B\n\nTwo.\n\nAt the end.\n"],
+    [NOTE_PAGE, 4, "After blank.", "# A\n\nOne.\n\nAfter blank.\n\n## B\n\nTwo.\n"],
+    ["", 1, "First words.", "First words.\n"],
+  ] as const) {
+    const value = { text };
+    const e = s.ask(insertReq(line), insertOrigin(value, line));
+    await settle();
+    emit(`id${++idOffset}`, answer, true);
+    await settle();
+    expect(s.replace(e)).toBe("replaced");
+    expect(value.text).toBe(want);
+  }
+});
+let idOffset = 0;
+beforeEach(() => { idOffset = 0; });
+
+test("an insert that failed, was cancelled or is empty is never offered; in the reader there is no Insert button", async () => {
+  const host = makeHost();
+  mountPanel(host);
+  const s = session(host);
+  const value = { text: NOTE_PAGE };
+  const failed = s.ask(insertReq(3), insertOrigin(value, 3));
+  await settle();
+  emit("id1", "partial", true, "Error: not signed in");
+  await settle();
+  expect(s.replaceState(failed).ok).toBe(false);
+  expect(btn("replace")).toBeNull();
+  const reader = s.ask(insertReq(3), readerOrigin());
+  await settle();
+  emit("id2", "text", true);
+  await settle();
+  expect(s.replaceState(reader).ok).toBe(false);
+  expect(blocks()[0].querySelector('button[data-action="replace"]')).toBeNull();
+  const empty = s.ask(insertReq(3), insertOrigin(value, 3));
+  await settle();
+  emit("id3", "<think>only thinking</think>", true);
+  await settle();
+  expect(empty.status).toBe("failed");
+});
+
+test("the limits of an insert: the instruction 4,000 characters; the section is context and may be a whole page", async () => {
+  const host = makeHost();
+  mountPanel(host);
+  const s = session(host);
+  const value = { text: NOTE_PAGE };
+  const e1 = s.ask(insertReq(3, { instruction: "q".repeat(4001) }), insertOrigin(value, 3));
+  expect(e1.status).toBe("failed");
+  expect(e1.error).toContain("4,000");
+  const long = "é".repeat(48000);
+  const e2 = s.ask(insertReq(3, { text: long }), insertOrigin(value, 3));
+  expect(e2.status).not.toBe("failed"); // the context is cut by Go, not refused
+});
+
+// Behaviour 77: the check under an answer
+const CHECKED = "# Guide\n\nTeh page has a typo.\n\nAnd more.\n";
+let assistCheck: Mock<(...a: any[]) => Promise<any>>;
+function checkHost(): KitHost {
+  return { ...makeHost(), assistCheck: (...a: unknown[]) => assistCheck(...a) } as unknown as KitHost;
+}
+const checkEl = () => tab().querySelector<HTMLElement>(".zen-agent-check");
+const later = () => { let resolve!: (v: any) => void; let reject!: (e: unknown) => void; const promise = new Promise<any>((a, b) => { resolve = a; reject = b; }); return { promise, resolve, reject }; };
+
+test("when an edit's answer is complete the page with it in place is checked: Checking…, then only the new problems and the fixes", async () => {
+  const host = checkHost();
+  mountPanel(host);
+  const s = session(host);
+  const d = later();
+  assistCheck = vi.fn(() => d.promise);
+  const value = { text: CHECKED };
+  const origin = editorOrigin(value, { start: 9, end: 33 }, { text: value.text.slice(9, 33) }); // "Teh page has a typo."
+  const e = s.ask({ action: "edit", title: "Guide", text: value.text.slice(9, 33), instruction: "fix", target: "section", path: "docs/page.md", page: CHECKED, from: 3, to: 3 }, origin);
+  await settle();
+  emit("id1", "The page has a typo.", false);
+  await settle();
+  expect(assistCheck).not.toHaveBeenCalled(); // not while it streams
+  expect(checkEl()).toBeNull();
+  emit("id1", "", true);
+  await settle();
+  expect(e.status).toBe("done");
+  // The page as it would be with the answer in place, against the page as it is.
+  expect(assistCheck).toHaveBeenCalledTimes(1);
+  const [path, before, after] = assistCheck.mock.calls[0];
+  expect(path).toBe("docs/page.md");
+  expect(before).toBe(CHECKED);
+  expect(after).toBe(CHECKED.slice(0, 9) + "The page has a typo." + CHECKED.slice(33));
+  expect(checkEl()!.textContent).toBe("Checking…");
+  expect(btn("replace")!.disabled).toBe(false); // the list informs, it does not block
+  d.resolve({ new: [{ line: 14, message: "lini: the figure does not compile" }], fixed: 2 });
+  await settle();
+  expect(checkEl()!.textContent).toBe("1 new problem: line 14: lini: the figure does not compile\n2 problems fixed");
+  expect(btn("replace")!.disabled).toBe(false);
+  // Drawing the block again does not check again.
+  emit("id1", "", true);
+  expect(assistCheck).toHaveBeenCalledTimes(1);
+});
+
+test("nothing new and nothing fixed shows no line; several new problems are listed; a failed check shows nothing", async () => {
+  const host = checkHost();
+  mountPanel(host);
+  const s = session(host);
+  const value = { text: CHECKED };
+  const ask1 = (answer: string, id: string) => {
+    s.ask({ action: "edit", title: "Guide", text: CHECKED, instruction: "x", whole: true, target: "page", path: "docs/page.md", page: CHECKED }, wholeOrigin(value));
+    return settle().then(() => { emit(id, answer, true); return settle(); });
+  };
+  assistCheck = vi.fn(async () => ({ new: [], fixed: 0 }));
+  await ask1("One.\n", "id1");
+  expect(checkEl()).toBeNull();
+  assistCheck = vi.fn(async () => ({ new: [{ line: 3, message: "a" }, { line: 9, message: "b" }], fixed: 0 }));
+  await ask1("Two.\n", "id2");
+  expect(blocks()[0].querySelector(".zen-agent-check")!.textContent).toBe("2 new problems:\n  line 3: a\n  line 9: b");
+  assistCheck = vi.fn(async () => { throw new Error("vale is broken"); });
+  await ask1("Three.\n", "id3");
+  expect(blocks()[0].querySelector(".zen-agent-check")).toBeNull();
+  expect(blocks()[0].textContent).not.toContain("vale is broken");
+});
+
+test("an insert is checked on the page with the text inserted; a request with no path, a reader, a failed answer or no host call is not", async () => {
+  const host = checkHost();
+  mountPanel(host);
+  const s = session(host);
+  assistCheck = vi.fn(async () => ({ new: [], fixed: 1 }));
+  const value = { text: NOTE_PAGE };
+  s.ask(insertReq(3), insertOrigin(value, 3));
+  await settle();
+  emit("id1", "A note.", true);
+  await settle();
+  expect(assistCheck).toHaveBeenCalledWith("docs/page.md", NOTE_PAGE, "# A\n\nOne.\n\nA note.\n\n## B\n\nTwo.\n");
+  expect(blocks()[0].querySelector(".zen-agent-check")!.textContent).toBe("1 problem fixed");
+  // No path: an edit from the menu, as in phase 2e: not checked.
+  assistCheck.mockClear();
+  s.ask({ action: "edit", title: "A", text: "Two.", instruction: "x" }, insertOrigin({ text: NOTE_PAGE }, 7));
+  await settle();
+  emit("id2", "Three.", true);
+  await settle();
+  expect(assistCheck).not.toHaveBeenCalled();
+  // A failed answer.
+  s.ask(insertReq(3), insertOrigin({ text: NOTE_PAGE }, 3));
+  await settle();
+  emit("id3", "x", true, "Error: failed");
+  await settle();
+  expect(assistCheck).not.toHaveBeenCalled();
+  // The reader has no place to put it.
+  s.ask(insertReq(3), readerOrigin());
+  await settle();
+  emit("id4", "x", true);
+  await settle();
+  expect(assistCheck).not.toHaveBeenCalled();
+  // A host that cannot check shows no line and does not fail.
+  const plain = makeHost();
+  const s2 = agentSession(document, plain);
+  sessions.push(s2);
+  s2.ask(insertReq(3), insertOrigin({ text: NOTE_PAGE }, 3));
+  await settle();
+});
+
+// Behaviour 78: the first-use dialog shows all that is sent
+test("the dialog of an edit or insert shows the whole prompt from Go, guide and facts included, and the request it was built for", async () => {
+  agentList = [{ ...LOCAL, default: true }];
+  askAgent = vi.fn(async () => { throw new Error(`${AGENT_NOT_ALLOWED}: local`); });
+  const full = "You are helping.\n\nBlocks this page can use:\n" + "x".repeat(60000) + "\n\nfolder/page.md — A page\n\nTHE END";
+  agentPrompt = vi.fn(async () => full);
+  const s = session();
+  const request = insertReq(3);
+  s.ask(request, insertOrigin({ text: NOTE_PAGE }, 3));
+  await settle();
+  const d = dialog()!;
+  expect(d.querySelector(".zen-agent-sent")!.textContent).toBe(full); // not cut, not rebuilt
+  expect(agentPrompt).toHaveBeenCalledWith(request); // with the path, the page and the line: Go finds the guide and the facts
 });

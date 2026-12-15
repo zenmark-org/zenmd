@@ -639,6 +639,9 @@ const entry = () => sessions[0].entries()[0];
 const chipText = () => chip()!.textContent!.replace(/[×+]$/, "").trim();
 const menuItems = () => Array.from(document.querySelectorAll<HTMLElement>("[role=menuitem]"));
 
+const editorOffs: (() => void)[] = [];
+afterEach(() => { for (const off of editorOffs.splice(0)) off(); });
+
 /** A page with sections: the cursor and the selection decide the target. */
 const DOC = "# The Guide\n\nIntro.\n\n## Install\n\nRun it.\n\n## Usage\n\nUse it well.\n";
 const at = (text: string, needle: string): number => text.indexOf(needle);
@@ -656,6 +659,7 @@ function openEditor(text = GUIDE, path = "docs/guide.md") {
     subscribe: (fn) => { subs.add(fn); return () => subs.delete(fn); },
   };
   const off = registerEditor(document, target);
+  editorOffs.push(off);
   return { state, off, changed: () => subs.forEach((fn) => fn()) };
 }
 
@@ -772,7 +776,7 @@ test("in Edit mode the target follows the cursor: the selection, else the sectio
   const plain = openEditor("Just words.\n\nMore words.\n", "docs/plain.md");
   showPage("docs/plain.md");
   await settle();
-  expect(chipText()).toBe("Page: docs/plain".replace("docs/", "") ); // the file name is the title of a page with no heading
+  expect(chipText()).toBe("Page: plain"); // the file name is the title of a page with no heading
   plain.off();
 });
 
@@ -947,13 +951,14 @@ test("an edit streams and Replace Page puts the answer in the editor as one step
 
 test("a page over 48,000 characters is refused with the message; a section or a selection of it can be edited", async () => {
   mount();
-  const long = "# Long\n\nShort part.\n\n## Rest\n\n" + "é".repeat(48000);
+  const long = "# Long\n\nShort part.\n\n# Rest\n\n" + "é".repeat(48000);
   const ed = openEditor(long);
   await settle();
   pick("edit");
   ed.state.cursor = at(long, "Short part.");
   ed.changed();
-  expect(chipText()).toBe("Section: Long"); // the whole page here is one H1 section
+  expect(chipText()).toBe("Section: Long");
+  expect(note()).not.toContain("longer than 48,000");
   chip()!.click();
   expect(chipText()).toBe("Page: Long");
   expect(note()).toContain("This page is longer than 48,000 characters: select the part to edit.");
@@ -961,10 +966,17 @@ test("a page over 48,000 characters is refused with the message; a section or a 
   expect(askAgent).not.toHaveBeenCalled(); // nothing was sent
   expect(entry().status).toBe("failed");
   expect(entry().error).toBe("This page is longer than 48,000 characters: select the part to edit.");
-  // The section that is short is sent.
+  // The short section is sent; a section over the limit is refused the same way.
   ed.state.cursor = at(long, "Short part.") + 1;
   ed.changed();
   expect(note()).not.toContain("longer than 48,000");
+  await ask("Tidy it");
+  expect(askAgent).toHaveBeenCalledTimes(1);
+  expect(lastRequest().text).toBe("# Long\n\nShort part.");
+  ed.state.cursor = at(long, "éé");
+  ed.changed();
+  expect(chipText()).toBe("Section: Rest");
+  expect(note()).toContain("This section is longer than 48,000 characters: select the part to edit.");
 });
 
 test("an instruction over 4,000 characters is not sent", async () => {
