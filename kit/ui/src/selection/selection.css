@@ -144,6 +144,9 @@
 :root .zen-page.zen-agent-rendered:not([data-layout]):not(.zen-print-doc) h2 { font-size: 1.15em; }
 .zen-page.zen-agent-rendered pre { font-size: 12px; }
 .zen-agent-answer:has(.zen-agent-rendered) { white-space: normal; }
+.zen-agent-stream-head:empty { display: none; }
+.zen-agent-stream-tail { display: block; white-space: pre-wrap; }
+.zen-agent-stream-head:has(.zen-agent-rendered) { white-space: normal; }
 
 /* The lines an edit changes (behaviour 86): black and white only. The marks are "−" and "+", the removed text is struck
    through in the quiet colour, and the unchanged lines are folded into buttons. */

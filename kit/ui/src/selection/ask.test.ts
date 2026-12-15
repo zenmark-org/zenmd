@@ -1802,9 +1802,7 @@ test("one render at a time: text during a render waits, and the shown render is 
   calls[0].ok();
   await settle();
   expect(heads()).toEqual(["A\n\n"]);
-  await vi.advanceTimersByTimeAsync(250);
-  await settle();
-  expect(calls).toHaveLength(2);
+  expect(calls).toHaveLength(2); // the text that waited is rendered now, 250 ms after the last render started
   expect(calls[1].md).toBe("A\n\nB\n\n");
   expect(heads()).toEqual(["A\n\n"]); // the old render stays until the new one is ready
   expect(answer()!.textContent).toContain("A");
@@ -1869,20 +1867,22 @@ test("a render that is late when the answer has ended is ignored", async () => {
   expect(answer()!.textContent).not.toContain("STALE");
 });
 
-test("a render that is late after Clear is ignored", async () => {
+test("renders that are late after the answer is cleared are ignored", async () => {
   const calls = heldPreview();
   const { s } = await streaming();
   emit("id1", "Old\n\nstill");
   await settle();
-  s.clear("requests");
+  emit("id1", " going", true); // the end: the final render is held too
+  await settle();
+  s.clear("requests"); // a finished request can be cleared; the renders are still out
   await settle();
   expect(tab().querySelector(".zen-agent-block")).toBeNull();
-  calls[0].ok();
+  for (const c of calls) c.ok();
   await settle();
   await vi.advanceTimersByTimeAsync(1000);
   await settle();
   expect(tab().querySelector(".zen-page")).toBeNull();
-  expect(calls).toHaveLength(1);
+  expect(calls).toHaveLength(2);
 });
 
 test("Fix, Edit and the reasoning stay plain while they stream", async () => {

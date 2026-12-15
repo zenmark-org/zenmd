@@ -18,6 +18,45 @@ export function stripMarkers(text: string): string {
   return text.split(/(?<=\n)/).filter((l) => !MARKER.test(l)).join("");
 }
 
+/**
+ * The streamed text split at its last finished block (behaviour 90): the head is everything up to and with the last blank
+ * line that is outside a code fence (``` or ~~~, closed by a line of as many marks of its kind) and outside a `:::` container
+ * (closed by its bare `:::` line); the tail is the block still being written. `head + tail` is always the text. A blank line
+ * counts when its line break has arrived, and only after some text; with none, the head is "".
+ */
+export function splitFinished(text: string): { head: string; tail: string } {
+  let fence: { ch: string; n: number } | null = null;
+  const containers: number[] = [];
+  let seen = false;
+  let cut = 0;
+  const re = /([^\r\n]*)(\r\n|\r|\n)/g;
+  for (let m = re.exec(text); m; m = re.exec(text)) {
+    const line = m[1];
+    if (fence) {
+      const t = line.trim();
+      if (t.length >= fence.n && t === fence.ch.repeat(t.length)) fence = null;
+      continue;
+    }
+    const open = /^[ \t]*(`{3,}|~{3,})(.*)$/.exec(line);
+    if (open && !(open[1][0] === "`" && open[2].includes("`"))) {
+      fence = { ch: open[1][0], n: open[1].length };
+      seen = true;
+      continue;
+    }
+    const box = /^[ \t]*(:{3,})[ \t]*(.*?)[ \t]*$/.exec(line);
+    if (box) {
+      if (box[2]) containers.push(box[1].length);
+      else if (containers.length && box[1].length >= containers[containers.length - 1]) containers.pop();
+      seen = true;
+      continue;
+    }
+    if (line.trim() === "") {
+      if (seen && containers.length === 0) cut = m.index + m[0].length;
+    } else seen = true;
+  }
+  return { head: text.slice(0, cut), tail: text.slice(cut) };
+}
+
 export type RenderHost = Partial<Pick<KitHost, "preview" | "openExternal">>;
 
 export type RenderOptions = {
