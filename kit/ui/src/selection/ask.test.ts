@@ -1626,6 +1626,8 @@ test("an Edit of the whole page shows the lines it changes, with a Preview toggl
   expect(previewFn).toHaveBeenCalledWith("docs/page.md", "# Guide\n\nThe page has a typo.\n\nAnd more.\n");
   expect(tab().querySelector(".zen-agent-diff")).toBeNull();
   expect(tab().querySelector(".zen-agent-answer .zen-page")).not.toBeNull();
+  // the block carries the class the panel's size rules match, as an Ask answer's does
+  expect(tab().querySelector(".zen-page.zen-agent-rendered")).not.toBeNull();
   expect(btn("preview")!.getAttribute("aria-pressed")).toBe("true");
   btn("preview")!.click();
   await settle();
@@ -1668,6 +1670,7 @@ test("an Insert shows how many lines it adds and where, rendered, with a Source 
   await settle();
   expect(headerText()).toBe("Adds 3 lines at line 3");
   expect(tab().querySelector(".zen-agent-answer .zen-page strong")!.textContent).toBe("note");
+  expect(tab().querySelector(".zen-page.zen-agent-rendered strong")).not.toBeNull(); // the class the size rules match
   const source = btn("source")!;
   expect(source.textContent).toBe("Source");
   expect(source.getAttribute("aria-pressed")).toBe("false");
