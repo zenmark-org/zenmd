@@ -14,7 +14,7 @@ import { button, el } from "../shell/dom";
 import type { Layout } from "../shell/layout";
 import { createSidePanel, type SidePanel } from "../shell/sidepanel";
 import { createChat, MAX_CHAT_PAGE, MAX_CHAT_QUESTION, type PageFollower } from "./chat";
-import { changeHeader, diffBody, insertHeader, renderAnswer, sectionTitle, stripMarkers, type HeaderParts } from "./answer";
+import { changeHeader, diffBody, insertHeader, renderAnswer, sectionTitle, splitFinished, stripMarkers, type HeaderParts } from "./answer";
 import { insertionAfter, lineEnd, lineOf, lineStart } from "./section";
 import { diffCounts, diffRows, replacePageLabel } from "./changes";
 import { shortText } from "./entries";
@@ -544,6 +544,8 @@ function cutQuote(text: string): string {
 }
 
 type ThinkView = { el: HTMLDetailsElement; summary: HTMLElement; body: HTMLElement };
+const STREAM_EVERY = 250; // ms between two renders of a streaming answer (behaviour 90)
+type Stream = { source: string; node: HTMLElement | null; busy: boolean; dirty: boolean; last: number; timer: ReturnType<typeof setTimeout> | null };
 type Block = { el: HTMLElement; answer: HTMLElement | null; think: ThinkView | null };
 
 export type AgentPanel = {
@@ -664,6 +666,67 @@ export function createAgentPanel(o: {
     if ((a === "edit" || a === "insert") && e.origin.where === "editor" && session.answer(e) !== null) return a;
     return "plain";
   }
+  // Phase 2g, behaviour 90: while an Ask answer streams, its finished blocks are rendered (throttled, one at a time) and the
+  // block being written stays plain text below. Per running request: the head shown, and the render in flight.
+  const streams = new Map<number, Stream>();
+  const asksMarkdown = (e: AgentEntry) => e.request.action === "explain" || e.request.action === "ask" || e.request.action === "chat";
+  function dropStream(n: number): void {
+    const st = streams.get(n);
+    if (!st) return;
+    if (st.timer) { clearTimeout(st.timer); timers.delete(st.timer); }
+    streams.delete(n);
+  }
+  /** The plain tail: what the shown head does not cover. */
+  function tailOf(e: AgentEntry, st: Stream | undefined): string {
+    const v = visible(e);
+    if (!st?.node) return v;
+    return v.startsWith(st.source) ? v.slice(st.source.length) : splitFinished(v).tail;
+  }
+  /** The answer's two parts: the rendered head (if there is one) and the plain tail. */
+  function streamParts(e: AgentEntry, answer: HTMLElement): void {
+    const st = streams.get(e.n);
+    const head = el("div", "zen-agent-stream-head");
+    if (st?.node) head.append(st.node);
+    answer.replaceChildren(head, el("span", "zen-agent-stream-tail", tailOf(e, st)));
+  }
+  function scheduleStream(e: AgentEntry): void {
+    if (!opened || e.status !== "running" || !host.preview || !asksMarkdown(e)) return;
+    let st = streams.get(e.n);
+    if (!st) streams.set(e.n, st = { source: "", node: null, busy: false, dirty: false, last: -Infinity, timer: null });
+    if (st.busy) { st.dirty = true; return; }
+    if (st.timer) return;
+    const wait = Math.max(0, st.last + STREAM_EVERY - Date.now());
+    if (wait === 0) return runStream(e, st);
+    const t = setTimeout(() => { timers.delete(t); st!.timer = null; runStream(e, st!); }, wait);
+    st.timer = t;
+    timers.add(t);
+  }
+  function runStream(e: AgentEntry, st: Stream): void {
+    if (e.status !== "running") return;
+    const head = splitFinished(visible(e)).head;
+    if (!head.trim() || head === st.source) return; // nothing new has been finished
+    st.busy = true;
+    st.dirty = false;
+    st.last = Date.now();
+    void renderAnswer({ doc, host, path: e.origin.path || e.request.path || "", source: head, openPage: o.openPage }).catch(() => null).then((node) => {
+      st.busy = false;
+      if (streams.get(e.n) !== st || e.status !== "running" || !session.entries().includes(e)) return; // late: the answer ended or is gone
+      if (node) {
+        st.node = node;
+        st.source = head;
+        const b = blocks.get(e.n);
+        const box = b?.answer?.querySelector(".zen-agent-stream-head");
+        if (b?.answer && box) {
+          const stick = atBottom();
+          box.replaceChildren(node); // the new render replaces the old one only now that it is ready
+          b.answer.querySelector(".zen-agent-stream-tail")!.textContent = tailOf(e, st);
+          if (stick) toBottom();
+        }
+      }
+      if (st.dirty) scheduleStream(e);
+    });
+  }
+
   /** Renders `source` into `box` once the host has done it; a failure leaves the plain text that is there. */
   function paintRendered(e: AgentEntry, box: HTMLElement, source: string, view: string, done?: (ok: boolean) => void): void {
     if (!host.preview) return done?.(false);
@@ -742,10 +805,16 @@ export function createAgentPanel(o: {
       const parts = splitThinking(e.text);
       think = parts.thinking === null ? null : drawThinking(e, parts);
       if (think) block.append(think.el);
-      answer = el("div", "zen-agent-answer", visible(e));
+      answer = el("div", "zen-agent-answer");
+      const kind = e.status === "done" ? kindOf(e) : "plain";
+      const streamed = e.status === "running" && host.preview !== undefined && asksMarkdown(e);
+      // a finished answer starts from what streamed (the rendered head and the plain tail), so nothing blanks before the last render
+      if (streamed || (kind === "markdown" && streams.get(e.n)?.node)) streamParts(e, answer);
+      else answer.textContent = visible(e);
+      if (e.status !== "running") dropStream(e.n);
+      else if (streamed) scheduleStream(e);
       answer.setAttribute("aria-live", "polite"); // it announces the end, not each piece: busy holds it back
       answer.setAttribute("aria-busy", String(busy));
-      const kind = e.status === "done" ? kindOf(e) : "plain";
       const full = session.answer(e) ?? "";
       if (kind === "markdown") {
         block.append(answer);
@@ -863,6 +932,7 @@ export function createAgentPanel(o: {
   function draw(): void {
     const entries = session.entries();
     const focused = sp.body.contains(doc.activeElement);
+    for (const n of Array.from(streams.keys())) if (!entries.some((x) => x.n === n)) dropStream(n);
     for (const k of Array.from(rendered.keys())) if (!entries.some((x) => k.startsWith(`${x.n}:`))) rendered.delete(k);
     blocks.clear();
     syncHeader();
@@ -963,7 +1033,11 @@ export function createAgentPanel(o: {
           b.think = drawThinking(e, parts);
           b.answer.before(b.think.el);
         } else if (b.think && parts.thinking !== null) paintThinking(b.think, parts, true);
-        b.answer.textContent = visible(e);
+        const tail = b.answer.querySelector(".zen-agent-stream-tail");
+        if (tail) {
+          tail.textContent = tailOf(e, streams.get(e.n));
+          scheduleStream(e);
+        } else b.answer.textContent = visible(e);
       }
       if (stick) toBottom();
       return;
