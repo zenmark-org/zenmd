@@ -3,9 +3,11 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { AGENT_NOT_ALLOWED, createSettingsFrame, type AgentInfo, type AgentOutput, type AgentRequest, type SettingsView } from "@zenmd/kit";
 import { createAgentsSection, type AgentsApi } from "./agents";
 
-const CLAUDE: AgentInfo = { id: "claude", command: "/opt/homebrew/bin/claude -p --restricted --tools", found: true, default: true, allowed: true, preset: true };
-const LOCAL: AgentInfo = { id: "local", command: "/opt/my-agent --stdin (env: MY_AGENT_HOME)", found: true, default: false, allowed: false, preset: false };
-const GONE: AgentInfo = { id: "gone", command: "/nowhere/agent", found: false, default: false, allowed: false, preset: false };
+const CLAUDE: AgentInfo = { id: "claude", command: "/opt/homebrew/bin/claude -p --restricted --tools", found: true, default: true, allowed: true, preset: true, kind: "preset" };
+const LOCAL: AgentInfo = { id: "local", command: "/opt/my-agent --stdin (env: MY_AGENT_HOME)", found: true, default: false, allowed: false, preset: false, kind: "run" };
+const GONE: AgentInfo = { id: "gone", command: "/nowhere/agent", found: false, default: false, allowed: false, preset: false, kind: "run" };
+const MLX: AgentInfo = { id: "mlx", command: "http://127.0.0.1:8080 (model qwen)", found: true, default: false, allowed: false, preset: false, kind: "endpoint", endpoint: "http://127.0.0.1:8080", model: "qwen" };
+const DOWN: AgentInfo = { id: "down", command: "http://localhost:11434", found: false, default: false, allowed: false, preset: false, kind: "endpoint", endpoint: "http://localhost:11434", model: "" };
 
 let list: AgentInfo[];
 let listeners: Set<(e: AgentOutput) => void>;
@@ -201,4 +203,43 @@ test("when the agents cannot be read the left column says why", async () => {
   api.fail = new Error("the settings could not be read");
   const s = await make();
   expect(panel(s).querySelector(".zen-settings-list .zen-settings-empty")!.textContent).toContain("could not be read");
+});
+
+// Behaviour 52: an agent that is a model server shows its address and model, and whether the server answers.
+test("a model server: its address and model, and Server answering", async () => {
+  list = [CLAUDE, MLX].map((a) => ({ ...a }));
+  const s = await make();
+  rows(s).find((r) => r.dataset.item === "mlx")!.click();
+  const text = detail(s).textContent!;
+  expect(text).toContain("http://127.0.0.1:8080");
+  expect(text).toContain("qwen");
+  expect(text).toContain("Server answering");
+  expect(text).not.toContain("Found");
+  expect(text).toMatch(/server on this Mac/);
+  expect(text).not.toMatch(/tools of its own/);
+  expect(button(s, "test")!.disabled).toBe(false);
+  expect(rows(s).find((r) => r.dataset.item === "mlx")!.querySelector(".zen-settings-item-note")?.textContent ?? "").toBe("");
+});
+
+test("a model server that does not answer says where it looked and how to start one; Test is off", async () => {
+  list = [CLAUDE, DOWN].map((a) => ({ ...a }));
+  const s = await make();
+  const row = rows(s).find((r) => r.dataset.item === "down")!;
+  expect(row.querySelector(".zen-settings-item-note")!.textContent).toBe("No server");
+  row.click();
+  const text = detail(s).textContent!;
+  expect(text).toContain("No server at http://localhost:11434");
+  expect(text).toMatch(/mlx_lm\.server/);
+  expect(text).not.toContain("Server answering");
+  expect(button(s, "test")!.disabled).toBe(true);
+  expect(detail(s).querySelector("p.zen-agent-command")!.textContent).toBe("http://localhost:11434");
+});
+
+test("Test on a model server sends the fixed sentence as for any agent", async () => {
+  list = [CLAUDE, MLX].map((a) => ({ ...a }));
+  const s = await make();
+  rows(s).find((r) => r.dataset.item === "mlx")!.click();
+  button(s, "test")!.click();
+  await settle();
+  expect(asked.map(([id]) => id)).toContain("mlx");
 });

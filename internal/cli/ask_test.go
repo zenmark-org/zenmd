@@ -3,9 +3,14 @@ package cli
 import (
 	"bytes"
 	"errors"
+	"fmt"
+	"io"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
+	"sync/atomic"
 	"testing"
 
 	"github.com/zenmark-org/zenmd/engine/agents"
@@ -235,5 +240,93 @@ func TestAskList(t *testing.T) {
 	}
 	if code, _, errText = ask(t, cwd, "x", "explain", "--yes"); code != 1 || !strings.Contains(errText, "No agents") {
 		t.Errorf("asking with no agents: %d %q", code, errText)
+	}
+}
+
+// modelServer is an httptest server on 127.0.0.1 that answers the chat API with ANSWER and keeps the last request body.
+func modelServer(t *testing.T) (url string, body *atomic.Value) {
+	t.Helper()
+	body = new(atomic.Value)
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/v1/models":
+			fmt.Fprint(w, `{"data":[]}`)
+		case "/v1/chat/completions":
+			b, _ := io.ReadAll(r.Body)
+			body.Store(string(b))
+			w.Header().Set("Content-Type", "text/event-stream")
+			fmt.Fprint(w, "data: {\"choices\":[{\"delta\":{\"content\":\"ANSWER\"}}]}\n\ndata: [DONE]\n\n")
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	t.Cleanup(srv.Close)
+	return srv.URL, body
+}
+
+// Behaviours 46 to 52: an agent that is a model server on this Mac is listed with whether it answers, asks the same
+// first-use question with the address and model, and is used as any other.
+func TestAskEndpoint(t *testing.T) {
+	e := newAskEnv(t)
+	cwd := t.TempDir()
+	url, body := modelServer(t)
+	gone := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {}))
+	goneURL := gone.URL
+	gone.Close()
+	e.config("agents:\n  default: mlx\n  commands:\n    mlx: { endpoint: '" + url + "', model: qwen }\n    down: { endpoint: '" + goneURL + "' }\n")
+
+	code, out, errText := ask(t, cwd, "", "--list")
+	if code != 0 {
+		t.Fatalf("--list: %d %q", code, errText)
+	}
+	lines := strings.Split(strings.TrimSpace(out), "\n")
+	if len(lines) != 2 || !strings.HasPrefix(lines[0], "down") || !strings.HasPrefix(lines[1], "mlx") {
+		t.Fatalf("--list:\n%s", out)
+	}
+	if !strings.Contains(lines[1], "Server answering") || !strings.Contains(lines[1], url) || !strings.Contains(lines[1], "qwen") || !strings.Contains(lines[1], "default") {
+		t.Errorf("mlx line = %q", lines[1])
+	}
+	if !strings.Contains(lines[0], "No server at "+goneURL) {
+		t.Errorf("down line = %q", lines[0])
+	}
+
+	// With --yes it asks the server.
+	if code, out, errText = ask(t, cwd, "Teh text", "explain", "--yes"); code != 0 || out != "ANSWER\n" {
+		t.Fatalf("explain --yes: %d %q %q", code, out, errText)
+	}
+	if b, _ := body.Load().(string); !strings.Contains(b, "Teh text") || !strings.Contains(b, `"model":"qwen"`) {
+		t.Errorf("request = %s", b)
+	}
+	// Without it, the question names the address and the model, and says the text goes to a server on this Mac.
+	var asked string
+	prev := askTerminal
+	askTerminal = func(q string) (bool, error) { asked = q; return true, nil }
+	t.Cleanup(func() { askTerminal = prev })
+	if code, out, errText = ask(t, cwd, "secret words", "explain"); code != 0 || out != "ANSWER\n" {
+		t.Fatalf("explain: %d %q %q", code, out, errText)
+	}
+	for _, want := range []string{url, "qwen", "this Mac", "secret words"} {
+		if !strings.Contains(asked, want) {
+			t.Errorf("the question lacks %q:\n%s", want, asked)
+		}
+	}
+	if strings.Contains(asked, "provider") {
+		t.Errorf("a server on this Mac has no provider:\n%s", asked)
+	}
+	// Remembered; a new model asks again.
+	asked = ""
+	if code, _, _ = ask(t, cwd, "secret words", "explain"); code != 0 || asked != "" {
+		t.Errorf("asked again: %d %q", code, asked)
+	}
+	e.config("agents:\n  commands:\n    mlx: { endpoint: '" + url + "', model: other }\n")
+	if code, _, _ = ask(t, cwd, "secret words", "explain"); code != 0 || asked == "" {
+		t.Errorf("a new model was not asked about: %d", code)
+	}
+
+	// A server that is down is a failure with the message of behaviour 50.
+	e.config("agents:\n  commands:\n    down: { endpoint: '" + goneURL + "' }\n")
+	code, out, errText = ask(t, cwd, "x", "explain", "--yes")
+	if code != 1 || out != "" || !strings.Contains(errText, "No server answers at "+goneURL) {
+		t.Errorf("down: %d %q %q", code, out, errText)
 	}
 }
