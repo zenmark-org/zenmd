@@ -14,8 +14,9 @@ import { button, el } from "../shell/dom";
 import type { Layout } from "../shell/layout";
 import { createSidePanel, type SidePanel } from "../shell/sidepanel";
 import { createChat, MAX_CHAT_PAGE, MAX_CHAT_QUESTION, type PageFollower } from "./chat";
-import { insertionAfter, lineEnd, lineStart } from "./section";
-import { replacePageLabel } from "./changes";
+import { changeHeader, diffBody, insertHeader, renderAnswer, sectionTitle, stripMarkers, type HeaderParts } from "./answer";
+import { insertionAfter, lineEnd, lineOf, lineStart } from "./section";
+import { diffCounts, diffRows, replacePageLabel } from "./changes";
 import { shortText } from "./entries";
 import { showStatus } from "./status";
 
@@ -29,7 +30,7 @@ export const AGENT_PANEL = "zen:agent-panel";
 export const AGENT_BUTTON = "agent";
 
 /** The host calls the agents use; a host that leaves one out gets no agent items. */
-export type AgentHost = Pick<KitHost, "build"> & Partial<Pick<KitHost, "agents" | "agentPrompt" | "allowAgent" | "askAgent" | "cancelAgent" | "assistCheck" | "on" | "openEditor" | "source">>;
+export type AgentHost = Pick<KitHost, "build"> & Partial<Pick<KitHost, "agents" | "agentPrompt" | "allowAgent" | "askAgent" | "cancelAgent" | "assistCheck" | "on" | "openEditor" | "source" | "preview" | "openExternal">>;
 
 /** Where the selected text came from, and what can be done with an answer there. */
 export type AgentOrigin = {
@@ -45,6 +46,8 @@ export type AgentOrigin = {
   source?(): string;
   /** Replaces the range in the editor's source, as one undo step. */
   replace?(range: { start: number; end: number }, text: string): void;
+  /** Selects the range in the editor and scrolls it into view, changing nothing (phase 2g, behaviour 87). */
+  select?(range: { start: number; end: number }): void;
   /** The reader: opens the page in the editor. */
   openEditor?(): void;
 };
@@ -65,6 +68,8 @@ export interface AgentEntry {
   /** Why it is waiting: "turn" (another request runs) or "permission" (the first-use dialog is open). */
   readonly waitingFor: "turn" | "permission" | "";
   readonly replaced: boolean;
+  /** The lines the request is about, for an edit (phase 2g): its own `from` and `to`, else those of the selection in the editor. */
+  readonly lines: { from: number; to: number } | null;
 }
 
 type Entry = { -readonly [K in keyof AgentEntry]: AgentEntry[K] } & { id: string; dialog: { close(): void } | null };
@@ -89,6 +94,8 @@ export type AgentSession = {
   answer(entry: AgentEntry): string | null;
   /** Whether Replace can be done now, and if not why (the reason of "The text has changed"; "" when it is not a thing for this request). */
   replaceState(entry: AgentEntry): { ok: boolean; why: string };
+  /** Whether the text the request was made on is still there, where it was (the lines of an edit, the line of an insert). */
+  targetKept(entry: AgentEntry): boolean;
   /** Replace: puts the answer in place of the selection if the original text is still there. */
   replace(entry: AgentEntry): "replaced" | "changed" | "unavailable";
   subscribe(fn: (entry: AgentEntry | null, change: AgentChange) => void): () => void;
@@ -151,7 +158,16 @@ export function cleanReplacement(text: string): string {
 
 /** What of the agent's output is the answer: without the reasoning, and for an edit as Replace gets it (when it is over). */
 function visible(e: { request: AgentRequest; text: string; status: AgentStatus }): string {
-  return (e.request.action === "edit" || e.request.action === "insert") && e.status === "done" ? cleanReplacement(e.text) : splitThinking(e.text).answer;
+  const text = stripMarkers(e.text); // a marker line the agent repeated is not part of the answer (behaviour 84)
+  return (e.request.action === "edit" || e.request.action === "insert") && e.status === "done" ? cleanReplacement(text) : splitThinking(text).answer;
+}
+
+/** The lines an edit is about: the request's own, else those of its selection in the editor as it was when the request was made. */
+function linesOf(request: AgentRequest, origin: AgentOrigin): { from: number; to: number } | null {
+  if (request.from && request.to) return { from: request.from, to: request.to };
+  if (request.action !== "edit" || origin.where !== "editor" || !origin.range || !origin.source) return null;
+  const src = origin.source();
+  return { from: lineOf(src, origin.range.start), to: lineOf(src, Math.max(origin.range.start, origin.range.end - 1)) };
 }
 
 /** The session of a document (a window): made on first use, so the menu and the Agent panel share it. */
@@ -271,7 +287,7 @@ export function agentSession(doc: Document, host: AgentHost): AgentSession {
   const session: AgentSession = {
     entries: () => list.slice().reverse(),
     ask(request, origin, agent = "") {
-      const e: Entry = { n: ++seq, request, origin: { ...origin }, agent, status: "waiting", text: "", error: "", waitingFor: "turn", replaced: false, id: "", dialog: null };
+      const e: Entry = { n: ++seq, request, origin: { ...origin }, agent, status: "waiting", text: "", error: "", waitingFor: "turn", replaced: false, lines: linesOf(request, origin), id: "", dialog: null };
       list.push(e);
       notify(e, "added");
       doc.dispatchEvent(new CustomEvent(AGENT_PANEL, { detail: { open: true } }));
@@ -310,6 +326,16 @@ export function agentSession(doc: Document, host: AgentHost): AgentSession {
       if (e.status !== "done") return null;
       const a = visible(e);
       return a.trim() ? a : null;
+    },
+    targetKept(e) {
+      const o = e.origin;
+      if (o.where !== "editor" || !o.range || !o.source) return false;
+      const now = o.source();
+      if (e.request.action === "insert") {
+        const line = e.request.line ?? 0;
+        return now.slice(o.range.start, o.range.end) === o.text && lineStart(now, line) === o.range.start && lineEnd(now, line) === o.range.end;
+      }
+      return now.slice(o.range.start, o.range.end) === o.text && !(o.whole && now.length !== o.range.end);
     },
     replaceState(e) {
       const o = e.origin;
@@ -542,7 +568,11 @@ export type AgentPanel = {
  * It opens by itself when a request starts (the AGENT_PANEL event, the focus stays at the selection) and by hand (open,
  * toggle: the focus goes into the panel). While it is closed, the button carries a notice dot for an answer or a failure.
  */
-export function createAgentPanel(o: { doc: Document; host: AgentHost; layout: Pick<Layout, "setSidePanel" | "setNotice">; pages?: PageFollower }): AgentPanel {
+export function createAgentPanel(o: {
+  doc: Document; host: AgentHost; layout: Pick<Layout, "setSidePanel" | "setNotice">; pages?: PageFollower;
+  /** A link of a rendered answer to a page of the folder (phase 2g): its path and anchor. Without it such a link does nothing. */
+  openPage?: (path: string, anchor: string) => void;
+}): AgentPanel {
   const { doc, host, layout } = o;
   if (!hasFeature(host, "agents") || !host.askAgent) {
     return { open() {}, close() {}, toggle() {}, isOpen: () => false, newConversation() {}, hasFocus: () => false, destroy() {} };
@@ -624,6 +654,54 @@ export function createAgentPanel(o: { doc: Document; host: AgentHost; layout: Pi
   }
   const defaultAgent = () => (known?.find((a) => a.default) ?? known?.[0])?.id ?? "";
 
+  // Phase 2g (behaviours 85 and 86): answers rendered by the host, once per request and view, and the toggles of Preview and Source.
+  const rendered = new Map<string, Promise<HTMLElement | null>>();
+  const toggled = new Set<number>(); // the requests whose Preview (an edit) or Source (an insert) is on
+  /** What a request is shown as when it is done: its answer as markdown, the change it makes, the text it adds, or plain text. */
+  function kindOf(e: AgentEntry): "markdown" | "edit" | "insert" | "plain" {
+    const a = e.request.action;
+    if (a === "explain" || a === "ask" || a === "chat") return "markdown";
+    if ((a === "edit" || a === "insert") && e.origin.where === "editor" && session.answer(e) !== null) return a;
+    return "plain";
+  }
+  /** Renders `source` into `box` once the host has done it; a failure leaves the plain text that is there. */
+  function paintRendered(e: AgentEntry, box: HTMLElement, source: string, view: string, done?: (ok: boolean) => void): void {
+    if (!host.preview) return done?.(false);
+    const key = `${e.n}:${view}`;
+    let p = rendered.get(key);
+    if (!p) {
+      p = renderAnswer({ doc, host, path: e.origin.path || e.request.path || "", source, openPage: o.openPage }).catch(() => null);
+      rendered.set(key, p);
+    }
+    void p.then((node) => {
+      if (!box.isConnected) return; // the block was drawn again: its new box paints itself
+      if (!node) return done?.(false);
+      box.replaceChildren(node);
+      done?.(true);
+    });
+  }
+  /** The header of a change: its words, with the range as the button that shows the lines in the editor. */
+  function changeHead(e: AgentEntry, parts: HeaderParts): HTMLElement {
+    const p = el("p", "zen-agent-change-head");
+    p.append(parts.prefix);
+    if (e.origin.select && e.origin.range) {
+      const b = button(`Show ${parts.range} in the editor`, () => { if (session.targetKept(e)) e.origin.select!(e.origin.range!); }, { text: parts.range, className: "ghost zen-agent-lines" });
+      b.dataset.action = "show-lines";
+      syncLines(e, b);
+      p.append(b);
+    } else {
+      p.append(parts.range);
+    }
+    p.append(parts.rest);
+    return p;
+  }
+  /** The range button is off, with the reason, when the text is no longer where the request found it (behaviour 87). */
+  function syncLines(e: AgentEntry, b: HTMLButtonElement): void {
+    const ok = session.targetKept(e);
+    b.disabled = !ok;
+    b.title = ok ? "Show these lines in the editor" : "The text has changed";
+  }
+
   function drawBlock(e: AgentEntry): Block {
     const block = el("section", "zen-agent-block");
     block.dataset.n = String(e.n);
@@ -658,6 +736,7 @@ export function createAgentPanel(o: { doc: Document; host: AgentHost; layout: Pi
 
     let answer: HTMLElement | null = null;
     let think: ThinkView | null = null;
+    let insertSource: HTMLButtonElement | null = null; // the Source toggle of an insert: shown once the text is rendered
     const busy = e.status === "running" || e.status === "waiting";
     if (e.status === "running" || e.status === "done") {
       const parts = splitThinking(e.text);
@@ -666,7 +745,30 @@ export function createAgentPanel(o: { doc: Document; host: AgentHost; layout: Pi
       answer = el("div", "zen-agent-answer", visible(e));
       answer.setAttribute("aria-live", "polite"); // it announces the end, not each piece: busy holds it back
       answer.setAttribute("aria-busy", String(busy));
-      block.append(answer);
+      const kind = e.status === "done" ? kindOf(e) : "plain";
+      const full = session.answer(e) ?? "";
+      if (kind === "markdown") {
+        block.append(answer);
+        paintRendered(e, answer, visible(e), "md");
+      } else if (kind === "edit") {
+        // The change, not only the new text: the lines that go and come, or with Preview the new text rendered.
+        const after = fit(full, e.origin.text);
+        const rows = diffRows(e.origin.text, after, e.lines?.from ?? 1);
+        const n = diffCounts(rows);
+        const scope = e.request.target ?? (e.request.whole || e.origin.whole ? "page" : "selection");
+        block.append(changeHead(e, changeHeader({ target: scope, from: e.lines?.from ?? 1, to: e.lines?.to ?? 1, removed: n.removed, added: n.added, title: sectionTitle(e.origin.text) })));
+        const previewing = toggled.has(e.n) && Boolean(host.preview);
+        answer.hidden = !previewing;
+        block.append(answer);
+        if (previewing) paintRendered(e, answer, full, "preview");
+        else block.append(diffBody(doc, rows));
+      } else if (kind === "insert") {
+        block.append(changeHead(e, insertHeader(full, e.request.line ?? 1)));
+        block.append(answer);
+        if (!toggled.has(e.n)) paintRendered(e, answer, full, "md", (ok) => { if (insertSource) insertSource.hidden = !ok; });
+      } else {
+        block.append(answer);
+      }
       const found = checks.get(e.n);
       if (found) {
         const c = el("p", "zen-agent-check", found);
@@ -701,6 +803,17 @@ export function createAgentPanel(o: { doc: Document; host: AgentHost; layout: Pi
           timers.add(t);
         });
       });
+      const kind = kindOf(e);
+      if (host.preview && (kind === "edit" || kind === "insert")) {
+        const on = toggled.has(e.n);
+        const t = add(kind === "edit" ? "preview" : "source", kind === "edit" ? "Preview" : "Source", () => {
+          if (toggled.has(e.n)) toggled.delete(e.n);
+          else toggled.add(e.n);
+          redraw(e);
+        });
+        t.setAttribute("aria-pressed", String(on));
+        if (kind === "insert") { insertSource = t; t.hidden = !on; }
+      }
       const edits = e.request.action !== "explain" && !turn;
       if (edits && e.origin.where === "editor" && e.origin.replace) {
         const why = el("p", "zen-agent-why");
@@ -750,6 +863,7 @@ export function createAgentPanel(o: { doc: Document; host: AgentHost; layout: Pi
   function draw(): void {
     const entries = session.entries();
     const focused = sp.body.contains(doc.activeElement);
+    for (const k of Array.from(rendered.keys())) if (!entries.some((x) => k.startsWith(`${x.n}:`))) rendered.delete(k);
     blocks.clear();
     syncHeader();
     if (entries.length === 0) {
@@ -795,6 +909,8 @@ export function createAgentPanel(o: { doc: Document; host: AgentHost; layout: Pi
   /** The Replace buttons follow the editor's text: each says why it is off. */
   function refreshReplace(): void {
     for (const e of session.entries()) {
+      const lines = blocks.get(e.n)?.el.querySelector<HTMLButtonElement>('button[data-action="show-lines"]');
+      if (lines) syncLines(e, lines);
       const b = blocks.get(e.n)?.el.querySelector<HTMLButtonElement>('button[data-action="replace"]');
       if (!b) continue;
       const s = session.replaceState(e);

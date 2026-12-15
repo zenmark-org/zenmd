@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"sync/atomic"
@@ -616,5 +617,105 @@ func TestAskAssist(t *testing.T) {
 	os.WriteFile(fenced, []byte("# T\n\n```\n## Hidden\n```\n"), 0o644)
 	if code, _, _ = ask(t, dir, "", "edit", "x", "--page", fenced, "--section", "Hidden", "--yes"); code != 2 {
 		t.Errorf("a heading in a fence: %d", code)
+	}
+}
+
+// Behaviour 88: --diff prints a unified diff of the page that git apply takes; echoed markers never reach the output.
+func TestAskDiff(t *testing.T) {
+	e := newAskEnv(t)
+	dir, page := assistFolder(t)
+	src, _ := os.ReadFile(page)
+	e.script("agent", "cat > '"+e.input+"'\ntouch '"+e.marker+"'\nprintf '## Usage\\n\\nNew text.\\nAnd more.\\n'\n")
+
+	code, out, errText := ask(t, dir, "", "edit", "rewrite this", "--page", page, "--section", "Usage", "--diff", "--yes")
+	if code != 0 {
+		t.Fatalf("edit --diff: %d %q", code, errText)
+	}
+	for _, w := range []string{"--- a/page.md\n", "+++ b/page.md\n", "@@ ", "-Second.\n", "+New text.\n", "+And more.\n", " ## Usage\n"} {
+		if !strings.Contains(out, w) {
+			t.Errorf("the diff has no %q:\n%s", w, out)
+		}
+	}
+	if strings.Contains(out, dir) {
+		t.Errorf("a path leaked:\n%s", out)
+	}
+	if after, _ := os.ReadFile(page); string(after) != string(src) {
+		t.Fatal("the file was written")
+	}
+	applies := func(name string, original []byte, patch string, apply bool) []byte {
+		git, err := exec.LookPath("git")
+		if err != nil {
+			return nil
+		}
+		work := t.TempDir()
+		os.WriteFile(filepath.Join(work, name), original, 0o644)
+		pf := filepath.Join(t.TempDir(), "p.diff")
+		os.WriteFile(pf, []byte(patch), 0o644)
+		cmds := [][]string{{"apply", "--check", pf}}
+		if apply {
+			cmds = append(cmds, []string{"apply", pf})
+		}
+		for _, args := range cmds {
+			c := exec.Command(git, args...)
+			c.Dir = work
+			if b, err := c.CombinedOutput(); err != nil {
+				t.Errorf("git %v: %v\n%s\npatch:\n%s", args, err, b, patch)
+			}
+		}
+		got, _ := os.ReadFile(filepath.Join(work, name))
+		return got
+	}
+	// git apply takes it, and the result is the new page.
+	if got := applies("page.md", src, out, true); got != nil {
+		_, whole, _ := ask(t, dir, "", "edit", "rewrite this", "--page", page, "--section", "Usage", "--yes")
+		if string(got) != whole {
+			t.Errorf("the patch gives\n%q\nthe whole page is\n%q", got, whole)
+		}
+	}
+
+	// An insert at the top, the middle and the end of the page.
+	for _, line := range []string{"1", "3", "9"} {
+		e.script("agent", "cat > '"+e.input+"'\ntouch '"+e.marker+"'\nprintf 'A new paragraph.\\n'\n")
+		code, out, errText = ask(t, dir, "", "insert", "add a paragraph", "--page", page, "--line", line, "--diff", "--yes")
+		if code != 0 || !strings.Contains(out, "+A new paragraph.\n") || !strings.HasPrefix(out, "--- a/page.md\n+++ b/page.md\n@@ ") {
+			t.Fatalf("insert --diff at %s: %d %q\n%s", line, code, errText, out)
+		}
+		applies("page.md", src, out, false)
+	}
+	// A page without a last newline.
+	noNL := filepath.Join(dir, "guide", "nonl.md")
+	os.WriteFile(noNL, []byte("one\ntwo\nthree"), 0o644)
+	e.script("agent", "cat > '"+e.input+"'\ntouch '"+e.marker+"'\nprintf 'two changed'\n")
+	code, out, _ = ask(t, dir, "", "edit", "x", "--page", noNL, "--lines", "2-2", "--diff", "--yes")
+	if code != 0 || !strings.Contains(out, "-two\n+two changed\n") {
+		t.Errorf("no newline at the end:\n%s", out)
+	}
+	applies("nonl.md", []byte("one\ntwo\nthree"), out, false)
+	// No change: an empty diff. --diff needs a page, and an edit or an insert.
+	e.script("agent", "cat > '"+e.input+"'\ntouch '"+e.marker+"'\nprintf 'three'\n")
+	if code, out, _ = ask(t, dir, "", "edit", "x", "--page", noNL, "--lines", "3-3", "--diff", "--yes"); code != 0 || out != "" {
+		t.Errorf("no change: %d %q", code, out)
+	}
+	for name, c := range map[string][]string{
+		"no page":     {"edit", "x", "--diff", "--yes"},
+		"with a fix":  {"fix", "--diff", "--yes"},
+		"with a chat": {"why?", "--page", page, "--diff", "--yes"},
+	} {
+		if code, _, _ = ask(t, dir, "text", c...); code != 2 {
+			t.Errorf("%s: exit %d, want 2", name, code)
+		}
+	}
+}
+
+// Behaviour 84: a marker an agent repeats is removed from everything zenmd ask prints.
+func TestAskEchoedMarkers(t *testing.T) {
+	e := newAskEnv(t)
+	cwd := t.TempDir()
+	e.script("agent", "m=$(cat | grep -o 'ZENMARK-DATA-[0-9a-f]*' | head -1)\ntouch '"+e.marker+"'\nprintf 'Before\\n%s\\nAfter\\n' \"$m\"\n")
+	for _, args := range [][]string{{"explain", "--yes"}, {"fix", "--yes"}, {"edit", "tidy", "--yes"}} {
+		code, out, errText := ask(t, cwd, "Teh text", args...)
+		if code != 0 || out != "Before\nAfter\n" {
+			t.Errorf("%v: %d %q %q", args, code, out, errText)
+		}
 	}
 }

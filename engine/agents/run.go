@@ -86,6 +86,10 @@ func Ask(ctx context.Context, a Agent, r Request, out io.Writer) error {
 // AskWith is Ask with limits of its own.
 func AskWith(ctx context.Context, a Agent, r Request, out io.Writer, limits Limits) error {
 	l := limits.filled()
+	// A line of the answer that repeats a marker of the prompt is removed as it streams (behaviour 84).
+	filter := newMarkerFilter(out)
+	out = filter
+	defer filter.Flush()
 	if a.Endpoint != "" {
 		return askEndpoint(ctx, a, r, out, l)
 	}

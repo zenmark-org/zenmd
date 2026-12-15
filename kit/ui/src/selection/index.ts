@@ -207,7 +207,7 @@ export function mountSelectionMenu(o: SelectionMenuOptions): SelectionMenu {
   /** Asks an agent about the captured text. The text and range are the ones captured: the live selection is never read again. */
   function askAgent(c: Captured, r: Omit<AgentRequest, "title" | "text">): void {
     const origin: AgentOrigin = editor
-      ? { where: "editor", path: c.ctx.path, text: c.ctx.text, range: c.ctx.range, source: () => ta!.value, replace: o.replace ?? ((range, text) => replaceRange(range, text)) }
+      ? { where: "editor", path: c.ctx.path, text: c.ctx.text, range: c.ctx.range, source: () => ta!.value, replace: o.replace ?? ((range, text) => replaceRange(range, text)), select: (range) => selectRange(ta!, range) }
       : { where: "reader", path: c.ctx.path, text: c.ctx.text, openEditor: host.openEditor ? () => void host.openEditor!(c.ctx.path).catch((err) => showStatus(doc, message(err), { error: true })) : undefined };
     agentSession(doc, host).ask({ ...r, title: c.ctx.title, text: c.ctx.text }, origin);
   }
@@ -225,6 +225,18 @@ export function mountSelectionMenu(o: SelectionMenuOptions): SelectionMenu {
     }
   }
 
+  /** Selects the range in the editor and scrolls it into view (the editor's own selection, as Find does); nothing is changed. */
+  function selectRange(area: HTMLTextAreaElement, { start, end }: { start: number; end: number }): void {
+    area.focus();
+    area.setSelectionRange(start, end);
+    const line = area.value.slice(0, start).split("\n").length;
+    const lh = Number.parseFloat(doc.defaultView?.getComputedStyle(area).lineHeight ?? "") || 20;
+    if (area.clientHeight > 0) {
+      const top = (line - 1) * lh;
+      if (top < area.scrollTop || top > area.scrollTop + area.clientHeight - lh) area.scrollTop = Math.max(0, top - area.clientHeight / 3);
+    }
+  }
+
   function editorTarget(area: HTMLTextAreaElement, opts: SelectionMenuOptions): EditorTarget {
     return {
       get path() { return opts.page().path; },
@@ -232,6 +244,7 @@ export function mountSelectionMenu(o: SelectionMenuOptions): SelectionMenu {
       selection: () => (area.selectionStart === area.selectionEnd ? null : { start: area.selectionStart, end: area.selectionEnd }),
       cursor: () => area.selectionEnd,
       replace: (range, text) => (opts.replace ?? replaceRange)(range, text),
+      select: (range) => selectRange(area, range),
       subscribe(fn) {
         const events = ["select", "keyup", "mouseup", "input", "focus", "blur"];
         for (const ev of events) area.addEventListener(ev, fn);

@@ -403,14 +403,15 @@ test("each new question sends the earlier turns, and the page once per question"
   expect(lastRequest().history ?? []).toEqual([]);
   await answer(a, "One.");
   const b = await ask("Second?");
-  expect(lastRequest().history).toEqual([{ question: "First?", answer: "One." }]);
+  // phase 2g: the first turn carries the page it saw; a turn that saw the same page as the one before carries none
+  expect(lastRequest().history).toEqual([{ question: "First?", answer: "One.", page: GUIDE }]);
   expect(lastRequest().page).toBe(GUIDE);
   await answer(b, "Two.");
   await ask("Third?");
-  expect(lastRequest().history).toEqual([{ question: "First?", answer: "One." }, { question: "Second?", answer: "Two." }]);
+  expect(lastRequest().history).toEqual([{ question: "First?", answer: "One.", page: GUIDE }, { question: "Second?", answer: "Two." }]);
   expect(lastRequest().page).toBe(GUIDE);
-  // The page is in the newest request only, not in the turns.
-  expect(JSON.stringify(lastRequest().history)).not.toContain("body of the guide");
+  // The page goes once in the turns, whatever their number.
+  expect(JSON.stringify(lastRequest().history).split("body of the guide")).toHaveLength(2);
 });
 
 test("a failed or cancelled turn is not kept", async () => {
@@ -427,7 +428,7 @@ test("a failed or cancelled turn is not kept", async () => {
   expect(lastRequest().history ?? []).toEqual([]);
   await answer(c, "Yes.");
   await ask("Next?");
-  expect(lastRequest().history).toEqual([{ question: "Works?", answer: "Yes." }]);
+  expect(lastRequest().history).toEqual([{ question: "Works?", answer: "Yes.", page: GUIDE }]);
 });
 
 test("turns past 96,000 characters lose the oldest first", async () => {
@@ -571,7 +572,7 @@ test("menu requests stay separate blocks, and do not read or join the conversati
   expect(blocks().some((b) => b.querySelector(".zen-agent-quote"))).toBe(true);
   // The next chat turn knows the chat turn only.
   await ask("Follow-up?");
-  expect(lastRequest().history).toEqual([{ question: "Chat question?", answer: "Chat answer." }]);
+  expect(lastRequest().history).toEqual([{ question: "Chat question?", answer: "Chat answer.", page: GUIDE }]);
   // Clear removes the finished menu requests, not the thread.
   panel().querySelector<HTMLButtonElement>('button[data-action="clear"]')!.click();
   await settle();
@@ -856,7 +857,7 @@ test("an edit sends the section at the cursor, its lines and the page, captured 
   const r = lastRequest();
   expect(r).toEqual({
     action: "edit", title: "The Guide", text: "## Install\n\nRun it.", instruction: "Make it a list", target: "section",
-    path: "docs/guide.md", page: DOC, from: 5, to: 7,
+    path: "docs/guide.md", page: DOC, from: 5, to: 7, marker: expect.stringMatching(/^[0-9a-f]{32}$/),
   });
   const o = entry().origin;
   expect(o.where).toBe("editor");
@@ -884,7 +885,7 @@ test("an edit of the whole page sends it as the editor has it now, with whole se
   expect(chipText()).toBe("Page: The Guide");
   await ask("Tidy the headings");
   const r = lastRequest();
-  expect(r).toEqual({ action: "edit", title: "The Guide", text: GUIDE + "Unsaved line.\n", instruction: "Tidy the headings", whole: true, target: "page", path: "docs/guide.md", page: GUIDE + "Unsaved line.\n" });
+  expect(r).toEqual({ action: "edit", title: "The Guide", text: GUIDE + "Unsaved line.\n", instruction: "Tidy the headings", whole: true, target: "page", path: "docs/guide.md", page: GUIDE + "Unsaved line.\n", marker: expect.stringMatching(/^[0-9a-f]{32}$/) });
   expect(r.question).toBeUndefined();
   const o = entry().origin;
   expect(o.range).toEqual({ start: 0, end: (GUIDE + "Unsaved line.\n").length });
@@ -917,12 +918,12 @@ test("the earlier turns go with an edit as context, and the edit is not a turn",
   await ask("Tidy it");
   const edit = lastRequest();
   expect(edit.action).toBe("edit");
-  expect(edit.history).toEqual([{ question: "What is this?", answer: "A guide." }]);
+  expect(edit.history).toEqual([{ question: "What is this?", answer: "A guide." }]); // the words only: an edit sends its target, not the turns' pages
   await answer("id2", "# The Guide\n\nTidy.\n");
   pick("ask");
   await ask("And now?");
   expect(lastRequest().action).toBe("chat");
-  expect(lastRequest().history).toEqual([{ question: "What is this?", answer: "A guide." }]);
+  expect(lastRequest().history).toEqual([{ question: "What is this?", answer: "A guide.", page: expect.stringContaining("The body of the guide.") }]);
   expect(blocks().map((b) => b.querySelector(".zen-agent-block-title")!.textContent)).toEqual(["Chat · claude", "Edit · claude", "Chat · claude"]);
 });
 
@@ -1017,7 +1018,7 @@ test("in Insert mode the chip says the cursor's line, and the request has the se
   const r = lastRequest();
   expect(r).toEqual({
     action: "insert", title: "The Guide", text: "## Install\n\nRun it.", instruction: "Add a note about macOS", line: 7,
-    path: "docs/guide.md", page: DOC,
+    path: "docs/guide.md", page: DOC, marker: expect.stringMatching(/^[0-9a-f]{32}$/),
   });
   const o = entry().origin;
   expect(o.where).toBe("editor");
@@ -1115,4 +1116,50 @@ test("in Ask mode with the editor the chip names what is sent as context, and a 
   expect(lastRequest()).toMatchObject({ action: "chat", question: "What does this say?", page: "## Usage\n\nUse it well." });
   expect(lastRequest().path).toBeUndefined(); // an ask has no guide and no facts: no path
   expect(lastRequest().from).toBeUndefined();
+});
+
+
+// ---- phase 2g: the page once per conversation, markers per conversation (behaviours 81 and 83)
+
+test("a turn's page goes with it only when it differs from the one before; a turn without the page says so", async () => {
+  mount();
+  await settle();
+  const a = await ask("First?");
+  await answer(a, "One.");
+  sources["docs/guide.md"] = GUIDE + "\nA new paragraph.\n"; // the page changes between two questions
+  fire("page:changed", { path: "docs/guide.md" });
+  await settle();
+  const b = await ask("Second?");
+  await answer(b, "Two.");
+  expect(lastRequest().page).toBe(GUIDE + "\nA new paragraph.\n");
+  chip()!.click(); // the chip off: the question is sent without the page
+  const c = await ask("Third?");
+  expect(lastRequest().page).toBeUndefined();
+  await answer(c, "Three.");
+  chip()!.click();
+  await ask("Fourth?");
+  expect(lastRequest().history).toEqual([
+    { question: "First?", answer: "One.", page: GUIDE },
+    { question: "Second?", answer: "Two.", page: GUIDE + "\nA new paragraph.\n" },
+    { question: "Third?", answer: "Three.", nopage: true },
+  ]);
+  expect(lastRequest().page).toBe(GUIDE + "\nA new paragraph.\n");
+});
+
+test("the conversation's marker is made once, goes with every request, and New Conversation makes another", async () => {
+  mount();
+  await settle();
+  const a = await ask("First?");
+  const marker = lastRequest().marker!;
+  expect(marker).toMatch(/^[0-9a-f]{32}$/);
+  await answer(a, "One.");
+  const b = await ask("Second?");
+  expect(lastRequest().marker).toBe(marker);
+  await answer(b, "Two.");
+  newConversation().click();
+  await settle();
+  await ask("Again?");
+  expect(lastRequest().marker).toMatch(/^[0-9a-f]{32}$/);
+  expect(lastRequest().marker).not.toBe(marker);
+  expect(lastRequest().history ?? []).toEqual([]);
 });

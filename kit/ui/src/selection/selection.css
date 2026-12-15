@@ -121,3 +121,50 @@
 .zen-agent-thinking-title { cursor: pointer; }
 .zen-agent-thinking-title:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 .zen-agent-thinking-text { max-height: 12em; overflow: auto; margin-top: var(--space-2); padding-left: var(--space-2); border-left: 1px solid var(--rule); white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; }
+
+/* Phase 2g: every rendered block of the Agent panel (an Ask answer, an Edit's Preview, an Insert's text) is a page at the panel's
+   text size, as Settings › Plugins renders a snippet. The rules match the block itself, wherever it sits in the panel. */
+.zen-page.zen-agent-rendered {
+  max-width: none;
+  width: auto;
+  margin: 0;
+  padding: 0;
+  font: 14px/1.5 var(--font-ui);
+  white-space: normal;
+  box-sizing: border-box;
+}
+.zen-page.zen-agent-rendered[data-layout] { padding: 0; }
+.zen-page.zen-agent-rendered > :last-child { margin-bottom: 0; }
+/* The reader's text size (Settings › Reading) is set by `:root .zen-page:not([data-layout]):not(.zen-print-doc)` from
+   these variables, and its headings by the same selector: a rendered answer sets the variables, and its heading rules
+   carry one class more than the reader's. */
+.zen-page.zen-agent-rendered { --zen-text-size: 14px; --zen-line-height: 1.5; --zen-text-font: var(--font-ui); }
+:root .zen-page.zen-agent-rendered:not([data-layout]):not(.zen-print-doc) :is(h1, h2, h3, h4, h5, h6) { font-size: 1em; line-height: 1.3; }
+:root .zen-page.zen-agent-rendered:not([data-layout]):not(.zen-print-doc) h1 { font-size: 1.3em; }
+:root .zen-page.zen-agent-rendered:not([data-layout]):not(.zen-print-doc) h2 { font-size: 1.15em; }
+.zen-page.zen-agent-rendered pre { font-size: 12px; }
+.zen-agent-answer:has(.zen-agent-rendered) { white-space: normal; }
+
+/* The lines an edit changes (behaviour 86): black and white only. The marks are "−" and "+", the removed text is struck
+   through in the quiet colour, and the unchanged lines are folded into buttons. */
+.zen-agent-change-head { margin: 0 0 var(--space-2); color: var(--fg-muted); font-size: 12px; overflow-wrap: anywhere; user-select: text; }
+.zen-agent-lines { padding: 0 var(--space-1); font-size: 12px; color: var(--fg); text-decoration: underline; }
+.zen-agent-lines:disabled { color: var(--fg-muted); text-decoration: none; }
+.zen-agent-diff {
+  margin: 0 0 var(--space-3);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius);
+  font: 12px/1.5 var(--font-mono);
+  overflow: auto;
+  max-height: 24em;
+  user-select: text;
+}
+.zen-diff-row { display: flex; align-items: baseline; gap: var(--space-2); padding: 0 var(--space-2); }
+.zen-diff-n { flex: none; min-width: 3ch; text-align: right; color: var(--fg-muted); font-variant-numeric: tabular-nums; user-select: none; }
+.zen-diff-mark { flex: none; width: 1ch; white-space: pre; user-select: none; }
+.zen-diff-text { flex: 1; min-width: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.zen-diff-row.is-removed .zen-diff-text { color: var(--fg-muted); text-decoration: line-through; }
+.zen-diff-row.is-added { background: var(--bg-subtle); }
+.zen-diff-row.is-added .zen-diff-text { font-weight: 600; }
+.zen-diff-fold { display: block; width: 100%; padding: 0 var(--space-2); text-align: left; font: inherit; color: var(--fg-muted); background: transparent; border-radius: 0; }
+.zen-diff-fold:hover { color: var(--fg); background: var(--bg-subtle); }
