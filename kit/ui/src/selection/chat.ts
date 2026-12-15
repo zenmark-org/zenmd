@@ -4,7 +4,7 @@
 //
 // The conversation lives in this object, in memory, for this window only: it is never written to disk, never logged, and
 // closing the window forgets it. Menu requests (Explain, Fix…, Ask…) do not read it and do not join it.
-import type { AgentRequest, AgentTurn } from "../host";
+import type { AgentInfo, AgentRequest, AgentTurn } from "../host";
 import { openMenu, type MenuEntry } from "../nav/menu";
 import { el } from "../shell/dom";
 import type { AgentEntry, AgentHost, AgentOrigin, AgentSession } from "./ask";
@@ -76,10 +76,10 @@ export type ChatMode = "ask" | "edit" | "insert";
 /** What an Ask is about, or an Edit changes: the selection, the section at the cursor, or the whole page. */
 export type Scope = "selection" | "section" | "page";
 
-const editors = new WeakMap<Document, { target: EditorTarget | null; subs: Set<() => void>; mode: ChatMode }>();
+const editors = new WeakMap<Document, { target: EditorTarget | null; subs: Set<() => void>; mode: ChatMode; agent: string }>();
 const editorSlot = (doc: Document) => {
   let s = editors.get(doc);
-  if (!s) editors.set(doc, (s = { target: null, subs: new Set(), mode: "ask" }));
+  if (!s) editors.set(doc, (s = { target: null, subs: new Set(), mode: "ask", agent: "" }));
   return s;
 };
 
@@ -124,8 +124,6 @@ export type ChatOptions = {
   host: AgentHost;
   session: AgentSession;
   pages?: PageFollower;
-  /** The agent the turns go to; "" is the default one. */
-  agent?: () => string;
 };
 
 export type Chat = {
@@ -139,8 +137,8 @@ export type Chat = {
   newConversation(): void;
   /** Whether there is anything to start again from: an earlier turn, or a turn in the thread. */
   hasConversation(): boolean;
-  /** Tells the box how many agents are set up (null: not known yet); with none the box is hidden. */
-  setAgents(n: number | null): void;
+  /** Tells the box which agents are set up (null: not known yet); with none the box is hidden, with several the agent can be chosen (behaviour 89). */
+  setAgents(list: readonly AgentInfo[] | null): void;
   focus(): void;
   hasFocus(): boolean;
   /** Called when the thread's turns or the conversation changed. */
@@ -165,7 +163,12 @@ export function createChat(o: ChatOptions): Chat {
   caret.setAttribute("aria-haspopup", "menu");
   caret.setAttribute("aria-label", "Choose what the agent works on");
   caret.title = "Choose what the agent works on";
-  context.append(chip, caret);
+  // The agent the next message goes to, on the right of the row (behaviour 89): a menu with several agents, plain text with one.
+  const agentBtn = el("button", "zen-chat-agent");
+  agentBtn.type = "button";
+  agentBtn.setAttribute("aria-haspopup", "menu");
+  const agentName = el("span", "zen-chat-agent-name");
+  context.append(chip, caret, agentBtn, agentName);
   const noteEl = el("p", "zen-chat-note");
   noteEl.id = `zen-chat-note-${Math.random().toString(36).slice(2, 8)}`;
   const row = el("div", "zen-chat-row");
@@ -228,6 +231,7 @@ export function createChat(o: ChatOptions): Chat {
   let loadSeq = 0;
   let destroyed = false;
   const slot = editorSlot(doc);
+  let agents: readonly AgentInfo[] | null = null; // the agents of config.yml, once the panel has told
   let mode: ChatMode = slot.mode; // kept for the window: a new panel starts as the last one was left
   let override: { scope: Scope; sig: string } | null = null; // the target the user chose; the cursor or selection moving ends it
   let editor: EditorTarget | null = editorSlot(doc).target;
@@ -346,6 +350,32 @@ export function createChat(o: ChatOptions): Chat {
     noteEl.textContent = parts.join(" ");
     noteEl.hidden = parts.length === 0;
     drawChip(p);
+    drawAgent();
+  }
+
+  /** The agent the next message goes to: the one chosen for this window if it is still in config.yml, else the default. */
+  function currentAgent(): AgentInfo | null {
+    const list = agents ?? [];
+    return list.find((a) => a.id === slot.agent) ?? list.find((a) => a.default) ?? list[0] ?? null;
+  }
+  /** The id the host gets: "" is the default one, resolved in Go. */
+  function agentArg(): string {
+    const a = currentAgent();
+    return a && !a.default && a.id === slot.agent ? a.id : "";
+  }
+  function drawAgent(): void {
+    const a = currentAgent();
+    const several = (agents?.length ?? 0) > 1;
+    agentBtn.hidden = !a || !several;
+    agentName.hidden = !a || several;
+    if (a) {
+      agentBtn.textContent = `${a.id} ▾`;
+      agentBtn.setAttribute("aria-label", `Agent: ${a.id}`);
+      agentBtn.title = "Choose the agent the next message goes to";
+      agentName.textContent = a.id;
+      agentName.title = "The agent the next message goes to";
+    }
+    context.hidden = context.hidden && agentBtn.hidden && agentName.hidden;
   }
 
   function drawChip(p: Places | null): void {
@@ -447,6 +477,22 @@ export function createChat(o: ChatOptions): Chat {
     const next = list[(list.indexOf(scopeOf(p)) + 1) % list.length];
     override = { scope: next, sig: p.sig };
     refresh();
+  });
+  agentBtn.addEventListener("click", () => {
+    const cur = currentAgent();
+    const r = agentBtn.getBoundingClientRect();
+    const entries: MenuEntry[] = (agents ?? []).map((a) => ({
+      label: a.default ? `${a.id} (default)` : a.id,
+      run: () => { slot.agent = a.default ? "" : a.id; refresh(); },
+    }));
+    const m = openMenu({ doc, entries, x: r.left, y: r.bottom, returnFocus: agentBtn, label: "Agent" });
+    // The same menu, with the agents as a choice of one: radios, the current one checked.
+    m.el.querySelectorAll<HTMLElement>(".zen-menu-item").forEach((item, i) => {
+      item.setAttribute("role", "menuitemradio");
+      const a = agents![i];
+      item.setAttribute("aria-checked", String(a.id === cur?.id));
+      if (a.id === cur?.id) item.focus();
+    });
   });
   caret.addEventListener("click", () => {
     const p = places();
@@ -581,7 +627,7 @@ export function createChat(o: ChatOptions): Chat {
     build(q).then((req) => {
       preparing = false;
       if (destroyed || mine !== gen) return refresh(); // New Conversation came in between
-      active = session.ask(req, { where: "reader", path: editor?.path ?? path ?? "", text: "" }, o.agent?.() ?? "");
+      active = session.ask(req, { where: "reader", path: editor?.path ?? path ?? "", text: "" }, agentArg());
       refresh();
       fire();
     }, (err) => {
@@ -621,7 +667,7 @@ export function createChat(o: ChatOptions): Chat {
     const req: AgentRequest = { action: "edit", title: p.pageName, text: part.text, instruction: q, target: scope, path: editor.path, page: p.src };
     if (scope === "page") req.whole = true;
     else { req.from = part.from; req.to = part.to; }
-    active = session.ask(withHistory(req), origin(editor, part.text, part.range, scope === "page"), o.agent?.() ?? "");
+    active = session.ask(withHistory(req), origin(editor, part.text, part.range, scope === "page"), agentArg());
     refresh();
     fire();
   }
@@ -633,7 +679,7 @@ export function createChat(o: ChatOptions): Chat {
     const req: AgentRequest = { action: "insert", title: p.pageName, text: p.section ? p.section.text : cutPage(p.src).text, instruction: q, line: p.line, path: editor.path, page: p.src };
     const start = lineStart(p.src, p.line);
     const end = lineEnd(p.src, p.line);
-    active = session.ask(withHistory(req), origin(editor, p.src.slice(start, end), { start, end }, false), o.agent?.() ?? "");
+    active = session.ask(withHistory(req), origin(editor, p.src.slice(start, end), { start, end }, false), agentArg());
     refresh();
     fire();
   }
@@ -681,7 +727,12 @@ export function createChat(o: ChatOptions): Chat {
       fire();
     },
     hasConversation: () => turns.length > 0 || session.entries().some((e) => e.request.action === "chat"),
-    setAgents(n) { root.hidden = n === 0; },
+    setAgents(list) {
+      agents = list;
+      if (list && list.length > 0 && !list.some((a) => a.id === slot.agent)) slot.agent = ""; // the chosen agent left config.yml: the default again
+      root.hidden = list?.length === 0;
+      refresh();
+    },
     focus: () => { if (!root.hidden) box.focus(); },
     hasFocus: () => root.contains(doc.activeElement),
     onChange: (fn) => { changed.push(fn); },

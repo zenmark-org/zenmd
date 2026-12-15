@@ -225,7 +225,11 @@ func (z *Zen) AllowAgent(id string) (err error) {
 	if err != nil {
 		return err
 	}
-	return store.Allow(a)
+	if err := store.Allow(a); err != nil {
+		return err
+	}
+	z.agentsChanged()
+	return nil
 }
 
 // ForgetAgent takes the permission of the agent back: it asks again the next time.
@@ -238,7 +242,11 @@ func (z *Zen) ForgetAgent(id string) (err error) {
 	if err != nil {
 		return err
 	}
-	return store.Forget(id)
+	if err := store.Forget(id); err != nil {
+		return err
+	}
+	z.agentsChanged()
+	return nil
 }
 
 // SetDefaultAgent writes agents.default in config.yml (only that line changes).
@@ -264,10 +272,23 @@ func (z *Zen) SetDefaultAgent(id string) (err error) {
 	if err != nil {
 		return err
 	}
-	if string(out) == string(src) {
-		return nil
+	if string(out) != string(src) {
+		if err := config.WriteAtomic(z.globalPath, out, 0o644); err != nil {
+			return err
+		}
 	}
-	return config.WriteAtomic(z.globalPath, out, 0o644)
+	z.agentsChanged()
+	return nil
+}
+
+// EventAgentsChanged (no payload) follows Use as Default, Allow and Forget: every window reads the agents again, so the
+// Agent panel follows a new default at once.
+const EventAgentsChanged = "agents:changed"
+
+func (z *Zen) agentsChanged() {
+	if z.events != nil {
+		z.events.Emit(EventAgentsChanged, nil)
+	}
 }
 
 // AskAgent starts the agent (agent "" is the default) on r and returns the id of the request at once. The answer comes as
