@@ -630,14 +630,14 @@ test("only one side panel is open at a time: a second replaces the first, which 
   l.el.remove();
 });
 
-test("the page keeps 480 px: the panel is fitted to the frame and again when the window, the sidebar or its width change", () => {
+test("the page keeps 400 px: the panel is fitted to the frame and again when the window, the sidebar or its width change", () => {
   const l = createLayout();
   document.body.append(l.el);
   const p = panelOf();
   frameWidth(l, 1400);
   l.setSidePanel(p);
   expect(p.shownWidth()).toBe(360);
-  frameWidth(l, 1000); // 1000 - 260 (sidebar) - 480 = 260: below 280
+  frameWidth(l, 900); // 900 - 260 (sidebar) - 400 = 240: below 280
   window.dispatchEvent(new Event("resize"));
   expect(p.replacesPage()).toBe(true);
   expect(l.el.querySelector<HTMLElement>(".zen-content")!.hidden).toBe(true); // it replaces the page until it is closed
@@ -646,9 +646,9 @@ test("the page keeps 480 px: the panel is fitted to the frame and again when the
   expect(p.shownWidth()).toBe(360);
   expect(l.el.querySelector<HTMLElement>(".zen-content")!.hidden).toBe(false);
   l.toggleSidebar();
-  frameWidth(l, 1100); // 1100 - 260 - 480 = 360
-  l.setSidebarWidth(300); // 1100 - 300 - 480 = 320
-  expect(p.shownWidth()).toBe(320);
+  frameWidth(l, 1000); // 1000 - 260 - 400 = 340
+  l.setSidebarWidth(300); // 1000 - 300 - 400 = 300
+  expect(p.shownWidth()).toBe(300);
   l.setSidePanel(null);
   expect(l.el.querySelector<HTMLElement>(".zen-content")!.hidden).toBe(false); // the page is back when the panel goes
   l.el.remove();

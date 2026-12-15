@@ -12,7 +12,7 @@ export const SIDEPANEL_DEFAULT = 360;
 export const SIDEPANEL_MIN = 280;
 export const SIDEPANEL_MAX = 560;
 /** The page never gets narrower than this beside a side panel. */
-export const SIDEPANEL_PAGE_MIN = 480;
+export const SIDEPANEL_PAGE_MIN = 400;
 const KEY_STEP = 16;
 
 /** The localStorage key of a panel's remembered width: per id, kept per machine like the sidebar's. */
@@ -39,7 +39,7 @@ export type SidePanel = {
   width(): number;
   /** Clamps to 280–560, applies and remembers the width. */
   setWidth(px: number): void;
-  /** The room for the page and the panel together; the panel gets narrower first so the page keeps 480 px, and below 280 it replaces the page. */
+  /** The room for the page and the panel together; the panel gets narrower first so the page keeps 400 px, and below 280 it replaces the page. */
   fit(space: number): void;
   /** The width as shown, after fit. */
   shownWidth(): number;

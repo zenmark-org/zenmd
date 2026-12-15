@@ -36,7 +36,7 @@ test("nothing in it is about agents", () => {
 });
 
 test("the width is 360 by default, between 280 and 560, and the edge reports it", () => {
-  expect([SIDEPANEL_DEFAULT, SIDEPANEL_MIN, SIDEPANEL_MAX, SIDEPANEL_PAGE_MIN]).toEqual([360, 280, 560, 480]);
+  expect([SIDEPANEL_DEFAULT, SIDEPANEL_MIN, SIDEPANEL_MAX, SIDEPANEL_PAGE_MIN]).toEqual([360, 280, 560, 400]);
   const p = make();
   expect(p.width()).toBe(360);
   p.setWidth(100);
@@ -105,21 +105,21 @@ test("dragging the edge sets the width from the pointer and remembers it", () =>
   expect(p.width()).toBe(440); // the drag is over
 });
 
-test("the page keeps 480 px: the panel gets narrower first, and below 280 it replaces the page", () => {
+test("the page keeps 400 px: the panel gets narrower first, and below 280 it replaces the page", () => {
   const p = make();
   p.fit(1200);
   expect(p.shownWidth()).toBe(360);
   expect(p.replacesPage()).toBe(false);
-  p.fit(900); // 900 - 480 = 420 left for the panel
+  p.fit(900); // 900 - 400 = 500 left for the panel
   expect(p.shownWidth()).toBe(360);
-  p.fit(800);
+  p.fit(720);
   expect(p.shownWidth()).toBe(320);
   expect(p.el.style.getPropertyValue("--sidepanel-width")).toBe("320px");
   expect(p.width()).toBe(360); // what the user chose is kept
-  p.fit(760);
+  p.fit(680);
   expect(p.shownWidth()).toBe(280);
   expect(p.replacesPage()).toBe(false);
-  p.fit(700); // 220 would be left: not beside the page
+  p.fit(600); // 200 would be left: not beside the page
   expect(p.replacesPage()).toBe(true);
   expect(p.el.classList.contains("is-replacing")).toBe(true);
   p.fit(1200);
@@ -128,9 +128,9 @@ test("the page keeps 480 px: the panel gets narrower first, and below 280 it rep
   expect(p.shownWidth()).toBe(360);
 });
 
-test("the edge cannot make the page narrower than 480 px", () => {
+test("the edge cannot make the page narrower than 400 px", () => {
   const p = make();
-  p.fit(800);
+  p.fit(720);
   key(edge(p), "End");
   expect(p.shownWidth()).toBe(320);
   expect(p.width()).toBe(560); // asked for, shown as far as it fits

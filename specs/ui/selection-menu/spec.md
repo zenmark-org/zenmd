@@ -187,7 +187,7 @@ It is built in three phases. Each one is useful alone and merges on its own:
     notice dot (`setNotice`), "Answer ready" or "Agent failed". Opening the panel clears it.
 42. Its width is 360 px by default, resizable by dragging its inner edge between 280
     and 560 px, and remembered like the sidebar's. The page never gets narrower than
-    480 px: when the window is too narrow for both, the panel gets narrower first, and
+    400 px: when the window is too narrow for both, the panel gets narrower first, and
     below 280 px it does not open beside the page but replaces it until it is closed.
 43. The panel shows this window's requests as one column, newest at the top. Each
     request is a block: the action and agent ("Fix · claude"), the selected text as a

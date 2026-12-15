@@ -138,7 +138,7 @@ export type Layout = {
   /**
    * Puts a side panel beside the page, on the side away from the sidebar; null takes it away. At most one is there: a
    * second replaces the first, which is told (`replaced`). It is not in the view group: Settings, Export and the Inspector
-   * neither close it nor are closed by it. The page keeps 480 px; below that the panel gets narrower, and in a window too
+   * neither close it nor are closed by it. The page keeps 400 px; below that the panel gets narrower, and in a window too
    * narrow for both it replaces the page until it is closed.
    */
   setSidePanel(panel: SidePanel | null): void;
@@ -283,7 +283,7 @@ export function createLayout(handlers: LayoutHandlers = {}): Layout {
     fitSidePanel();
   };
 
-  /** The side panel gets what the sidebar leaves; the page keeps 480 px of it, or the panel replaces the page. */
+  /** The side panel gets what the sidebar leaves; the page keeps 400 px of it, or the panel replaces the page. */
   function fitSidePanel(): void {
     if (!sidePanel) {
       content.hidden = false;
