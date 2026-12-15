@@ -11,12 +11,14 @@ follows [Semantic Versioning](https://semver.org) (see docs/wiki/VERSIONING.md).
 - Explain, fix or ask about selected text with a command-line agent you have installed, such as Claude Code: the answer streams into a panel beside the page, and Replace puts a fix in the editor. `agents:` in `config.yml`, Settings › Agents and `zenmd ask` (ui/selection-menu).
 - Ask a model server running on your Mac, such as mlx_lm.server, Ollama or LM Studio: `endpoint:` in `config.yml` agents (ui/selection-menu).
 - Talk with an agent about the open page from a box in the Agent panel; follow-up questions remember the conversation, and `zenmd ask --page` sends a page with a question (ui/selection-menu).
+- Edit… asks an agent to change the selection or the whole page with your instruction; Replace puts the result in the editor as one undo step, and `zenmd ask edit` does the same in a terminal. A reasoning model's thinking is folded away from every answer (ui/selection-menu).
 - Docs: how-tos for embedding the engine in a Go program and writing a plugin, a page for each layout, a table of plugin options, exit codes for each command, what works without the app, and a contributing guide (#44).
 
 ### Changed
 - Go API: `NativePrint` and `PrintFromContext` in `kit/desktop` take the name of the paper to print on as a last argument; pass `""` for the system's default paper.
 
 ### Fixed
+- Fix… in an editor window shows its answer again: editor windows have the Agent panel (ui/selection-menu).
 - A `:::` block that is indented, such as one in a list item, is drawn instead of shown as text; blocks in a list item, MyST directives too, stay inside the item instead of splitting the list.
 - A handout prints on the paper of its `paper` option, A4 or Letter, from Zenmark and from an exported site; it always asked for A4. `zenmd export pdf --page-size` sets the paper on Macs where the size was ignored and the PDF came out on the default paper.
 - A Go program can import `github.com/zenmark-org/zenmd/engine/session` with `go get` alone: the built browser runtime is now part of the module, so no clone, npm build or `replace` is needed (#44).

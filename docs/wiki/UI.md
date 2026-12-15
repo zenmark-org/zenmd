@@ -129,7 +129,11 @@ Spacing scale 4/8/12/16/24/32/48. Radius 6px. No shadows except the modal.
   unchanged). The column is oldest at the top, newest at the bottom beside the box. At the
   bottom, a box ("Ask about this page…", ↩ sends, ⇧↩ new line, up to 8 lines) with the Page
   chip above it, a toggle that follows the page shown, holds a conversation whose follow-ups
-  remember earlier turns; New Conversation is in the header and on ⌘N inside the panel. Settings › Agents uses the Settings frame: agents on the left, details on
+  remember earlier turns; New Conversation is in the header and on ⌘N inside the panel. Edit… (editor only) and the box's Edit
+  toggle beside Send ask for new text for the selection, or the whole page; the chip then reads "Page: <title>"
+  or "Selection: <n> words", and the answer offers "Replace Page (n lines changed)" or "No changes". A
+  leading reasoning section of any answer is folded as "Thinking". Editor windows have the same panel,
+  through `createSidePanelHost`. Settings › Agents uses the Settings frame: agents on the left, details on
   the right, and `emptyDetail` text in the left column when there are none.
 - **States.** Loading: keep the old page, show a 2px progress line under the
   top bar after 150 ms. Error: message in the page area with a Retry button.
