@@ -5,8 +5,10 @@
 // The conversation lives in this object, in memory, for this window only: it is never written to disk, never logged, and
 // closing the window forgets it. Menu requests (Explain, Fix…, Ask…) do not read it and do not join it.
 import type { AgentRequest, AgentTurn } from "../host";
+import { openMenu, type MenuEntry } from "../nav/menu";
 import { el } from "../shell/dom";
 import type { AgentEntry, AgentHost, AgentOrigin, AgentSession } from "./ask";
+import { lineEnd, lineOf, lineStart, sectionAt } from "./section";
 import { showStatus } from "./status";
 
 /** A page is cut here, in characters (the Go side cuts the same way). */
@@ -53,22 +55,29 @@ export function trimHistory(turns: readonly AgentTurn[]): AgentTurn[] {
 }
 
 /**
- * The editor of this window, as the box's Edit toggle sees it (phase 2e): the page's text as it is now (the draft), the
- * selection, the way to put text in as one undo step, and a way to hear when the text or the selection changes.
+ * The editor of this window, as the box's modes see it (phases 2e and 2f): the page's text as it is now (the draft), the
+ * selection, the cursor, the way to put text in as one undo step, and a way to hear when the text or the selection changes.
  */
 export type EditorTarget = {
   path: string;
   source(): string;
   /** The editor's selection in UTF-16 units; null when there is none. */
   selection(): { start: number; end: number } | null;
+  /** The cursor's offset (the end of the selection when there is one); without it the selection's end, else the top. */
+  cursor?(): number;
   replace(range: { start: number; end: number }, text: string): void;
   subscribe(fn: () => void): () => void;
 };
 
-const editors = new WeakMap<Document, { target: EditorTarget | null; subs: Set<() => void> }>();
+/** Ask answers a question; Edit changes the selection, the section or the page; Insert puts new text at the cursor's line. */
+export type ChatMode = "ask" | "edit" | "insert";
+/** What an Ask is about, or an Edit changes: the selection, the section at the cursor, or the whole page. */
+export type Scope = "selection" | "section" | "page";
+
+const editors = new WeakMap<Document, { target: EditorTarget | null; subs: Set<() => void>; mode: ChatMode }>();
 const editorSlot = (doc: Document) => {
   let s = editors.get(doc);
-  if (!s) editors.set(doc, (s = { target: null, subs: new Set() }));
+  if (!s) editors.set(doc, (s = { target: null, subs: new Set(), mode: "ask" }));
   return s;
 };
 
@@ -80,12 +89,17 @@ export function registerEditor(doc: Document, target: EditorTarget): () => void 
   return () => {
     if (slot.target !== target) return;
     slot.target = null;
+    slot.mode = "ask"; // the page has no place in an editor now: only Ask is left
     slot.subs.forEach((fn) => fn());
   };
 }
 
 const words = (s: string): number => s.trim().split(/\s+/).filter(Boolean).length;
 const NOT_EDITABLE = "Open the page in the editor to edit it";
+const MODES: { mode: ChatMode; label: string; key: string }[] = [
+  { mode: "ask", label: "Ask", key: "1" }, { mode: "edit", label: "Edit", key: "2" }, { mode: "insert", label: "Insert", key: "3" },
+];
+const wordsLabel = (text: string): string => { const n = words(text); return `${n} ${n === 1 ? "word" : "words"}`; };
 
 /** What the panel follows: the path of the page shown in the window (or being edited), "" or null for none. */
 export type PageFollower = {
@@ -134,7 +148,13 @@ export function createChat(o: ChatOptions): Chat {
   const chipMark = el("span", "zen-chat-chip-mark", "×");
   chipMark.setAttribute("aria-hidden", "true");
   chip.append(chipLabel, chipMark);
-  context.append(chip);
+  // The menu of the chip: the selection, the section or the page, by name (phase 2f).
+  const caret = el("button", "zen-chat-chip-menu", "▾");
+  caret.type = "button";
+  caret.setAttribute("aria-haspopup", "menu");
+  caret.setAttribute("aria-label", "Choose what the agent works on");
+  caret.title = "Choose what the agent works on";
+  context.append(chip, caret);
   const noteEl = el("p", "zen-chat-note");
   noteEl.id = `zen-chat-note-${Math.random().toString(36).slice(2, 8)}`;
   const row = el("div", "zen-chat-row");
@@ -144,10 +164,25 @@ export function createChat(o: ChatOptions): Chat {
   box.setAttribute("aria-label", "Ask the agent");
   box.setAttribute("aria-describedby", noteEl.id);
   box.spellcheck = true;
-  const editBtn = el("button", "zen-chat-edit", "Edit");
-  editBtn.type = "button";
-  editBtn.dataset.action = "chat-edit";
-  editBtn.setAttribute("aria-pressed", "false");
+  row.append(box);
+  // The mode: Ask, Edit, Insert (the plugin kit's choice: radios in labels), beside Send.
+  const controls = el("div", "zen-chat-controls");
+  const modes = el("div", "zen-chat-modes");
+  modes.setAttribute("role", "radiogroup");
+  modes.setAttribute("aria-label", "What the message does");
+  const radioName = `zen-chat-mode-${Math.random().toString(36).slice(2, 8)}`;
+  const radios = new Map<ChatMode, HTMLInputElement>();
+  for (const m of MODES) {
+    const label = el("label", "zen-choice zen-chat-mode");
+    const input = el("input");
+    input.type = "radio";
+    input.name = radioName;
+    input.value = m.mode;
+    input.title = `${m.label} (⌘${m.key})`;
+    label.append(input, el("span", "", m.label));
+    radios.set(m.mode, input);
+    modes.append(label);
+  }
   const sendBtn = el("button", "primary zen-chat-send", "Send");
   sendBtn.type = "button";
   sendBtn.dataset.action = "chat-send";
@@ -155,15 +190,15 @@ export function createChat(o: ChatOptions): Chat {
   stopBtn.type = "button";
   stopBtn.dataset.action = "chat-stop";
   stopBtn.hidden = true;
-  row.append(box, editBtn, sendBtn, stopBtn);
-  // Why Edit is off, with the way out: in the reader the page has no place in the editor's text.
+  controls.append(modes, sendBtn, stopBtn);
+  // Why Edit and Insert are off, with the way out: in the reader the page has no place in the editor's text.
   const editNote = el("div", "zen-chat-edit-note");
   const editHint = el("p", "zen-chat-edit-hint", NOT_EDITABLE);
   const openBtn = el("button", "ghost zen-chat-open-editor", "Open in Editor");
   openBtn.type = "button";
   openBtn.dataset.action = "chat-open-editor";
   editNote.append(editHint, openBtn);
-  root.append(context, noteEl, row, editNote);
+  root.append(context, noteEl, row, controls, editNote);
 
   const turns: AgentTurn[] = []; // the kept turns: only finished, successful ones
   const recorded = new WeakSet<AgentEntry>();
@@ -175,11 +210,12 @@ export function createChat(o: ChatOptions): Chat {
   let chipOn = true; // the Page chip: on by default
   let active: AgentEntry | null = null; // the turn that waits or runs
   let preparing = false; // a question is being made ready (the page is read)
-  let pageCut = false; // the page is over the limit
   let gen = 0; // the conversation's number: New Conversation starts another
   let loadSeq = 0;
   let destroyed = false;
-  let editing = false; // the Edit toggle: the next message edits the page or the selection
+  const slot = editorSlot(doc);
+  let mode: ChatMode = slot.mode; // kept for the window: a new panel starts as the last one was left
+  let override: { scope: Scope; sig: string } | null = null; // the target the user chose; the cursor or selection moving ends it
   let editor: EditorTarget | null = editorSlot(doc).target;
   let offEditor: (() => void) | null = null;
 
@@ -206,60 +242,125 @@ export function createChat(o: ChatOptions): Chat {
 
   const question = () => box.value.trim();
   const tooLong = () => chars(question()) > MAX_CHAT_QUESTION;
-  const canSend = () => question() !== "" && !tooLong() && !busy();
 
-  /** What an edit changes now: the editor's selection when it has one with text in it, else the whole page. */
-  function aim(): { text: string; range: { start: number; end: number }; whole: boolean } | null {
+  /** A part of the page that a message can be about: its text, where it is in the editor, and its lines. */
+  type Part = { text: string; range: { start: number; end: number }; from: number; to: number };
+  type Places = { src: string; cursor: number; sig: string; line: number; selection: Part | null; section: (Part & { title: string }) | null; page: Part; pageName: string };
+
+  /** What the cursor and the selection point at now, in the editor's draft. Null without an editor. */
+  function places(): Places | null {
     if (!editor) return null;
     const src = editor.source();
     const sel = editor.selection();
+    const lines = (start: number, end: number) => ({ from: lineOf(src, start), to: lineOf(src, Math.max(start, end - 1)) });
+    let selection: Part | null = null;
     if (sel) {
       const start = Math.max(0, Math.min(sel.start, sel.end));
       const end = Math.min(src.length, Math.max(sel.start, sel.end));
       const text = src.slice(start, end);
-      if (text.trim()) return { text, range: { start, end }, whole: false };
+      if (text.trim()) selection = { text, range: { start, end }, ...lines(start, end) };
     }
-    return { text: src, range: { start: 0, end: src.length }, whole: true };
+    const cursor = Math.max(0, Math.min(src.length, editor.cursor?.() ?? sel?.end ?? 0));
+    const sec = sectionAt(src, cursor);
+    const section = sec.title === "" ? null : { text: src.slice(sec.start, sec.end), range: { start: sec.start, end: sec.end }, from: sec.from, to: sec.to, title: sec.title };
+    const sig = `${selection ? `${selection.range.start}-${selection.range.end}` : ""}:${cursor}`;
+    return {
+      src, cursor, sig, line: lineOf(src, cursor), selection, section,
+      page: { text: src, range: { start: 0, end: src.length }, from: 1, to: lineOf(src, src.length) },
+      pageName: pageTitle(src, editor.path),
+    };
   }
+  /** The parts the chip can name now, narrowest first. */
+  const scopes = (p: Places): Scope[] => [...(p.selection ? ["selection" as const] : []), ...(p.section ? ["section" as const] : []), "page"];
+  /** The target: the one the user chose while the cursor and the selection stayed, else the narrowest there is. */
+  function scopeOf(p: Places): Scope {
+    const list = scopes(p);
+    if (override && override.sig === p.sig && list.includes(override.scope)) return override.scope;
+    return list[0];
+  }
+  const partOf = (p: Places, scope: Scope): Part => (scope === "selection" ? p.selection! : scope === "section" ? p.section! : p.page);
+  const scopeLabel = (p: Places, scope: Scope): string =>
+    scope === "selection" ? `Selection: ${wordsLabel(p.selection!.text)}` : scope === "section" ? `Section: ${p.section!.title}` : `Page: ${p.pageName}`;
+
+  /** What an empty Ask explains: the page, the section or the selection by the chip; null when the chip leaves it out. */
+  function explains(): Scope | null {
+    if (editor) {
+      const p = places()!;
+      return chipOn ? scopeOf(p) : null;
+    }
+    return chipOn && path && source !== null ? "page" : null;
+  }
+  const canSend = () => {
+    if (question() === "" && !(mode === "ask" && explains())) return false;
+    return !tooLong() && !busy();
+  };
+
+  const placeholder: Record<ChatMode, string> = {
+    ask: "Ask about this page…",
+    edit: "Say how to change the page, the section or the selection…",
+    insert: "Say what to add at the cursor…",
+  };
 
   function refresh(): void {
     const running = busy();
-    if (!editor) editing = false;
+    if (!editor && mode !== "ask") { mode = "ask"; slot.mode = "ask"; }
     sendBtn.disabled = !canSend();
     sendBtn.hidden = running;
     stopBtn.hidden = !running;
-    editBtn.disabled = !editor;
-    editBtn.setAttribute("aria-pressed", String(editing));
-    box.placeholder = editing ? "Say how to change the page or the selection…" : "Ask about this page…";
-    editBtn.title = !editor ? NOT_EDITABLE : editing ? "The next message changes the page or the selection. Click to ask a question instead." : "Make the next message an edit of the page or the selection";
+    for (const [m, r] of Array.from(radios)) {
+      r.checked = m === mode;
+      r.disabled = m !== "ask" && !editor;
+    }
+    box.placeholder = placeholder[mode];
     const showHint = !editor && Boolean(path) && source !== null;
     editNote.hidden = !showHint;
     openBtn.hidden = !host.openEditor;
     const n = chars(question());
     const parts: string[] = [];
-    const target = editing ? aim() : null;
-    if (!editing && chipOn && path && source !== null && pageCut) parts.push(`Only the first ${group(MAX_CHAT_PAGE)} characters are sent.`);
-    if (target?.whole && chars(target.text) > MAX_CHAT_PAGE) parts.push(`This page is longer than ${group(MAX_CHAT_PAGE)} characters: select the part to edit.`);
+    const p = places();
+    if (p && mode === "edit") {
+      const scope = scopeOf(p);
+      if (scope !== "selection" && chars(partOf(p, scope).text) > MAX_CHAT_PAGE) parts.push(`This ${scope} is longer than ${group(MAX_CHAT_PAGE)} characters: select the part to edit.`);
+    } else if (mode === "ask" && chipOn) {
+      const text = p ? partOf(p, scopeOf(p)).text : source;
+      if (text !== null && (p || (path && source !== null)) && chars(text) > MAX_CHAT_PAGE) parts.push(`Only the first ${group(MAX_CHAT_PAGE)} characters are sent.`);
+    }
     if (n > MAX_CHAT_QUESTION) parts.push(`The question has ${group(n)} characters; the most Zenmark sends is ${group(MAX_CHAT_QUESTION)}.`);
     noteEl.textContent = parts.join(" ");
     noteEl.hidden = parts.length === 0;
-    drawChip();
+    drawChip(p);
   }
 
-  function drawChip(): void {
-    const target = editing ? aim() : null;
-    if (target && editor) {
-      // An edit says what it will change: the selection or the page. It is not for leaving out.
-      const n = words(target.text);
-      chip.hidden = false;
+  function drawChip(p: Places | null): void {
+    chip.classList.remove("is-off");
+    if (p) {
+      // With the editor the chip says what the agent works on, and a click widens it: selection, section, page, and round.
       context.hidden = false;
-      chip.disabled = true;
-      chipLabel.textContent = target.whole ? `Page: ${pageTitle(target.text, editor.path)}` : `Selection: ${n} ${n === 1 ? "word" : "words"}`;
-      chipMark.textContent = "";
-      chip.title = target.whole ? "The whole page is changed. Select part of it to change only that." : "Only the selection is changed.";
-      chip.classList.remove("is-off");
+      chip.hidden = false;
+      chip.removeAttribute("aria-pressed");
+      if (mode === "insert") {
+        chip.disabled = true;
+        caret.hidden = true;
+        chipLabel.textContent = `At line ${p.line}`;
+        chipMark.textContent = "";
+        chip.title = "The new text goes after this line. The section it is in is sent with it.";
+        return;
+      }
+      const scope = scopeOf(p);
+      const list = scopes(p);
+      const off = mode === "ask" && !chipOn;
+      chipLabel.textContent = scopeLabel(p, scope);
+      caret.hidden = false;
+      chip.disabled = list.length < 2 && mode === "edit";
+      chip.classList.toggle("is-off", off);
+      chip.setAttribute("aria-pressed", String(!off));
+      chipMark.textContent = mode === "ask" && list.length < 2 ? (off ? "+" : "×") : "";
+      if (off) chip.title = "The page is left out. Click to send it with each question.";
+      else if (list.length < 2) chip.title = mode === "ask" ? "The page is sent with each question. Click to leave it out." : "The whole page is changed.";
+      else chip.title = scope === "page" ? "Click to narrow it down again." : "Click to widen it.";
       return;
     }
+    caret.hidden = true;
     chip.disabled = false;
     const show = Boolean(path) && source !== null;
     chip.hidden = !show;
@@ -270,6 +371,20 @@ export function createChat(o: ChatOptions): Chat {
     chip.classList.toggle("is-off", !chipOn);
     chip.title = chipOn ? "The page is sent with each question. Click to leave it out." : "The page is left out. Click to send it with each question.";
   }
+
+  function setMode(m: ChatMode): void {
+    if (m !== "ask" && !editor) return;
+    mode = m;
+    slot.mode = m;
+    refresh();
+  }
+  const choose = (scope: Scope): void => {
+    const p = places();
+    if (!p || !scopes(p).includes(scope)) return;
+    override = { scope, sig: p.sig };
+    chipOn = true;
+    refresh();
+  };
 
   box.addEventListener("input", () => { autosize(); refresh(); });
   box.addEventListener("keydown", (e) => {
@@ -284,19 +399,51 @@ export function createChat(o: ChatOptions): Chat {
       refresh();
     }
   });
+  // ⌘1, ⌘2 and ⌘3 choose the mode (the radios have the same by mouse and keys).
+  root.addEventListener("keydown", (e) => {
+    if (!e.metaKey || e.ctrlKey || e.altKey || e.shiftKey) return;
+    const m = MODES.find((x) => x.key === e.key);
+    if (!m || (m.mode !== "ask" && !editor)) return;
+    e.preventDefault();
+    e.stopPropagation();
+    setMode(m.mode);
+  });
+  for (const [m, r] of Array.from(radios)) r.addEventListener("click", () => { if (!r.disabled) setMode(m); });
   sendBtn.addEventListener("click", () => void send());
   stopBtn.addEventListener("click", () => {
     if (active && !over(active)) session.cancel(active);
   });
   chip.addEventListener("click", () => {
-    if (editing) return; // an edit's chip only says what it changes
-    chipOn = !chipOn;
+    const p = places();
+    if (!p) { // the reader: the page is sent, or left out
+      chipOn = !chipOn;
+      refresh();
+      return;
+    }
+    if (mode === "insert") return;
+    const list = scopes(p);
+    if (mode === "ask" && (!chipOn || list.length < 2)) { // nothing wider to go to: the chip is for sending the page or not
+      chipOn = !chipOn;
+      refresh();
+      return;
+    }
+    const next = list[(list.indexOf(scopeOf(p)) + 1) % list.length];
+    override = { scope: next, sig: p.sig };
     refresh();
   });
-  editBtn.addEventListener("click", () => {
-    if (!editor) return;
-    editing = !editing;
-    refresh();
+  caret.addEventListener("click", () => {
+    const p = places();
+    if (!p) return;
+    const r = caret.getBoundingClientRect();
+    const entries: MenuEntry[] = [
+      p.selection
+        ? { label: scopeLabel(p, "selection"), run: () => choose("selection") }
+        : { label: "Selection", run() {}, disabled: true, tip: "Select some text in the editor first" },
+      ...(p.section ? [{ label: scopeLabel(p, "section"), run: () => choose("section") }] : []),
+      { label: scopeLabel(p, "page"), run: () => choose("page") },
+      ...(mode === "ask" && chipOn ? ["separator" as const, { label: "Leave out the page", run: () => { chipOn = false; refresh(); } }] : []),
+    ];
+    openMenu({ doc, entries, x: r.left, y: r.bottom, returnFocus: caret, label: "What the agent works on" });
   });
   openBtn.addEventListener("click", () => {
     if (path && host.openEditor) void host.openEditor(path).catch((err) => showStatus(doc, message(err), { error: true }));
@@ -326,7 +473,6 @@ export function createChat(o: ChatOptions): Chat {
 
   function use(p: string, text: string): void {
     source = text;
-    pageCut = cutPage(text).cut;
     title = pageTitle(text, p);
   }
 
@@ -367,9 +513,18 @@ export function createChat(o: ChatOptions): Chat {
 
   // ---- sending
 
+  /** The words of an empty Ask. */
+  const explain = (scope: Scope | null): string => `Explain this ${scope === "selection" ? "selection" : scope === "section" ? "section" : "page"}.`;
+
   async function build(q: string): Promise<AgentRequest> {
-    const req: AgentRequest = { action: "chat", title: "", text: "", question: q };
-    if (chipOn && path && host.source) {
+    const req: AgentRequest = { action: "chat", title: "", text: "", question: q || explain(explains()) };
+    const p = places();
+    if (p) {
+      if (chipOn) { // what the chip names, from the editor's draft as it is now
+        req.title = p.pageName;
+        req.page = cutPage(partOf(p, scopeOf(p)).text).text;
+      }
+    } else if (chipOn && path && host.source) {
       let text: string;
       try {
         text = await read(path);
@@ -406,23 +561,43 @@ export function createChat(o: ChatOptions): Chat {
     });
   }
 
-  /** An edit: the target is captured here, as it is when Send is pressed, from the editor's draft. Not a turn of the conversation. */
-  function startEdit(q: string): void {
-    const t = aim();
-    if (!t || !editor) return;
-    const req: AgentRequest = { action: "edit", title: pageTitle(editor.source(), editor.path), text: t.text, instruction: q };
-    if (t.whole) req.whole = true;
+  /** What an edit or an insert puts back in: the editor's own way, as one undo step. */
+  function origin(ed: EditorTarget, text: string, range: { start: number; end: number }, whole: boolean): AgentOrigin {
+    return {
+      where: "editor", path: ed.path, text, range,
+      ...(whole ? { whole: true } : {}),
+      source: () => ed.source(),
+      replace: (r, t) => ed.replace(r, t),
+    };
+  }
+  function withHistory(req: AgentRequest): AgentRequest {
     const history = trimHistory(turns);
     if (history.length) req.history = history;
-    const ed = editor;
-    const origin: AgentOrigin = {
-      where: "editor", path: ed.path, text: t.text, range: t.range,
-      ...(t.whole ? { whole: true } : {}),
-      source: () => ed.source(),
-      replace: (range, text) => ed.replace(range, text),
-    };
-    editing = false; // the toggle is for this message only
-    active = session.ask(req, origin, o.agent?.() ?? "");
+    return req;
+  }
+
+  /** An edit: the target is captured here, as it is when Send is pressed, from the editor's draft. Not a turn of the conversation. */
+  function startEdit(q: string): void {
+    const p = places();
+    if (!p || !editor) return;
+    const scope = scopeOf(p);
+    const part = partOf(p, scope);
+    const req: AgentRequest = { action: "edit", title: p.pageName, text: part.text, instruction: q, target: scope, path: editor.path, page: p.src };
+    if (scope === "page") req.whole = true;
+    else { req.from = part.from; req.to = part.to; }
+    active = session.ask(withHistory(req), origin(editor, part.text, part.range, scope === "page"), o.agent?.() ?? "");
+    refresh();
+    fire();
+  }
+
+  /** An insert: after the cursor's line; the section it is in goes as context. Not a turn either. */
+  function startInsert(q: string): void {
+    const p = places();
+    if (!p || !editor) return;
+    const req: AgentRequest = { action: "insert", title: p.pageName, text: p.section ? p.section.text : cutPage(p.src).text, instruction: q, line: p.line, path: editor.path, page: p.src };
+    const start = lineStart(p.src, p.line);
+    const end = lineEnd(p.src, p.line);
+    active = session.ask(withHistory(req), origin(editor, p.src.slice(start, end), { start, end }, false), o.agent?.() ?? "");
     refresh();
     fire();
   }
@@ -432,7 +607,8 @@ export function createChat(o: ChatOptions): Chat {
     const q = question();
     box.value = "";
     autosize();
-    if (editing && editor) startEdit(q);
+    if (mode === "edit" && editor) startEdit(q);
+    else if (mode === "insert" && editor) startInsert(q);
     else start(q);
   }
 

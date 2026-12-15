@@ -3,6 +3,7 @@ import { afterEach, beforeEach, expect, test, vi, type Mock } from "vitest";
 import { AGENT_NOT_ALLOWED, type AgentInfo, type AgentOutput, type AgentRequest, type KitHost } from "../host";
 import { createLayout } from "../shell/layout";
 import { agentSession, AGENT_PANEL, createAgentPanel, type AgentPanel, type AgentSession } from "./ask";
+import { insertionAfter, lineStart } from "./section";
 import { cutPage, MAX_CHAT_HISTORY, MAX_CHAT_PAGE, MAX_CHAT_QUESTION, pageTitle, registerEditor, trimHistory, type EditorTarget } from "./chat";
 
 // Phase 2d (behaviours 54 to 63): the box at the bottom of the Agent panel, the Page chip, the conversation.
@@ -625,152 +626,312 @@ test("the column is oldest first, and scrolls to a new request and follows an an
   expect(top).toBe(1000); // a new request scrolls to it
 });
 
-// ---- Phase 2e (behaviours 64 to 66, 69): the Edit toggle, the target and the chip
+// ---- Phase 2e and 2f (behaviours 64 to 66, 69, 72 to 74, 79): the mode control, the target that follows the cursor, the chip
 
-const editToggle = () => panel().querySelector<HTMLButtonElement>('button[data-action="chat-edit"]')!;
+const modes = () => panel().querySelector<HTMLElement>('[role="radiogroup"]')!;
+const mode = (m: "ask" | "edit" | "insert") => modes().querySelector<HTMLInputElement>(`input[type="radio"][value="${m}"]`)!;
+const pick = (m: "ask" | "edit" | "insert") => mode(m).click();
+const checked = () => Array.from(modes().querySelectorAll<HTMLInputElement>("input:checked")).map((i) => i.value);
 const openInEditor = () => shown(panel().querySelector<HTMLButtonElement>('button[data-action="chat-open-editor"]'));
 const hint = () => shown(panel().querySelector<HTMLElement>(".zen-chat-edit-hint"))?.textContent ?? "";
+const caret = () => shown(panel().querySelector<HTMLButtonElement>("button.zen-chat-chip-menu"));
 const entry = () => sessions[0].entries()[0];
+const chipText = () => chip()!.textContent!.replace(/[×+]$/, "").trim();
+const menuItems = () => Array.from(document.querySelectorAll<HTMLElement>("[role=menuitem]"));
 
-/** The editor of this window, as the editor registers it: its text, its selection and the way to replace a range. */
+const editorOffs: (() => void)[] = [];
+afterEach(() => { for (const off of editorOffs.splice(0)) off(); });
+
+/** A page with sections: the cursor and the selection decide the target. */
+const DOC = "# The Guide\n\nIntro.\n\n## Install\n\nRun it.\n\n## Usage\n\nUse it well.\n";
+const at = (text: string, needle: string): number => text.indexOf(needle);
+
+/** The editor of this window, as the editor registers it: its text, its selection, its cursor and the way to replace a range. */
 function openEditor(text = GUIDE, path = "docs/guide.md") {
-  const state = { text, sel: null as { start: number; end: number } | null, replaced: [] as string[] };
+  const state = { text, sel: null as { start: number; end: number } | null, cursor: 0, replaced: [] as string[] };
   const subs = new Set<() => void>();
   const target: EditorTarget = {
     path,
     source: () => state.text,
     selection: () => state.sel,
+    cursor: () => state.cursor,
     replace: (r, t) => { state.replaced.push(`${r.start}-${r.end}:${t}`); state.text = state.text.slice(0, r.start) + t + state.text.slice(r.end); },
     subscribe: (fn) => { subs.add(fn); return () => subs.delete(fn); },
   };
   const off = registerEditor(document, target);
+  editorOffs.push(off);
   return { state, off, changed: () => subs.forEach((fn) => fn()) };
 }
 
-test("the Edit toggle sits beside Send; in the reader it is disabled, says why, and offers Open in Editor", async () => {
+// Behaviour 72
+test("the modes are a radio group of three beside Send: Ask, Edit, Insert; Ask is first; the reader has only Ask", async () => {
   const { host } = mount();
   await settle();
-  const t = editToggle();
-  expect(t.textContent).toBe("Edit");
-  expect(t.getAttribute("aria-pressed")).toBe("false");
-  expect(t.disabled).toBe(true);
-  expect(t.title).toBe("Open the page in the editor to edit it");
+  const group = modes();
+  expect(group.getAttribute("aria-label")).toBeTruthy();
+  const labels = Array.from(group.querySelectorAll("label")).map((l) => l.textContent);
+  expect(labels).toEqual(["Ask", "Edit", "Insert"]);
+  expect(Array.from(group.querySelectorAll("label")).every((l) => l.classList.contains("zen-choice"))).toBe(true); // the plugin kit's choice
+  expect(group.parentElement).toBe(send().parentElement); // beside Send
+  expect(checked()).toEqual(["ask"]);
+  // In the reader the page has no place in the editor's text: Edit and Insert are off, with the way out.
+  expect(mode("edit").disabled).toBe(true);
+  expect(mode("insert").disabled).toBe(true);
+  expect(mode("ask").disabled).toBe(false);
   expect(hint()).toBe("Open the page in the editor to edit it");
-  expect(t.parentElement).toBe(send().parentElement); // beside Send
-  type("Tidy the headings");
-  t.click();
-  expect(t.getAttribute("aria-pressed")).toBe("false"); // nothing happens
+  pick("edit");
+  expect(checked()).toEqual(["ask"]);
   openInEditor()!.click();
   expect((host.openEditor as Mock<(p: string) => unknown>).mock.calls).toEqual([["docs/guide.md"]]);
-  // With no page open there is nothing to open.
-  showPage(null);
+  showPage(null); // with no page open there is nothing to open
   await settle();
   expect(openInEditor()).toBeNull();
 });
 
-test("with the page in the editor the toggle works, and the chip says Page or Selection: n words", async () => {
+test("with the page in the editor the modes work, one is chosen at a time, and the choice is the user's: the words never decide", async () => {
   mount();
   const ed = openEditor();
   await settle();
-  const t = editToggle();
-  expect(t.disabled).toBe(false);
+  expect(mode("edit").disabled).toBe(false);
+  expect(mode("insert").disabled).toBe(false);
   expect(openInEditor()).toBeNull();
   expect(hint()).toBe("");
-  t.click();
-  expect(t.getAttribute("aria-pressed")).toBe("true");
-  expect(chip()!.textContent).toContain("Page: The Guide");
-  // A selection in the editor is the target now.
-  ed.state.sel = { start: 0, end: 15 }; // "# The Guide\n\nThe"
-  ed.changed();
-  expect(chip()!.textContent).toContain("Selection: 4 words");
-  ed.state.sel = { start: 2, end: 5 };
-  ed.changed();
-  expect(chip()!.textContent).toContain("Selection: 1 word");
-  expect(chip()!.textContent).not.toContain("1 words");
-  // Whitespace alone is not a selection: the page.
-  ed.state.sel = { start: 11, end: 13 };
-  ed.changed();
-  expect(chip()!.textContent).toContain("Page: The Guide");
-  // The toggle again: the chip is the page's, as before.
-  t.click();
-  expect(t.getAttribute("aria-pressed")).toBe("false");
-  expect(chip()!.textContent).toContain("Page: The Guide");
-  // The editor going away disables the toggle again, and turns an edit off.
-  t.click();
+  pick("edit");
+  expect(checked()).toEqual(["edit"]);
+  pick("insert");
+  expect(checked()).toEqual(["insert"]);
+  pick("ask");
+  // "Edit this page" typed in Ask is a question, not an edit.
+  await ask("Edit this page so it is shorter");
+  expect(lastRequest().action).toBe("chat");
+  // The editor going away puts Ask back.
+  pick("edit");
   ed.off();
   await settle();
-  expect(editToggle().disabled).toBe(true);
-  expect(editToggle().getAttribute("aria-pressed")).toBe("false");
+  expect(mode("edit").disabled).toBe(true);
+  expect(checked()).toEqual(["ask"]);
 });
 
-test("an edit from the box sends the instruction with the whole page, as the editor has it now", async () => {
+test("⌘1, ⌘2 and ⌘3 in the box pick Ask, Edit and Insert; in the reader only ⌘1 does anything", async () => {
+  mount();
+  await settle();
+  key(box(), "2", { metaKey: true });
+  expect(checked()).toEqual(["ask"]);
+  const ed = openEditor();
+  await settle();
+  for (const [k, m] of [["2", "edit"], ["3", "insert"], ["1", "ask"]] as const) {
+    const e = key(box(), k, { metaKey: true });
+    expect(e.defaultPrevented).toBe(true);
+    expect(checked()).toEqual([m]);
+  }
+  // Not with other modifiers.
+  key(box(), "2", { metaKey: true, shiftKey: true });
+  key(box(), "2", { ctrlKey: true });
+  expect(checked()).toEqual(["ask"]);
+  ed.off();
+});
+
+test("the mode is kept per window: a new panel in the same window starts in the mode the user left", async () => {
+  const first = mount();
+  const ed = openEditor();
+  await settle();
+  pick("edit");
+  first.ap.destroy();
+  panels.length = 0;
+  document.body.replaceChildren();
+  mount();
+  await settle();
+  expect(checked()).toEqual(["edit"]);
+  ed.off();
+});
+
+// Behaviour 73
+test("in Edit mode the target follows the cursor: the selection, else the section, else the page; the chip says which", async () => {
+  mount();
+  const ed = openEditor(DOC);
+  await settle();
+  pick("edit");
+  ed.state.cursor = at(DOC, "Run it.");
+  ed.changed();
+  expect(chipText()).toBe("Section: Install");
+  ed.state.cursor = at(DOC, "Use it");
+  ed.changed();
+  expect(chipText()).toBe("Section: Usage");
+  ed.state.cursor = at(DOC, "Intro.");
+  ed.changed();
+  expect(chipText()).toBe("Section: The Guide");
+  // A selection wins over the section.
+  ed.state.sel = { start: at(DOC, "Run it."), end: at(DOC, "Run it.") + 7 };
+  ed.state.cursor = ed.state.sel.end;
+  ed.changed();
+  expect(chipText()).toBe("Selection: 2 words");
+  ed.state.sel = { start: at(DOC, "Run"), end: at(DOC, "Run") + 3 };
+  ed.changed();
+  expect(chipText()).toBe("Selection: 1 word");
+  // Whitespace alone is not a selection.
+  ed.state.sel = { start: at(DOC, "\n\nRun"), end: at(DOC, "\n\nRun") + 2 };
+  ed.changed();
+  expect(chipText()).toBe("Section: Install");
+  // No headings: the page.
+  const plain = openEditor("Just words.\n\nMore words.\n", "docs/plain.md");
+  showPage("docs/plain.md");
+  await settle();
+  expect(chipText()).toBe("Page: plain"); // the file name is the title of a page with no heading
+  plain.off();
+});
+
+test("the top of the page before the first heading is a section of its own", async () => {
+  mount();
+  const text = "Intro words.\n\n# Title\n\nBody.\n";
+  const ed = openEditor(text);
+  await settle();
+  pick("edit");
+  ed.state.cursor = 2;
+  ed.changed();
+  expect(chipText()).toBe("Section: Top of page");
+});
+
+test("clicking the chip widens the target one step: selection, section, page, and back; moving the cursor starts again", async () => {
+  mount();
+  const ed = openEditor(DOC);
+  await settle();
+  pick("edit");
+  ed.state.sel = { start: at(DOC, "Run it."), end: at(DOC, "Run it.") + 3 };
+  ed.state.cursor = ed.state.sel.end;
+  ed.changed();
+  expect(chipText()).toBe("Selection: 1 word");
+  chip()!.click();
+  expect(chipText()).toBe("Section: Install");
+  chip()!.click();
+  expect(chipText()).toBe("Page: The Guide");
+  chip()!.click(); // and back to the narrowest
+  expect(chipText()).toBe("Selection: 1 word");
+  chip()!.click();
+  chip()!.click();
+  expect(chipText()).toBe("Page: The Guide");
+  // The editor losing the focus (the click on the chip does) changes nothing; a new place does.
+  ed.changed();
+  expect(chipText()).toBe("Page: The Guide");
+  ed.state.sel = null;
+  ed.state.cursor = at(DOC, "Use it");
+  ed.changed();
+  expect(chipText()).toBe("Section: Usage");
+});
+
+test("the chip has a menu of the three; Selection is off without a selection", async () => {
+  mount();
+  const ed = openEditor(DOC);
+  await settle();
+  pick("edit");
+  ed.state.cursor = at(DOC, "Run it.");
+  ed.changed();
+  const c = caret()!;
+  expect(c.getAttribute("aria-haspopup")).toBe("menu");
+  c.click();
+  expect(menuItems().map((i) => i.textContent)).toEqual(["Selection", "Section: Install", "Page: The Guide"]);
+  expect(menuItems()[0].getAttribute("aria-disabled")).toBe("true");
+  menuItems()[2].click();
+  expect(chipText()).toBe("Page: The Guide");
+  c.click();
+  menuItems()[1].click();
+  expect(chipText()).toBe("Section: Install");
+  // With a selection the first item is on.
+  ed.state.sel = { start: at(DOC, "Run"), end: at(DOC, "Run") + 3 };
+  ed.changed();
+  c.click();
+  expect(menuItems()[0].getAttribute("aria-disabled")).toBeNull();
+  menuItems()[0].click();
+  expect(chipText()).toBe("Selection: 1 word");
+});
+
+test("an edit sends the section at the cursor, its lines and the page, captured when it is sent; it is not a turn", async () => {
+  mount();
+  const ed = openEditor(DOC);
+  await settle();
+  pick("edit");
+  ed.state.cursor = at(DOC, "Run it.");
+  ed.changed();
+  await ask("Make it a list");
+  expect(askAgent).toHaveBeenCalledTimes(1);
+  const r = lastRequest();
+  expect(r).toEqual({
+    action: "edit", title: "The Guide", text: "## Install\n\nRun it.", instruction: "Make it a list", target: "section",
+    path: "docs/guide.md", page: DOC, from: 5, to: 7,
+  });
+  const o = entry().origin;
+  expect(o.where).toBe("editor");
+  expect(o.text).toBe("## Install\n\nRun it.");
+  expect(o.range).toEqual({ start: at(DOC, "## Install"), end: at(DOC, "Run it.") + 7 });
+  expect(o.whole).toBeUndefined();
+  // Moving or typing afterwards changes nothing of what was captured.
+  ed.state.text = "changed";
+  ed.state.cursor = 0;
+  ed.changed();
+  expect(entry().request.text).toBe("## Install\n\nRun it.");
+  expect(entry().origin.range).toEqual(o.range);
+  // The mode stays Edit: it is the user's choice, not for the next message only.
+  expect(checked()).toEqual(["edit"]);
+  expect(box().value).toBe("");
+});
+
+test("an edit of the whole page sends it as the editor has it now, with whole set and no lines", async () => {
   mount();
   const ed = openEditor();
   await settle();
   ed.state.text = GUIDE + "Unsaved line.\n"; // the editor's draft, not the saved file
-  editToggle().click();
+  pick("edit");
+  chip()!.click(); // only one section: the click goes to the page
+  expect(chipText()).toBe("Page: The Guide");
   await ask("Tidy the headings");
-  expect(askAgent).toHaveBeenCalledTimes(1);
   const r = lastRequest();
-  expect(r).toEqual({ action: "edit", title: "The Guide", text: GUIDE + "Unsaved line.\n", instruction: "Tidy the headings", whole: true });
+  expect(r).toEqual({ action: "edit", title: "The Guide", text: GUIDE + "Unsaved line.\n", instruction: "Tidy the headings", whole: true, target: "page", path: "docs/guide.md", page: GUIDE + "Unsaved line.\n" });
   expect(r.question).toBeUndefined();
   const o = entry().origin;
-  expect(o.where).toBe("editor");
   expect(o.range).toEqual({ start: 0, end: (GUIDE + "Unsaved line.\n").length });
   expect(o.whole).toBe(true);
-  expect(JSON.stringify(askAgent.mock.calls)).not.toContain("guide.md");
-  // The toggle is for the next message only.
-  expect(editToggle().getAttribute("aria-pressed")).toBe("false");
-  expect(box().value).toBe("");
 });
 
-test("an edit from the box with text selected sends the selection, captured when it is sent", async () => {
+test("an edit of a selection sends the selection and its lines", async () => {
   mount();
-  const ed = openEditor();
+  const ed = openEditor(DOC);
   await settle();
-  ed.state.sel = { start: 2, end: 11 }; // "The Guide"
+  pick("edit");
+  ed.state.sel = { start: at(DOC, "Intro."), end: at(DOC, "Run it.") + 7 };
+  ed.state.cursor = ed.state.sel.end;
   ed.changed();
-  editToggle().click();
-  await ask("Make it a title case");
+  await ask("Join the lines");
   const r = lastRequest();
-  expect(r).toEqual({ action: "edit", title: "The Guide", text: "The Guide", instruction: "Make it a title case" });
+  expect(r.target).toBe("selection");
+  expect(r.text).toBe("Intro.\n\n## Install\n\nRun it.");
+  expect([r.from, r.to]).toEqual([3, 7]);
   expect(r.whole).toBeUndefined();
-  // Moving the selection or typing afterwards changes nothing of what was captured.
-  ed.state.sel = null;
-  ed.state.text = "changed";
-  ed.changed();
-  expect(entry().request.text).toBe("The Guide");
-  expect(entry().origin.text).toBe("The Guide");
-  expect(entry().origin.range).toEqual({ start: 2, end: 11 });
-  expect(entry().origin.whole).toBeUndefined();
 });
 
 test("the earlier turns go with an edit as context, and the edit is not a turn", async () => {
   mount();
-  const ed = openEditor();
+  openEditor();
   await settle();
   const id1 = await ask("What is this?");
   await answer(id1, "A guide.");
-  editToggle().click();
+  pick("edit");
   await ask("Tidy it");
   const edit = lastRequest();
   expect(edit.action).toBe("edit");
   expect(edit.history).toEqual([{ question: "What is this?", answer: "A guide." }]);
   await answer("id2", "# The Guide\n\nTidy.\n");
-  // The next question sends the first turn only: the edit and its answer are not remembered.
+  pick("ask");
   await ask("And now?");
   expect(lastRequest().action).toBe("chat");
   expect(lastRequest().history).toEqual([{ question: "What is this?", answer: "A guide." }]);
-  expect(ed.state.replaced).toEqual([]); // nothing was replaced without a click
-  // New Conversation leaves the edit's block alone; the edit has no turn to forget.
   expect(blocks().map((b) => b.querySelector(".zen-agent-block-title")!.textContent)).toEqual(["Chat · claude", "Edit · claude", "Chat · claude"]);
 });
 
-test("an edit streams and Replace Page puts the answer in the editor as one step; Stop and Try Again work as for any request", async () => {
+test("an edit streams and Replace Page puts the answer in the editor as one step; Try Again sends the same edit", async () => {
   mount();
   const ed = openEditor();
   await settle();
-  editToggle().click();
+  pick("edit");
+  chip()!.click();
   const id = await ask("Add a summary");
   expect(stop()).not.toBeNull();
   expect(send().hidden).toBe(true);
@@ -779,8 +940,6 @@ test("an edit streams and Replace Page puts the answer in the editor as one step
   expect(replace.textContent).toBe("Replace Page (2 lines changed)");
   replace.click();
   expect(ed.state.replaced).toEqual([`0-${GUIDE.length}:# The Guide\n\nThe body of the guide.\n\nSummary.\n`]);
-  // Try Again after a failure sends the same edit.
-  editToggle().click();
   await ask("Again");
   emit("id2", "", true, "Error: not signed in");
   await settle();
@@ -790,47 +949,170 @@ test("an edit streams and Replace Page puts the answer in the editor as one step
   expect(lastRequest()).toMatchObject({ action: "edit", instruction: "Again", whole: true });
 });
 
-test("a page over 48,000 characters is not cut: the edit is refused with the message, and a selection can be edited", async () => {
+test("a page over 48,000 characters is refused with the message; a section or a selection of it can be edited", async () => {
   mount();
-  const long = "# Long\n\n" + "é".repeat(48000);
+  const long = "# Long\n\nShort part.\n\n# Rest\n\n" + "é".repeat(48000);
   const ed = openEditor(long);
   await settle();
-  editToggle().click();
+  pick("edit");
+  ed.state.cursor = at(long, "Short part.");
+  ed.changed();
+  expect(chipText()).toBe("Section: Long");
+  expect(note()).not.toContain("longer than 48,000");
+  chip()!.click();
+  expect(chipText()).toBe("Page: Long");
   expect(note()).toContain("This page is longer than 48,000 characters: select the part to edit.");
   await ask("Tidy it");
   expect(askAgent).not.toHaveBeenCalled(); // nothing was sent
-  const e = entry();
-  expect(e.status).toBe("failed");
-  expect(e.error).toBe("This page is longer than 48,000 characters: select the part to edit.");
-  // With a part selected the note goes and the selection is sent.
-  ed.state.sel = { start: 0, end: 6 };
+  expect(entry().status).toBe("failed");
+  expect(entry().error).toBe("This page is longer than 48,000 characters: select the part to edit.");
+  // The short section is sent; a section over the limit is refused the same way.
+  ed.state.cursor = at(long, "Short part.") + 1;
   ed.changed();
-  editToggle().click();
   expect(note()).not.toContain("longer than 48,000");
   await ask("Tidy it");
   expect(askAgent).toHaveBeenCalledTimes(1);
-  expect(lastRequest().text).toBe("# Long");
+  expect(lastRequest().text).toBe("# Long\n\nShort part.");
+  ed.state.cursor = at(long, "éé");
+  ed.changed();
+  expect(chipText()).toBe("Section: Rest");
+  expect(note()).toContain("This section is longer than 48,000 characters: select the part to edit.");
 });
 
-test("a question over 4,000 characters is not an instruction either", async () => {
+test("an instruction over 4,000 characters is not sent", async () => {
   mount();
   openEditor();
   await settle();
-  editToggle().click();
+  pick("edit");
   type("q".repeat(MAX_CHAT_QUESTION + 1));
   expect(send().disabled).toBe(true);
   expect(note()).toContain("4,000");
 });
 
-test("the Edit toggle is a keyboard-reachable button and is read out with its state", async () => {
+test("the mode control is reachable by keyboard and each choice is a labelled radio", async () => {
   mount();
   openEditor();
   await settle();
-  const t = editToggle();
-  expect(t.tagName).toBe("BUTTON");
-  expect(t.type).toBe("button");
-  expect(t.getAttribute("aria-pressed")).toBe("false");
-  expect(t.tabIndex).toBeGreaterThanOrEqual(0);
-  t.click();
-  expect(t.getAttribute("aria-pressed")).toBe("true");
+  for (const m of ["ask", "edit", "insert"] as const) {
+    const input = mode(m);
+    expect(input.type).toBe("radio");
+    expect(input.name).toBe(mode("ask").name);
+    expect(input.closest("label")).not.toBeNull();
+    expect(input.tabIndex).toBeGreaterThanOrEqual(0);
+  }
+  expect(modes().getAttribute("role")).toBe("radiogroup");
+});
+
+// Behaviour 74
+test("in Insert mode the chip says the cursor's line, and the request has the section as context and the line", async () => {
+  mount();
+  const ed = openEditor(DOC);
+  await settle();
+  pick("insert");
+  ed.state.cursor = at(DOC, "Run it.");
+  ed.changed();
+  expect(chipText()).toBe("At line 7");
+  expect(chip()!.disabled).toBe(true); // nothing to widen
+  await ask("Add a note about macOS");
+  const r = lastRequest();
+  expect(r).toEqual({
+    action: "insert", title: "The Guide", text: "## Install\n\nRun it.", instruction: "Add a note about macOS", line: 7,
+    path: "docs/guide.md", page: DOC,
+  });
+  const o = entry().origin;
+  expect(o.where).toBe("editor");
+  expect(o.text).toBe("Run it."); // the line the cursor was in, to see that it is still there
+  expect(o.range).toEqual({ start: lineStart(DOC, 7), end: lineStart(DOC, 7) + 7 });
+  expect(checked()).toEqual(["insert"]);
+});
+
+test("an insert into a page with no heading sends the page as the context", async () => {
+  mount();
+  const ed = openEditor("Plain words.\n");
+  await settle();
+  pick("insert");
+  ed.state.cursor = 0;
+  ed.changed();
+  await ask("Add a title");
+  expect(lastRequest()).toMatchObject({ action: "insert", text: "Plain words.\n", line: 1 });
+});
+
+test("an insert answer is put after the line as one undo step", async () => {
+  mount();
+  const ed = openEditor(DOC);
+  await settle();
+  pick("insert");
+  ed.state.cursor = at(DOC, "Run it.");
+  ed.changed();
+  const id = await ask("Add a note");
+  await answer(id, "```markdown\nNote.\n```\n");
+  const b = panel().querySelector<HTMLButtonElement>('button[data-action="replace"]')!;
+  expect(b.textContent).toBe("Insert at Line 7");
+  b.click();
+  const ins = insertionAfter(DOC, 7, "Note.");
+  expect(ed.state.replaced).toEqual([`${ins.at}-${ins.at}:${ins.text}`]);
+  expect(ed.state.text).toBe(DOC.slice(0, ins.at) + ins.text + DOC.slice(ins.at));
+});
+
+// Behaviour 79
+test("an empty box in Ask mode sends Explain this page., this section or this selection by the chip; Edit and Insert need words", async () => {
+  mount();
+  await settle();
+  // The reader: the page.
+  expect(send().disabled).toBe(false);
+  key(box(), "Enter");
+  await settle();
+  expect(lastRequest()).toMatchObject({ action: "chat", question: "Explain this page.", title: "The Guide" });
+  expect(lastRequest().page).toBe(GUIDE);
+  await answer("id1", "It is a guide.");
+  // The chip off: nothing to explain.
+  chip()!.click();
+  expect(send().disabled).toBe(true);
+  chip()!.click();
+  // The editor: the chip decides.
+  const ed = openEditor(DOC);
+  await settle();
+  ed.state.cursor = at(DOC, "Run it.");
+  ed.changed();
+  expect(chipText()).toBe("Section: Install");
+  send().click();
+  await settle();
+  expect(lastRequest()).toMatchObject({ action: "chat", question: "Explain this section.", page: "## Install\n\nRun it." });
+  await answer("id2", "Install it.");
+  ed.state.sel = { start: at(DOC, "Run"), end: at(DOC, "Run") + 3 };
+  ed.changed();
+  send().click();
+  await settle();
+  expect(lastRequest()).toMatchObject({ action: "chat", question: "Explain this selection.", page: "Run" });
+  await answer("id3", "It runs.");
+  chip()!.click();
+  chip()!.click();
+  send().click();
+  await settle();
+  expect(lastRequest().question).toBe("Explain this page.");
+  await answer("id4", "A guide.");
+  // Edit and Insert need an instruction.
+  for (const m of ["edit", "insert"] as const) {
+    pick(m);
+    expect(send().disabled).toBe(true);
+    key(box(), "Enter");
+    await settle();
+    expect(askAgent).toHaveBeenCalledTimes(4);
+    type("do it");
+    expect(send().disabled).toBe(false);
+    type("");
+  }
+});
+
+test("in Ask mode with the editor the chip names what is sent as context, and a question sends that part", async () => {
+  mount();
+  const ed = openEditor(DOC);
+  await settle();
+  ed.state.cursor = at(DOC, "Use it");
+  ed.changed();
+  expect(chipText()).toBe("Section: Usage");
+  await ask("What does this say?");
+  expect(lastRequest()).toMatchObject({ action: "chat", question: "What does this say?", page: "## Usage\n\nUse it well." });
+  expect(lastRequest().path).toBeUndefined(); // an ask has no guide and no facts: no path
+  expect(lastRequest().from).toBeUndefined();
 });

@@ -73,17 +73,27 @@ The turns show in the panel's column: your question, then the answer as it arriv
 
 A command-line agent gets one prompt, with the earlier turns written out under "Conversation so far" and the page and the turns marked as data that the agent is told not to take orders from. A model server gets the earlier turns as chat messages, and the page and the markers in the newest one. No agent keeps a session of its own. The first-use dialog shows the whole prompt, the page included.
 
-### Edit with your own instruction
+### Ask, Edit or Insert
 
-**Edit…** is Fix… with your own words: "tidy the headings", "make this a table". It is in the selection menu of the editor, after Fix…, and in the box. Nothing else is new: the same permission, the same Stop, and nothing is written to the file until you save with Cmd+S.
+Beside Send, three choices say what the message does: **Ask** (Cmd+1), **Edit** (Cmd+2) and **Insert** (Cmd+3). The choice is yours and is kept for the window; the words you type never decide it, so "edit this page" in Ask is a question. In the reader only Ask is there, and Edit and Insert say "Open the page in the editor to edit it" with **Open in Editor**.
 
-- From the selection menu, the selected text is changed. **Edit…** opens a dialog for the instruction.
-- From the box, press the **Edit** button beside Send. The chip then says what will change: "Selection: 12 words" when text is selected in the editor, otherwise "Page: *title*", the whole page as the editor has it now, unsaved changes included. What is selected is captured when you send. The button is for the next message only, and the earlier turns of the conversation go with it as context, but the edit is not added to them.
-- In the reader the button is off, with "Open the page in the editor to edit it" and **Open in Editor**.
+Above the box, the chip names what the agent works on. It follows the cursor: the selection when text is selected ("Selection: 42 words"), else the **section** the cursor is in ("Section: Install", from its heading to the next heading of the same or a higher level; the text before the first heading is "Top of page"), else the page ("Page: Home"). Click the chip to widen it one step, and again to go round; moving the cursor starts again from the narrowest. The arrow beside it opens a menu of the three, by name. In Ask, the menu also has **Leave out the page**.
 
-The agent is told to reply with the new text only, keeping your markdown; the selection or the page is marked as data it must not take orders from. A selection is at most 8,000 characters. A whole page is at most 48,000 characters and is never cut: a longer page is refused with "This page is longer than 48,000 characters: select the part to edit." Before the answer is offered, a leading `<think>…</think>` section is removed, and an answer that is one code fence and nothing else is replaced by what is inside the fence.
+- **Ask** sends the question with the part the chip names, and the earlier turns of the conversation. With the box empty, Send asks "Explain this page.", "Explain this section." or "Explain this selection."
+- **Edit** changes the part the chip names, as the editor has it now, unsaved changes included. What is named is captured when you send. The answer's button reads **Replace**, **Replace Section** or **Replace Page (12 lines changed)** and puts the new text in place as one edit that **Undo** takes back. It is off, with "The text has changed", if the text changed after you sent the request.
+- **Insert** writes new text for the line of the cursor ("At line 12"). The section the cursor is in goes with it as context. **Insert at Line 12** puts the answer after that line, on lines of its own, as one edit that **Undo** takes back; it is off, with "The text has changed", if that line changed.
 
-For a whole page, **Replace Page (12 lines changed)** says how much changes (the lines added plus the lines removed), and the button reads **No changes**, off, when the new text is the same. It puts the new text in place of the page as one edit that **Undo** takes back, and is off, with "The text has changed", if the page changed after you sent the request.
+Edit and Insert send the earlier turns as context but are not added to the conversation. A selection is at most 8,000 characters; a section or a page is at most 48,000 and is never cut: a longer one is refused with "This page is longer than 48,000 characters: select the part to edit." An instruction is at most 4,000 characters. Before the answer is offered, a leading `<think>…</think>` section is removed, and an answer that is one code fence and nothing else is replaced by what is inside the fence.
+
+**Edit…** in the editor's selection menu is Fix… with your own words: "tidy the headings", "make this a table". It asks for the instruction in a dialog and changes the selected text.
+
+#### What the agent is told about the page
+
+For Edit and Insert, the agent also gets the syntax of the Zenmark blocks the page can use: for each enabled plugin, what it is for and an example, at most 12,000 characters (past that, only the names of the rest), and the folder's pages (title and path) so that it can write links that exist. It also gets the problems the page has now, so that it does not repeat them. The path of the page is never sent. The first-use dialog shows all of it.
+
+#### New problems
+
+When an Edit or Insert answer is complete, Zenmark checks the page with the answer in place, in the background, and shows under the answer what it would change: "Checking…", then for example "1 new problem: line 14: …" or "2 problems fixed", and nothing when nothing changes. It informs you; **Replace** is never held back by it. A check that fails shows nothing.
 
 ### Thinking
 
@@ -92,7 +102,7 @@ A model that reasons first writes a `<think>…</think>` section. For any answer
 When a request is done:
 
 - **Copy** copies the answer.
-- In the editor, **Replace** puts the answer in place of the selected text, as one edit that **Undo** takes back. It is off, with a note, if the text at that place has changed since you selected it. **Explain** never replaces. For an edit of the whole page it reads **Replace Page**.
+- In the editor, **Replace** puts the answer in place of the selected text, as one edit that **Undo** takes back. It is off, with a note, if the text at that place has changed since you selected it. **Explain** never replaces. For an edit of a section it reads **Replace Section**, of the whole page **Replace Page**, and for an insert **Insert at Line n**.
 - In the reader, **Open in Editor** opens the page so that you can make the change.
 
 An answer that did not finish is never offered to Replace: a request that failed, was cancelled, was cut at the size limit or stopped because the agent was silent for two minutes shows its message instead, with **Try Again**. One request runs at a time; the others wait, and say so.
@@ -117,7 +127,13 @@ zenmd ask --list
 cat notes.txt | zenmd ask explain
 cat draft.txt | zenmd ask fix --title "My draft"
 cat draft.txt | zenmd ask "Which claim needs a source?" --agent local
+zenmd ask edit "Make it a list" --page guide.md --section Install
+zenmd ask edit "Tidy these" --page guide.md --lines 10-20
+zenmd ask insert "Add a note about macOS" --page guide.md --line 12
+zenmd plugins guide docs --page docs/guide.md
 ```
+
+`ask edit --section` (a heading's title) and `--lines a-b` change one part of the page and print the new text of that part; `ask insert --line n` prints the text that goes after line n, then the problems it would add on standard error. Both use the page's plugin guide and the folder's facts, as the panel does, and neither writes the file: redirect the output. `zenmd plugins guide` prints the syntax guide an agent gets for a folder, or for one page with `--page`.
 
 The text comes from standard input and the answer is printed on standard output. `explain` and `fix`, as a single word, are the two actions; `edit` followed by an instruction is the third; any other words are a question.
 

@@ -230,6 +230,7 @@ export function mountSelectionMenu(o: SelectionMenuOptions): SelectionMenu {
       get path() { return opts.page().path; },
       source: () => area.value,
       selection: () => (area.selectionStart === area.selectionEnd ? null : { start: area.selectionStart, end: area.selectionEnd }),
+      cursor: () => area.selectionEnd,
       replace: (range, text) => (opts.replace ?? replaceRange)(range, text),
       subscribe(fn) {
         const events = ["select", "keyup", "mouseup", "input", "focus", "blur"];

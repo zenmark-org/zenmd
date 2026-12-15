@@ -503,6 +503,11 @@ const api: Api = {
   async cancelAgent(id) {
     await call(Zen.CancelAgent(id));
   },
+  async assistCheck(path, before, after) {
+    const r = ((await call(Zen.AssistCheck(path, before, after))) ?? {}) as Record<string, any>;
+    const list = (Array.isArray(r.New) ? r.New : Array.isArray(r.new) ? r.new : []) as Record<string, any>[];
+    return { new: list.map((p) => ({ line: Number(p.Line ?? p.line ?? 0), message: String(p.Message ?? p.message ?? "") })), fixed: Number(r.Fixed ?? r.fixed ?? 0) };
+  },
   async openEditor(path) {
     await call(Zen.OpenEditor(path));
   },

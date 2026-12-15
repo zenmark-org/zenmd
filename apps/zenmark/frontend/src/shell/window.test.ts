@@ -260,12 +260,15 @@ test("Fix… in an editor window opens the panel, shows the answer, and Replace 
   panelEl()!.querySelector<HTMLButtonElement>('button[data-action="replace"]')!.click();
   expect(ta.value).toBe(original.replace("single application", "FIXED"));
 
-  // The box's Edit toggle works against this window's textarea: the whole page.
-  const toggle = panelEl()!.querySelector<HTMLButtonElement>('button[data-action="chat-edit"]')!;
+  // The box's Edit mode works against this window's textarea: widened to the whole page.
+  const edit = panelEl()!.querySelector<HTMLInputElement>('input[type="radio"][value="edit"]')!;
   ta.setSelectionRange(0, 0);
   ta.dispatchEvent(new Event("select"));
-  expect(toggle.disabled).toBe(false);
-  toggle.click();
+  expect(edit.disabled).toBe(false);
+  edit.click();
+  const chip = panelEl()!.querySelector<HTMLButtonElement>("button.zen-chat-chip")!;
+  for (let i = 0; i < 3 && !chip.textContent!.startsWith("Page:"); i++) chip.click();
+  expect(chip.textContent).toMatch(/^Page:/);
   const box = panelEl()!.querySelector<HTMLTextAreaElement>("textarea")!;
   box.value = "rewrite it";
   box.dispatchEvent(new Event("input", { bubbles: true }));
