@@ -183,6 +183,7 @@ type state struct {
 	stopped   error  // why Zenmark stopped it (silence, size)
 	given     int    // bytes of answer written to out
 	visible   bool   // some of it is not white space
+	thinking  bool   // a <think> section of a server's reasoning field is open (endpoint.go)
 	pending   []byte // the start of a character, for the plain text
 	head      []byte // the first bytes of standard output, for a failure's message
 	stderr    []byte
@@ -216,7 +217,10 @@ func (s *state) stop(err error) {
 func (s *state) touch() { s.timer.Reset(s.l.Silence) }
 
 // emit gives text to the answer, up to the limit; a text that goes over is cut at a character and stops the agent.
-func (s *state) emit(text string) {
+func (s *state) emit(text string) { s.put(text, true) }
+
+// put gives text to the answer within the size limit; answer says whether it counts as the answer (not thinking).
+func (s *state) put(text string, answer bool) {
 	if text == "" {
 		return
 	}
@@ -234,7 +238,7 @@ func (s *state) emit(text string) {
 		}
 	}
 	s.given += len(text)
-	s.visible = s.visible || strings.TrimSpace(text) != ""
+	s.visible = s.visible || (answer && strings.TrimSpace(text) != "")
 	s.mu.Unlock()
 	if text != "" {
 		_, _ = io.WriteString(s.out, text)
