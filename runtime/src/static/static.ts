@@ -131,6 +131,54 @@ function readModules(doc: Document): Map<string, Record<string, string>> {
   return out;
 }
 
+const NOT_IN_PAGE = "its script is not in this page";
+// A static import or re-export of a relative file: a `from` or `import` keyword, then a quoted ./ or ../ path (not a call).
+const RELATIVE_IMPORT = /(\bfrom\s*|\bimport\s*)(["'])(\.{1,2}\/[^"'\n]*)\2/g;
+
+/** The path a relative specifier names from the file `from`, or null when it leaves the module's folder. */
+function resolveSpec(from: string, spec: string): string | null {
+  const parts = from.split("/").slice(0, -1);
+  for (const seg of spec.split("/")) {
+    if (seg === "" || seg === ".") continue;
+    if (seg === "..") { if (parts.length === 0) return null; parts.pop(); } else parts.push(seg);
+  }
+  return parts.join("/");
+}
+
+/**
+ * Blob URLs for a portable module: every file of its map the entry reaches becomes a Blob, dependencies first, and
+ * each relative specifier is rewritten to its dependency's Blob URL. A file imported twice has one URL. A file that is
+ * missing, leaves the folder or is part of an import cycle throws the error of a script that is not in the page.
+ * revoke() frees every URL made, also after a throw (the caller revokes what it got; on a throw nothing is kept).
+ */
+export function moduleBlobUrl(files: Record<string, string>, entry: string): { url: string; revoke(): void } {
+  const urls = new Map<string, string>();
+  const active = new Set<string>();
+  const revoke = () => { urls.forEach((u) => URL.revokeObjectURL?.(u)); urls.clear(); };
+  const make = (file: string): string => {
+    const made = urls.get(file);
+    if (made) return made;
+    const text = files[file];
+    if (typeof text !== "string" || active.has(file)) throw new Error(NOT_IN_PAGE);
+    active.add(file);
+    const out = text.replace(RELATIVE_IMPORT, (_m, kw: string, q: string, spec: string) => {
+      const dep = resolveSpec(file, spec);
+      if (dep === null) throw new Error(NOT_IN_PAGE);
+      return `${kw}${q}${make(dep)}${q}`;
+    });
+    active.delete(file);
+    const url = URL.createObjectURL(new Blob([out], { type: "text/javascript" }));
+    urls.set(file, url);
+    return url;
+  };
+  try {
+    return { url: make(entry), revoke };
+  } catch (err) {
+    revoke();
+    throw err;
+  }
+}
+
 /**
  * The fixed top bar (ui/site-topbar). The shell writes its buttons hidden, so a page without scripts shows only the
  * breadcrumb; here they are shown and wired: the sidebar button (⌘\, remembered per site), Back and Forward (⌘[ and
@@ -285,14 +333,14 @@ export function start(doc: Document = document): void {
     const id = decodeURIComponent(m[2]);
     const file = decodeURIComponent(m[3]);
     if (page.portable) {
-      const text = modules.get(`${kind}:${id}`)?.[file];
-      if (typeof text !== "string") throw new Error("its script is not in this page");
-      // No import() of a file: from file:// that fails. The text becomes a Blob URL.
-      const blobUrl = URL.createObjectURL(new Blob([text], { type: "text/javascript" }));
+      const files = modules.get(`${kind}:${id}`);
+      if (!files || typeof files[file] !== "string") throw new Error(NOT_IN_PAGE);
+      // No import() of a file: from file:// that fails. The text becomes a Blob URL, and so does each file it imports.
+      const blob = moduleBlobUrl(files, file);
       try {
-        return await load(blobUrl);
+        return await load(blob.url);
       } finally {
-        URL.revokeObjectURL?.(blobUrl);
+        blob.revoke();
       }
     }
     if ((staticHooks.protocol ?? win.location.protocol) === "file:") throw new Error(HOSTED_FROM_DISK);

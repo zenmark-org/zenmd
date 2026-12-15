@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { start, staticApi, staticHooks } from "./static";
@@ -429,4 +429,113 @@ test("installs the table view on the page and destroys it on teardown (plugins/t
   expect(src).toMatch(/tables\.destroy\(\)/);
   expect(src).toMatch(/installDiagramView\(root\)/); // plugins/diagrams
   expect(src).toMatch(/figures\.destroy\(\)/);
+});
+
+// ---- portable modules with imports ----
+describe("portable modules with imports", () => {
+  const blobs = new Map<string, Blob>();
+  let revoked: string[] = [];
+  let imported: string[] = [];
+  const modules = (files: Record<string, string>) =>
+    `<script type="application/json" data-zen-module="plugin:hello">${JSON.stringify(files)}</script>`;
+  const run = async (files: Record<string, string>, entry = "hello.js") => {
+    setup(
+      { path: "a.md", portable: true, assets: { css: [], js: [`/_plugins/hello/${entry}`] } },
+      `<div data-zen-plugin="hello" data-zen-name="hello">x</div>`,
+      modules(files),
+    );
+    start(document);
+    await settle();
+  };
+  const textOf = async (url: string) => blobs.get(url)!.text();
+  beforeEach(() => {
+    blobs.clear();
+    revoked = [];
+    imported = [];
+    let n = 0;
+    vi.spyOn(URL, "createObjectURL").mockImplementation((b: Blob | MediaSource) => {
+      const u = `blob:null/${++n}`;
+      blobs.set(u, b as Blob);
+      return u;
+    });
+    vi.spyOn(URL, "revokeObjectURL").mockImplementation((u: string) => { revoked.push(u); });
+    staticHooks.importModule = async (url: string) => {
+      imported.push(url);
+      return { default: { mount(el: HTMLElement) { el.dataset.p = "1"; } } };
+    };
+  });
+
+  test("a relative import becomes the Blob URL of its file, dependencies first", async () => {
+    await run({ "hello.js": `import { c } from "./lib.js";\nexport default { c }`, "lib.js": `export const c = 1;` });
+    expect(blobs.size).toBe(2);
+    expect(imported).toEqual(["blob:null/2"]); // only the entry is imported by the page
+    expect(await textOf("blob:null/1")).toBe(`export const c = 1;`);
+    expect(await textOf("blob:null/2")).toBe(`import { c } from "blob:null/1";\nexport default { c }`);
+    expect(document.querySelector("[data-zen-plugin]")!.getAttribute("data-p")).toBe("1");
+    expect(revoked.sort()).toEqual(["blob:null/1", "blob:null/2"]); // every URL, once the entry has loaded
+  });
+
+  test("side-effect imports, re-exports, single quotes and folders", async () => {
+    await run({
+      "hello.js": `import './sub/a.js';\nexport * from './sub/b.js';\nexport default {}`,
+      "sub/a.js": `import { y } from "./y.js";\nimport { c } from "../lib.js";`,
+      "sub/b.js": `export const b = 1`,
+      "sub/y.js": `export const y = 1`,
+      "lib.js": `export const c = 1`,
+    });
+    expect(blobs.size).toBe(5);
+    const entry = await textOf(imported[0]);
+    expect(entry).not.toMatch(/\.\/sub/);
+    expect(entry).toMatch(/import 'blob:null\/\d+'/);
+    expect(entry).toMatch(/export \* from 'blob:null\/\d+'/);
+    expect(document.querySelector("[data-zen-plugin]")!.getAttribute("data-p")).toBe("1");
+  });
+
+  test("a file imported twice has one Blob URL", async () => {
+    await run({
+      "hello.js": `import "./a.js"; import "./b.js"; export default {}`,
+      "a.js": `import "./c.js"`,
+      "b.js": `import "./c.js"`,
+      "c.js": `export const c = 1`,
+    });
+    expect(blobs.size).toBe(4);
+    const a = await textOf("blob:null/2");
+    const b = await textOf("blob:null/3");
+    expect(a).toBe(`import "blob:null/1"`);
+    expect(b).toBe(`import "blob:null/1"`);
+  });
+
+  test("a cycle or a missing file fails that module only, with the usual error, and revokes what it made", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    for (const files of <Record<string, string>[]>[
+      { "hello.js": `import "./a.js"`, "a.js": `import "./b.js"`, "b.js": `import "./a.js"` },
+      { "hello.js": `import "./gone.js"; export default {}` },
+      { "hello.js": `import "../up.js"; export default {}` },
+      { "hello.js": `import "./hello.js"; export default {}` },
+    ]) {
+      blobs.clear();
+      revoked = [];
+      imported = [];
+      await run(files);
+      expect(imported).toEqual([]);
+      const err = document.querySelector("[data-zen-plugin] .zen-plugin-error");
+      expect(err).not.toBeNull();
+      expect(err!.textContent).toContain("its script is not in this page");
+      expect(revoked.sort()).toEqual(Array.from(blobs.keys()).sort());
+    }
+  });
+
+  test("the Blob URLs are revoked when the entry fails to load too", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    staticHooks.importModule = async (url: string) => { imported.push(url); throw new Error("syntax"); };
+    await run({ "hello.js": `import "./lib.js"`, "lib.js": `export const c = 1` });
+    expect(imported).toHaveLength(1);
+    expect(revoked.sort()).toEqual(["blob:null/1", "blob:null/2"]);
+  });
+
+  test("text that only looks like an import is left as it is", async () => {
+    const text = `const s = "from ./x"; export default { m(u) { return import(u) }, t: "import ./y" }`;
+    await run({ "hello.js": text });
+    expect(await textOf("blob:null/1")).toBe(text);
+  });
 });

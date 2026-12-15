@@ -47,8 +47,11 @@ More figures are in the demo, and the language is described in
   block.
 - A **portable** site (`zenmd export site --portable`, opened from `file://`)
   cannot load the compiler, because browsers refuse to fetch WebAssembly from
-  a file. Its figures stay as source, with the message "lini: could not load
-  the Lini compiler". Serve the site, or leave `--portable` off.
+  a file. With `--lini browser` it counts as `auto` there: the `lini` tool draws
+  the figures at build time (see Static figures), and the build warns once. Without
+  the add-on or the tool the figures stay as source and the build warns once:
+  "Lini figures in a portable site need the lini tool". Serve the site to draw
+  in the browser.
 - A figure's source stays available to screen readers, and the figure is an
   image with a label.
 - A figure of more than 200 KB of source is not drawn.

@@ -1,6 +1,7 @@
 package site
 
 import (
+	"errors"
 	"html/template"
 	"sort"
 	"strings"
@@ -61,25 +62,37 @@ func (s *site) writePage(b *built) error {
 			continue
 		}
 		seen[a.url] = true
-		s.copyExtras(pg.Path, a)
 		if s.o.Portable {
-			src, err := s.readAsset(a)
-			if err != nil {
-				s.warn(pg.Path, a.url+": "+err.Error()+"; left out")
-				continue
+			files := map[string]string{}
+			err := carryScript(s.readAsset, a, files)
+			// Carried files are not copied beside the page.
+			for f := range files {
+				if ref, ok := parseAssetURL("/_" + a.kind + "/" + a.id + "/" + f); ok {
+					s.scripts[ref.url] = true
+				}
 			}
-			if usesImports(src) {
-				rejected[a.module()] = true
-				s.warn(pg.Path, a.url+": uses imports; not supported in portable mode; left out")
+			s.copyExtras(pg.Path, a)
+			if err != nil {
+				if errors.Is(err, errImports) {
+					rejected[a.module()] = true
+					s.warn(rejectedScript(pg.Path, a))
+				} else {
+					s.warn(pg.Path, a.url+": "+err.Error()+"; left out")
+				}
 				continue
 			}
 			if modules[a.module()] == nil {
 				modules[a.module()] = map[string]string{}
 			}
-			modules[a.module()][a.file] = string(src)
-		} else if err := s.copyAsset(a); err != nil {
-			s.warn(pg.Path, a.url+": "+err.Error()+"; left out")
-			continue
+			for f, text := range files {
+				modules[a.module()][f] = text
+			}
+		} else {
+			s.copyExtras(pg.Path, a)
+			if err := s.copyAsset(a); err != nil {
+				s.warn(pg.Path, a.url+": "+err.Error()+"; left out")
+				continue
+			}
 		}
 		js = append(js, a.url)
 	}

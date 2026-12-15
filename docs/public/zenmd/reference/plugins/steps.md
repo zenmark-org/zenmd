@@ -129,6 +129,10 @@ renders.
   control, when the block scrolls out of view and when the window is hidden.
 - With Reduce motion on (Settings, or the system setting) steps appear and
   disappear at once.
+- **Portable sites.** A portable site (`--portable`, opened from disk) plays
+  steps too, Lini drawings included: the `lini` tool's images are read into the
+  page at the figure's place, with the figure's own style kept inside it. Such a
+  figure has no zoom or Expand.
 - The figure's zoom and Expand keep working, and so do the steps in the expanded
   view. A save or reload keeps the step you were on.
 - Print and PDF show the finished figure followed by the numbered list.
