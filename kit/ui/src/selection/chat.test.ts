@@ -97,7 +97,8 @@ const shown = <T extends HTMLElement>(e: T | null): T | null => (e && !e.hidden 
 const stop = () => shown(panel().querySelector<HTMLButtonElement>('button[data-action="chat-stop"]'));
 const chip = () => shown(panel().querySelector<HTMLButtonElement>("button.zen-chat-chip"));
 const note = () => shown(panel().querySelector<HTMLElement>(".zen-chat-note"))?.textContent ?? "";
-const blocks = () => Array.from(panel().querySelectorAll<HTMLElement>(".zen-agent-block"));
+/** The blocks, newest first (the column itself has the oldest at the top). */
+const blocks = () => Array.from(panel().querySelectorAll<HTMLElement>(".zen-agent-block")).reverse();
 const newConversation = () => panel().querySelector<HTMLButtonElement>('button[data-action="new-conversation"]')!;
 const key = (target: HTMLElement, k: string, o: KeyboardEventInit = {}) => {
   const e = new KeyboardEvent("keydown", { key: k, bubbles: true, cancelable: true, ...o });
@@ -595,4 +596,31 @@ test("a request opens the panel; the chat does not steal the focus from the page
   document.dispatchEvent(new CustomEvent(AGENT_PANEL, { detail: { open: true } }));
   expect(ap.isOpen()).toBe(true);
   expect(document.activeElement).not.toBe(box());
+});
+
+// Behaviour 43: oldest at the top, the newest at the bottom beside the box; the thread scrolls to a new request and follows
+// an answer only for someone who is at the bottom.
+test("the column is oldest first, and scrolls to a new request and follows an answer only from the bottom", async () => {
+  mount();
+  await settle();
+  const a = await ask("First question?");
+  await answer(a, "One.");
+  await ask("Shorter, please.");
+  const dom = Array.from(panel().querySelectorAll(".zen-agent-block")).map((b) => b.textContent);
+  expect(dom[0]).toContain("First question?");
+  expect(dom[1]).toContain("Shorter, please.");
+  const thread = panel().querySelector<HTMLElement>(".zen-agent-thread")!;
+  let top = 0;
+  Object.defineProperty(thread, "scrollHeight", { get: () => 1000, configurable: true });
+  Object.defineProperty(thread, "clientHeight", { get: () => 200, configurable: true });
+  Object.defineProperty(thread, "scrollTop", { get: () => top, set: (v) => { top = v; }, configurable: true });
+  emit(`id${nextId}`, "x");
+  expect(top).toBe(0); // reading higher up: not pulled down
+  top = 800;
+  emit(`id${nextId}`, "y");
+  expect(top).toBe(1000); // at the bottom: stays with the answer
+  await answer(`id${nextId}`, "z");
+  top = 0;
+  await ask("A third?");
+  expect(top).toBe(1000); // a new request scrolls to it
 });

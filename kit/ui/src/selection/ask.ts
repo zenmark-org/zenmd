@@ -588,6 +588,9 @@ export function createAgentPanel(o: { doc: Document; host: AgentHost; layout: Pi
     return { el: block, answer };
   }
 
+  const atBottom = () => thread.scrollHeight - thread.scrollTop - thread.clientHeight <= 24;
+  const toBottom = () => { thread.scrollTop = thread.scrollHeight; };
+
   /** The body: the blocks, or the text that says what to do. Redrawn when a request is added or removed. */
   function draw(): void {
     const entries = session.entries();
@@ -604,11 +607,11 @@ export function createAgentPanel(o: { doc: Document; host: AgentHost; layout: Pi
         none.append(setUp);
         thread.replaceChildren(none);
       } else {
-        thread.replaceChildren(panelEmpty("No requests yet", "Select text, then choose Explain, Fix or Ask from its menu (⇧⌘A)."));
+        thread.replaceChildren(panelEmpty("No requests yet", "Ask about this page below, or select text and choose Explain, Fix or Ask (⇧⌘A)."));
       }
     } else {
       const col = el("div", "zen-agent-blocks");
-      for (const e of entries) {
+      for (const e of entries.slice().reverse()) { // oldest at the top, the newest at the bottom beside the box
         const b = drawBlock(e);
         blocks.set(e.n, b);
         col.append(b.el);
@@ -667,10 +670,16 @@ export function createAgentPanel(o: { doc: Document; host: AgentHost; layout: Pi
   const off = session.subscribe((e, change) => {
     if (e && change === "status") notice(e);
     if (!opened) return;
-    if (change === "added" || change === "cleared" || !e) return draw();
+    if (change === "added" || change === "cleared" || !e) {
+      draw();
+      if (change === "added") toBottom(); // a new request: the thread scrolls to it
+      return;
+    }
     if (change === "text") {
       const b = blocks.get(e.n);
+      const stick = atBottom(); // an answer stays in view only for someone who was already at the bottom
       if (b?.answer) b.answer.textContent = e.text;
+      if (stick) toBottom();
       return;
     }
     redraw(e);
@@ -683,6 +692,7 @@ export function createAgentPanel(o: { doc: Document; host: AgentHost; layout: Pi
       layout.setNotice(AGENT_BUTTON, null);
       layout.setSidePanel(sp);
       draw();
+      toBottom();
       refreshAgents();
     }
     if (focus) {

@@ -192,15 +192,15 @@ It is built in three phases. Each one is useful alone and merges on its own:
     and 560 px, and remembered like the sidebar's. The page never gets narrower than
     400 px: when the window is too narrow for both, the panel gets narrower first, and
     below 280 px it does not open beside the page but replaces it until it is closed.
-43. The panel shows this window's requests as one column, newest at the top. Each
+43. The panel shows this window's requests as one column, oldest at the top and the newest at the bottom beside the box; the thread scrolls to a new request, and follows a streaming answer only while the user is at the bottom. Each
     request is a block: the action and agent ("Fix · claude"), the selected text as a
     quote cut to three lines (the whole text on Show More), the question for Ask…, the
     answer, and its buttons: Stop while it runs; Copy, Replace (behaviours 27, 28) or Open
     in Editor, and Try Again after a failure. A request that waits says so. Older
     requests stay until the window closes, with a Clear button in the header that removes
     the finished ones.
-44. With no request yet, the panel says "Select text, then choose Explain, Fix or Ask
-    from its menu (⇧⌘A)." With no agent set up, it says so and has Set Up an Agent…,
+44. With no request yet, the panel says "Ask about this page below, or select text and
+    choose Explain, Fix or Ask (⇧⌘A)." With no agent set up, it says so and has Set Up an Agent…,
     which opens Settings › Agents (behaviour 31).
 45. The Inspector has no Agent tab any more. The panel is part of the `agents` feature:
     a build without it has no panel, button, menu item or shortcut.

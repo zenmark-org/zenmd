@@ -96,7 +96,8 @@ function mountPanel(host = makeHost()) {
   return { layout, ap, button };
 }
 const tab = () => document.querySelector<HTMLElement>('aside[aria-label="Agent"]')!; // the panel; it was the Inspector's tab in phase 2
-const blocks = () => Array.from(document.querySelectorAll<HTMLElement>('aside[aria-label="Agent"] .zen-agent-block'));
+/** The blocks, newest first (the column itself has the oldest at the top). */
+const blocks = () => Array.from(document.querySelectorAll<HTMLElement>('aside[aria-label="Agent"] .zen-agent-block')).reverse();
 const answer = () => tab().querySelector<HTMLElement>(".zen-agent-answer");
 const message = () => tab().querySelector<HTMLElement>(".zen-agent-message");
 const btn = (action: string) => tab().querySelector<HTMLButtonElement>(`button[data-action="${action}"]`);
@@ -353,7 +354,7 @@ test("in the reader there is nothing to replace", async () => {
 test("with no request yet the panel says what to do", async () => {
   mountPanel().ap.open();
   await settle();
-  expect(tab().textContent).toContain("Select text, then choose Explain, Fix or Ask from its menu (⇧⌘A).");
+  expect(tab().textContent).toContain("Ask about this page below, or select text and choose Explain, Fix or Ask (⇧⌘A).");
   expect(blocks()).toHaveLength(0);
 });
 
@@ -362,7 +363,7 @@ test("with no agent set up the panel says so and Set Up an Agent… opens Settin
   mountPanel().ap.open();
   await settle();
   expect(tab().textContent).toContain("No agent is set up");
-  expect(tab().textContent).not.toContain("Select text, then choose");
+  expect(tab().textContent).not.toContain("select text and choose");
   const seen = vi.fn((e: Event) => e.preventDefault());
   document.addEventListener(OPEN_AGENT_SETTINGS, seen);
   const setUp = Array.from(tab().querySelectorAll("button")).find((b) => b.textContent === "Set Up an Agent…")!;
@@ -492,7 +493,7 @@ test("while it is closed the button carries a dot for an answer or a failure; op
   expect(button.querySelector(".zen-notice-dot")).toBeNull();
 });
 
-test("the requests are one column of blocks, newest first: action and agent, the quote, the answer, the buttons", async () => {
+test("the requests are one column of blocks, oldest at the top and the newest at the bottom: action and agent, the quote, the answer, the buttons", async () => {
   const host = makeHost();
   mountPanel(host);
   const s = session(host);
@@ -582,7 +583,7 @@ test("Clear is off while nothing is finished, and the empty text comes back when
   expect(clear().disabled).toBe(false);
   clear().click();
   expect(blocks()).toHaveLength(0);
-  expect(tab().textContent).toContain("Select text, then choose Explain, Fix or Ask from its menu (⇧⌘A).");
+  expect(tab().textContent).toContain("Ask about this page below, or select text and choose Explain, Fix or Ask (⇧⌘A).");
   expect(clear().disabled).toBe(true);
 });
 
