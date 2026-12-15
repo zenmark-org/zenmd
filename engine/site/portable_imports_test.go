@@ -144,8 +144,8 @@ func TestPortableRejectsOtherImports(t *testing.T) {
 }
 
 const (
-	liniBrowserWarn = "lini: browser draws in the reader's browser, which a portable site cannot do; Lini figures are images made by the lini tool"
-	liniNoToolWarn  = "Lini figures in a portable site need the lini tool: install it with `cargo install lini`; they are shown as source"
+	wantBrowserWarn = "lini: browser draws in the reader's browser, which a portable site cannot do; Lini figures are images made by the lini tool"
+	wantNoToolWarn  = "Lini figures in a portable site need the lini tool: install it with `cargo install lini`; they are shown as source"
 )
 
 // The lini plugin warns on every figure that the browser mode is read as auto; the build reports it once.
@@ -154,11 +154,11 @@ func TestPortableLiniWarnsOnce(t *testing.T) {
 	for _, p := range []string{"a.md", "b.md", "c.md"} {
 		f.page(p, p, liniStatic).with(p, func(pg *Page) {
 			pg.CSS = []string{"/_plugins/lini/lini.css?v=1"}
-			pg.Warnings = []string{liniBrowserWarn, liniBrowserWarn}
+			pg.Warnings = []string{wantBrowserWarn, wantBrowserWarn}
 		})
 	}
 	rep, _ := build(t, listingFake{f}, Options{Portable: true})
-	if len(rep.Warnings) != 1 || rep.Warnings[0] != "site: "+liniBrowserWarn {
+	if len(rep.Warnings) != 1 || rep.Warnings[0] != "site: "+wantBrowserWarn {
 		t.Errorf("warnings %q", rep.Warnings)
 	}
 }
@@ -175,7 +175,7 @@ func TestPortableLiniWithoutTool(t *testing.T) {
 		})
 	}
 	rep, out := build(t, listingFake{f}, Options{Portable: true})
-	if len(rep.Warnings) != 1 || rep.Warnings[0] != "site: "+liniNoToolWarn {
+	if len(rep.Warnings) != 1 || rep.Warnings[0] != "site: "+wantNoToolWarn {
 		t.Errorf("warnings %q", rep.Warnings)
 	}
 	a := read(t, out, "a.html")

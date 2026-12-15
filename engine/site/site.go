@@ -262,7 +262,7 @@ func Build(in Input, o Options) (Report, error) {
 		}
 		pg.Path = p
 		for _, w := range pg.Warnings {
-			s.warn(p, w)
+			s.pageWarn(p, w)
 		}
 		if pg.Draft && !o.Drafts {
 			continue

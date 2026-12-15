@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | specified |
+| Status | done |
 | Target version | 0.9.0 (PATCH-sized fix of portable sites; no new flag) |
 | Branch | `feature/plugins-portable-scripts` |
 | Wave | 87 |

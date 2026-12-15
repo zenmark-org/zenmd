@@ -297,21 +297,26 @@ func (c *printer) document(items []printItem, tree []NavNode) (string, error) {
 				continue
 			}
 			seen[a.url] = true
-			src, err := c.readAsset(a)
-			if err != nil {
-				c.warn(it.Path, a.url+": "+err.Error()+"; left out")
-				continue
-			}
 			if c.portable {
-				if usesImports(src) {
-					rejected[a.module()] = true
-					c.warn(it.Path, a.url+": uses imports; not supported in portable mode; left out")
+				files := map[string]string{}
+				if err := carryScript(c.readAsset, a, files); err != nil {
+					if errors.Is(err, errImports) {
+						rejected[a.module()] = true
+						c.warn(rejectedScript(it.Path, a))
+					} else {
+						c.warn(it.Path, a.url+": "+err.Error()+"; left out")
+					}
 					continue
 				}
 				if modules[a.module()] == nil {
 					modules[a.module()] = map[string]string{}
 				}
-				modules[a.module()][a.file] = string(src)
+				for f, text := range files {
+					modules[a.module()][f] = text
+				}
+			} else if _, err := c.readAsset(a); err != nil {
+				c.warn(it.Path, a.url+": "+err.Error()+"; left out")
+				continue
 			}
 			js = append(js, a.url)
 		}

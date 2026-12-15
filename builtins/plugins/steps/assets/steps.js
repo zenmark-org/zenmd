@@ -279,8 +279,67 @@ function readList(ol) {
   return steps;
 }
 
+const STATIC_SVG = /^data:image\/svg\+xml(;[^,]*)?,/i;
+
+/** The <img> of a figure the lini tool drew at build time (an SVG as a data: URL), or null. */
+function staticImage(fig) {
+  const img = fig.querySelector(".zen-lini-static > img");
+  const src = img && img.getAttribute("src");
+  return src && STATIC_SVG.test(src.trim()) ? img : null;
+}
+
+/** The SVG text of a data:image/svg+xml URL, base64 or percent-encoded. */
+function svgOfDataUrl(url) {
+  const comma = url.indexOf(",");
+  const head = url.slice(0, comma);
+  const body = url.slice(comma + 1);
+  if (/;base64/i.test(head)) {
+    const bin = atob(body.replace(/\s+/g, ""));
+    const bytes = Uint8Array.from(bin, (c) => c.charCodeAt(0));
+    return new TextDecoder().decode(bytes);
+  }
+  return decodeURIComponent(body);
+}
+
+// What the figure needs of steps.css inside its shadow root (the page's styles do not reach it).
+const SHADOW_CSS =
+  "svg{display:block;max-width:100%;height:auto;margin:0 auto}" +
+  "@media print{[data-zen-step-hidden]{display:inline !important}}";
+
+/**
+ * A static Lini figure: reads the SVG out of the image, cleans it (its <style> kept, without @import and outside
+ * url()) and puts it in a shadow root on a holder placed after the image, which is hidden. The page's styles do
+ * not reach the figure and its style does not reach the page. Returns { root, undo } or throws. No zoom mark is
+ * put on the holder: the figure view cannot reach into a shadow root, so such a figure has no Expand (it never
+ * half works).
+ */
+function inlineStatic(fig, img) {
+  const doc = fig.ownerDocument;
+  const svgRoot = cleanSvgText(svgOfDataUrl(img.getAttribute("src").trim()), doc, { keepStyle: true });
+  const holder = doc.createElement("div");
+  holder.className = "zen-steps-svg";
+  holder.setAttribute("role", "img");
+  const title = svgRoot.querySelector("title");
+  holder.setAttribute("aria-label", img.getAttribute("alt") || (title && title.textContent.trim()) || "Figure");
+  const root = holder.attachShadow({ mode: "open" });
+  const own = doc.createElement("style");
+  own.textContent = SHADOW_CSS;
+  root.append(own, doc.importNode(svgRoot, true));
+  img.after(holder);
+  const wasHidden = img.hasAttribute("hidden");
+  img.setAttribute("hidden", "");
+  return {
+    root,
+    undo() {
+      holder.remove();
+      if (!wasHidden) img.removeAttribute("hidden");
+    },
+  };
+}
+
 /** The figure is drawn: a [data-drawn] placeholder holds its svg, or there is an inline svg and nothing waiting to be drawn. */
 function drawn(fig) {
+  if (staticImage(fig)) return true;
   if (fig.querySelector("[data-drawn] svg")) return true;
   return !fig.querySelector(".zen-lini, .zen-diagram, [data-zen-pending]") && !!fig.querySelector("svg");
 }
@@ -298,11 +357,11 @@ function remember(key, i) {
   if (remembered.size > REMEMBER_MAX) remembered.delete(remembered.keys().next().value);
 }
 
-function build(frame, fig, ol, ctx, wrapper, groups) {
+function build(frame, fig, ol, ctx, wrapper, groups, partsRoot = fig) {
   const doc = frame.ownerDocument;
   const list = ol ? readList(ol) : groups.map((g) => ({ ids: [], nodes: [doc.createTextNode(g.caption)] }));
   if (list.length === 0) return null;
-  const { parts, missing } = ol ? plan(list, fig) : { parts: groups.map((g) => [g.el]), missing: [] };
+  const { parts, missing } = ol ? plan(list, partsRoot) : { parts: groups.map((g) => [g.el]), missing: [] };
   missing.forEach((names, i) => {
     for (const n of names) console.warn(`steps: step ${i + 1} names "${n}", which is not in the figure`);
   });
@@ -535,7 +594,18 @@ export default {
     const attempt = () => {
       if (dead || off || !drawn(fig)) return;
       stop();
-      off = build(frame, fig, ol, ctx, wrapper);
+      const img = staticImage(fig);
+      if (!img) { off = build(frame, fig, ol, ctx, wrapper); return; }
+      let inline;
+      try {
+        inline = inlineStatic(fig, img);
+      } catch (err) {
+        console.warn(`steps: ${err && err.message ? err.message : err}`);
+        dead = true; // the image and the list stay, as without the script
+        return;
+      }
+      const stopBuild = build(frame, fig, ol, ctx, wrapper, undefined, inline.root);
+      off = () => { if (stopBuild) stopBuild(); inline.undo(); };
     };
     attempt();
     if (!off && !dead && typeof MutationObserver === "function") {

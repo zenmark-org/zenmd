@@ -900,7 +900,7 @@ describe("a static Lini figure", () => {
     const root = shadowOf(w);
     expect(root).not.toBeNull();
     expect(root.querySelector("svg")).not.toBeNull();
-    expect(root.querySelector("style")!.textContent).toContain(".box{fill:#fff;stroke:#000}");
+    expect(root.querySelector("svg style")!.textContent).toContain(".box{fill:#fff;stroke:#000}");
     // the page does not see the figure's parts or its style
     expect(document.querySelector("[data-id]")).toBeNull();
     expect(w.querySelector("svg")).toBeNull();

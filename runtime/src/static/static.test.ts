@@ -507,7 +507,7 @@ describe("portable modules with imports", () => {
 
   test("a cycle or a missing file fails that module only, with the usual error, and revokes what it made", async () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
-    for (const files of [
+    for (const files of <Record<string, string>[]>[
       { "hello.js": `import "./a.js"`, "a.js": `import "./b.js"`, "b.js": `import "./a.js"` },
       { "hello.js": `import "./gone.js"; export default {}` },
       { "hello.js": `import "../up.js"; export default {}` },
@@ -521,7 +521,7 @@ describe("portable modules with imports", () => {
       const err = document.querySelector("[data-zen-plugin] .zen-plugin-error");
       expect(err).not.toBeNull();
       expect(err!.textContent).toContain("its script is not in this page");
-      expect(revoked.sort()).toEqual([...blobs.keys()].sort());
+      expect(revoked.sort()).toEqual(Array.from(blobs.keys()).sort());
     }
   });
 
