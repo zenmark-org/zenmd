@@ -9,6 +9,8 @@ follows [Semantic Versioning](https://semver.org) (see docs/wiki/VERSIONING.md).
 ### Added
 - Right-click selected text in a page or the editor (or Edit › Selection Actions…, ⇧⌘A) to add a word to the dictionary, make a glossary term, copy it as a quote or search for it; hold ⇧ for the system's menu. `dictionary:` in `.zenmd.yml` and `config.yml`, and `zenmd dictionary add|remove|list` (ui/selection-menu).
 - Explain, fix or ask about selected text with a command-line agent you have installed, such as Claude Code: the answer streams into a panel beside the page, and Replace puts a fix in the editor. `agents:` in `config.yml`, Settings › Agents and `zenmd ask` (ui/selection-menu).
+- Ask a model server running on your Mac, such as mlx_lm.server, Ollama or LM Studio: `endpoint:` in `config.yml` agents (ui/selection-menu).
+- Talk with an agent about the open page from a box in the Agent panel; follow-up questions remember the conversation, and `zenmd ask --page` sends a page with a question (ui/selection-menu).
 - Docs: how-tos for embedding the engine in a Go program and writing a plugin, a page for each layout, a table of plugin options, exit codes for each command, what works without the app, and a contributing guide (#44).
 
 ### Changed
