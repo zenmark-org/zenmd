@@ -13,6 +13,7 @@ follows [Semantic Versioning](https://semver.org) (see docs/wiki/VERSIONING.md).
 - Talk with an agent about the open page from a box in the Agent panel; follow-up questions remember the conversation, and `zenmd ask --page` sends a page with a question (ui/selection-menu).
 - Edit… asks an agent to change the selection or the whole page with your instruction; Replace puts the result in the editor as one undo step, and `zenmd ask edit` does the same in a terminal. A reasoning model's thinking is folded away from every answer (ui/selection-menu).
 - Docs: how-tos for embedding the engine in a Go program and writing a plugin, a page for each layout, a table of plugin options, exit codes for each command, what works without the app, and a contributing guide (#44).
+- MyST `toctree` now shapes the sidebar: listed pages sit under the page in the toctree's order, `:hidden:` toctrees too; it also takes `:glob:`, `:reversed:`, `:numbered:`, `:maxdepth:`, `self` and paths from the folder's root, and a ```{toctree} in a folder without MyST says how to turn it on (engine/myst-toctree).
 
 ### Changed
 - Go API: `NativePrint` and `PrintFromContext` in `kit/desktop` take the name of the paper to print on as a last argument; pass `""` for the system's default paper.

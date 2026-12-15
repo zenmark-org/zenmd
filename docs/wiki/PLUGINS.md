@@ -16,6 +16,7 @@ A plugin takes part in the Go render pipeline (see PLAN.md). It can:
 | source | `SourceHook` | rewrite markdown before parsing (includes, variables) |
 | block | `BlockHook` | render a named fenced or container block (diagram, poll) |
 | inline | `InlineHook` | render a named inline directive (badge, icon) |
+| links | `LinkHook` | built-ins only: the pages a block links to without markdown links, for the sidebar (xref's toctree) |
 | html | `HTMLHook` | rewrite the final HTML before sanitising (table of contents) |
 | assets | `AssetProvider` | ship CSS/JS files served at `/_plugins/<id>/…` and loaded only on pages that use the plugin |
 | action | `ActionHook` | answer a request from the plugin's own frontend (`ctx.invoke`): JSON in, JSON out |
@@ -95,6 +96,7 @@ type SourceHook    interface{ Source(ctx Context, src []byte) ([]byte, error) }
 type BlockHook     interface{ RenderBlock(ctx Context, b Block) (string, error) }
 type InlineHook    interface{ RenderInline(ctx Context, i Inline) (string, error) }
 type HTMLHook      interface{ HTML(ctx Context, html string) (string, error) }
+type LinkHook      interface{ BlockLinks(ctx Context, b Block) []string } // built-ins only (engine/myst-toctree)
 type AssetProvider interface{ Assets() fs.FS; Entry() Assets } // Assets{CSS, JS []string}
 
 // Built-ins only (engine/page-query): a page's problems for Problems and zenmd check.

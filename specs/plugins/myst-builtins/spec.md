@@ -177,7 +177,7 @@ Without scripts, every tab panel shows in order under its title, and a dropdown 
 - `glossary`: a definition list, each term a target;
 - `epigraph`, `pull-quote`, `highlights`: quotes styled by the kit;
 - `sidebar`, `margin`, `topic`: an aside in the kit frame, floated right when there is room;
-- `toctree`: a list of links to its entries, with their titles; it does not change the sidebar;
+- `toctree`: a list of links to its entries, with their titles; its entries shape the sidebar (engine/myst-toctree);
 - `include` and `literalinclude`: the folder file's markdown, or its text as code, with `:start-line:`, `:end-line:`, `:lines:` and `:language:`;
 - `mermaid`: the existing `diagram` built-in, declared as one more block name.
 
