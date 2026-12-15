@@ -1,5 +1,6 @@
 // The formatting toolbar: grayscale text glyphs, roving tabindex, arrow keys.
 import { el } from "../shell/dom";
+import type { ProblemCounts } from "../inspector";
 import type { CommandName } from "./commands";
 
 /** `key` is the ⌘ shortcut handled by the editor (lower-case letter). */
@@ -51,4 +52,34 @@ export function createToolbar(run: (id: CommandName) => void): HTMLElement {
     focusAt(to);
   });
   return bar;
+}
+
+export type { ProblemCounts };
+
+/** "No problems", "1 problem", "3 problems" (errors and warnings), "2 suggestions" (only when there is nothing else), "Checking…". */
+export function problemCountLabel(c: ProblemCounts): string {
+  if (c.checking) return "Checking…";
+  const n = c.errors + c.warnings;
+  if (n > 0) return `${n} ${n === 1 ? "problem" : "problems"}`;
+  if (c.suggestions > 0) return `${c.suggestions} ${c.suggestions === 1 ? "suggestion" : "suggestions"}`;
+  return "No problems";
+}
+
+/** The quiet count at the right end of the toolbar: a text button that opens the Inspector on Problems (ui/editor-panels). */
+export function createProblemCount(doc: Document, onActivate: () => void): { el: HTMLButtonElement; update(c: ProblemCounts): void } {
+  const b = doc.createElement("button");
+  b.type = "button";
+  b.className = "ghost zen-problem-count";
+  b.setAttribute("aria-live", "polite");
+  b.addEventListener("click", onActivate);
+  function update(c: ProblemCounts): void {
+    const errors = !c.checking && c.errors > 0;
+    const n = c.errors + c.warnings || c.suggestions;
+    b.textContent = (errors ? "● " : "") + problemCountLabel(c);
+    b.classList.toggle("is-error", errors);
+    b.setAttribute("aria-label", `Problems: ${c.checking ? 0 : n}, open in Inspector`);
+    b.title = "Open the Inspector's Problems tab (⌥⌘I)";
+  }
+  update({ errors: 0, warnings: 0, suggestions: 0, checking: false });
+  return { el: b, update };
 }

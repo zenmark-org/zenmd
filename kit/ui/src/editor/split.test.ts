@@ -55,7 +55,7 @@ describe("editor split: toggle and persistence", () => {
   it("is off by default: a Split button, no preview, no api.preview", async () => {
     s = await setup();
     expect(splitBtn(s)!.getAttribute("aria-pressed")).toBe("false");
-    expect(Array.from(s.slots.actions.querySelectorAll("button")).map((b) => b.getAttribute("aria-label") ?? b.textContent)).toEqual(["Inspector", "Split", "Done"]);
+    expect(Array.from(s.slots.actions.querySelectorAll("button")).map((b) => b.getAttribute("aria-label") ?? b.textContent)).toEqual(["Split", "Inspector", "Done"]);
     expect(pane(s)).toBeNull();
     expect(divider(s)).toBeNull();
     expect(s.api.callsTo("preview")).toEqual([]);
@@ -99,6 +99,29 @@ describe("editor split: toggle and persistence", () => {
     s = await setup();
     key(s.ta, "p", { metaKey: true, shiftKey: true });
     expect(pane(s)).not.toBeNull();
+  });
+
+  it("stacks when the panes are narrower than 900px", async () => {
+    const real = window.ResizeObserver;
+    let cb: ResizeObserverCallback = () => undefined;
+    class RO { constructor(f: ResizeObserverCallback) { cb = f; } observe() {} unobserve() {} disconnect() {} }
+    (window as unknown as { ResizeObserver: unknown }).ResizeObserver = RO;
+    try {
+      s = await setup(); // a 1200px window
+      splitBtn(s)!.click();
+      const panes = s.slots.main.querySelector(".zen-editor-panes")!;
+      const report = async (w: number) => {
+        cb([{ contentRect: { width: w } } as ResizeObserverEntry], {} as ResizeObserver);
+        await new Promise((r) => requestAnimationFrame(r));
+      };
+      expect(panes.classList.contains("is-stacked")).toBe(false);
+      await report(800); // the Agent panel took the room; the window is still 1200px
+      expect(panes.classList.contains("is-stacked")).toBe(true);
+      await report(1100);
+      expect(panes.classList.contains("is-stacked")).toBe(false);
+    } finally {
+      (window as unknown as { ResizeObserver: unknown }).ResizeObserver = real;
+    }
   });
 
   it("stacks the panes below 900px", async () => {
@@ -314,7 +337,7 @@ describe("editor split: settings files", () => {
 });
 
 describe("editor split: everything else is unchanged", () => {
-  it("drafts, lint, save, line numbers and the full-width console behave the same", async () => {
+  it("drafts, lint, save and line numbers behave the same, and there is no problems console", async () => {
     s = await setup();
     splitBtn(s)!.click();
     type(s.ta, "# Fresh\n");
@@ -324,11 +347,7 @@ describe("editor split: everything else is unchanged", () => {
     await wait(500);
     expect(s.api.callsTo("lint").at(-1)).toEqual(["README.md", "# Fresh\n"]);
     expect(s.slots.main.querySelectorAll(".zen-ed-line").length).toBeGreaterThan(0);
-    const root = s.slots.main.querySelector(".zen-editor")!;
-    const panes = root.querySelector(".zen-editor-panes")!;
-    const consoleEl = root.querySelector(".zen-lint-console")!;
-    expect(consoleEl.parentElement).toBe(root);
-    expect(panes.contains(consoleEl)).toBe(false);
+    expect(s.slots.main.querySelector(".zen-lint-console")).toBeNull();
     key(s.ta, "s", { metaKey: true });
     await tick();
     expect(s.api.callsTo("save")).toEqual([["README.md", "# Fresh\n"]]);

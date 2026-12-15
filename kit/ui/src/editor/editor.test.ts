@@ -107,7 +107,7 @@ describe("editor: load and keys", () => {
 describe("editor: split is optional, main window follows", () => {
   it("starts source-only: Inspector, Split and Done, no preview, no divider", async () => {
     s = await setup();
-    expect(Array.from(s.slots.actions.querySelectorAll("button")).map((b) => b.getAttribute("aria-label") ?? b.textContent)).toEqual(["Inspector", "Split", "Done"]);
+    expect(Array.from(s.slots.actions.querySelectorAll("button")).map((b) => b.getAttribute("aria-label") ?? b.textContent)).toEqual(["Split", "Inspector", "Done"]);
     expect(s.slots.main.querySelector("[role=separator]:not(.zen-lint-console-resize), .zen-editor-preview, .zen-page")).toBeNull();
     expect(s.api.callsTo("preview")).toEqual([]);
   });
@@ -408,19 +408,15 @@ describe("editor: lint", () => {
     return s;
   }
   const mirror = () => s.slots.main.querySelector<HTMLElement>(".zen-lint-mirror")!;
-  const problems = () => s.slots.main.querySelector<HTMLElement>(".zen-lint-console")!;
-  const summary = () => problems().querySelector(".zen-lint-console-summary")!.textContent;
-  const rows = () => Array.from(problems().querySelectorAll<HTMLElement>(".zen-lint-console-row"));
+  const count = () => s.slots.main.querySelector<HTMLButtonElement>(".zen-problem-count")!;
+  const summary = () => count().textContent;
   afterEach(() => vi.useRealTimers());
 
   it("lints right after load and draws marks behind the textarea", async () => {
     await lintSetup();
     expect(s.api.callsTo("lint")).toEqual([["a.md", "teh cat"]]);
     expect(mirror().querySelector("mark.zen-lint-error")!.textContent).toBe("teh");
-    expect(problems().hidden).toBe(false);
-    expect(summary()).toBe("1 error");
-    // The problems console docks under the source.
-    expect(problems().previousElementSibling?.classList.contains("zen-editor-panes")).toBe(true);
+    expect(summary()).toBe("● 1 problem");
     // The textarea keeps its place in the panes, wrapped with the mirror.
     expect(s.ta.parentElement!.classList.contains("zen-lint-wrap")).toBe(true);
     expect(s.ta.parentElement!.parentElement!.classList.contains("zen-editor-panes")).toBe(true);
@@ -452,7 +448,7 @@ describe("editor: lint", () => {
     await vi.advanceTimersByTimeAsync(0);
     resolvers[0]({ available: true, alerts: [] });
     await vi.advanceTimersByTimeAsync(0);
-    expect(summary()).toBe("2 errors");
+    expect(summary()).toBe("● 2 problems");
     expect(mirror().querySelectorAll("mark")).toHaveLength(2);
   });
 
@@ -464,35 +460,125 @@ describe("editor: lint", () => {
     expect(s.api.callsTo("lint").at(-1)).toEqual(["a.md", "teh dog"]);
   });
 
-  it("clicking a problem selects its range and explains it", async () => {
-    await lintSetup([{ ...TEH, col: 5, endCol: 7, match: "cat", description: "Checks spelling." }]);
-    rows()[0].click();
-    expect(document.activeElement).toBe(s.ta);
-    expect([s.ta.selectionStart, s.ta.selectionEnd]).toEqual([4, 7]);
-    expect(problems().querySelector(".zen-lint-console-detail")!.textContent).toContain("Checks spelling.");
+  it("no problems console, squiggles stay", async () => {
+    await lintSetup();
+    expect(s.slots.main.querySelector(".zen-lint-console")).toBeNull();
+    expect(mirror().querySelector("mark.zen-lint-error")!.textContent).toBe("teh");
   });
 
-  it("'Learn more' opens the rule's link through openExternal", async () => {
-    await lintSetup([{ ...TEH, link: "https://vale.sh/docs/spelling" }]);
-    rows()[0].click();
-    problems().querySelector<HTMLButtonElement>(".zen-lint-console-link")!.click();
-    await tick();
-    expect(s.api.callsTo("openExternal")).toEqual([["https://vale.sh/docs/spelling"]]);
+  it("problem count opens Problems", async () => {
+    await lintSetup([{ ...TEH, description: "Checks spelling." }]);
+    const panel = document.querySelector<HTMLElement>(".zen-inspector")!;
+    expect(panel.hidden).toBe(true);
+    count().click();
+    expect(panel.hidden).toBe(false);
+    expect(panel.querySelector('[role="tab"][data-tab="problems"]')!.getAttribute("aria-selected")).toBe("true");
+    expect(document.activeElement).toBe(panel.querySelector('[role="tab"][data-tab="problems"]'));
+    // selecting an alert there selects its range in the source
+    panel.querySelector<HTMLElement>(".zen-problem")!.click();
+    expect([s.ta.selectionStart, s.ta.selectionEnd]).toEqual([0, 3]);
+    expect(count().getAttribute("aria-label")).toBe("Problems: 1, open in Inspector");
   });
 
-  it("shows nothing when Vale is unavailable", async () => {
-    const api = createFakeApi({ sources: { "a.md": "teh cat" } });
+  it("the count is a button: Enter and Space press it", async () => {
+    await lintSetup();
+    expect(count().tagName).toBe("BUTTON");
+    expect(count().type).toBe("button");
+  });
+
+  it("count closes the Inspector when it shows Problems", async () => {
+    await lintSetup();
+    const panel = document.querySelector<HTMLElement>(".zen-inspector")!;
+    count().click();
+    expect(panel.hidden).toBe(false);
+    count().click();
+    expect(panel.hidden).toBe(true);
+    // open on another tab: the count switches to Problems instead of closing
+    document.querySelector<HTMLButtonElement>(".zen-inspector-toggle")!.click();
+    panel.querySelector<HTMLButtonElement>('[role="tab"][data-tab="info"]')!.click();
+    count().click();
+    expect(panel.hidden).toBe(false);
+    expect(panel.querySelector('[role="tab"][data-tab="problems"]')!.getAttribute("aria-selected")).toBe("true");
+  });
+
+  it("the count follows 0 -> n -> 0 while typing, with the Inspector closed", async () => {
+    await lintSetup([]);
+    expect(summary()).toBe("No problems");
+    s.api.lintResult = { available: true, alerts: [TEH] };
+    vi.useFakeTimers();
+    type(s.ta, "teh cat!");
+    await vi.advanceTimersByTimeAsync(700);
+    expect(summary()).toBe("● 1 problem");
+    s.api.lintResult = { available: true, alerts: [] };
+    type(s.ta, "the cat!");
+    await vi.advanceTimersByTimeAsync(700);
+    expect(summary()).toBe("No problems");
+  });
+
+  it("without the vale add-on the count still shows page warnings", async () => {
+    const api = createFakeApi({ sources: { "a.md": "x" }, addons: [] });
     const store = createStore({ path: "a.md", mode: "edit" });
-    const slots: Slots = {
-      nav: document.createElement("nav"), breadcrumb: document.createElement("div"),
-      actions: document.createElement("div"), main: document.createElement("main"),
-    };
+    const slots: Slots = { nav: document.createElement("nav"), breadcrumb: document.createElement("div"), actions: document.createElement("div"), main: document.createElement("main") };
     document.body.append(slots.actions, slots.main);
     const unmount = editorFeature.mount(slots, { api, store, brand: "Zenmark", navigate: () => {} });
     for (let i = 0; i < 5; i++) await tick();
     s = { api, store, slots, ta: slots.main.querySelector("textarea")!, unmount };
-    expect(s.slots.main.querySelector<HTMLElement>(".zen-lint-console")!.hidden).toBe(true);
-    expect(mirror().querySelector("mark")).toBeNull();
+    expect(count()).not.toBeNull();
+    expect(summary()).toBe("No problems");
+  });
+
+  it("an empty file shows No problems", async () => {
+    const api = createFakeApi({ sources: { "a.md": "" }, lint: { available: true, alerts: [TEH] } });
+    const store = createStore({ path: "a.md", mode: "edit" });
+    const slots: Slots = { nav: document.createElement("nav"), breadcrumb: document.createElement("div"), actions: document.createElement("div"), main: document.createElement("main") };
+    document.body.append(slots.actions, slots.main);
+    const unmount = editorFeature.mount(slots, { api, store, brand: "Zenmark", navigate: () => {} });
+    for (let i = 0; i < 5; i++) await tick();
+    s = { api, store, slots, ta: slots.main.querySelector("textarea")!, unmount };
+    expect(summary()).toBe("No problems");
+  });
+
+  it("shows Checking… until the first answer", async () => {
+    const api = createFakeApi({ sources: { "a.md": "teh cat" } });
+    api.lint = () => new Promise(() => undefined);
+    const store = createStore({ path: "a.md", mode: "edit" });
+    const slots: Slots = { nav: document.createElement("nav"), breadcrumb: document.createElement("div"), actions: document.createElement("div"), main: document.createElement("main") };
+    document.body.append(slots.actions, slots.main);
+    const unmount = editorFeature.mount(slots, { api, store, brand: "Zenmark", navigate: () => {} });
+    for (let i = 0; i < 5; i++) await tick();
+    s = { api, store, slots, ta: slots.main.querySelector("textarea")!, unmount };
+    expect(summary()).toBe("Checking…");
+  });
+});
+
+describe("editor: quiet defaults", () => {
+  it("opens with panels closed; another window's open state does not open it", async () => {
+    sessionStorage.clear(); // this window's own storage
+    s = await setup();
+    expect(document.querySelector<HTMLElement>(".zen-inspector")!.hidden).toBe(true);
+    expect(s.slots.main.querySelector(".zen-editor-panes")!.classList.contains("is-split")).toBe(false);
+    expect(s.slots.actions.querySelector(".zen-inspector-toggle")!.getAttribute("aria-expanded")).toBe("false");
+    localStorage.setItem("zen.inspector.open", "1"); // the old, per-machine key is not read
+    s.unmount();
+    document.body.replaceChildren();
+    s = await setup();
+    expect(document.querySelector<HTMLElement>(".zen-inspector")!.hidden).toBe(true);
+  });
+
+  it("without the inspector feature there is no count", async () => {
+    const api = createFakeApi({ build: { features: ["reader", "nav", "editor"] } });
+    const store = createStore({ path: "README.md", mode: "edit" });
+    const slots: Slots = { nav: document.createElement("nav"), breadcrumb: document.createElement("div"), actions: document.createElement("div"), main: document.createElement("main") };
+    document.body.append(slots.actions, slots.main);
+    const unmount = editorFeature.mount(slots, { api, store, brand: "Zenmark", navigate: () => {} });
+    for (let i = 0; i < 5; i++) await tick();
+    s = { api, store, slots, ta: slots.main.querySelector("textarea")!, unmount };
+    expect(s.slots.main.querySelector(".zen-problem-count")).toBeNull();
+  });
+
+  it("settings files have no toolbar count", async () => {
+    s = await setup("zen:config/global");
+    expect(s.slots.main.querySelector(".zen-problem-count")).toBeNull();
   });
 });
 

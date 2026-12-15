@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | specified |
+| Status | done |
 | Target version | 0.9.0 (a layout change of the editor window; no new flag or config key) |
 | Branch | `feature/ui-editor-panels` |
 | Wave | 88 |

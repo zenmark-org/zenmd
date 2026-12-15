@@ -87,6 +87,7 @@
 .zen-problem-where { max-width: 24ch; color: var(--fg-muted); font-family: var(--font-mono); }
 .zen-problem-details { user-select: text; }
 .zen-problem-details .zen-panel-props { grid-template-columns: 1fr; }
+.zen-problem-details .zen-problem-link { margin-top: var(--space-2); padding: 0; background: none; font-size: 12px; text-decoration: underline; text-underline-offset: 3px; }
 .zen-problem-details .zen-panel-prop dd { white-space: normal; overflow-wrap: anywhere; }
 .zen-panel-heading { margin: 0 0 var(--space-2); color: var(--fg-muted); font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; }
 

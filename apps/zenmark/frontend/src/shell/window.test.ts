@@ -279,3 +279,38 @@ test("Fix… in an editor window opens the panel, shows the answer, and Replace 
   replace.click();
   expect(ta.value).toBe("# Install\n\nEdited.\n");
 });
+
+// ---- ui/editor-panels: quiet defaults, one order of buttons
+
+test("editor window opens with the Agent panel closed", async () => {
+  localStorage.setItem("zen.agent.open", "1");
+  sessionStorage.setItem("zen.agent.open", "1");
+  const s = boot(withWorkspace(), EDITOR, [editorFeature]);
+  await s.start();
+  expect(panelEl()).toBeNull();
+  expect(agentButton()!.getAttribute("aria-expanded")).toBe("false");
+  expect(root.querySelector<HTMLElement>(".zen-inspector")!.hidden).toBe(true);
+});
+
+test("editor header order is dot, Split, Agent, Inspector, Done", async () => {
+  const s = boot(withWorkspace(), EDITOR, [editorFeature]);
+  await s.start();
+  await tick();
+  const order = Array.from(root.querySelectorAll(".zen-actions > *")).map((n) =>
+    n.classList.contains("zen-editor-dot") ? "dot" : n.textContent === "Split" ? "Split" : (n as HTMLElement).dataset.action === "agent" ? "Agent" : n.classList.contains("zen-inspector-toggle") ? "Inspector" : n.textContent === "Done" ? "Done" : "?");
+  expect(order).toEqual(["dot", "Split", "Agent", "Inspector", "Done"]);
+});
+
+test("inspector is inside the editor frame, agent panel beside it", async () => {
+  const s = boot(withWorkspace(), EDITOR, [editorFeature]);
+  await s.start();
+  await tick();
+  agentButton()!.click();
+  root.querySelector<HTMLButtonElement>(".zen-inspector-toggle")!.click();
+  const frame = root.querySelector(".zen-editor-window")!;
+  const inspector = root.querySelector(".zen-inspector")!;
+  expect(frame.contains(inspector)).toBe(true);
+  expect(frame.contains(panelEl())).toBe(false);
+  expect(panelEl()!.parentElement).toBe(root.querySelector(".zen-sidepanel-host"));
+  expect(root.querySelectorAll(".zen-inspector").length).toBe(1);
+});

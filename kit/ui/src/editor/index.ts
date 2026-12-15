@@ -1,18 +1,18 @@
-// ui/editor: markdown source with a formatting toolbar and a problems console.
+// ui/editor: markdown source with a formatting toolbar and a problem count (the problems are in the Inspector).
 // Mounted only in an editor window (ui/editor-window): one page per window,
 // Done closes the window. The main window follows the unsaved text live
 // (api.draft -> page:draft); Split adds a preview pane next to the source.
 import { hasAddon, hasFeature, type Alert, type Page } from "../host";
-import { createInspector, inspectorKey, type Inspector } from "../inspector";
+import { createInspector, inspectorKey, type InspectorPanel } from "../inspector";
 import { bindFind, createFind, textareaFinder } from "../find";
-import { backdrop, renderConsole } from "../lint";
+import { backdrop } from "../lint";
 import { mountSelectionMenu } from "../selection";
 import { button, el } from "../shell/dom";
 import type { Feature } from "../shell/types";
 import { commands, continueList, indent, outdent, type CommandName, type Edit } from "./commands";
 import { highlight, highlightYaml } from "./highlight";
 import { createPreview, type Preview } from "./preview";
-import { createToolbar, TOOLS } from "./toolbar";
+import { createProblemCount, createToolbar, TOOLS } from "./toolbar";
 
 export { commands, continueList } from "./commands";
 export type { Edit } from "./commands";
@@ -24,7 +24,7 @@ export const STATS_DELAY = 500;
 /** Share the unsaved text with the main window this long after typing stops. */
 export const DRAFT_DELAY = 150;
 
-/** Below this window width the preview goes under the source instead of beside it. */
+/** Below this width of the editor column (the panes, not the window) the preview goes under the source instead of beside it. */
 export const STACK_BELOW = 900;
 export const SPLIT_MIN = 20;
 export const SPLIT_MAX = 80;
@@ -143,7 +143,7 @@ export const editorFeature: Feature = {
     const splitBtn = button("Split", () => setSplit(!split), { title: "Split view (⌘⇧P)" });
     splitBtn.setAttribute("aria-pressed", "false");
     // ui/inspector: issues, file and page statistics of the unsaved text. Not for settings files.
-    let inspector: Inspector | null = null;
+    let inspector: InspectorPanel | null = null;
     if (!config) {
       inspector = createInspector({
         doc: document, host: api,
@@ -154,9 +154,10 @@ export const editorFeature: Feature = {
         onOpenChange: (open) => { if (open) refreshStats(true); else statsSeq++; },
       });
     }
-    slots.actions.append(dot, ...(inspector ? [inspector.button, splitBtn] : []), doneBtn); // no preview or Inspector for settings files
+    // Same order as the main window's top bar (the shell puts Agent before the Inspector): dot, Split, [Agent], Inspector, Done.
+    slots.actions.append(dot, ...(inspector ? [splitBtn, inspector.button] : []), doneBtn); // no preview or Inspector for settings files
 
-    // Main: toolbar, bar, source, problems console.
+    // Main: toolbar (with the problem count), bar, source.
     const root = el("div", "zen-editor");
     const toolbar = createToolbar((id) => run(id));
     const bar = el("div", "zen-editor-bar");
@@ -167,8 +168,8 @@ export const editorFeature: Feature = {
     ta.spellcheck = true;
     ta.setAttribute("aria-label", "Markdown source");
     ta.wrap = "soft";
-    // ui/lint: squiggles on a mirror behind the textarea, problems console below; both only in
-    // builds with the vale add-on (kit/addons). Settings files are YAML: no markdown toolbar, no Vale, no preview.
+    // ui/lint: squiggles on a mirror behind the textarea, only in builds with the vale add-on (kit/addons);
+    // the problems are the Inspector's Problems tab. Settings files are YAML: no markdown toolbar, no Vale, no preview.
     const lintOn = hasAddon(api, "vale");
     if (config) {
       toolbar.hidden = true;
@@ -178,10 +179,15 @@ export const editorFeature: Feature = {
     }
     // The mirror also draws syntax highlighting and line numbers.
     const lintView = backdrop(ta, { highlight: config ? highlightYaml : highlight, lineNumbers: true });
-    const problems = renderConsole({
-      onSelect: (_a: Alert, i: number) => lintView.select(i),
-      onLink: (url) => void api.openExternal(url).catch(() => undefined),
-    });
+    // The count at the right end of the toolbar opens the Inspector on Problems, or closes it when it shows them.
+    const count = inspector && hasFeature(api, "inspector") ? createProblemCount(document, () => {
+      if (inspector!.isOpen && !inspector!.collapsed && inspector!.tab === "problems") inspector!.close();
+      else inspector!.openOn("problems");
+    }) : null;
+    if (count) {
+      toolbar.append(count.el);
+      inspector!.onIssues((c) => count.update(c));
+    }
     panes.append(lintView.el);
     /** Selects the 1-based line of the source (without its line break) and scrolls it into view. */
     function selectLine(line: number): void {
@@ -243,7 +249,10 @@ export const editorFeature: Feature = {
     let pos = clampPos(Number.parseFloat(readStore(SPLIT_POS_KEY) ?? "") || SPLIT_DEFAULT);
     let preview: Preview | null = null;
     let divider: HTMLElement | null = null;
-    const stacked = () => window.innerWidth < STACK_BELOW;
+    // The editor column's width: from a ResizeObserver on the panes (an open Agent panel narrows them, the window does not
+    // change), at most once per frame; the window's width until it has reported (and where there is no ResizeObserver).
+    let panesWidth = 0;
+    const stacked = () => (panesWidth > 0 ? panesWidth : window.innerWidth) < STACK_BELOW;
     function applyPos(save: boolean): void {
       panes.style.setProperty("--zen-split", `${pos}%`);
       divider?.setAttribute("aria-valuenow", String(pos));
@@ -332,9 +341,19 @@ export const editorFeature: Feature = {
     }
     const onWindowResize = () => applyOrientation();
     window.addEventListener("resize", onWindowResize);
+    let observer: ResizeObserver | null = null;
+    let frameId = 0;
+    if (typeof window.ResizeObserver === "function") {
+      observer = new window.ResizeObserver((entries) => {
+        const w = entries[entries.length - 1]?.contentRect.width ?? 0;
+        if (w > 0) panesWidth = w;
+        if (frameId) return;
+        frameId = requestAnimationFrame(() => { frameId = 0; applyOrientation(); });
+      });
+      observer.observe(panes);
+    }
     ta.addEventListener("scroll", followSource);
     root.append(toolbar, bar, panes);
-    if (lintOn) root.append(problems.el); // no Problems console without the vale add-on
     slots.main.append(root);
     // Beside the main pane, before it: inspector.css makes room for it.
     if (inspector) slots.main.before(inspector.el);
@@ -384,7 +403,6 @@ export const editorFeature: Feature = {
     function showLint(alerts: Alert[] | null, forText: string): void {
       linted = true;
       lintView.update(alerts ?? [], forText);
-      problems.update(alerts);
       inspector?.setIssues(alerts);
     }
     /** Lints the current text now; only the latest request's answer is drawn. */
@@ -607,6 +625,8 @@ export const editorFeature: Feature = {
       window.removeEventListener("beforeunload", onBeforeUnload);
       window.removeEventListener("zen:before-close", onBeforeClose);
       window.removeEventListener("resize", onWindowResize);
+      observer?.disconnect();
+      if (frameId) cancelAnimationFrame(frameId);
       ta.removeEventListener("scroll", followSource);
       divider?.dispatchEvent(new Event("zen:dispose"));
       preview?.destroy();
@@ -620,7 +640,6 @@ export const editorFeature: Feature = {
       loadSeq++;
       lintSeq++;
       clearTimeout(lintTimer);
-      problems.destroy();
       lintView.destroy();
       root.remove();
       dot.remove();
