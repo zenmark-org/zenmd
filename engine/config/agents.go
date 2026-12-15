@@ -3,9 +3,11 @@ package config
 import (
 	"errors"
 	"fmt"
+	"net/url"
 	"reflect"
 	"regexp"
 	"sort"
+	"strconv"
 	"strings"
 
 	"gopkg.in/yaml.v3"
@@ -20,14 +22,19 @@ import (
 //	  commands:
 //	    claude: { preset: claude }
 //	    local:  { run: [/opt/homebrew/bin/my-agent, --stdin], env: [MY_AGENT_HOME] }
+//	    mlx:    { endpoint: http://127.0.0.1:8080, model: mlx-community/Qwen3-4B-4bit }
 
 // AgentCommand is one agent as config.yml sets it: a known preset, or the program and its arguments (Run) and the names
-// of the extra environment variables it may see (Env). Which presets exist, and what they run, is engine/agents'.
+// of the extra environment variables it may see (Env), or (phase 2c) the address of a model server on this Mac (Endpoint,
+// without a trailing slash or /v1) and the model to ask it for (Model, optional). Which presets exist, and what they run,
+// is engine/agents'.
 type AgentCommand struct {
-	ID     string
-	Preset string
-	Run    []string
-	Env    []string
+	ID       string
+	Preset   string
+	Run      []string
+	Env      []string
+	Endpoint string
+	Model    string
 }
 
 // AgentSettings are the agents of config.yml, by id; Default is the id the menu uses ("" when none is named).
@@ -112,6 +119,52 @@ func parseAgents(v any, warn func(string, ...any)) AgentSettings {
 	return out
 }
 
+// maxModel is the longest model name that is read.
+const maxModel = 200
+
+// ValidEndpoint checks the address of a model server and returns it as it is used: this Mac only (behaviour 47). It is
+// http:// with the host localhost, 127.0.0.1 or [::1], a port, no path other than an optional /v1, and no user, query or
+// fragment. The base has no trailing slash and no /v1. A wrong address gives the name of the rule it breaks.
+func ValidEndpoint(addr string) (base, rule string) {
+	if addr == "" || strings.TrimSpace(addr) != addr || strings.ContainsFunc(addr, func(r rune) bool { return r < ' ' || r == 0x7f }) {
+		return "", "the address must be text such as http://127.0.0.1:8080"
+	}
+	if strings.Contains(addr, "#") {
+		return "", "the address has no fragment"
+	}
+	if strings.Contains(addr, "?") {
+		return "", "the address has no query"
+	}
+	u, err := url.Parse(addr)
+	if err != nil {
+		return "", "the address must be text such as http://127.0.0.1:8080"
+	}
+	if u.Scheme != "http" {
+		return "", "the address must start with http:// (a server on this Mac, not https://)"
+	}
+	if u.User != nil || strings.Contains(u.Host, "@") {
+		return "", "the address has no user"
+	}
+	host := strings.ToLower(u.Hostname())
+	if host != "localhost" && host != "127.0.0.1" && host != "::1" {
+		return "", "the address must be on this Mac: the host is localhost, 127.0.0.1 or [::1]"
+	}
+	port := u.Port()
+	if n, err := strconv.Atoi(port); err != nil || n < 1 || n > 65535 || strconv.Itoa(n) != port {
+		return "", "the address needs a port, such as :8080"
+	}
+	switch u.Path {
+	case "", "/", "/v1", "/v1/":
+	default:
+		return "", "the address has no path other than /v1"
+	}
+	h := host
+	if host == "::1" {
+		h = "[::1]"
+	}
+	return "http://" + h + ":" + port, ""
+}
+
 func parseAgent(id string, v any, warn func(string, ...any)) (AgentCommand, bool) {
 	bad := func(why string) (AgentCommand, bool) {
 		warn("agents.commands.%s %s; it is ignored", id, why)
@@ -119,19 +172,49 @@ func parseAgent(id string, v any, warn func(string, ...any)) (AgentCommand, bool
 	}
 	m, ok := v.(map[string]any)
 	if !ok {
-		return bad("must be a mapping with preset: or run:")
+		return bad("must be a mapping with preset:, run: or endpoint:")
 	}
 	for k := range m {
-		if k != "preset" && k != "run" && k != "env" {
+		if k != "preset" && k != "run" && k != "env" && k != "endpoint" && k != "model" {
 			return bad(fmt.Sprintf("has the unknown key %q", k))
 		}
 	}
 	a := AgentCommand{ID: id}
 	preset, hasPreset := m["preset"]
 	run, hasRun := m["run"]
+	endpoint, hasEndpoint := m["endpoint"]
+	_, hasModel := m["model"]
+	_, hasEnv := m["env"]
+	kinds := 0
+	for _, has := range []bool{hasPreset, hasRun, hasEndpoint} {
+		if has {
+			kinds++
+		}
+	}
+	if kinds > 1 {
+		return bad("has more than one of preset:, run: and endpoint: (an agent has exactly one of them)")
+	}
+	if hasModel && !hasEndpoint {
+		return bad("has model:, which only goes with endpoint:")
+	}
+	if hasEndpoint && hasEnv {
+		return bad("has env:, which does not go with endpoint: (nothing is started, so there is no environment)")
+	}
 	switch {
-	case hasPreset && hasRun:
-		return bad("has both preset: and run:")
+	case hasEndpoint:
+		addr, _ := endpoint.(string)
+		base, rule := ValidEndpoint(addr)
+		if rule != "" {
+			return bad("has an endpoint: that is not allowed: " + rule)
+		}
+		a.Endpoint = base
+		if mv, ok := m["model"]; ok && mv != nil {
+			name, isText := mv.(string)
+			if !isText || strings.TrimSpace(name) == "" || len(name) > maxModel || strings.ContainsFunc(name, func(r rune) bool { return r < ' ' || r == 0x7f }) {
+				return bad("needs model: to be a name on one line")
+			}
+			a.Model = name
+		}
 	case hasPreset:
 		name, _ := preset.(string)
 		if !agentPresets[name] {
@@ -154,7 +237,7 @@ func parseAgent(id string, v any, warn func(string, ...any)) (AgentCommand, bool
 			return bad("has no program in run:")
 		}
 	default:
-		return bad("needs preset: or run:")
+		return bad("needs preset:, run: or endpoint:")
 	}
 	if e, present := m["env"]; present && e != nil {
 		list, ok := e.([]any)

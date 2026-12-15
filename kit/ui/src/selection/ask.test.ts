@@ -10,8 +10,8 @@ import { selectionEntries, type SelectionActions, type SelectionContext } from "
 import { mountSelectionMenu } from "./index";
 
 const FEATURES = ["reader", "nav", "find", "editor", "inspector", "agents"];
-const AGENT: AgentInfo = { id: "claude", command: "/opt/homebrew/bin/claude -p --restricted", found: true, default: true, allowed: true, preset: true };
-const LOCAL: AgentInfo = { id: "local", command: "/opt/my-agent --stdin (env: MY_AGENT_HOME)", found: true, default: false, allowed: false, preset: false };
+const AGENT: AgentInfo = { id: "claude", command: "/opt/homebrew/bin/claude -p --restricted", found: true, default: true, allowed: true, preset: true, kind: "preset" };
+const LOCAL: AgentInfo = { id: "local", command: "/opt/my-agent --stdin (env: MY_AGENT_HOME)", found: true, default: false, allowed: false, preset: false, kind: "run" };
 
 let listeners: Set<(e: AgentOutput) => void>;
 let askAgent: Mock<(...a: any[]) => any>;
@@ -96,7 +96,8 @@ function mountPanel(host = makeHost()) {
   return { layout, ap, button };
 }
 const tab = () => document.querySelector<HTMLElement>('aside[aria-label="Agent"]')!; // the panel; it was the Inspector's tab in phase 2
-const blocks = () => Array.from(document.querySelectorAll<HTMLElement>('aside[aria-label="Agent"] .zen-agent-block'));
+/** The blocks, newest first (the column itself has the oldest at the top). */
+const blocks = () => Array.from(document.querySelectorAll<HTMLElement>('aside[aria-label="Agent"] .zen-agent-block')).reverse();
 const answer = () => tab().querySelector<HTMLElement>(".zen-agent-answer");
 const message = () => tab().querySelector<HTMLElement>(".zen-agent-message");
 const btn = (action: string) => tab().querySelector<HTMLButtonElement>(`button[data-action="${action}"]`);
@@ -353,7 +354,7 @@ test("in the reader there is nothing to replace", async () => {
 test("with no request yet the panel says what to do", async () => {
   mountPanel().ap.open();
   await settle();
-  expect(tab().textContent).toContain("Select text, then choose Explain, Fix or Ask from its menu (⇧⌘A).");
+  expect(tab().textContent).toContain("Ask about this page below, or select text and choose Explain, Fix or Ask (⇧⌘A).");
   expect(blocks()).toHaveLength(0);
 });
 
@@ -362,7 +363,7 @@ test("with no agent set up the panel says so and Set Up an Agent… opens Settin
   mountPanel().ap.open();
   await settle();
   expect(tab().textContent).toContain("No agent is set up");
-  expect(tab().textContent).not.toContain("Select text, then choose");
+  expect(tab().textContent).not.toContain("select text and choose");
   const seen = vi.fn((e: Event) => e.preventDefault());
   document.addEventListener(OPEN_AGENT_SETTINGS, seen);
   const setUp = Array.from(tab().querySelectorAll("button")).find((b) => b.textContent === "Set Up an Agent…")!;
@@ -492,7 +493,7 @@ test("while it is closed the button carries a dot for an answer or a failure; op
   expect(button.querySelector(".zen-notice-dot")).toBeNull();
 });
 
-test("the requests are one column of blocks, newest first: action and agent, the quote, the answer, the buttons", async () => {
+test("the requests are one column of blocks, oldest at the top and the newest at the bottom: action and agent, the quote, the answer, the buttons", async () => {
   const host = makeHost();
   mountPanel(host);
   const s = session(host);
@@ -582,7 +583,7 @@ test("Clear is off while nothing is finished, and the empty text comes back when
   expect(clear().disabled).toBe(false);
   clear().click();
   expect(blocks()).toHaveLength(0);
-  expect(tab().textContent).toContain("Select text, then choose Explain, Fix or Ask from its menu (⇧⌘A).");
+  expect(tab().textContent).toContain("Ask about this page below, or select text and choose Explain, Fix or Ask (⇧⌘A).");
   expect(clear().disabled).toBe(true);
 });
 
@@ -768,6 +769,34 @@ test("the first use shows the agent, its command and the exact text to be sent; 
   expect(document.activeElement?.textContent).toBe("Cancel");
   expect(e.status).toBe("waiting"); // nothing is sent yet
   expect(allowAgent).not.toHaveBeenCalled();
+});
+
+// Behaviour 51: for a model server the dialog shows the address and the model, and says the text goes to a server on this Mac.
+test("the first use of a model server shows its address and model and says the text stays on this Mac", async () => {
+  const MLX: AgentInfo = { id: "mlx", command: "http://127.0.0.1:8080 (model qwen)", found: true, default: true, allowed: false, preset: false, kind: "endpoint", endpoint: "http://127.0.0.1:8080", model: "qwen" };
+  agentList = [MLX];
+  askAgent = vi.fn(async () => { throw new Error(`${AGENT_NOT_ALLOWED}: mlx`); });
+  const s = session();
+  s.ask(req({ action: "explain", text: "secret words" }), readerOrigin({ text: "secret words" }));
+  await settle();
+  const d = dialog()!;
+  expect(d).not.toBeNull();
+  expect(d.textContent).toContain("mlx");
+  expect(d.textContent).toContain("http://127.0.0.1:8080");
+  expect(d.textContent).toContain("qwen");
+  expect(d.textContent).toMatch(/server on this Mac/);
+  expect(d.textContent).not.toMatch(/provider/);
+  expect(d.textContent).not.toMatch(/tools of its own/);
+  expect(d.textContent).not.toMatch(/start this command/i);
+  expect(d.querySelector(".zen-agent-sent")!.textContent).toBe("PROMPT for explain: secret words");
+  expect(document.activeElement?.textContent).toBe("Cancel");
+  // Without a model, it says the server uses the one it was started with.
+  d.querySelectorAll("button").forEach((b) => b.textContent === "Cancel" && b.click());
+  await settle();
+  agentList = [{ ...MLX, model: "", command: "http://127.0.0.1:8080" }];
+  s.ask(req({ action: "explain", text: "again" }), readerOrigin({ text: "again" }));
+  await settle();
+  expect(dialog()!.textContent).toMatch(/model the server was started with/);
 });
 
 test("Cancel in the dialog sends nothing and cancels the request; the next request is not stuck", async () => {

@@ -19,24 +19,30 @@ import (
 
 const askUsage = `Usage: zenmd ask explain|fix [--agent <id>] [--title <text>] [--yes]
        zenmd ask "<question>" [--agent <id>] [--title <text>] [--yes]
+       zenmd ask "<question>" --page <file.md> [--agent <id>] [--title <text>] [--yes]
        zenmd ask --list
 
-Ask a command-line agent you have installed (Claude Code, say) about some text. The text is read from standard input
-and the answer is printed on standard output. Zenmark does not talk to a model and keeps no key: it runs the agent that
-config.yml names under agents: (see the configuration reference), the same one the app's Explain, Fix and Ask use.
+Ask an agent about some text: a command-line agent you have installed (Claude Code, say), or a model server running on
+this Mac (mlx_lm.server, Ollama, LM Studio, llama-server). The text is read from standard input and the answer is
+printed on standard output. Zenmark keeps no key and talks to no provider itself: it runs the program, or asks the
+server, that config.yml names under agents: (see the configuration reference), the same one the app's Explain, Fix and
+Ask use.
 
   explain     what the text means
   fix         the text with its spelling, grammar and clarity corrected
   question    anything else is a question about the text; "explain" and "fix" alone are the actions
+  --page      ask the question with this page as context (a markdown file; its first 48,000 characters are sent, its
+              path is not); the text on standard input is not read. The question is at most 4,000 characters.
   --agent     the agent to use (default: agents.default, else the first)
   --title     the title of the page the text is from, so the agent knows its context
   --yes       send without asking, for this run only
-  --list      list the agents and whether their program was found
+  --list      list the agents and whether their program was found, or whether their server answers
 
-The first time an agent is used, zenmd shows the command and the text that will be sent, and asks in the terminal;
-a yes is remembered for that command, in the same file the app uses. Without a terminal it fails unless --yes is given.
-At most 8,000 characters are sent. The agent may pass the text to its provider. Exit code 0 with an answer, 1 when the
-agent failed or was not allowed, 2 for a wrong request.
+The first time an agent is used, zenmd shows the command (or the server's address and model) and the text that will be
+sent, and asks in the terminal; a yes is remembered for that command, in the same file the app uses. Without a terminal
+it fails unless --yes is given. At most 8,000 characters of text are sent. A command-line agent may pass the text to its
+provider; a server on this Mac gets it over a local connection only. Each call stands alone: there is no conversation.
+Exit code 0 with an answer, 1 when the agent failed or was not allowed, 2 for a wrong request.
 `
 
 // askTerminal asks a yes or no question of the person at the terminal (not on standard input, which holds the text). The
@@ -63,8 +69,8 @@ var askTerminal = func(question string) (bool, error) {
 // (ui/selection-menu). The agents are those of config.yml: a folder's .zenmd.yml cannot set them. The text and the
 // answer are never logged or kept.
 func runAsk(args []string, cwd string, stdin io.Reader, stdout, stderr io.Writer) int {
-	var agentID, title string
-	var yes, list bool
+	var agentID, title, page string
+	var havePage, yes, list bool
 	var words []string
 	for i := 0; i < len(args); i++ {
 		arg := args[i]
@@ -95,6 +101,12 @@ func runAsk(args []string, cwd string, stdin io.Reader, stdout, stderr io.Writer
 				return fail(stderr, usageError("--agent needs an agent id"))
 			}
 			agentID = v
+		case arg == "--page" || strings.HasPrefix(arg, "--page="):
+			v, ok := value("--page")
+			if !ok || v == "" {
+				return fail(stderr, usageError("--page needs the path of a markdown file"))
+			}
+			page, havePage = v, true
 		case arg == "--title" || strings.HasPrefix(arg, "--title="):
 			v, ok := value("--title")
 			if !ok {
@@ -107,7 +119,7 @@ func runAsk(args []string, cwd string, stdin io.Reader, stdout, stderr io.Writer
 			words = append(words, arg)
 		}
 	}
-	if list && (len(words) > 0 || agentID != "" || title != "" || yes) {
+	if list && (len(words) > 0 || agentID != "" || title != "" || yes || havePage) {
 		return fail(stderr, usageError("zenmd ask --list takes nothing else"))
 	}
 	if !list && len(words) == 0 {
@@ -142,7 +154,12 @@ func runAsk(args []string, cwd string, stdin io.Reader, stdout, stderr io.Writer
 		def, _ := agents.Pick(cfg, "")
 		for _, a := range found {
 			note := "found"
-			if a.Found == "" {
+			if a.Endpoint != "" { // a server on this Mac: whether it answers, not whether a program is there
+				note = "No server at " + a.Endpoint
+				if agents.CheckServer(context.Background(), a) {
+					note = "Server answering"
+				}
+			} else if a.Found == "" {
 				note = "not found"
 			}
 			if a.ID == def.ID {
@@ -162,35 +179,59 @@ func runAsk(args []string, cwd string, stdin io.Reader, stdout, stderr io.Writer
 	}
 
 	r := agents.Request{Title: title}
-	if len(words) == 1 && (words[0] == "explain" || words[0] == "fix") {
+	explainOrFix := len(words) == 1 && (words[0] == "explain" || words[0] == "fix")
+	if havePage && explainOrFix {
+		return fail(stderr, usageError("--page goes with a question, not with explain or fix"))
+	}
+	if explainOrFix {
 		r.Action = words[0]
 	} else {
 		r.Action, r.Question = "ask", strings.Join(words, " ")
 	}
-	// Read a little more than the limit, so that a text that is too long is told so rather than cut.
-	text, err := io.ReadAll(io.LimitReader(stdin, int64(agents.MaxText)*4+8))
-	if err != nil {
-		return fail(stderr, fmt.Errorf("could not read the text: %v", err))
-	}
-	r.Text = strings.ToValidUTF8(string(bytes.TrimPrefix(text, []byte("\xEF\xBB\xBF"))), "\uFFFD")
-	if utf8.RuneCountInString(r.Text) > agents.MaxText {
-		// Prompt says it with the count; the text may have been cut by the read, so give the limit only.
-		r.Text = strings.Repeat("x", agents.MaxText+1)
+	if havePage {
+		// A question about a page: no selected text. The page is cut at the limit, and the path is never sent.
+		src, err := readPage(page, cwd)
+		if err != nil {
+			return fail(stderr, err)
+		}
+		r.Action, r.Page = agents.ActionChat, src
+		if utf8.RuneCountInString(src) > agents.MaxPage {
+			fmt.Fprintf(stderr, "zenmd: the page has more than 48,000 characters; only the first 48,000 are sent.\n")
+		}
+	} else {
+		// Read a little more than the limit, so that a text that is too long is told so rather than cut.
+		text, err := io.ReadAll(io.LimitReader(stdin, int64(agents.MaxText)*4+8))
+		if err != nil {
+			return fail(stderr, fmt.Errorf("could not read the text: %v", err))
+		}
+		r.Text = strings.ToValidUTF8(string(bytes.TrimPrefix(text, []byte("\xEF\xBB\xBF"))), "\uFFFD")
+		if utf8.RuneCountInString(r.Text) > agents.MaxText {
+			// Prompt says it with the count; the text may have been cut by the read, so give the limit only.
+			r.Text = strings.Repeat("x", agents.MaxText+1)
+		}
 	}
 	prompt, err := agents.Prompt(r)
 	if err != nil {
-		if strings.TrimSpace(r.Text) == "" {
+		if !havePage && strings.TrimSpace(r.Text) == "" {
 			return fail(stderr, errors.New("There is no text to send: give it on standard input (echo text | zenmd ask explain)"))
 		}
 		return fail(stderr, err)
 	}
-	if agent.Found == "" {
+	if !agent.Usable() {
 		return fail(stderr, fmt.Errorf("The program of the agent %s was not found (%s). Install it, or give its full path in config.yml.", agent.ID, agent.Command()))
 	}
 
 	if !yes && !store.Allowed(agent) {
 		question := fmt.Sprintf("zenmd will run the agent %s:\n  %s\n\nand send it this text, which it may pass to its provider:\n\n%s\n"+
 			"Allow it, and remember the permission? [y/N] ", agent.ID, agent.Command(), indent(prompt))
+		if agent.Endpoint != "" {
+			model := "the model the server was started with"
+			if agent.Model != "" {
+				model = "the model " + agent.Model
+			}
+			question = fmt.Sprintf("zenmd will ask the agent %s, a model server on this Mac:\n  %s\n\nand send it this text, using %s. The text goes to that server on this Mac and nowhere else:\n\n%s\n"+
+				"Allow it, and remember the permission? [y/N] ", agent.ID, agent.Endpoint, model, indent(prompt))
+		}
 		ok, err := askTerminal(question)
 		if err != nil {
 			return fail(stderr, fmt.Errorf("The agent %s has not been allowed, and zenmd cannot ask (%v). Allow it in Zenmark's Settings › Agents, or give --yes to send this once.", agent.ID, err))
@@ -215,6 +256,28 @@ func runAsk(args []string, cwd string, stdin io.Reader, stdout, stderr io.Writer
 	}
 	fmt.Fprint(stdout, out)
 	return 0
+}
+
+// readPage is the source of the page at path (relative to cwd): a regular file, read up to a little more than the limit so
+// that a page that is too long is cut by Prompt, and never the whole of a huge file.
+func readPage(path, cwd string) (string, error) {
+	if !filepath.IsAbs(path) {
+		path = filepath.Join(cwd, path)
+	}
+	f, err := os.Open(path)
+	if err != nil {
+		return "", fmt.Errorf("could not read the page %s: %v", filepath.Base(path), errors.Unwrap(err))
+	}
+	defer f.Close()
+	fi, err := f.Stat()
+	if err != nil || !fi.Mode().IsRegular() {
+		return "", fmt.Errorf("the page %s is not a file", filepath.Base(path))
+	}
+	b, err := io.ReadAll(io.LimitReader(f, int64(agents.MaxPage)*4+8))
+	if err != nil {
+		return "", fmt.Errorf("could not read the page %s: %v", filepath.Base(path), err)
+	}
+	return strings.ToValidUTF8(string(bytes.TrimPrefix(b, []byte("\xEF\xBB\xBF"))), "\uFFFD"), nil
 }
 
 // folderAgentsWarning says that the folder's .zenmd.yml has an agents: key, which is ignored.

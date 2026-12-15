@@ -3,6 +3,7 @@ package agents
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -113,5 +114,62 @@ func TestAllowedWithDamagedFile(t *testing.T) {
 	_ = NewStore(dir).Allow(nf)
 	if NewStore(dir).Allowed(nf) {
 		t.Error("an agent whose program was not found was allowed")
+	}
+}
+
+// Behaviour 51: the permission of an endpoint agent is for the id, the address and the model; changing either asks again.
+func TestAllowedEndpoint(t *testing.T) {
+	dir := t.TempDir()
+	a := Agent{ID: "mlx", Endpoint: "http://127.0.0.1:8080", Model: "m1"}
+	s := NewStore(dir)
+	if s.Allowed(a) {
+		t.Fatal("allowed before anything was said")
+	}
+	if err := s.Allow(a); err != nil {
+		t.Fatalf("an endpoint has no program to find, and can still be allowed: %v", err)
+	}
+	if !s.Allowed(a) || !NewStore(dir).Allowed(a) {
+		t.Fatal("not allowed after Allow")
+	}
+	for what, c := range map[string]Agent{
+		"the address": {ID: "mlx", Endpoint: "http://127.0.0.1:8081", Model: "m1"},
+		"the host":    {ID: "mlx", Endpoint: "http://localhost:8080", Model: "m1"},
+		"the model":   {ID: "mlx", Endpoint: "http://127.0.0.1:8080", Model: "m2"},
+		"no model":    {ID: "mlx", Endpoint: "http://127.0.0.1:8080"},
+		"the id":      {ID: "other", Endpoint: "http://127.0.0.1:8080", Model: "m1"},
+		// A program of the same name is another command altogether.
+		"a program": {ID: "mlx", Run: []string{"http://127.0.0.1:8080"}, Found: "/bin/x"},
+	} {
+		if s.Allowed(c) {
+			t.Errorf("still allowed after %s changed", what)
+		}
+	}
+	// The same address in another spelling that the config normalises to the same thing is the same agent.
+	if !s.Allowed(Agent{ID: "mlx", Endpoint: "http://127.0.0.1:8080", Model: "m1"}) {
+		t.Error("the same agent is not allowed")
+	}
+	if err := s.Forget("mlx"); err != nil || s.Allowed(a) {
+		t.Errorf("Forget: %v", err)
+	}
+	// Programs are as they were: not found is never allowed.
+	if s.Allowed(Agent{ID: "p", Run: []string{"x"}}) {
+		t.Error("a program that was not found was allowed")
+	}
+}
+
+// Behaviour 46, 53: an agent has a kind.
+func TestAgentKind(t *testing.T) {
+	for want, a := range map[string]Agent{
+		"preset":   {ID: "c", Preset: PresetClaude},
+		"run":      {ID: "r", Run: []string{"x"}},
+		"endpoint": {ID: "e", Endpoint: "http://127.0.0.1:1"},
+	} {
+		if a.Kind() != want {
+			t.Errorf("%s: Kind() = %q", want, a.Kind())
+		}
+	}
+	e := Agent{ID: "e", Endpoint: "http://127.0.0.1:8080", Model: "m"}
+	if c := e.Command(); !strings.Contains(c, "http://127.0.0.1:8080") || !strings.Contains(c, "m") {
+		t.Errorf("Command() = %q", c)
 	}
 }

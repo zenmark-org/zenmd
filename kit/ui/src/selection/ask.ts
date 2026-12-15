@@ -13,6 +13,7 @@ import { copyText } from "../shell/clipboard";
 import { button, el } from "../shell/dom";
 import type { Layout } from "../shell/layout";
 import { createSidePanel, type SidePanel } from "../shell/sidepanel";
+import { createChat, MAX_CHAT_QUESTION, type PageFollower } from "./chat";
 import { shortText } from "./entries";
 import { showStatus } from "./status";
 
@@ -26,7 +27,7 @@ export const AGENT_PANEL = "zen:agent-panel";
 export const AGENT_BUTTON = "agent";
 
 /** The host calls the agents use; a host that leaves one out gets no agent items. */
-export type AgentHost = Pick<KitHost, "build"> & Partial<Pick<KitHost, "agents" | "agentPrompt" | "allowAgent" | "askAgent" | "cancelAgent" | "on" | "openEditor">>;
+export type AgentHost = Pick<KitHost, "build"> & Partial<Pick<KitHost, "agents" | "agentPrompt" | "allowAgent" | "askAgent" | "cancelAgent" | "on" | "openEditor" | "source">>;
 
 /** Where the selected text came from, and what can be done with an answer there. */
 export type AgentOrigin = {
@@ -73,8 +74,11 @@ export type AgentSession = {
   ask(request: AgentRequest, origin: AgentOrigin, agent?: string): AgentEntry;
   /** Cancels a waiting or running request; one that is over is left as it is. */
   cancel(entry: AgentEntry): void;
-  /** Removes the requests that are over (done, failed or cancelled); the ones that wait or run stay. */
-  clear(): void;
+  /**
+   * Removes the requests that are over (done, failed or cancelled); the ones that wait or run stay. `"requests"` leaves the
+   * turns of the conversation (phase 2d), `"chat"` leaves the menu's requests; the default is both.
+   */
+  clear(scope?: "all" | "requests" | "chat"): void;
   /** Asks the same again, as a new request. */
   retry(entry: AgentEntry): AgentEntry;
   /** The answer: only a request that finished successfully with some text has one. */
@@ -222,7 +226,11 @@ export function agentSession(doc: Document, host: AgentHost): AgentSession {
       notify(e, "added");
       doc.dispatchEvent(new CustomEvent(AGENT_PANEL, { detail: { open: true } }));
       const n = count(request.text);
-      if (n > MAX_AGENT_TEXT) {
+      if (request.action === "chat" && count(request.question ?? "") > MAX_CHAT_QUESTION) {
+        e.error = `The question has more than ${group(MAX_CHAT_QUESTION)} characters, which is the most Zenmark sends.`;
+        e.waitingFor = "";
+        setStatus(e, "failed");
+      } else if (n > MAX_AGENT_TEXT) {
         e.error = `The selection has ${group(n)} characters. Zenmark sends at most 8,000: select less.`;
         e.waitingFor = "";
         setStatus(e, "failed");
@@ -232,8 +240,9 @@ export function agentSession(doc: Document, host: AgentHost): AgentSession {
       return e;
     },
     cancel: (e) => cancel(e as Entry),
-    clear() {
-      const over = (e: Entry) => e.status === "done" || e.status === "failed" || e.status === "cancelled";
+    clear(scope = "all") {
+      const over = (e: Entry) => (e.status === "done" || e.status === "failed" || e.status === "cancelled")
+        && (scope === "all" || (scope === "chat") === (e.request.action === "chat"));
       if (!list.some(over)) return;
       for (let i = list.length - 1; i >= 0; i--) if (over(list[i])) list.splice(i, 1);
       notify(null, "cleared");
@@ -296,7 +305,8 @@ export type ConfirmAgentOptions = {
 /**
  * The dialog of the first use: it names the agent and its command, shows the exact text that will be sent (asked of the host,
  * which builds it), and says that the agent may pass it to its provider and that a custom command may have tools of its
- * own. Cancel is the default; resolves true only for Allow.
+ * own. For a model server on this Mac (phase 2c) it shows the address and the model instead, and says the text goes to a
+ * server on this Mac. Cancel is the default; resolves true only for Allow.
  */
 export async function confirmAgentUse(o: ConfirmAgentOptions): Promise<boolean> {
   const { doc, host } = o;
@@ -314,24 +324,29 @@ export async function confirmAgentUse(o: ConfirmAgentOptions): Promise<boolean> 
     showStatus(doc, "Zenmark could not show what would be sent, so nothing was sent.", { error: true });
     return false;
   }
+  const server = info.kind === "endpoint";
   return new Promise<boolean>((resolve) => {
     let allowed = false;
     const d = confirmDialog({
       doc,
-      title: `Run the agent “${info!.id}”?`,
-      message: "Zenmark will start this command and send it the text below on its standard input. The agent may pass the text to its provider.",
+      title: server ? `Ask the agent “${info!.id}”?` : `Run the agent “${info!.id}”?`,
+      message: server
+        ? "Zenmark will send the text below to a model server on this Mac, and to nothing else."
+        : "Zenmark will start this command and send it the text below on its standard input. The agent may pass the text to its provider.",
       confirm: "Allow",
       onConfirm: () => { allowed = true; },
       onClose: () => queueMicrotask(() => resolve(allowed)), // onConfirm runs just after onClose
     });
     const box = d.el.querySelector(".zen-confirm")!;
-    const command = el("p", "zen-agent-command", info!.command);
+    const command = el("p", "zen-agent-command", server ? `${info!.endpoint ?? info!.command} · ${info!.model ? `model ${info!.model}` : "the model the server was started with"}` : info!.command);
     const sent = el("pre", "zen-agent-sent", prompt);
     sent.tabIndex = 0;
     sent.setAttribute("aria-label", "The text that will be sent");
-    const caveat = el("p", "zen-confirm-message", info!.preset
-      ? "Zenmark starts it with its tools turned off. You are asked once for this command; changing it asks again."
-      : "This is a command of your own: it may have tools of its own, which Zenmark cannot prevent. You are asked once for this command; changing it asks again.");
+    const caveat = el("p", "zen-confirm-message", server
+      ? "The server runs on this Mac. You are asked once for this address and model; changing either asks again."
+      : info!.preset
+        ? "Zenmark starts it with its tools turned off. You are asked once for this command; changing it asks again."
+        : "This is a command of your own: it may have tools of its own, which Zenmark cannot prevent. You are asked once for this command; changing it asks again.");
     box.querySelector(".zen-confirm-message")!.after(command, sent, caveat);
     o.onOpen?.(d);
   });
@@ -402,7 +417,7 @@ export function askQuestion(doc: Document, selected: string): Promise<string | n
 
 // ---- the Agent panel
 
-const ACTION: Record<AgentRequest["action"], string> = { explain: "Explain", fix: "Fix", ask: "Ask" };
+const ACTION: Record<AgentRequest["action"], string> = { explain: "Explain", fix: "Fix", ask: "Ask", chat: "Chat" };
 const STATUS: Record<AgentStatus, string> = { waiting: "Waiting", running: "Running", done: "Done", failed: "Failed", cancelled: "Cancelled" };
 /** The quote of a request shows this many lines (and characters) until Show More. */
 const QUOTE_LINES = 3;
@@ -417,12 +432,16 @@ function cutQuote(text: string): string {
 }
 
 export type AgentPanel = {
-  /** Opens it by hand: the focus goes into the panel. */
+  /** Opens it by hand: the focus goes into the panel (into its box, when it has one). */
   open(): void;
   /** Closes it. Cancels nothing: a request goes on and its answer is there when the panel opens again. */
   close(): void;
   toggle(): void;
   isOpen(): boolean;
+  /** Phase 2d: starts the conversation again (⌘N in the panel, and the header's New Conversation). */
+  newConversation(): void;
+  /** Whether the focus is inside the panel: the shell leaves ⌘N to it then. */
+  hasFocus(): boolean;
   destroy(): void;
 };
 
@@ -434,10 +453,10 @@ export type AgentPanel = {
  * It opens by itself when a request starts (the AGENT_PANEL event, the focus stays at the selection) and by hand (open,
  * toggle: the focus goes into the panel). While it is closed, the button carries a notice dot for an answer or a failure.
  */
-export function createAgentPanel(o: { doc: Document; host: AgentHost; layout: Pick<Layout, "setSidePanel" | "setNotice"> }): AgentPanel {
+export function createAgentPanel(o: { doc: Document; host: AgentHost; layout: Pick<Layout, "setSidePanel" | "setNotice">; pages?: PageFollower }): AgentPanel {
   const { doc, host, layout } = o;
   if (!hasFeature(host, "agents") || !host.askAgent) {
-    return { open() {}, close() {}, toggle() {}, isOpen: () => false, destroy() {} };
+    return { open() {}, close() {}, toggle() {}, isOpen: () => false, newConversation() {}, hasFocus: () => false, destroy() {} };
   }
   const session = agentSession(doc, host);
   const id = ++panelSeq;
@@ -448,18 +467,39 @@ export function createAgentPanel(o: { doc: Document; host: AgentHost; layout: Pi
   let opened = false;
   let before: HTMLElement | null = null; // where the focus was when the panel was opened by hand
 
-  const clear = button("Clear", () => session.clear(), { className: "ghost" });
+  const chat = createChat({ doc, host, session, pages: o.pages, agent: () => "" });
+  const fresh = button("New Conversation", () => chat.newConversation(), { className: "ghost" });
+  fresh.dataset.action = "new-conversation";
+  fresh.title = "Start again with no earlier questions (⌘N in the panel)";
+  const clear = button("Clear", () => session.clear("requests"), { className: "ghost" });
   clear.dataset.action = "clear";
   const sp: SidePanel = createSidePanel(doc, {
     id: AGENT_BUTTON,
     title: "Agent",
-    headerButtons: [clear],
+    headerButtons: [fresh, clear],
     onClose: () => close(),
     onReplaced: () => { opened = false; },
   });
   sp.body.tabIndex = -1; // the focus can be put in it
+  sp.body.classList.add("zen-agent-body");
+  const thread = el("div", "zen-agent-thread"); // the column of blocks scrolls; the box under it does not
+  sp.body.append(thread, chat.el);
+  // ⌘N inside the panel starts the conversation again (the app's menu sends the same through hasFocus/newConversation).
+  sp.el.addEventListener("keydown", (e) => {
+    if (e.metaKey && !e.shiftKey && !e.altKey && !e.ctrlKey && e.key.toLowerCase() === "n") {
+      e.preventDefault();
+      e.stopPropagation();
+      chat.newConversation();
+    }
+  });
 
   const isOver = (e: AgentEntry) => e.status === "done" || e.status === "failed" || e.status === "cancelled";
+  /** Clear takes the menu's finished requests; New Conversation takes the thread: each is off when it has nothing to do. */
+  function syncHeader(): void {
+    clear.disabled = !session.entries().some((e) => isOver(e) && !chat.isTurn(e));
+    fresh.disabled = !chat.hasConversation();
+  }
+  chat.onChange(syncHeader);
   const defaultAgent = () => (known?.find((a) => a.default) ?? known?.[0])?.id ?? "";
 
   function drawBlock(e: AgentEntry): { el: HTMLElement; answer: HTMLElement | null } {
@@ -470,13 +510,14 @@ export function createAgentPanel(o: { doc: Document; host: AgentHost; layout: Pi
     head.append(el("span", "zen-agent-block-title", name ? `${ACTION[e.request.action]} · ${name}` : ACTION[e.request.action]), el("span", "zen-agent-status", STATUS[e.status]));
     block.append(head);
 
+    const turn = chat.isTurn(e); // a question of the box has no selected text to quote
     const whole = e.request.text;
     const quoted = el("pre", "zen-agent-quote");
     const short = cutQuote(whole);
     const full = expanded.has(e.n);
     quoted.textContent = full ? whole : short;
-    block.append(quoted);
-    if (short !== whole) {
+    if (!turn) block.append(quoted);
+    if (!turn && short !== whole) {
       const more = button(full ? "Show Less" : "Show More", () => {
         if (expanded.has(e.n)) expanded.delete(e.n);
         else expanded.add(e.n);
@@ -515,7 +556,7 @@ export function createAgentPanel(o: { doc: Document; host: AgentHost; layout: Pi
       return b;
     };
     if (busy) add("stop", "Stop", () => session.cancel(e));
-    if (e.status === "failed" || e.status === "cancelled") add("retry", "Try Again", () => { session.retry(e); });
+    if (e.status === "failed" || e.status === "cancelled") add("retry", "Try Again", () => { if (turn) chat.retry(e); else session.retry(e); });
     if (e.status === "done") {
       const text = session.answer(e) ?? "";
       const copy = add("copy", "Copy", () => {
@@ -526,7 +567,7 @@ export function createAgentPanel(o: { doc: Document; host: AgentHost; layout: Pi
           timers.add(t);
         });
       });
-      const edits = e.request.action !== "explain";
+      const edits = e.request.action !== "explain" && !turn;
       if (edits && e.origin.where === "editor" && e.origin.replace) {
         const why = el("p", "zen-agent-why");
         why.id = `zen-agent-why-${id}-${e.n}`;
@@ -547,12 +588,15 @@ export function createAgentPanel(o: { doc: Document; host: AgentHost; layout: Pi
     return { el: block, answer };
   }
 
+  const atBottom = () => thread.scrollHeight - thread.scrollTop - thread.clientHeight <= 24;
+  const toBottom = () => { thread.scrollTop = thread.scrollHeight; };
+
   /** The body: the blocks, or the text that says what to do. Redrawn when a request is added or removed. */
   function draw(): void {
     const entries = session.entries();
     const focused = sp.body.contains(doc.activeElement);
     blocks.clear();
-    clear.disabled = !entries.some(isOver);
+    syncHeader();
     if (entries.length === 0) {
       if (known !== null && known.length === 0) {
         const none = panelEmpty("No agent is set up", "Zenmark runs a command-line agent you have installed. Add one under agents: in config.yml, then choose it in Settings › Agents.");
@@ -561,18 +605,18 @@ export function createAgentPanel(o: { doc: Document; host: AgentHost; layout: Pi
           if (!handled) showStatus(doc, "Add an agent under agents: in config.yml, then choose it in Settings › Agents.");
         });
         none.append(setUp);
-        sp.body.replaceChildren(none);
+        thread.replaceChildren(none);
       } else {
-        sp.body.replaceChildren(panelEmpty("No requests yet", "Select text, then choose Explain, Fix or Ask from its menu (⇧⌘A)."));
+        thread.replaceChildren(panelEmpty("No requests yet", "Ask about this page below, or select text and choose Explain, Fix or Ask (⇧⌘A)."));
       }
     } else {
       const col = el("div", "zen-agent-blocks");
-      for (const e of entries) {
+      for (const e of entries.slice().reverse()) { // oldest at the top, the newest at the bottom beside the box
         const b = drawBlock(e);
         blocks.set(e.n, b);
         col.append(b.el);
       }
-      sp.body.replaceChildren(col);
+      thread.replaceChildren(col);
     }
     refreshReplace();
     if (focused && !sp.body.contains(doc.activeElement)) sp.body.focus(); // what had the focus was redrawn
@@ -586,7 +630,7 @@ export function createAgentPanel(o: { doc: Document; host: AgentHost; layout: Pi
     const next = drawBlock(e);
     old.el.replaceWith(next.el);
     blocks.set(e.n, next);
-    clear.disabled = !session.entries().some(isOver);
+    syncHeader();
     refreshReplace();
     if (focused && !sp.body.contains(doc.activeElement)) sp.body.focus();
   }
@@ -610,6 +654,7 @@ export function createAgentPanel(o: { doc: Document; host: AgentHost; layout: Pi
       const next = list ?? [];
       const changed = known === null || next.length !== known.length || next.some((a, i) => a.id !== known![i].id || a.default !== known![i].default);
       known = next;
+      chat.setAgents(next.length);
       if (opened && changed) draw();
     }, () => {});
   }
@@ -625,10 +670,16 @@ export function createAgentPanel(o: { doc: Document; host: AgentHost; layout: Pi
   const off = session.subscribe((e, change) => {
     if (e && change === "status") notice(e);
     if (!opened) return;
-    if (change === "added" || change === "cleared" || !e) return draw();
+    if (change === "added" || change === "cleared" || !e) {
+      draw();
+      if (change === "added") toBottom(); // a new request: the thread scrolls to it
+      return;
+    }
     if (change === "text") {
       const b = blocks.get(e.n);
+      const stick = atBottom(); // an answer stays in view only for someone who was already at the bottom
       if (b?.answer) b.answer.textContent = e.text;
+      if (stick) toBottom();
       return;
     }
     redraw(e);
@@ -641,11 +692,13 @@ export function createAgentPanel(o: { doc: Document; host: AgentHost; layout: Pi
       layout.setNotice(AGENT_BUTTON, null);
       layout.setSidePanel(sp);
       draw();
+      toBottom();
       refreshAgents();
     }
     if (focus) {
       if (!was && !sp.el.contains(doc.activeElement)) before = doc.activeElement instanceof HTMLElement && doc.activeElement !== doc.body ? doc.activeElement : null;
-      sp.body.focus();
+      if (chat.el.hidden) sp.body.focus();
+      else chat.focus();
     }
   }
 
@@ -672,8 +725,11 @@ export function createAgentPanel(o: { doc: Document; host: AgentHost; layout: Pi
     close,
     toggle: () => (opened ? close() : show(true)),
     isOpen: () => opened,
+    newConversation: () => chat.newConversation(),
+    hasFocus: () => sp.el.contains(doc.activeElement),
     destroy() {
       off();
+      chat.destroy();
       doc.removeEventListener(AGENT_PANEL, onEvent);
       doc.removeEventListener("input", onInput, true);
       timers.forEach((t) => clearTimeout(t));

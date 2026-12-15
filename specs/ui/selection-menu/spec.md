@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | in progress (phases 1, 2 and 2b done; phases 2c (a model server on this Mac), 2d (a conversation in the Agent panel) and 3 specified) |
+| Status | in progress (phases 1, 2, 2b, 2c and 2d done; phase 3 specified) |
 | Target version | 0.10.0 (phases 1, 2, 2b, 2c and 2d), 0.11.0 (phase 3) |
 | Branch | `feature/ui-selection-menu` (phase 1), `feature/ui-selection-agents` (phase 2), `feature/ui-agent-panel` (phase 2b), `feature/agents-local-chat` (phases 2c and 2d, one branch: they share files), `feature/cli-mcp` (phase 3) |
 | Wave | 83 (phase 1), 84 (phase 2), 84b (phase 2b), 84c (phases 2c and 2d), 85 (phase 3) |
@@ -192,15 +192,15 @@ It is built in three phases. Each one is useful alone and merges on its own:
     and 560 px, and remembered like the sidebar's. The page never gets narrower than
     400 px: when the window is too narrow for both, the panel gets narrower first, and
     below 280 px it does not open beside the page but replaces it until it is closed.
-43. The panel shows this window's requests as one column, newest at the top. Each
+43. The panel shows this window's requests as one column, oldest at the top and the newest at the bottom beside the box; the thread scrolls to a new request, and follows a streaming answer only while the user is at the bottom. Each
     request is a block: the action and agent ("Fix · claude"), the selected text as a
     quote cut to three lines (the whole text on Show More), the question for Ask…, the
     answer, and its buttons: Stop while it runs; Copy, Replace (behaviours 27, 28) or Open
     in Editor, and Try Again after a failure. A request that waits says so. Older
     requests stay until the window closes, with a Clear button in the header that removes
     the finished ones.
-44. With no request yet, the panel says "Select text, then choose Explain, Fix or Ask
-    from its menu (⇧⌘A)." With no agent set up, it says so and has Set Up an Agent…,
+44. With no request yet, the panel says "Ask about this page below, or select text and
+    choose Explain, Fix or Ask (⇧⌘A)." With no agent set up, it says so and has Set Up an Agent…,
     which opens Settings › Agents (behaviour 31).
 45. The Inspector has no Agent tab any more. The panel is part of the `agents` feature:
     a build without it has no panel, button, menu item or shortcut.

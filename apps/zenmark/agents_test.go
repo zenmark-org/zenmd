@@ -1,11 +1,17 @@
 package app
 
 import (
+	"encoding/json"
 	"errors"
+	"fmt"
+	"io"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"syscall"
 	"testing"
 	"time"
@@ -341,5 +347,180 @@ func TestAgentNotLogged(t *testing.T) {
 		if o, ok := e.Data.(AgentOutput); ok && strings.Contains(o.Error, selected+question) {
 			t.Errorf("an event repeats the request: %+v", o)
 		}
+	}
+}
+
+// ---- phase 2c: an agent that is a model server on this Mac (behaviours 46 to 53)
+
+// modelServer is an httptest server on 127.0.0.1 that answers the OpenAI chat API with ANSWER, and counts what reaches it.
+func modelServer(t *testing.T, answer string) (url string, chats *atomic.Int32, models *atomic.Int32) {
+	t.Helper()
+	chats, models = new(atomic.Int32), new(atomic.Int32)
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/v1/models":
+			models.Add(1)
+			fmt.Fprint(w, `{"data":[]}`)
+		case "/v1/chat/completions":
+			io.Copy(io.Discard, r.Body)
+			chats.Add(1)
+			w.Header().Set("Content-Type", "text/event-stream")
+			b, _ := json.Marshal(map[string]any{"choices": []any{map[string]any{"delta": map[string]any{"content": answer}}}})
+			fmt.Fprintf(w, "data: %s\n\ndata: [DONE]\n\n", b)
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	t.Cleanup(srv.Close)
+	return srv.URL, chats, models
+}
+
+// Behaviours 51, 52, 53: AgentInfo has the kind, address and model, and "found" is whether the server answers; asking is
+// refused until the address and model are allowed, and changing either asks again.
+func TestAgentEndpointService(t *testing.T) {
+	z, ev, e := agentZen(t, "printf 'ANSWER'\n")
+	url, chats, models := modelServer(t, "from the server")
+	e.config(t, "agents:\n  default: mlx\n  commands:\n    mlx: { endpoint: '"+url+"', model: m1 }\n    t: { run: ["+filepath.Join(e.bin, "agent")+"] }\n")
+
+	list, err := z.Agents()
+	if err != nil || len(list) != 2 {
+		t.Fatalf("Agents = %+v, %v", list, err)
+	}
+	mlx, prog := list[0], list[1]
+	if mlx.ID != "mlx" || mlx.Kind != "endpoint" || mlx.Endpoint != url || mlx.Model != "m1" || !mlx.Found || !mlx.Default || mlx.Allowed || mlx.Preset {
+		t.Errorf("mlx = %+v", mlx)
+	}
+	if !strings.Contains(mlx.Command, url) {
+		t.Errorf("command = %q", mlx.Command)
+	}
+	if prog.Kind != "run" || prog.Endpoint != "" || prog.Model != "" {
+		t.Errorf("a program = %+v", prog)
+	}
+	if models.Load() == 0 {
+		t.Error("the server was not asked whether it answers")
+	}
+
+	if _, err := z.AskAgent("mlx", req); !errors.Is(err, agents.ErrNotAllowed) {
+		t.Fatalf("AskAgent before Allow: %v", err)
+	}
+	if chats.Load() != 0 {
+		t.Fatal("text reached the server before a permission")
+	}
+	if err := z.AllowAgent("mlx"); err != nil {
+		t.Fatal(err)
+	}
+	id, err := z.AskAgent("", req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if text, errText := finished(t, ev, id); text != "from the server" || errText != "" {
+		t.Errorf("answer = %q, error = %q", text, errText)
+	}
+	// The model changes: asked again.
+	e.config(t, "agents:\n  default: mlx\n  commands:\n    mlx: { endpoint: '"+url+"', model: m2 }\n")
+	if _, err := z.AskAgent("mlx", req); !errors.Is(err, agents.ErrNotAllowed) {
+		t.Errorf("a changed model was still allowed: %v", err)
+	}
+	// So does the address.
+	e.config(t, "agents:\n  commands:\n    mlx: { endpoint: 'http://127.0.0.1:1', model: m1 }\n")
+	if _, err := z.AskAgent("mlx", req); !errors.Is(err, agents.ErrNotAllowed) {
+		t.Errorf("a changed address was still allowed: %v", err)
+	}
+	// An address that is not this Mac's never becomes an agent.
+	e.config(t, "agents:\n  commands:\n    mlx: { endpoint: 'http://example.com:80' }\n")
+	if _, err := z.AskAgent("mlx", req); err == nil {
+		t.Error("an agent at another host was asked")
+	}
+	if list, _ := z.Agents(); len(list) != 0 {
+		t.Errorf("agents = %+v", list)
+	}
+}
+
+// Behaviour 52: no server at the address is "not found", and Ask says so as a failure.
+func TestAgentEndpointNoServer(t *testing.T) {
+	z, ev, e := agentZen(t, "printf 'ANSWER'\n")
+	gone := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {}))
+	url := gone.URL
+	gone.Close()
+	e.config(t, "agents:\n  commands:\n    mlx: { endpoint: '"+url+"' }\n")
+	list, err := z.Agents()
+	if err != nil || len(list) != 1 || list[0].Found || list[0].Kind != "endpoint" {
+		t.Fatalf("Agents = %+v, %v", list, err)
+	}
+	if err := z.AllowAgent("mlx"); err != nil {
+		t.Fatal(err)
+	}
+	id, err := z.AskAgent("mlx", req)
+	if err != nil {
+		t.Fatalf("a server that is down is the failure of the request, not a refusal: %v", err)
+	}
+	if text, errText := finished(t, ev, id); !strings.Contains(errText, "No server answers at "+url) {
+		t.Errorf("answer %q, error %q", text, errText)
+	}
+}
+
+// Security: nothing selected or answered goes to the log for a server either.
+func TestAgentEndpointNotLogged(t *testing.T) {
+	logs := captureLogs(t)
+	z, ev, e := agentZen(t, "printf 'ANSWER'\n")
+	url, _, _ := modelServer(t, "grue-answer")
+	e.config(t, "agents:\n  commands:\n    mlx: { endpoint: '"+url+"' }\n")
+	if err := z.AllowAgent("mlx"); err != nil {
+		t.Fatal(err)
+	}
+	id, err := z.AskAgent("mlx", agents.Request{Action: "ask", Title: "Home", Text: "xyzzy-selected", Question: "plugh-question"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	finished(t, ev, id)
+	time.Sleep(50 * time.Millisecond)
+	got := logs.all()
+	for _, secret := range []string{"xyzzy-selected", "plugh-question", "grue-answer"} {
+		if strings.Contains(got, secret) {
+			t.Errorf("%q is in the log:\n%s", secret, got)
+		}
+	}
+}
+
+// Phase 2d: a chat question is asked as any request; what is in it (the page, the earlier turns, the question, the answer) is
+// never logged, only sizes; the first-use prompt shows the page.
+func TestAgentChat(t *testing.T) {
+	logs := captureLogs(t)
+	z, ev, e := agentZen(t, "printf 'grue-answer'\n")
+	e.config(t, "agents:\n  commands:\n    t: { run: ["+filepath.Join(e.bin, "agent")+"] }\n")
+	r := agents.Request{Action: "chat", Title: "Guide", Question: "plugh-question", Page: "xyzzy-page-body",
+		History: []agents.Turn{{Question: "frobozz-old-question", Answer: "frobozz-old-answer"}}}
+	p, err := z.AgentPrompt(r)
+	if err != nil || !strings.Contains(p, "xyzzy-page-body") || !strings.Contains(p, "plugh-question") || !strings.Contains(p, "frobozz-old-answer") {
+		t.Fatalf("AgentPrompt = %q, %v", p, err)
+	}
+	if _, err := z.AskAgent("t", r); !errors.Is(err, agents.ErrNotAllowed) {
+		t.Fatalf("a chat question before Allow: %v", err)
+	}
+	if e.ran() {
+		t.Fatal("the agent ran without a permission")
+	}
+	if err := z.AllowAgent("t"); err != nil {
+		t.Fatal(err)
+	}
+	id, err := z.AskAgent("t", r)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if text, errText := finished(t, ev, id); text != "grue-answer" || errText != "" {
+		t.Errorf("answer = %q, error = %q", text, errText)
+	}
+	if _, err := z.AskAgent("t", agents.Request{Action: "chat", Title: "Guide", Page: "x"}); err == nil {
+		t.Error("a chat with no question was asked")
+	}
+	time.Sleep(50 * time.Millisecond)
+	got := logs.all()
+	for _, secret := range []string{"xyzzy-page-body", "plugh-question", "frobozz-old-question", "frobozz-old-answer", "grue-answer"} {
+		if strings.Contains(got, secret) {
+			t.Errorf("%q is in the log:\n%s", secret, got)
+		}
+	}
+	if !strings.Contains(got, "chat") {
+		t.Errorf("the outcome of the request is not logged:\n%s", got)
 	}
 }

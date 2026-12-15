@@ -24,7 +24,33 @@ type Agent struct {
 	Env    []string // names of the extra variables to pass
 	Found  string   // the program's full path, "" when it is missing
 	Preset string   // "claude" for the preset, which prints JSON lines; "" for a program that prints plain text
+
+	// An agent that is a model server on this Mac (phase 2c): its address, as config.ValidEndpoint gives it, and the model
+	// to ask for ("" is the one the server was started with). It has no Run, Env or Found: nothing is started.
+	Endpoint string
+	Model    string
 }
+
+// Agent kinds, as AgentInfo gives them.
+const (
+	KindPreset   = "preset"
+	KindRun      = "run"
+	KindEndpoint = "endpoint"
+)
+
+// Kind is "preset", "run" or "endpoint".
+func (a Agent) Kind() string {
+	switch {
+	case a.Endpoint != "":
+		return KindEndpoint
+	case a.Preset != "":
+		return KindPreset
+	}
+	return KindRun
+}
+
+// Usable reports whether there is something to run or ask: a program that was found, or a server's address.
+func (a Agent) Usable() bool { return a.Endpoint != "" || a.Found != "" }
 
 // PresetRun is the command of a preset, nil for a name that is not one. The claude preset runs Claude Code with no
 // tools, no MCP servers, no slash commands and no saved session, and with output it can be read from as it comes.
@@ -49,6 +75,11 @@ func List(c *config.Config) ([]Agent, error) {
 	var out []Agent
 	for _, cmd := range c.Agents().Commands {
 		a := Agent{ID: cmd.ID, Env: slices.Clone(cmd.Env), Preset: cmd.Preset}
+		if cmd.Endpoint != "" {
+			a.Endpoint, a.Model = cmd.Endpoint, cmd.Model
+			out = append(out, a)
+			continue
+		}
 		if cmd.Preset != "" {
 			a.Run = PresetRun(cmd.Preset)
 		} else {
@@ -141,6 +172,12 @@ func runnable(p string) bool {
 // Command is the agent's command as it is shown to the user: the program's full path (the name when it was not found), its
 // arguments and the names of its extra variables.
 func (a Agent) Command() string {
+	if a.Endpoint != "" {
+		if a.Model != "" {
+			return a.Endpoint + " (model " + a.Model + ")"
+		}
+		return a.Endpoint
+	}
 	prog := a.Found
 	if prog == "" && len(a.Run) > 0 {
 		prog = a.Run[0]

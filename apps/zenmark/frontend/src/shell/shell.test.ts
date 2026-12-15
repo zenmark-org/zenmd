@@ -1544,3 +1544,31 @@ test("a build without the agents feature has no Agent panel button, panel or men
   expect(root.querySelector("aside.zen-sidepanel")).toBeNull();
   s.destroy();
 });
+
+// ---- the conversation in the Agent panel (ui/selection-menu, phase 2d)
+
+test("the Agent panel's box follows the page shown; ⌘N with the focus in the panel starts a new conversation, not a new page", async () => {
+  const { features: shipped } = await import("./features");
+  const api = buildWith(ALL);
+  const s = boot(api, shipped);
+  await s.start();
+  await tick();
+  s.store.set({ path: "guides/install.md" });
+  root.querySelector<HTMLButtonElement>('.zen-top-actions [data-action="agent"]')!.click();
+  for (let i = 0; i < 5; i++) await tick();
+  const chip = root.querySelector<HTMLElement>(".zen-chat-chip")!;
+  expect(chip.hidden).toBe(false);
+  expect(chip.textContent).toContain("Page: ");
+  const box = root.querySelector<HTMLTextAreaElement>(".zen-chat-box")!;
+  expect(box.getAttribute("aria-label")).toBe("Ask the agent");
+  // The menu's ⌘N with the focus in the box: no New Page dialog.
+  box.focus();
+  api.emit("menu:new-page", undefined);
+  expect(document.querySelector(".zen-newpage-backdrop")).toBeNull();
+  // With the focus elsewhere it is New Page, as before.
+  (document.activeElement as HTMLElement | null)?.blur();
+  api.emit("menu:new-page", undefined);
+  expect(document.querySelector(".zen-newpage-backdrop")).not.toBeNull();
+  s.destroy();
+  shell = undefined;
+});
