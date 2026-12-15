@@ -71,8 +71,8 @@ first add-on that needs a hook adds it, in its own spec.
 
 | Idea | What it does | Needs |
 |---|---|---|
-| **MCP server** (`mcp`) | Lets external agents (Claude, other MCP clients) read the open folder: list pages, read a page, search, see lint issues; writes only with a confirmation in the app | a local MCP endpoint (stdio through `zenmd mcp`, or a socket); a permission prompt per write; an activity log in the Developer panel |
-| **LLM assistant** (`assistant`) | Ask about the page or the folder, summarise, rewrite a selection, suggest a title or front matter; answers stream into a panel tab | a provider setting (API key in the Keychain, or a local model); network access; a panel tab; the editor's selection API |
+| **MCP server** (`mcp`) | Specified as phase 3 of [ui/selection-menu](../../specs/ui/selection-menu/spec.md): `zenmd mcp`, read-only. Lets external agents (Claude, other MCP clients) read the open folder: list pages, read a page, search, see lint issues; writes only with a confirmation in the app | a local MCP endpoint (stdio through `zenmd mcp`, or a socket); a permission prompt per write; an activity log in the Developer panel |
+| **LLM assistant** (`assistant`) | Partly done as the `agents` feature ([ui/selection-menu](../../specs/ui/selection-menu/spec.md), phase 2): Explain, Fix and Ask on a selection through the user's own command-line agent, no API key. Still open: ask about the page or the folder, summarise, rewrite a selection, suggest a title or front matter; answers stream into a panel tab | a provider setting (API key in the Keychain, or a local model); network access; a panel tab; the editor's selection API |
 | **Agent tasks** | Hand a task to an external agent ("draft the missing pages of this course") and review its changes as a diff before they are saved | the MCP add-on; a review view in the editor |
 
 ### Language

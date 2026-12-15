@@ -119,6 +119,13 @@ Spacing scale 4/8/12/16/24/32/48. Radius 6px. No shadows except the modal.
   (reader). What the build or the host lacks is left out. A right-click with nothing
   selected, or outside the selection, and any with ⇧ held gives the system's menu. A
   status line confirms, with Undo after a dictionary change (ui/selection-menu).
+- **Agents.** With the `agents` feature and an agent in `config.yml`, the selection
+  menu adds Explain, Fix… and Ask…. Ask… opens a small dialog for the question. The
+  first use of an agent shows what will be sent (`pre.zen-agent-sent`) and asks to
+  Allow. The answer streams into the Inspector's **Agent** tab, with Stop, Copy, Try
+  Again after a failure, and Replace (editor, Fix only, and only while the text is
+  unchanged). Settings › Agents uses the Settings frame: agents on the left, details on
+  the right, and `emptyDetail` text in the left column when there are none.
 - **States.** Loading: keep the old page, show a 2px progress line under the
   top bar after 150 ms. Error: message in the page area with a Retry button.
   File changed on disk: page re-renders in place, scroll position kept.
