@@ -159,7 +159,7 @@ test("the box is a labelled textarea at the bottom of the panel, with Send disab
   expect(ta).not.toBeNull();
   expect(ta.getAttribute("aria-label")).toBe("Ask the agent");
   expect(ta.placeholder).toBe("Ask about this page…");
-  expect(send().textContent).toBe("Send");
+  expect(send().textContent).toBe("Ask"); // the reader can only ask
   expect(send().disabled).toBe(true);
   type("   \n ");
   expect(send().disabled).toBe(true);
@@ -665,6 +665,20 @@ function openEditor(text = GUIDE, path = "docs/guide.md") {
 }
 
 // Behaviour 72
+test("the reader has no modes: its button says Ask, with the way to the editor; the editor's say Send", async () => {
+  const { host } = mount();
+  await settle();
+  expect(modes().hidden).toBe(true);
+  expect(send().textContent).toBe("Ask");
+  expect(hint()).toBe("Open the page in the editor to edit it");
+  openInEditor()!.click();
+  expect((host.openEditor as Mock<(p: string) => unknown>).mock.calls).toEqual([["docs/guide.md"]]);
+  openEditor();
+  await settle();
+  expect(modes().hidden).toBe(false);
+  expect(send().textContent).toBe("Send");
+});
+
 test("the modes are a radio group of three beside Send: Ask, Edit, Insert; Ask is first; the reader has only Ask", async () => {
   const { host } = mount();
   await settle();

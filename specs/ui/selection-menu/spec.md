@@ -341,8 +341,8 @@ phase 3 later lets agents with tools look things up themselves.
     **Edit** (the answer replaces the target; behaviours 64–69) and **Insert** (the answer is
     new text put at the cursor). It replaces the phase 2e Edit toggle. The mode is the
     user's choice, never guessed from the wording; it is kept per window and starts as Ask.
-    ⌘1, ⌘2 and ⌘3 in the box pick a mode. In the reader only Ask is enabled, with "Open the
-    page in the editor to edit it" and Open in Editor (behaviour 65).
+    ⌘1, ⌘2 and ⌘3 in the box pick a mode. The reader has no mode control: its button reads
+    **Ask** (the editor's reads Send), with "Open the page in the editor to edit it" and Open in Editor (behaviour 65).
 73. **The target follows the cursor.** In Edit mode the target is, in this order: the
     editor's selection; else the **section** the cursor is in, from its heading line to the
     line before the next heading of the same or a higher level (`section.ts`; text before

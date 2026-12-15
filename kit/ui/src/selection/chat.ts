@@ -325,6 +325,9 @@ export function createChat(o: ChatOptions): Chat {
       r.checked = m === mode;
       r.disabled = m !== "ask" && !editor;
     }
+    // The reader can only ask: no modes, and the button says what it does (behaviour 72).
+    modes.hidden = !editor;
+    sendBtn.textContent = editor ? "Send" : "Ask";
     box.placeholder = placeholder[mode];
     const showHint = !editor && Boolean(path) && source !== null;
     editNote.hidden = !showHint;
