@@ -130,7 +130,7 @@ Spacing scale 4/8/12/16/24/32/48. Radius 6px. No shadows except the modal.
   bottom, a box ("Ask about this page…", ↩ sends, ⇧↩ new line, up to 8 lines) with the Page
   chip above it, a toggle that follows the page shown, holds a conversation whose follow-ups
   remember earlier turns; New Conversation is in the header and on ⌘N inside the panel. Edit… (editor only) asks for new text for
-  the selection. In the editor the box has three modes beside Send (the reader has none, and its button reads Ask) (`.zen-choice` radios, ⌘1–⌘3): Ask, Edit and
+  the selection. In the editor the box has three modes beside Send (the reader has none, and its button reads Ask); the chip row names the agent on its right ("claude ▾", a menu of the agents with the default marked, chosen per window; plain text with one agent) (`.zen-choice` radios, ⌘1–⌘3): Ask, Edit and
   Insert. The target follows the cursor: the selection, else the section at the cursor, else the page; the chip
   reads "Selection: <n> words", "Section: <heading>" or "Page: <title>" (its ▾ menu widens it), and "At line n" in
   Insert. An Edit answer offers "Replace", "Replace Section" or "Replace Page (n lines changed)"; an

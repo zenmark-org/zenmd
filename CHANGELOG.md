@@ -21,6 +21,7 @@ follows [Semantic Versioning](https://semver.org) (see docs/wiki/VERSIONING.md).
 - Go API: `NativePrint` and `PrintFromContext` in `kit/desktop` take the name of the paper to print on as a last argument; pass `""` for the system's default paper.
 
 ### Fixed
+- The Agent panel shows the agent the next message goes to and lets you choose it per window, and it follows a new default, Allow or Forget from Settings › Agents at once (#65).
 - Fix… in an editor window shows its answer again: editor windows have the Agent panel (ui/selection-menu).
 - The thinking of a reasoning model on a model server (Qwen3 on mlx_lm.server; servers that send `reasoning` or `reasoning_content`) shows folded as Thinking instead of being dropped (ui/selection-menu).
 - A `:::` block that is indented, such as one in a list item, is drawn instead of shown as text; blocks in a list item, MyST directives too, stay inside the item instead of splitting the list.
