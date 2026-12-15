@@ -259,7 +259,7 @@ func TestPromptSendsNoPath(t *testing.T) {
 	for i := 0; i < typ.NumField(); i++ {
 		fields = append(fields, typ.Field(i).Name)
 	}
-	if !reflect.DeepEqual(fields, []string{"Action", "Title", "Text", "Question", "Page", "History"}) {
+	if !reflect.DeepEqual(fields, []string{"Action", "Title", "Text", "Question", "Page", "History", "Instruction", "Whole"}) {
 		t.Errorf("Request has the fields %v", fields)
 	}
 	p, err := Prompt(Request{Action: "explain", Title: "Guide", Text: "some words"})
