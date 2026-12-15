@@ -19,6 +19,13 @@ nothing. In the editor, **Replace** puts a fix in place of the selection;
   text to its provider.
 - At most 8,000 characters are sent, and nothing is changed until you press
   **Replace**.
+- The box at the bottom of the panel has three modes: **Ask**, **Edit** and
+  **Insert** (<kbd>⌘1</kbd>, <kbd>⌘2</kbd>, <kbd>⌘3</kbd>). The chip above it
+  names what the agent works on, the selection, the section at the cursor or the
+  page, and a click widens it. The agent is given the syntax of the blocks the
+  page can use, and under an answer Zenmark shows the problems it would add.
 
 From a terminal, `cat draft.txt | zenmd ask fix` does the same with the same
 permission.
+From a terminal, `zenmd ask edit --section` and `zenmd ask insert --line` do the same
+for one part of a page, and `zenmd plugins guide` prints the syntax guide.
