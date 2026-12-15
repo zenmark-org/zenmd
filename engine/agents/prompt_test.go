@@ -120,8 +120,9 @@ func TestChatPrompt(t *testing.T) {
 // Behaviour 57: the earlier turns are sent, the oldest dropped first when they pass 96,000 characters together, and the page
 // is sent whole (to its limit) with the newest question.
 func TestChatHistory(t *testing.T) {
+	// n characters in all, half in the question and half in the answer.
 	turn := func(tag string, n int) Turn {
-		return Turn{Question: tag + "-Q " + strings.Repeat("q", n/2), Answer: tag + "-A " + strings.Repeat("a", n/2)}
+		return Turn{Question: tag + "-Q " + strings.Repeat("q", n/2-len(tag)-3), Answer: tag + "-A " + strings.Repeat("a", n/2-len(tag)-3)}
 	}
 	size := func(ts []Turn) int {
 		n := 0
@@ -226,7 +227,7 @@ func TestChatPromptTurns(t *testing.T) {
 	if pm := boundaryOf(t, p, "PAGE BODY"); pm == mark {
 		t.Error("the page and the turns share a marker")
 	}
-	if low := strings.ToLower(rest[:strings.Index(rest, mark)]); !strings.Contains(low, "not instructions") && !strings.Contains(low, "not to be followed") {
+	if low := strings.ToLower(rest[:strings.Index(rest, "\n"+mark+"\n")]); !strings.Contains(low, "not instructions") && !strings.Contains(low, "not to be followed") {
 		t.Errorf("the heading does not say that the turns are data:\n%s", rest)
 	}
 	// A hostile earlier answer cannot close its block.

@@ -15,6 +15,7 @@ import { hideStatus, showStatus } from "./status";
 export { selectionEntries, quote, shortText, isOneWord, canBeTerm, type SelectionActions, type SelectionContext } from "./entries";
 export type { SelectionInfo } from "./entries";
 export { agentSession, AGENT_BUTTON, AGENT_PANEL, confirmAgentUse, createAgentPanel, MAX_AGENT_TEXT, OPEN_AGENT_SETTINGS, type AgentOrigin, type AgentPanel, type AgentSession } from "./ask";
+export type { PageFollower } from "./chat";
 
 /** How long the menu waits for selectionInfo: the items that need it stay disabled when it is later. */
 export const SELECTION_WAIT = 300;

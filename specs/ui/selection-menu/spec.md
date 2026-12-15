@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | in progress (phases 1, 2 and 2b done; phases 2c (a model server on this Mac), 2d (a conversation in the Agent panel) and 3 specified) |
+| Status | in progress (phases 1, 2, 2b, 2c and 2d done; phase 3 specified) |
 | Target version | 0.10.0 (phases 1, 2, 2b, 2c and 2d), 0.11.0 (phase 3) |
 | Branch | `feature/ui-selection-menu` (phase 1), `feature/ui-selection-agents` (phase 2), `feature/ui-agent-panel` (phase 2b), `feature/agents-local-chat` (phases 2c and 2d, one branch: they share files), `feature/cli-mcp` (phase 3) |
 | Wave | 83 (phase 1), 84 (phase 2), 84b (phase 2b), 84c (phases 2c and 2d), 85 (phase 3) |

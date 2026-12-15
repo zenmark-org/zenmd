@@ -71,3 +71,24 @@
   user-select: text;
 }
 .zen-agent-sent:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+
+/* The conversation (phase 2d): the Agent panel's body is the column of blocks, which scrolls, and the box under it, which
+   does not. The box is the New Page dialog's field (.zen-newpage-name); Send is the primary button, Stop the plain one. */
+.zen-sidepanel-body.zen-agent-body { display: flex; flex-direction: column; overflow: hidden; padding: 0; }
+.zen-agent-thread { flex: 1; min-height: 0; overflow: auto; padding: var(--space-3); }
+.zen-chat { flex: none; padding: var(--space-3); border-top: 1px solid var(--rule); background: var(--bg); }
+.zen-chat[hidden], .zen-chat-context[hidden], .zen-chat-note[hidden] { display: none; }
+.zen-chat-context { display: flex; margin-bottom: var(--space-2); }
+.zen-chat-chip {
+  display: inline-flex; align-items: baseline; gap: var(--space-2); max-width: 100%; padding: 2px var(--space-2);
+  border: 1px solid var(--rule); border-radius: var(--radius); background: var(--btn-bg); color: var(--fg); font-size: 12px; cursor: pointer;
+}
+.zen-chat-chip:hover { background: var(--btn-bg-hover); }
+.zen-chat-chip:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.zen-chat-chip.is-off { background: var(--bg); color: var(--fg-muted); }
+.zen-chat-chip-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.zen-chat-chip-mark { flex: none; color: var(--fg-muted); }
+.zen-chat-note { margin: 0 0 var(--space-2); color: var(--fg-muted); font-size: 12px; overflow-wrap: anywhere; }
+.zen-chat-row { display: flex; align-items: flex-end; gap: var(--space-2); }
+.zen-chat-box { flex: 1; min-width: 0; resize: none; font: 14px/1.5 var(--font-ui); }
+.zen-chat-row button { flex: none; font-size: 12px; padding: 4px var(--space-3); }

@@ -30,8 +30,14 @@ export type NewTermResult = { path: string; existed: boolean };
  * first ("" is the top level).
  */
 export type SelectionInfo = { misspelt: boolean; term: string; glossaries: string[] };
-/** What is asked of an agent (ui/selection-menu): the action, the page's title, the selected text, and for `ask` the question. */
-export type AgentRequest = { action: "explain" | "fix" | "ask"; title: string; text: string; question?: string };
+/** One finished question of the box and its answer. */
+export type AgentTurn = { question: string; answer: string };
+/**
+ * What is asked of an agent (ui/selection-menu): the action, the page's title, the selected text, and for `ask` the question.
+ * `chat` (phase 2d) is a question of the Agent panel's box: `text` is "", `question` is the question, `page` is the open page's
+ * markdown source when the Page chip is on (never its path) and `history` the earlier turns of the conversation.
+ */
+export type AgentRequest = { action: "explain" | "fix" | "ask" | "chat"; title: string; text: string; question?: string; page?: string; history?: AgentTurn[] };
 /**
  * An agent of config.yml: its command as it is shown, whether the program was found, the default, and whether this very command is
  * allowed. `kind` says what it is; a model server on this Mac (`"endpoint"`) has its `endpoint` address and `model` ("" is the one

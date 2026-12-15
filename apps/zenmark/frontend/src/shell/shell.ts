@@ -447,7 +447,8 @@ export function createShell(root: HTMLElement, { api, features, search, random =
     if (!has("export")) layout.el.querySelector(".zen-export-button")?.remove();
     // The Agent panel (a side panel) and its top bar button, between Print and the Inspector. A build without the agents feature has neither.
     if (has("agents")) {
-      const panel = createAgentPanel({ doc, host: api, layout });
+      // The box of the panel asks about the page shown in the window (phase 2d): the path of the store's page, nothing else.
+      const panel = createAgentPanel({ doc, host: api, layout, pages: { current: () => store.get().path || null, subscribe: (fn) => store.subscribe(() => fn()) } });
       agentPanel = panel;
       layout.addTopButton({ id: AGENT_BUTTON, label: "Agent", title: "Agent Panel (⌥⌘A)", icon: icon(doc, "speech"), sidePanel: AGENT_BUTTON, onClick: () => panel.toggle() });
     }
@@ -718,7 +719,8 @@ export function createShell(root: HTMLElement, { api, features, search, random =
     if (editorTitle) titleEditor(workspace, store.get().path);
   });
   // Go closes the editor windows before it opens another folder.
-  const offNewPage = api.on("menu:new-page", () => showNewPage());
+  // ⌘N with the focus in the Agent panel starts a new conversation there; anywhere else it is File › New Page….
+  const offNewPage = api.on("menu:new-page", () => { if (agentPanel?.hasFocus()) agentPanel.newConversation(); else showNewPage(); });
   // File › New from Blueprint… works from the welcome screen and from an open folder.
   const offNewSite = siteApi ? siteApi.on("menu:new-site", () => showNewSite()) : () => {};
   // Zen › Settings… (⌘,) from any window: Go shows the main window first.

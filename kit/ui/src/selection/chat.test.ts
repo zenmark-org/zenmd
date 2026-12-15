@@ -92,9 +92,11 @@ function mount(o: { pages?: boolean } = {}) {
 const panel = () => document.querySelector<HTMLElement>('aside[aria-label="Agent"]')!;
 const box = () => panel().querySelector<HTMLTextAreaElement>("textarea")!;
 const send = () => panel().querySelector<HTMLButtonElement>('button[data-action="chat-send"]')!;
-const stop = () => panel().querySelector<HTMLButtonElement>('button[data-action="chat-stop"]');
-const chip = () => panel().querySelector<HTMLButtonElement>("button.zen-chat-chip");
-const note = () => panel().querySelector<HTMLElement>(".zen-chat-note")?.textContent ?? "";
+/** What is hidden is not there. */
+const shown = <T extends HTMLElement>(e: T | null): T | null => (e && !e.hidden && !e.closest("[hidden]") ? e : null);
+const stop = () => shown(panel().querySelector<HTMLButtonElement>('button[data-action="chat-stop"]'));
+const chip = () => shown(panel().querySelector<HTMLButtonElement>("button.zen-chat-chip"));
+const note = () => shown(panel().querySelector<HTMLElement>(".zen-chat-note"))?.textContent ?? "";
 const blocks = () => Array.from(panel().querySelectorAll<HTMLElement>(".zen-agent-block"));
 const newConversation = () => panel().querySelector<HTMLButtonElement>('button[data-action="new-conversation"]')!;
 const key = (target: HTMLElement, k: string, o: KeyboardEventInit = {}) => {
@@ -139,7 +141,7 @@ test("the limits and the pure helpers", () => {
   expect(pageTitle("---\ntitle: 'Quoted'\n---\ntext\n", "a.md")).toBe("Quoted");
   expect(pageTitle("words only", "docs/my-page.md")).toBe("my-page");
   // The oldest turns go first, past 96,000 characters.
-  const t = (tag: string, n: number) => ({ question: tag + "q".repeat(n / 2), answer: "a".repeat(n / 2) });
+  const t = (tag: string, n: number) => ({ question: tag + "q".repeat(n / 2 - 1), answer: "a".repeat(n / 2) });
   const kept = trimHistory([t("1", 40000), t("2", 40000), t("3", 40000)]);
   expect(kept.map((x) => x.question[0])).toEqual(["2", "3"]);
   expect(trimHistory([t("1", 48000), t("2", 48000)]).length).toBe(2); // 96,000 stays...
@@ -185,26 +187,27 @@ test("↩ sends and ⇧↩ adds a new line", async () => {
   expect(lastRequest().action).toBe("chat");
   expect(box().value).toBe(""); // cleared once sent
   // Send does the same.
+  await answer("id1", "Done.");
   type("another");
   send().click();
   await settle();
-  expect(askAgent).toHaveBeenCalledTimes(2); // queued behind the first: still one request at a time
+  expect(askAgent).toHaveBeenCalledTimes(2);
 });
 
 test("the box grows with its text up to 8 lines, then scrolls", () => {
   mount();
   type("one");
-  expect(box().rows).toBe(1);
+  expect(Number(box().rows)).toBe(1);
   type("a\nb\nc");
-  expect(box().rows).toBe(3);
+  expect(Number(box().rows)).toBe(3);
   type(Array.from({ length: 12 }, (_, i) => `line ${i}`).join("\n"));
-  expect(box().rows).toBe(8);
+  expect(Number(box().rows)).toBe(8);
   expect(box().style.overflowY).toBe("auto");
   type("a\nb");
-  expect(box().rows).toBe(2);
+  expect(Number(box().rows)).toBe(2);
   expect(box().style.overflowY).not.toBe("auto");
   type("");
-  expect(box().rows).toBe(1);
+  expect(Number(box().rows)).toBe(1);
 });
 
 test("while a request runs Send is off and Stop is in its place; Stop cancels; the box stays usable", async () => {
@@ -429,12 +432,12 @@ test("turns past 96,000 characters lose the oldest first", async () => {
   mount();
   await settle();
   for (const tag of ["ONE", "TWO", "THREE"]) {
-    const id = await ask(`${tag} ${"q".repeat(29990)}`);
-    await answer(id, "a".repeat(30000)); // 60,000 each
+    const id = await ask(`${tag} question`);
+    await answer(id, "a".repeat(60000)); // 60,000 each
   }
   await ask("Newest?");
   const h = lastRequest().history!;
-  expect(h.map((t) => t.question.slice(0, 3))).toEqual(["THREE"]); // 2 x 60,000 > 96,000
+  expect(h.map((t) => t.question.slice(0, 3))).toEqual(["THR"]); // 2 x 60,000 > 96,000
   expect(JSON.stringify(lastRequest())).not.toContain("ONE ");
 });
 

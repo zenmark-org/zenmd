@@ -275,7 +275,7 @@ func (z *Zen) AskAgent(agent string, r agents.Request) (id string, err error) {
 		z.emitAgent(AgentOutput{ID: id, Done: true, Error: msg})
 		// Only sizes and the outcome: never the text, the question, the answer or what the agent said.
 		desktop.LogApp(slog.LevelInfo, "agent finished", "agent", a.ID, "action", r.Action, "outcome", agentOutcome(err),
-			"selected", utf8.RuneCountInString(r.Text), "answer", w.n, "ms", time.Since(start).Milliseconds())
+			"selected", utf8.RuneCountInString(r.Text), "page", utf8.RuneCountInString(r.Page), "turns", len(r.History), "answer", w.n, "ms", time.Since(start).Milliseconds())
 	}()
 	return id, nil
 }
