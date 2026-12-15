@@ -135,7 +135,7 @@ Spacing scale 4/8/12/16/24/32/48. Radius 6px. No shadows except the modal.
   reads "Selection: <n> words", "Section: <heading>" or "Page: <title>" (its ▾ menu widens it), and "At line n" in
   Insert. An Edit answer offers "Replace", "Replace Section" or "Replace Page (n lines changed)"; an
   Insert answer "Insert at Line n". A quiet line under the answer lists the problems the change would add
-  ("Checking…" while it runs). An empty Ask sends "Explain this page.". A finished answer is rendered as markdown
+  ("Checking…" while it runs). An empty Ask sends "Explain this page.". An answer is rendered as markdown as it streams (the finished blocks, at most every 250 ms; the block being written stays plain) and once more when it ends
   (`.zen-page.zen-agent-rendered` at the panel's 14px UI font, through `host.preview` and `mountPage`); an Edit shows a
   line diff under a header "Lines 12–18: 3 removed, 4 added" (− struck through in the quiet colour, +, folded
   unchanged lines), whose range selects the lines in the editor, with a Preview toggle; an Insert is shown rendered,
