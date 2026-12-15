@@ -1,7 +1,8 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import { createFakeApi, sampleWorkspace, type FakeApi } from "../api/fake";
+import { createFakeApi, sampleWorkspace, ZENMARK_BUILD, type FakeApi } from "../api/fake";
 import { createShell, windowKind, type Shell } from "./shell";
+import { editorFeature } from "@zenmd/kit";
 import type { Ctx, Feature, Slots } from "@zenmd/kit";
 
 let root: HTMLElement;
@@ -67,7 +68,7 @@ test("an editor window mounts only the editor, under a header with the page titl
   expect(s.store.get()).toMatchObject({ path: "guides/install.md", mode: "edit" });
   expect(root.querySelector("nav")).toBeNull();
   expect(root.querySelector(".zen-breadcrumb")).toBeNull();
-  expect(Array.from(root.querySelectorAll("button")).map((b) => b.textContent)).toEqual(["editor action"]);
+  expect(Array.from(root.querySelectorAll("button")).map((b) => b.textContent)).toEqual(["", "editor action"]); // the Agent button (an icon), then the editor's
   const header = root.querySelector("header")!;
   expect(header.querySelector(".zen-editor-window-title")?.textContent).toBe("Install");
   expect(header.querySelector(".zen-actions")?.textContent).toBe("editor action");
@@ -183,4 +184,95 @@ test("⌘R does nothing in production builds (the key is swallowed) and in dev i
   } finally {
     vi.unstubAllEnvs();
   }
+});
+
+// ---- the Agent panel in an editor window (ui/selection-menu, phase 2e review fix)
+
+const agentButton = () => root.querySelector<HTMLButtonElement>('.zen-actions button[data-action="agent"]');
+const panelEl = () => root.querySelector<HTMLElement>('aside[aria-label="Agent"]');
+const allowed = [{ id: "claude", command: "claude -p", found: true, default: true, allowed: true, preset: true, kind: "preset" as const }];
+
+test("an editor window has the Agent panel and its button when the build has agents, and neither without", async () => {
+  const s = boot(withWorkspace());
+  await s.start();
+  const b = agentButton()!;
+  expect(b).not.toBeNull();
+  expect(b.getAttribute("aria-expanded")).toBe("false");
+  expect(b.title).toBe("Agent Panel (⌥⌘A)");
+  expect(b.parentElement!.lastElementChild!.textContent).toBe("editor action"); // the editor's own button stays last
+  expect(panelEl()).toBeNull();
+  b.click();
+  expect(panelEl()).not.toBeNull();
+  expect(b.getAttribute("aria-expanded")).toBe("true");
+  expect(panelEl()!.parentElement!.classList.contains("zen-sidepanel-host")).toBe(true);
+  b.click();
+  expect(panelEl()).toBeNull();
+  expect(b.getAttribute("aria-expanded")).toBe("false");
+  s.destroy();
+  shell = undefined;
+
+  const bare = createFakeApi({ startup: { workspace: sampleWorkspace(), page: "README.md", mode: "read" }, build: { features: ZENMARK_BUILD.features.filter((f) => f !== "agents") } });
+  const s2 = boot(bare);
+  await s2.start();
+  expect(agentButton()).toBeNull();
+  expect(root.querySelector(".zen-sidepanel-host")).toBeNull();
+  api_emit_menu(bare);
+  expect(panelEl()).toBeNull();
+});
+function api_emit_menu(api: FakeApi) { api.emit("menu:agent-panel", undefined); }
+
+test("View › Agent Panel opens and closes it in the editor window in front, and the chip shows the page being edited", async () => {
+  const api = withWorkspace();
+  const s = boot(api);
+  await s.start();
+  api.emit("menu:agent-panel", undefined);
+  expect(panelEl()).not.toBeNull();
+  await tick();
+  await tick();
+  expect(panelEl()!.querySelector(".zen-chat-chip")!.textContent).toContain("Page: Install");
+  api.emit("menu:agent-panel", undefined);
+  expect(panelEl()).toBeNull();
+});
+
+test("Fix… in an editor window opens the panel, shows the answer, and Replace puts it in the editor as one step", async () => {
+  const api = createFakeApi({
+    startup: { workspace: sampleWorkspace(), page: "README.md", mode: "read" },
+    agents: allowed,
+    agentAnswer: (action) => (action === "edit" ? "# Install\n\nEdited.\n" : "FIXED"),
+  });
+  const s = boot(api, EDITOR, [editorFeature]);
+  await s.start();
+  await new Promise((r) => setTimeout(r, 30));
+  const ta = root.querySelector<HTMLTextAreaElement>("textarea")!;
+  expect(ta).not.toBeNull();
+  const original = ta.value;
+  const at = original.indexOf("single application");
+  ta.setSelectionRange(at, at + "single application".length);
+  const choose = async (label: string) => {
+    ta.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: 10, clientY: 10 }));
+    await new Promise((r) => setTimeout(r, 5));
+    Array.from(document.querySelectorAll<HTMLElement>("[role=menuitem]")).find((i) => i.textContent === label)!.click();
+  };
+  await choose("Fix…");
+  expect(panelEl()).not.toBeNull(); // the request opened it
+  await new Promise((r) => setTimeout(r, 200));
+  expect(panelEl()!.querySelector(".zen-agent-answer")!.textContent).toBe("FIXED");
+  panelEl()!.querySelector<HTMLButtonElement>('button[data-action="replace"]')!.click();
+  expect(ta.value).toBe(original.replace("single application", "FIXED"));
+
+  // The box's Edit toggle works against this window's textarea: the whole page.
+  const toggle = panelEl()!.querySelector<HTMLButtonElement>('button[data-action="chat-edit"]')!;
+  ta.setSelectionRange(0, 0);
+  ta.dispatchEvent(new Event("select"));
+  expect(toggle.disabled).toBe(false);
+  toggle.click();
+  const box = panelEl()!.querySelector<HTMLTextAreaElement>("textarea")!;
+  box.value = "rewrite it";
+  box.dispatchEvent(new Event("input", { bubbles: true }));
+  box.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
+  await new Promise((r) => setTimeout(r, 400));
+  const replace = Array.from(panelEl()!.querySelectorAll<HTMLButtonElement>('button[data-action="replace"]'))[1];
+  expect(replace.textContent).toMatch(/^Replace Page \(\d+ lines? changed\)$/);
+  replace.click();
+  expect(ta.value).toBe("# Install\n\nEdited.\n");
 });

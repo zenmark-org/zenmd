@@ -180,3 +180,73 @@ export function createSidePanel(doc: Document, o: SidePanelOptions): SidePanel {
     },
   };
 }
+
+/**
+ * A row for a window that has no layout of its own (the editor window): the content, with a side panel beside it on the right.
+ * It does what Layout.setSidePanel does for the main window (the panel gets what the page leaves, the page keeps 400 px or the
+ * panel takes its place, refit when the window resizes), and keeps `aria-expanded` and the notice dot of the buttons that open
+ * panels. It knows nothing of what a panel holds.
+ */
+export type SidePanelHost = {
+  el: HTMLElement;
+  /** A button that opens the panel `panelId`: its `aria-expanded` follows the panel. */
+  addButton(panelId: string, button: HTMLButtonElement): void;
+  /** Same shape as Layout.setSidePanel. */
+  setSidePanel(panel: SidePanel | null): void;
+  /** Same shape as Layout.setNotice, for the buttons given to addButton (by their panel id). */
+  setNotice(panelId: string, description: string | null): void;
+  destroy(): void;
+};
+
+export function createSidePanelHost(doc: Document, content: HTMLElement): SidePanelHost {
+  const win = (doc.defaultView ?? window) as Window;
+  const root = el("div", "zen-sidepanel-host");
+  root.append(content);
+  const buttons = new Map<string, HTMLButtonElement>();
+  let current: SidePanel | null = null;
+  const fit = () => {
+    if (!current) {
+      content.hidden = false;
+      return;
+    }
+    current.fit(root.getBoundingClientRect().width || win.innerWidth);
+    content.hidden = current.replacesPage();
+  };
+  win.addEventListener("resize", fit);
+  return {
+    el: root,
+    addButton(id, btn) {
+      buttons.set(id, btn);
+      btn.setAttribute("aria-expanded", String(current?.id === id));
+    },
+    setSidePanel(panel) {
+      if (panel === current) return fit();
+      const old = current;
+      current = panel;
+      old?.el.remove();
+      if (panel) root.append(panel.el);
+      buttons.forEach((btn, id) => btn.setAttribute("aria-expanded", String(panel?.id === id)));
+      fit();
+      if (old && panel) old.replaced();
+    },
+    setNotice(id, description) {
+      const btn = buttons.get(id);
+      if (!btn) return;
+      btn.querySelector(".zen-notice-dot")?.remove();
+      if (description === null) {
+        btn.removeAttribute("aria-description");
+        return;
+      }
+      const dot = doc.createElement("span");
+      dot.className = "zen-notice-dot";
+      dot.setAttribute("aria-hidden", "true");
+      btn.append(dot);
+      btn.setAttribute("aria-description", description);
+    },
+    destroy() {
+      win.removeEventListener("resize", fit);
+      current?.el.remove();
+      current = null;
+    },
+  };
+}

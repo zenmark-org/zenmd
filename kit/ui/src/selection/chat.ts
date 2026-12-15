@@ -306,7 +306,10 @@ export function createChat(o: ChatOptions): Chat {
   function followEditor(): void {
     offEditor?.();
     editor = editorSlot(doc).target;
-    offEditor = editor ? editor.subscribe(refresh) : null;
+    offEditor = editor ? editor.subscribe(() => {
+      if (editor && path && editor.path === path && source !== null) use(path, editor.source()); // the title follows the typing
+      refresh();
+    }) : null;
     refresh();
   }
   const slotSubs = editorSlot(doc).subs;
@@ -315,6 +318,7 @@ export function createChat(o: ChatOptions): Chat {
   // ---- the page
 
   async function read(p: string): Promise<string> {
+    if (editor && editor.path === p) return editor.source(); // the editor of this window has the text as it is now
     const draft = drafts.get(p);
     if (draft !== undefined) return draft;
     return host.source!(p);

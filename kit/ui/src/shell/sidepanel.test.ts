@@ -164,3 +164,29 @@ test("destroy takes the panel out and stops the drag", () => {
   window.dispatchEvent(new MouseEvent("mousemove", { clientX: 10 }));
   expect(localStorage.getItem(sidePanelKey("agent"))).toBeNull();
 });
+
+// A window without a layout (the editor window): a row with the content and the panel.
+test("createSidePanelHost puts a panel beside the content, follows aria-expanded and notices, and gives the page its room", async () => {
+  const { createSidePanelHost } = await import("./sidepanel");
+  const content = document.createElement("div");
+  const host = createSidePanelHost(document, content);
+  document.body.append(host.el);
+  const btn = document.createElement("button");
+  host.addButton("p", btn);
+  expect(btn.getAttribute("aria-expanded")).toBe("false");
+  const panel = createSidePanel(document, { id: "p", title: "P", onClose: () => host.setSidePanel(null) });
+  host.setSidePanel(panel);
+  expect(host.el.lastElementChild).toBe(panel.el);
+  expect(host.el.firstElementChild).toBe(content);
+  expect(btn.getAttribute("aria-expanded")).toBe("true");
+  host.setNotice("p", "Answer ready");
+  expect(btn.querySelector(".zen-notice-dot")).not.toBeNull();
+  expect(btn.getAttribute("aria-description")).toBe("Answer ready");
+  host.setNotice("p", null);
+  expect(btn.querySelector(".zen-notice-dot")).toBeNull();
+  host.setSidePanel(null);
+  expect(panel.el.isConnected).toBe(false);
+  expect(btn.getAttribute("aria-expanded")).toBe("false");
+  expect(content.hidden).toBe(false);
+  host.destroy();
+});

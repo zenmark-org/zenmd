@@ -12,7 +12,7 @@ export { copyText } from "./shell/clipboard";
 export { createHistory, type Entry, type History } from "./shell/history";
 export { closeWindowKey, reloadKey, shellAction, zoomKey, type ShellAction } from "./shell/keys";
 export { createLayout, type Layout, type LayoutHandlers } from "./shell/layout";
-export { createSidePanel, type SidePanel, type SidePanelOptions } from "./shell/sidepanel";
+export { createSidePanel, createSidePanelHost, type SidePanel, type SidePanelHost, type SidePanelOptions } from "./shell/sidepanel";
 export { createOpening, type Opening, type OpeningOptions } from "./shell/opening";
 export { installConsoleCapture, type ConsoleCapture } from "./shell/console";
 export { developerEnabled, developerKey, followDeveloper, setDeveloperEnabled } from "./shell/developer";
