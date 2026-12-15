@@ -407,3 +407,92 @@ func TestAskPage(t *testing.T) {
 		t.Errorf("request = %s", b)
 	}
 }
+
+// Behaviour 70 (phase 2e): zenmd ask edit "<instruction>" reads the text on stdin and prints the cleaned replacement;
+// --page edits that file's text; the file is never written.
+func TestAskEdit(t *testing.T) {
+	e := newAskEnv(t)
+	cwd := t.TempDir()
+
+	// The text on standard input, the instruction after "edit", the same limits as Fix.
+	code, out, errText := ask(t, cwd, "Teh text", "edit", "make", "it", "formal", "--yes", "--title", "My Page")
+	if code != 0 || out != "ANSWER\n" || errText != "" {
+		t.Fatalf("edit: %d %q %q", code, out, errText)
+	}
+	got := e.sent()
+	for _, want := range []string{"Teh text", "make it formal", "My Page"} {
+		if !strings.Contains(got, want) {
+			t.Errorf("the agent was not sent %q:\n%s", want, got)
+		}
+	}
+	if code, _, errText = ask(t, cwd, strings.Repeat("x", 8001), "edit", "tidy", "--yes"); code != 1 || !strings.Contains(errText, "8,000") {
+		t.Errorf("a long selection: %d %q", code, errText)
+	}
+	// No instruction, or no text, is a wrong request or a clear failure; nothing is sent.
+	e.reset()
+	if code, _, _ = ask(t, cwd, "Teh text", "edit", "--yes"); code != 2 || e.ran() {
+		t.Errorf("edit without an instruction: %d", code)
+	}
+	if code, _, errText = ask(t, cwd, "", "edit", "tidy", "--yes"); code != 1 || e.ran() || !strings.Contains(errText, "standard input") {
+		t.Errorf("edit without text: %d %q", code, errText)
+	}
+	// "edit" in one quoted argument is a question, as before.
+	if code, _, _ = ask(t, cwd, "Teh text", "edit distance, what is it?", "--yes"); code != 0 || strings.Contains(strings.ToLower(e.sent()), "no explanation") {
+		t.Errorf("a question that starts with edit: %d\n%s", code, e.sent())
+	}
+
+	// The answer is cleaned: a leading <think> section and a lone code fence go.
+	e.script("agent", "cat > '"+e.input+"'\ntouch '"+e.marker+"'\nprintf '<think>hmm</think>\\n```markdown\\n# New\\n\\nText\\n```\\n'\n")
+	if code, out, _ = ask(t, cwd, "Teh text", "edit", "tidy", "--yes"); code != 0 || out != "# New\n\nText\n" {
+		t.Errorf("a cleaned answer: %d %q", code, out)
+	}
+	// Other actions print the answer as it came.
+	if code, out, _ = ask(t, cwd, "Teh text", "fix", "--yes"); code != 0 || !strings.Contains(out, "<think>") {
+		t.Errorf("fix is not cleaned: %d %q", code, out)
+	}
+	e.script("agent", "cat > '"+e.input+"'\ntouch '"+e.marker+"'\nprintf 'ANSWER'\n")
+
+	// --page edits that file's text, whole; the path is never sent, and the file is never written.
+	page := filepath.Join(cwd, "private", "guide.md")
+	os.MkdirAll(filepath.Dir(page), 0o755)
+	src := "# Guide\nThe body of the page, zzz.\n"
+	os.WriteFile(page, []byte(src), 0o644)
+	e.reset()
+	code, out, errText = ask(t, cwd, "stdin words", "edit", "add a summary", "--page", page, "--yes")
+	if code != 0 || out != "ANSWER\n" {
+		t.Fatalf("--page: %d %q %q", code, out, errText)
+	}
+	sent := e.sent()
+	if !strings.Contains(sent, "The body of the page, zzz.") || !strings.Contains(sent, "add a summary") || strings.Contains(sent, "stdin words") {
+		t.Errorf("the agent was sent:\n%s", sent)
+	}
+	for _, bad := range []string{page, "private", "guide.md"} {
+		if strings.Contains(sent, bad) {
+			t.Errorf("the path leaked (%q)", bad)
+		}
+	}
+	if b, _ := os.ReadFile(page); string(b) != src {
+		t.Errorf("the file was written: %q", b)
+	}
+	if entries, _ := os.ReadDir(filepath.Dir(page)); len(entries) != 1 {
+		t.Errorf("a file was made beside the page: %v", entries)
+	}
+	// A page of 48,000 characters goes whole; a longer one is refused, never cut.
+	fit := filepath.Join(cwd, "fit.md")
+	os.WriteFile(fit, []byte(strings.Repeat("é", 48000)), 0o644)
+	e.reset()
+	if code, _, errText = ask(t, cwd, "", "edit", "tidy", "--page", fit, "--yes"); code != 0 || !strings.Contains(e.sent(), strings.Repeat("é", 48000)) {
+		t.Errorf("a page of 48,000: %d %q", code, errText)
+	}
+	long := filepath.Join(cwd, "long.md")
+	os.WriteFile(long, []byte(strings.Repeat("é", 48000)+"TAIL"), 0o644)
+	e.reset()
+	code, out, errText = ask(t, cwd, "", "edit", "tidy", "--page", long, "--yes")
+	if code != 1 || out != "" || e.ran() || !strings.Contains(errText, "longer than 48,000 characters") {
+		t.Errorf("a long page: %d %q %q ran=%v", code, out, errText, e.ran())
+	}
+	// A page that cannot be read is told so.
+	if code, _, errText = ask(t, cwd, "", "edit", "tidy", "--page", filepath.Join(cwd, "nope.md"), "--yes"); code != 1 || !strings.Contains(errText, "nope.md") {
+		t.Errorf("a missing page: %d %q", code, errText)
+	}
+}

@@ -8,14 +8,15 @@ import type { MenuHandle } from "../nav/menu";
 import { SEARCH_OPEN } from "../nav/search";
 import { copyText } from "../shell/clipboard";
 import { quote, selectionEntries, shortText, type SelectionActions, type SelectionContext, type SelectionInfo } from "./entries";
-import { agentSession, askQuestion, OPEN_AGENT_SETTINGS, type AgentOrigin } from "./ask";
+import { agentSession, askQuestion, EDIT_WORDS, OPEN_AGENT_SETTINGS, type AgentOrigin } from "./ask";
+import { registerEditor, type EditorTarget } from "./chat";
 import { openSelectionMenu } from "./menu";
 import { hideStatus, showStatus } from "./status";
 
 export { selectionEntries, quote, shortText, isOneWord, canBeTerm, type SelectionActions, type SelectionContext } from "./entries";
 export type { SelectionInfo } from "./entries";
 export { agentSession, AGENT_BUTTON, AGENT_PANEL, confirmAgentUse, createAgentPanel, MAX_AGENT_TEXT, OPEN_AGENT_SETTINGS, type AgentOrigin, type AgentPanel, type AgentSession } from "./ask";
-export type { PageFollower } from "./chat";
+export { registerEditor, type EditorTarget, type PageFollower } from "./chat";
 
 /** How long the menu waits for selectionInfo: the items that need it stay disabled when it is later. */
 export const SELECTION_WAIT = 300;
@@ -194,6 +195,7 @@ export function mountSelectionMenu(o: SelectionMenuOptions): SelectionMenu {
       searchFolder: editor ? undefined : () => doc.dispatchEvent(new CustomEvent(SEARCH_OPEN, { detail: { query: collapse(text) } })),
       explain: () => askAgent(c, { action: "explain" }),
       fix: () => askAgent(c, { action: "fix" }),
+      edit: editor ? () => void askQuestion(doc, text, EDIT_WORDS).then((q) => { if (q) askAgent(c, { action: "edit", instruction: q }); }) : undefined,
       ask: () => void askQuestion(doc, text).then((q) => { if (q) askAgent(c, { action: "ask", question: q }); }),
       setUpAgent: () => {
         const handled = !doc.dispatchEvent(new CustomEvent(OPEN_AGENT_SETTINGS, { detail: { section: "agents" }, cancelable: true }));
@@ -221,6 +223,24 @@ export function mountSelectionMenu(o: SelectionMenuOptions): SelectionMenu {
       ta.setRangeText(text, start, end, "end");
       ta.dispatchEvent(new Event("input", { bubbles: true }));
     }
+  }
+
+  function editorTarget(area: HTMLTextAreaElement, opts: SelectionMenuOptions): EditorTarget {
+    return {
+      get path() { return opts.page().path; },
+      source: () => area.value,
+      selection: () => (area.selectionStart === area.selectionEnd ? null : { start: area.selectionStart, end: area.selectionEnd }),
+      replace: (range, text) => (opts.replace ?? replaceRange)(range, text),
+      subscribe(fn) {
+        const events = ["select", "keyup", "mouseup", "input", "focus", "blur"];
+        for (const ev of events) area.addEventListener(ev, fn);
+        doc.addEventListener("selectionchange", fn);
+        return () => {
+          for (const ev of events) area.removeEventListener(ev, fn);
+          doc.removeEventListener("selectionchange", fn);
+        };
+      },
+    };
   }
 
   function open(c: Captured, x: number, y: number): void {
@@ -341,5 +361,10 @@ export function mountSelectionMenu(o: SelectionMenuOptions): SelectionMenu {
     },
   };
   mounted.set(o.target, handle);
+  // The editor tells the Agent panel's box what it has: the draft, the selection and the way to put text in, so that its Edit
+  // toggle can edit the page or the selection (phase 2e). Without a replace of its own the editing command is used.
+  const offEditor = ta ? registerEditor(doc, editorTarget(ta, o)) : undefined;
+  const destroy = handle.destroy;
+  handle.destroy = () => { offEditor?.(); destroy(); };
   return handle;
 }

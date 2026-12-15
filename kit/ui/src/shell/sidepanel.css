@@ -43,3 +43,8 @@
 .zen-sidepanel-body { flex: 1; min-height: 0; overflow: auto; padding: var(--space-3); outline: none; font-size: 14px; }
 .zen-sidepanel-body:focus-visible { box-shadow: inset 0 0 0 2px var(--focus); }
 .zen-content[hidden] { display: none; }
+
+/* A window without a layout (the editor window): the content and a side panel in a row. */
+.zen-sidepanel-host { display: flex; height: 100%; min-height: 0; }
+.zen-sidepanel-host > :first-child { flex: 1; min-width: 0; }
+.zen-sidepanel-host > [hidden] { display: none; }

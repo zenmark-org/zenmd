@@ -3,7 +3,7 @@ import { afterEach, beforeEach, expect, test, vi, type Mock } from "vitest";
 import { AGENT_NOT_ALLOWED, type AgentInfo, type AgentOutput, type AgentRequest, type KitHost } from "../host";
 import { createLayout } from "../shell/layout";
 import { agentSession, AGENT_PANEL, createAgentPanel, type AgentPanel, type AgentSession } from "./ask";
-import { cutPage, MAX_CHAT_HISTORY, MAX_CHAT_PAGE, MAX_CHAT_QUESTION, pageTitle, trimHistory } from "./chat";
+import { cutPage, MAX_CHAT_HISTORY, MAX_CHAT_PAGE, MAX_CHAT_QUESTION, pageTitle, registerEditor, trimHistory, type EditorTarget } from "./chat";
 
 // Phase 2d (behaviours 54 to 63): the box at the bottom of the Agent panel, the Page chip, the conversation.
 
@@ -623,4 +623,214 @@ test("the column is oldest first, and scrolls to a new request and follows an an
   top = 0;
   await ask("A third?");
   expect(top).toBe(1000); // a new request scrolls to it
+});
+
+// ---- Phase 2e (behaviours 64 to 66, 69): the Edit toggle, the target and the chip
+
+const editToggle = () => panel().querySelector<HTMLButtonElement>('button[data-action="chat-edit"]')!;
+const openInEditor = () => shown(panel().querySelector<HTMLButtonElement>('button[data-action="chat-open-editor"]'));
+const hint = () => shown(panel().querySelector<HTMLElement>(".zen-chat-edit-hint"))?.textContent ?? "";
+const entry = () => sessions[0].entries()[0];
+
+/** The editor of this window, as the editor registers it: its text, its selection and the way to replace a range. */
+function openEditor(text = GUIDE, path = "docs/guide.md") {
+  const state = { text, sel: null as { start: number; end: number } | null, replaced: [] as string[] };
+  const subs = new Set<() => void>();
+  const target: EditorTarget = {
+    path,
+    source: () => state.text,
+    selection: () => state.sel,
+    replace: (r, t) => { state.replaced.push(`${r.start}-${r.end}:${t}`); state.text = state.text.slice(0, r.start) + t + state.text.slice(r.end); },
+    subscribe: (fn) => { subs.add(fn); return () => subs.delete(fn); },
+  };
+  const off = registerEditor(document, target);
+  return { state, off, changed: () => subs.forEach((fn) => fn()) };
+}
+
+test("the Edit toggle sits beside Send; in the reader it is disabled, says why, and offers Open in Editor", async () => {
+  const { host } = mount();
+  await settle();
+  const t = editToggle();
+  expect(t.textContent).toBe("Edit");
+  expect(t.getAttribute("aria-pressed")).toBe("false");
+  expect(t.disabled).toBe(true);
+  expect(t.title).toBe("Open the page in the editor to edit it");
+  expect(hint()).toBe("Open the page in the editor to edit it");
+  expect(t.parentElement).toBe(send().parentElement); // beside Send
+  type("Tidy the headings");
+  t.click();
+  expect(t.getAttribute("aria-pressed")).toBe("false"); // nothing happens
+  openInEditor()!.click();
+  expect((host.openEditor as Mock<(p: string) => unknown>).mock.calls).toEqual([["docs/guide.md"]]);
+  // With no page open there is nothing to open.
+  showPage(null);
+  await settle();
+  expect(openInEditor()).toBeNull();
+});
+
+test("with the page in the editor the toggle works, and the chip says Page or Selection: n words", async () => {
+  mount();
+  const ed = openEditor();
+  await settle();
+  const t = editToggle();
+  expect(t.disabled).toBe(false);
+  expect(openInEditor()).toBeNull();
+  expect(hint()).toBe("");
+  t.click();
+  expect(t.getAttribute("aria-pressed")).toBe("true");
+  expect(chip()!.textContent).toContain("Page: The Guide");
+  // A selection in the editor is the target now.
+  ed.state.sel = { start: 0, end: 15 }; // "# The Guide\n\nThe"
+  ed.changed();
+  expect(chip()!.textContent).toContain("Selection: 4 words");
+  ed.state.sel = { start: 2, end: 5 };
+  ed.changed();
+  expect(chip()!.textContent).toContain("Selection: 1 word");
+  expect(chip()!.textContent).not.toContain("1 words");
+  // Whitespace alone is not a selection: the page.
+  ed.state.sel = { start: 11, end: 13 };
+  ed.changed();
+  expect(chip()!.textContent).toContain("Page: The Guide");
+  // The toggle again: the chip is the page's, as before.
+  t.click();
+  expect(t.getAttribute("aria-pressed")).toBe("false");
+  expect(chip()!.textContent).toContain("Page: The Guide");
+  // The editor going away disables the toggle again, and turns an edit off.
+  t.click();
+  ed.off();
+  await settle();
+  expect(editToggle().disabled).toBe(true);
+  expect(editToggle().getAttribute("aria-pressed")).toBe("false");
+});
+
+test("an edit from the box sends the instruction with the whole page, as the editor has it now", async () => {
+  mount();
+  const ed = openEditor();
+  await settle();
+  ed.state.text = GUIDE + "Unsaved line.\n"; // the editor's draft, not the saved file
+  editToggle().click();
+  await ask("Tidy the headings");
+  expect(askAgent).toHaveBeenCalledTimes(1);
+  const r = lastRequest();
+  expect(r).toEqual({ action: "edit", title: "The Guide", text: GUIDE + "Unsaved line.\n", instruction: "Tidy the headings", whole: true });
+  expect(r.question).toBeUndefined();
+  const o = entry().origin;
+  expect(o.where).toBe("editor");
+  expect(o.range).toEqual({ start: 0, end: (GUIDE + "Unsaved line.\n").length });
+  expect(o.whole).toBe(true);
+  expect(JSON.stringify(askAgent.mock.calls)).not.toContain("guide.md");
+  // The toggle is for the next message only.
+  expect(editToggle().getAttribute("aria-pressed")).toBe("false");
+  expect(box().value).toBe("");
+});
+
+test("an edit from the box with text selected sends the selection, captured when it is sent", async () => {
+  mount();
+  const ed = openEditor();
+  await settle();
+  ed.state.sel = { start: 2, end: 11 }; // "The Guide"
+  ed.changed();
+  editToggle().click();
+  await ask("Make it a title case");
+  const r = lastRequest();
+  expect(r).toEqual({ action: "edit", title: "The Guide", text: "The Guide", instruction: "Make it a title case" });
+  expect(r.whole).toBeUndefined();
+  // Moving the selection or typing afterwards changes nothing of what was captured.
+  ed.state.sel = null;
+  ed.state.text = "changed";
+  ed.changed();
+  expect(entry().request.text).toBe("The Guide");
+  expect(entry().origin.text).toBe("The Guide");
+  expect(entry().origin.range).toEqual({ start: 2, end: 11 });
+  expect(entry().origin.whole).toBeUndefined();
+});
+
+test("the earlier turns go with an edit as context, and the edit is not a turn", async () => {
+  mount();
+  const ed = openEditor();
+  await settle();
+  const id1 = await ask("What is this?");
+  await answer(id1, "A guide.");
+  editToggle().click();
+  await ask("Tidy it");
+  const edit = lastRequest();
+  expect(edit.action).toBe("edit");
+  expect(edit.history).toEqual([{ question: "What is this?", answer: "A guide." }]);
+  await answer("id2", "# The Guide\n\nTidy.\n");
+  // The next question sends the first turn only: the edit and its answer are not remembered.
+  await ask("And now?");
+  expect(lastRequest().action).toBe("chat");
+  expect(lastRequest().history).toEqual([{ question: "What is this?", answer: "A guide." }]);
+  expect(ed.state.replaced).toEqual([]); // nothing was replaced without a click
+  // New Conversation leaves the edit's block alone; the edit has no turn to forget.
+  expect(blocks().map((b) => b.querySelector(".zen-agent-block-title")!.textContent)).toEqual(["Chat · claude", "Edit · claude", "Chat · claude"]);
+});
+
+test("an edit streams and Replace Page puts the answer in the editor as one step; Stop and Try Again work as for any request", async () => {
+  mount();
+  const ed = openEditor();
+  await settle();
+  editToggle().click();
+  const id = await ask("Add a summary");
+  expect(stop()).not.toBeNull();
+  expect(send().hidden).toBe(true);
+  await answer(id, "<think>ok</think># The Guide\n\nThe body of the guide.\n\nSummary.\n");
+  const replace = panel().querySelector<HTMLButtonElement>('button[data-action="replace"]')!;
+  expect(replace.textContent).toBe("Replace Page (2 lines changed)");
+  replace.click();
+  expect(ed.state.replaced).toEqual([`0-${GUIDE.length}:# The Guide\n\nThe body of the guide.\n\nSummary.\n`]);
+  // Try Again after a failure sends the same edit.
+  editToggle().click();
+  await ask("Again");
+  emit("id2", "", true, "Error: not signed in");
+  await settle();
+  panel().querySelector<HTMLButtonElement>('button[data-action="retry"]')!.click();
+  await settle();
+  expect(askAgent).toHaveBeenCalledTimes(3);
+  expect(lastRequest()).toMatchObject({ action: "edit", instruction: "Again", whole: true });
+});
+
+test("a page over 48,000 characters is not cut: the edit is refused with the message, and a selection can be edited", async () => {
+  mount();
+  const long = "# Long\n\n" + "é".repeat(48000);
+  const ed = openEditor(long);
+  await settle();
+  editToggle().click();
+  expect(note()).toContain("This page is longer than 48,000 characters: select the part to edit.");
+  await ask("Tidy it");
+  expect(askAgent).not.toHaveBeenCalled(); // nothing was sent
+  const e = entry();
+  expect(e.status).toBe("failed");
+  expect(e.error).toBe("This page is longer than 48,000 characters: select the part to edit.");
+  // With a part selected the note goes and the selection is sent.
+  ed.state.sel = { start: 0, end: 6 };
+  ed.changed();
+  editToggle().click();
+  expect(note()).not.toContain("longer than 48,000");
+  await ask("Tidy it");
+  expect(askAgent).toHaveBeenCalledTimes(1);
+  expect(lastRequest().text).toBe("# Long");
+});
+
+test("a question over 4,000 characters is not an instruction either", async () => {
+  mount();
+  openEditor();
+  await settle();
+  editToggle().click();
+  type("q".repeat(MAX_CHAT_QUESTION + 1));
+  expect(send().disabled).toBe(true);
+  expect(note()).toContain("4,000");
+});
+
+test("the Edit toggle is a keyboard-reachable button and is read out with its state", async () => {
+  mount();
+  openEditor();
+  await settle();
+  const t = editToggle();
+  expect(t.tagName).toBe("BUTTON");
+  expect(t.type).toBe("button");
+  expect(t.getAttribute("aria-pressed")).toBe("false");
+  expect(t.tabIndex).toBeGreaterThanOrEqual(0);
+  t.click();
+  expect(t.getAttribute("aria-pressed")).toBe("true");
 });

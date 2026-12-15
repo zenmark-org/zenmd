@@ -497,7 +497,7 @@ export function createFakeApi(options: FakeOptions = {}): FakeApi {
       api.emit("dictionary:changed", undefined);
     }),
     agents: () => call("agents", [], () => agentList.map((a) => ({ ...a }))),
-    agentPrompt: (r) => call("agentPrompt", [r], () => `Request: ${r.action}\nPage: ${r.title}\n\n${r.history?.length ? `Conversation so far: ${r.history.length} earlier turns\n\n` : ""}${r.question ? `Question: ${r.question}\n\n` : ""}${r.text}${r.page ? `\n${r.page}` : ""}`),
+    agentPrompt: (r) => call("agentPrompt", [r], () => `Request: ${r.action}\nPage: ${r.title}\n\n${r.history?.length ? `Conversation so far: ${r.history.length} earlier turns\n\n` : ""}${r.question ? `Question: ${r.question}\n\n` : ""}${r.instruction ? `Instruction: ${r.instruction}\n\n` : ""}${r.text}${r.page ? `\n${r.page}` : ""}`),
     allowAgent: (id) => call("allowAgent", [id], () => {
       const a = agentList.find((x) => x.id === id);
       if (!a) throw new Error("This agent is not in config.yml.");
@@ -516,7 +516,7 @@ export function createFakeApi(options: FakeOptions = {}): FakeApi {
       if (!a) throw new Error("No agents are set up. Add one under agents: in config.yml.");
       if (!a.allowed) throw new Error(`agent not allowed: ${a.id}`);
       const id = `fake-${++agentSeq}`;
-      const words = (options.agentAnswer ? options.agentAnswer(r.action, r.text) : r.action === "fix" ? r.text : r.action === "chat" ? `About “${(r.question ?? "").slice(0, 40)}”${r.page ? ` and the page “${r.title}”` : ""}: a sample answer.` : `About “${r.text.slice(0, 40)}”: a sample answer.`).split(/(?<=\s)/);
+      const words = (options.agentAnswer ? options.agentAnswer(r.action, r.text) : r.action === "fix" ? r.text : r.action === "edit" ? `<think>The instruction is “${(r.instruction ?? "").slice(0, 60)}”. I keep the markdown and change only what it asks.</think>\n${r.text.replace(/\s+$/, "")}${r.whole ? "\n\nEdited as asked." : " (edited)"}\n` : r.action === "chat" ? `About “${(r.question ?? "").slice(0, 40)}”${r.page ? ` and the page “${r.title}”` : ""}: a sample answer.` : `About “${r.text.slice(0, 40)}”: a sample answer.`).split(/(?<=\s)/);
       const step = () => {
         const w = words.shift();
         if (w === undefined) { agentTimers.delete(id); return api.emit("agent:output", { id, text: "", done: true, error: "" }); }

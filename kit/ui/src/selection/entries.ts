@@ -34,6 +34,8 @@ export type SelectionActions = {
   /** Ask an agent (phase 2): the three requests, and the way to set an agent up when there is none. */
   explain?(): void;
   fix?(): void;
+  /** Edit… (phase 2e): Fix… with the user's own instruction. In the editor only. */
+  edit?(): void;
   ask?(): void;
   setUpAgent?(): void;
   /** The agents of config.yml: null until the list comes (the items are there, disabled); an empty list has only Set Up an Agent…. */
@@ -125,13 +127,19 @@ export function selectionEntries(c: SelectionContext, host: KitHost, info: Selec
   // Agent: a build without the feature, or a host that cannot ask, has no such items.
   if (hasFeature(host, "agents") && !!host.askAgent && (hasAgentActions(act) || !!act.setUpAgent)) {
     if (act.agents === null) {
-      add({ label: "Explain", run: () => {}, disabled: true }, { label: "Fix…", run: () => {}, disabled: true }, { label: "Ask…", run: () => {}, disabled: true });
+      add(
+        { label: "Explain", run: () => {}, disabled: true },
+        { label: "Fix…", run: () => {}, disabled: true },
+        editor && !!act.edit && { label: "Edit…", run: () => {}, disabled: true },
+        { label: "Ask…", run: () => {}, disabled: true },
+      );
     } else if (act.agents && act.agents.length === 0) {
       add(!!act.setUpAgent && { label: "Set Up an Agent…", run: () => act.setUpAgent!() });
     } else if (act.agents) {
       add(
         !!act.explain && { label: "Explain", run: () => act.explain!() },
         !!act.fix && { label: "Fix…", run: () => act.fix!() },
+        editor && !!act.edit && { label: "Edit…", run: () => act.edit!() },
         !!act.ask && { label: "Ask…", run: () => act.ask!() },
       );
     }
@@ -140,7 +148,7 @@ export function selectionEntries(c: SelectionContext, host: KitHost, info: Selec
   return groups.flatMap((g, i) => (i ? ["separator" as const, ...g] : g));
 }
 
-const hasAgentActions = (a: SelectionActions): boolean => !!(a.explain || a.fix || a.ask);
+const hasAgentActions = (a: SelectionActions): boolean => !!(a.explain || a.fix || a.edit || a.ask);
 
 function newTermItem(info: SelectionInfo | null, act: SelectionActions): Item {
   const text = "New Glossary Term…";

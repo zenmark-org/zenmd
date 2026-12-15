@@ -18,6 +18,7 @@ import (
 )
 
 const askUsage = `Usage: zenmd ask explain|fix [--agent <id>] [--title <text>] [--yes]
+       zenmd ask edit "<instruction>" [--page <file.md>] [--agent <id>] [--title <text>] [--yes]
        zenmd ask "<question>" [--agent <id>] [--title <text>] [--yes]
        zenmd ask "<question>" --page <file.md> [--agent <id>] [--title <text>] [--yes]
        zenmd ask --list
@@ -30,9 +31,14 @@ Ask use.
 
   explain     what the text means
   fix         the text with its spelling, grammar and clarity corrected
-  question    anything else is a question about the text; "explain" and "fix" alone are the actions
+  edit        the text changed as the instruction says, as Fix… does with your own words; the new text is printed
+              (a leading <think> section and a lone code fence are removed) and nothing is written: redirect it. The
+              instruction is at most 4,000 characters.
+  question    anything else is a question about the text; "explain", "fix" and "edit" are the actions
   --page      ask the question with this page as context (a markdown file; its first 48,000 characters are sent, its
               path is not); the text on standard input is not read. The question is at most 4,000 characters.
+              With edit, this file's whole text is the text to change: a page of more than 48,000 characters is refused,
+              never cut, and the file is never written.
   --agent     the agent to use (default: agents.default, else the first)
   --title     the title of the page the text is from, so the agent knows its context
   --yes       send without asking, for this run only
@@ -180,15 +186,29 @@ func runAsk(args []string, cwd string, stdin io.Reader, stdout, stderr io.Writer
 
 	r := agents.Request{Title: title}
 	explainOrFix := len(words) == 1 && (words[0] == "explain" || words[0] == "fix")
+	editing := len(words) > 0 && words[0] == "edit"
 	if havePage && explainOrFix {
-		return fail(stderr, usageError("--page goes with a question, not with explain or fix"))
+		return fail(stderr, usageError("--page goes with a question or edit, not with explain or fix"))
 	}
-	if explainOrFix {
+	if editing && len(words) == 1 {
+		return fail(stderr, usageError(`zenmd ask edit needs the instruction (zenmd ask edit "tidy the headings")`))
+	}
+	switch {
+	case explainOrFix:
 		r.Action = words[0]
-	} else {
+	case editing:
+		r.Action, r.Instruction = agents.ActionEdit, strings.Join(words[1:], " ")
+	default:
 		r.Action, r.Question = "ask", strings.Join(words, " ")
 	}
-	if havePage {
+	if havePage && editing {
+		// The page's own text is what is changed: whole, never cut. Prompt refuses one over the limit.
+		src, err := readPage(page, cwd)
+		if err != nil {
+			return fail(stderr, err)
+		}
+		r.Text, r.Whole = src, true
+	} else if havePage {
 		// A question about a page: no selected text. The page is cut at the limit, and the path is never sent.
 		src, err := readPage(page, cwd)
 		if err != nil {
@@ -251,6 +271,12 @@ func runAsk(args []string, cwd string, stdin io.Reader, stdout, stderr io.Writer
 		return fail(stderr, err)
 	}
 	out := answer.String()
+	if editing {
+		out = agents.CleanReplacement(out)
+		if strings.TrimSpace(out) == "" {
+			return fail(stderr, errors.New("The agent printed no new text."))
+		}
+	}
 	if !strings.HasSuffix(out, "\n") {
 		out += "\n"
 	}

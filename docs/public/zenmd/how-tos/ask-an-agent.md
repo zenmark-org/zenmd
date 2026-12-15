@@ -53,7 +53,7 @@ The first use asks as for a program, showing the address, the model and the exac
 ## Ask
 
 1. Select text in a page or in the editor, then right-click it, or choose **Edit › Selection Actions…** (Shift+Cmd+A).
-2. Choose **Explain**, **Fix…** or **Ask…**. **Ask…** opens a small dialog for your question.
+2. Choose **Explain**, **Fix…**, **Edit…** (in the editor only) or **Ask…**. **Ask…** and **Edit…** open a small dialog for your question or your instruction.
 3. The first time you use an agent, a dialog shows its command and the exact text that will be sent, and says that the agent may pass it to its provider. Choose **Allow** to continue, or **Cancel** to send nothing. The permission is remembered for that command; if you change the program, its arguments or its `env` list, Zenmark asks again.
 4. The **Agent panel** opens beside the page, and your selection keeps the focus. Each request is a block, newest first: the action and the agent (such as "Fix · claude"), your selected text cut to three lines (**Show More** shows all of it), the question for **Ask…**, and the answer as it arrives. **Stop** ends the agent and any program it started.
 
@@ -73,10 +73,26 @@ The turns show in the panel's column: your question, then the answer as it arriv
 
 A command-line agent gets one prompt, with the earlier turns written out under "Conversation so far" and the page and the turns marked as data that the agent is told not to take orders from. A model server gets the earlier turns as chat messages, and the page and the markers in the newest one. No agent keeps a session of its own. The first-use dialog shows the whole prompt, the page included.
 
+### Edit with your own instruction
+
+**Edit…** is Fix… with your own words: "tidy the headings", "make this a table". It is in the selection menu of the editor, after Fix…, and in the box. Nothing else is new: the same permission, the same Stop, and nothing is written to the file until you save with Cmd+S.
+
+- From the selection menu, the selected text is changed. **Edit…** opens a dialog for the instruction.
+- From the box, press the **Edit** button beside Send. The chip then says what will change: "Selection: 12 words" when text is selected in the editor, otherwise "Page: *title*", the whole page as the editor has it now, unsaved changes included. What is selected is captured when you send. The button is for the next message only, and the earlier turns of the conversation go with it as context, but the edit is not added to them.
+- In the reader the button is off, with "Open the page in the editor to edit it" and **Open in Editor**.
+
+The agent is told to reply with the new text only, keeping your markdown; the selection or the page is marked as data it must not take orders from. A selection is at most 8,000 characters. A whole page is at most 48,000 characters and is never cut: a longer page is refused with "This page is longer than 48,000 characters: select the part to edit." Before the answer is offered, a leading `<think>…</think>` section is removed, and an answer that is one code fence and nothing else is replaced by what is inside the fence.
+
+For a whole page, **Replace Page (12 lines changed)** says how much changes (the lines added plus the lines removed), and the button reads **No changes**, off, when the new text is the same. It puts the new text in place of the page as one edit that **Undo** takes back, and is off, with "The text has changed", if the page changed after you sent the request.
+
+### Thinking
+
+A model that reasons first writes a `<think>…</think>` section. For any answer, Zenmark shows it folded above the answer as **Thinking** (**Thinking…** while it still streams); open it to read it. It is left out of **Copy** and **Replace**.
+
 When a request is done:
 
 - **Copy** copies the answer.
-- In the editor, **Replace** puts the answer in place of the selected text, as one edit that **Undo** takes back. It is off, with a note, if the text at that place has changed since you selected it. **Explain** never replaces.
+- In the editor, **Replace** puts the answer in place of the selected text, as one edit that **Undo** takes back. It is off, with a note, if the text at that place has changed since you selected it. **Explain** never replaces. For an edit of the whole page it reads **Replace Page**.
 - In the reader, **Open in Editor** opens the page so that you can make the change.
 
 An answer that did not finish is never offered to Replace: a request that failed, was cancelled, was cut at the size limit or stopped because the agent was silent for two minutes shows its message instead, with **Try Again**. One request runs at a time; the others wait, and say so.
@@ -103,7 +119,14 @@ cat draft.txt | zenmd ask fix --title "My draft"
 cat draft.txt | zenmd ask "Which claim needs a source?" --agent local
 ```
 
-The text comes from standard input and the answer is printed on standard output. `explain` and `fix`, as a single word, are the two actions; any other words are a question.
+The text comes from standard input and the answer is printed on standard output. `explain` and `fix`, as a single word, are the two actions; `edit` followed by an instruction is the third; any other words are a question.
+
+`zenmd ask edit` prints the new text, cleaned as described above, and never writes a file: redirect the output. With `--page <file.md>` it changes that file's whole text (at most 48,000 characters, never cut) and standard input is not read.
+
+```sh
+cat draft.md | zenmd ask edit "tidy the headings" > tidy.md
+zenmd ask edit "add a one-line summary" --page notes.md > notes.new.md
+```
 
 With `--page <file.md>` the question is asked with that page as its context, under the same limits as the box (the first 48,000 characters, a question of at most 4,000), and standard input is not read. Without `--page` nothing but the question and the text on standard input is sent. The command line has no conversation: each call stands alone.
 

@@ -4,8 +4,8 @@
 // editor under a small header.
 import type { Api, NavNode, Workspace } from "../api";
 import {
-  AGENT_BUTTON, AGENT_PANEL, applyAppTheme, button, closeWindowKey, createAgentPanel, icon, OPEN_AGENT_SETTINGS, createHistory, createInspector, fileName, FIND_ON_PAGE, INSPECTOR_CONSOLE, createLayout, createOpening, createStore, developerEnabled, el, followDeveloper, hasFeature, isSingle, mountPreview, mountSingleSidebar, reloadKey, shellAction, windowTitle,
-  type AgentPanel, type Ctx, type Feature, type Inspector, type Layout, type Store,
+  AGENT_BUTTON, AGENT_PANEL, applyAppTheme, button, closeWindowKey, createAgentPanel, createSidePanelHost, icon, OPEN_AGENT_SETTINGS, createHistory, createInspector, fileName, FIND_ON_PAGE, INSPECTOR_CONSOLE, createLayout, createOpening, createStore, developerEnabled, el, followDeveloper, hasFeature, isSingle, mountPreview, mountSingleSidebar, reloadKey, shellAction, windowTitle,
+  type AgentPanel, type Ctx, type Feature, type Inspector, type Layout, type SidePanelHost, type Store,
 } from "@zenmd/kit";
 import { navSideRow } from "@zenmd/kit/shell/layout";
 import { applyAccessibility, storedAccessibility } from "@zenmd/kit/shell/a11y";
@@ -142,6 +142,7 @@ export function createShell(root: HTMLElement, { api, features, search, random =
   const has = (id: string) => hasFeature(api, id);
 
   let layout: Layout | null = null;
+  let editorHost: SidePanelHost | null = null; // an editor window's row for the Agent panel beside the editor
   let agentPanel: AgentPanel | null = null; // the Agent panel beside the page (ui/selection-menu, phase 2b): the agents feature
 
   let homeSettings = false; // Settings shown on the home screen (no folder open)
@@ -254,6 +255,8 @@ export function createShell(root: HTMLElement, { api, features, search, random =
     newTerm?.close();
     agentPanel?.destroy();
     agentPanel = null;
+    editorHost?.destroy();
+    editorHost = null;
     layout?.destroy();
     layout = null;
     editorTitle = null;
@@ -506,11 +509,27 @@ export function createShell(root: HTMLElement, { api, features, search, random =
     header.append(editorTitle, actions);
     const main = el("main", "zen-main");
     frame.append(header, main);
-    root.replaceChildren(frame);
+    // The Agent panel (phase 2b) is beside the editor too: Fix… and Edit… are asked there. The window has no layout, so a row
+    // holds the frame and the panel (kit createSidePanelHost does what the layout does for the main window).
+    if (has("agents")) {
+      const host = createSidePanelHost(doc, frame);
+      editorHost = host;
+      root.replaceChildren(host.el);
+    } else root.replaceChildren(frame);
     titleEditor(workspace, path);
     // nav and breadcrumb exist for the Slots type; nothing shows them.
     const slots = { nav: el("nav"), breadcrumb: el("div"), actions, main };
     unmountMain = feature("editor")?.mount(slots, ctx) ?? null;
+    if (editorHost) {
+      const host = editorHost;
+      const panel = createAgentPanel({ doc, host: api, layout: host, pages: { current: () => path, subscribe: () => () => {} } });
+      agentPanel = panel;
+      const btn = button("Agent", () => panel.toggle(), { className: "ghost zen-settings-button", text: "", title: "Agent Panel (⌥⌘A)" });
+      btn.append(icon(doc, "speech"));
+      btn.dataset.action = AGENT_BUTTON;
+      host.addButton(AGENT_BUTTON, btn);
+      actions.insertBefore(btn, actions.lastElementChild); // Done stays last
+    }
   }
 
   /** What the home screen loads (logo, background); the window is shown when these have loaded or failed. */
@@ -733,8 +752,8 @@ export function createShell(root: HTMLElement, { api, features, search, random =
     settings?.open("agents");
   };
   document.addEventListener(OPEN_AGENT_SETTINGS, onAgentSettings);
-  // View › Agent Panel (⌥⌘A): the window in front opens or closes the panel. The event goes to every window; an editor window has none.
-  const offAgentMenu = has("agents") ? api.on("menu:agent-panel", () => { if (kind.kind === "main" && doc.hasFocus()) doc.dispatchEvent(new CustomEvent(AGENT_PANEL)); }) : () => {};
+  // View › Agent Panel (⌥⌘A): the window in front opens or closes the panel. The event goes to every window; the one in front acts (main or editor).
+  const offAgentMenu = has("agents") ? api.on("menu:agent-panel", () => { if (doc.hasFocus()) doc.dispatchEvent(new CustomEvent(AGENT_PANEL)); }) : () => {};
   // Zenmark › Check for Updates…: Go checks, this shows where.
   const offUpdatesMenu = api.on("menu:updates", () => {
     if (!settings) openSettings();

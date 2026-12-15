@@ -13,7 +13,8 @@ import { copyText } from "../shell/clipboard";
 import { button, el } from "../shell/dom";
 import type { Layout } from "../shell/layout";
 import { createSidePanel, type SidePanel } from "../shell/sidepanel";
-import { createChat, MAX_CHAT_QUESTION, type PageFollower } from "./chat";
+import { createChat, MAX_CHAT_PAGE, MAX_CHAT_QUESTION, type PageFollower } from "./chat";
+import { replacePageLabel } from "./changes";
 import { shortText } from "./entries";
 import { showStatus } from "./status";
 
@@ -37,6 +38,8 @@ export type AgentOrigin = {
   text: string;
   /** The editor's range, in UTF-16 units of its source. */
   range?: { start: number; end: number };
+  /** Edit (phase 2e): the text is the whole page and the range is 0..length; Replace then needs the page to have the same length. */
+  whole?: boolean;
   /** The editor's source as it is now; Replace compares it with `text` at `range`. */
   source?(): string;
   /** Replaces the range in the editor's source, as one undo step. */
@@ -102,6 +105,52 @@ function fit(answer: string, original: string): string {
   const head = /^(\r?\n)+/.exec(original)?.[0] ?? "";
   const tail = /(\r?\n)+$/.exec(original)?.[0] ?? "";
   return head + answer.replace(/^(\r?\n)+/, "").replace(/(\r?\n)+$/, "") + tail;
+}
+
+/** An answer split at its leading reasoning: `<think>…</think>` as Qwen3 and other reasoning models write it. */
+export type Thinking = {
+  /** The reasoning; null when the answer does not start with `<think>`. */
+  thinking: string | null;
+  /** The section has not ended yet: it is still streaming. */
+  open: boolean;
+  /** What follows it: the answer, with its leading white space left off. */
+  answer: string;
+};
+
+/** Only a section at the very start counts (white space before it is allowed). A `<think>` that never ends has no answer. */
+export function splitThinking(text: string): Thinking {
+  const m = /^\s*<think>/.exec(text);
+  if (!m) {
+    const t = text.trimStart();
+    // The first characters of the tag, while it streams in: not an answer yet.
+    return t !== "" && t.length < 7 && "<think>".startsWith(t) ? { thinking: null, open: false, answer: "" } : { thinking: null, open: false, answer: text };
+  }
+  const rest = text.slice(m[0].length);
+  const end = rest.indexOf("</think>");
+  if (end < 0) return { thinking: rest, open: true, answer: "" };
+  return { thinking: rest.slice(0, end), open: false, answer: rest.slice(end + "</think>".length).replace(/^\s+/, "") };
+}
+
+/**
+ * An edit's answer as it is offered to Replace (behaviour 68): the reasoning is gone, and an answer that is one code fence
+ * and nothing else is the fence's content. Nothing else changes. The same rule as engine/agents CleanReplacement.
+ */
+export function cleanReplacement(text: string): string {
+  const answer = splitThinking(text).answer;
+  const lines = answer.replace(/\s+$/, "").replace(/\r\n/g, "\n").split("\n");
+  if (lines.length < 2) return answer;
+  const open = /^ *(`{3,})[^`]*$/.exec(lines[0]);
+  if (!open) return answer;
+  const n = open[1].length;
+  const closes = (l: string) => { const t = l.trim(); return t.length >= n && /^`+$/.test(t); };
+  const last = lines.length - 1;
+  if (!closes(lines[last]) || lines.slice(1, last).some(closes)) return answer;
+  return last === 1 ? "" : lines.slice(1, last).join("\n") + "\n";
+}
+
+/** What of the agent's output is the answer: without the reasoning, and for an edit as Replace gets it (when it is over). */
+function visible(e: { request: AgentRequest; text: string; status: AgentStatus }): string {
+  return e.request.action === "edit" && e.status === "done" ? cleanReplacement(e.text) : splitThinking(e.text).answer;
 }
 
 /** The session of a document (a window): made on first use, so the menu and the Agent panel share it. */
@@ -190,7 +239,7 @@ export function agentSession(doc: Document, host: AgentHost): AgentSession {
     }
     if (!o.done) return;
     if (o.error) return fail(e, o.error);
-    if (!e.text.trim()) return fail(e, "The agent printed nothing.");
+    if (!visible({ request: e.request, text: e.text, status: "done" }).trim()) return fail(e, "The agent printed nothing.");
     setStatus(e, "done");
     release(e);
   }
@@ -226,14 +275,20 @@ export function agentSession(doc: Document, host: AgentHost): AgentSession {
       notify(e, "added");
       doc.dispatchEvent(new CustomEvent(AGENT_PANEL, { detail: { open: true } }));
       const n = count(request.text);
+      const page = request.action === "edit" && request.whole === true; // a whole page is never cut: it is sent whole or not at all
+      const refuse = (error: string) => {
+        e.error = error;
+        e.waitingFor = "";
+        setStatus(e, "failed");
+      };
       if (request.action === "chat" && count(request.question ?? "") > MAX_CHAT_QUESTION) {
-        e.error = `The question has more than ${group(MAX_CHAT_QUESTION)} characters, which is the most Zenmark sends.`;
-        e.waitingFor = "";
-        setStatus(e, "failed");
-      } else if (n > MAX_AGENT_TEXT) {
-        e.error = `The selection has ${group(n)} characters. Zenmark sends at most 8,000: select less.`;
-        e.waitingFor = "";
-        setStatus(e, "failed");
+        refuse(`The question has more than ${group(MAX_CHAT_QUESTION)} characters, which is the most Zenmark sends.`);
+      } else if (request.action === "edit" && count(request.instruction ?? "") > MAX_CHAT_QUESTION) {
+        refuse(`The instruction has more than ${group(MAX_CHAT_QUESTION)} characters, which is the most Zenmark sends.`);
+      } else if (page && n > MAX_CHAT_PAGE) {
+        refuse(`This page is longer than ${group(MAX_CHAT_PAGE)} characters: select the part to edit.`);
+      } else if (!page && n > MAX_AGENT_TEXT) {
+        refuse(`The selection has ${group(n)} characters. Zenmark sends at most 8,000: select less.`);
       } else {
         pump();
       }
@@ -248,12 +303,21 @@ export function agentSession(doc: Document, host: AgentHost): AgentSession {
       notify(null, "cleared");
     },
     retry: (e) => session.ask(e.request, e.origin, e.agent),
-    answer: (e) => (e.status === "done" && e.text.trim() ? e.text : null),
+    answer: (e) => {
+      if (e.status !== "done") return null;
+      const a = visible(e);
+      return a.trim() ? a : null;
+    },
     replaceState(e) {
       const o = e.origin;
       if (e.replaced) return { ok: false, why: "Already replaced" };
-      if (session.answer(e) === null || o.where !== "editor" || !o.range || !o.source || !o.replace || e.request.action === "explain") return { ok: false, why: "" };
-      return o.source().slice(o.range.start, o.range.end) === o.text ? { ok: true, why: "" } : { ok: false, why: "The text has changed" };
+      const answer = session.answer(e);
+      if (answer === null || o.where !== "editor" || !o.range || !o.source || !o.replace || e.request.action === "explain") return { ok: false, why: "" };
+      const now = o.source();
+      // A whole page is the range 0..length: text added after it was captured is a change too.
+      if (now.slice(o.range.start, o.range.end) !== o.text || (o.whole && now.length !== o.range.end)) return { ok: false, why: "The text has changed" };
+      if (o.whole && fit(answer, o.text) === o.text) return { ok: false, why: "No changes" };
+      return { ok: true, why: "" };
     },
     replace(e) {
       const answer = session.answer(e);
@@ -354,18 +418,23 @@ export async function confirmAgentUse(o: ConfirmAgentOptions): Promise<boolean> 
 
 // ---- Ask… (behaviour 22)
 
-/** The question dialog of Ask…, the New Page dialog's frame. Resolves with the question, null when it is cancelled. */
-export function askQuestion(doc: Document, selected: string): Promise<string | null> {
+/** What the dialog says: Ask… asks a question; Edit… (phase 2e) the instruction. */
+export type QuestionWords = { title: string; label: string; button: string; empty: string };
+const ASK_WORDS: QuestionWords = { title: "Ask about the selection", label: "Question", button: "Ask", empty: "Type a question." };
+export const EDIT_WORDS: QuestionWords = { title: "Edit the selection", label: "Instruction", button: "Edit", empty: "Type an instruction." };
+
+/** The question dialog of Ask…, the New Page dialog's frame (and Edit…'s, with its own words). Resolves with the text typed, null when it is cancelled. */
+export function askQuestion(doc: Document, selected: string, words: QuestionWords = ASK_WORDS): Promise<string | null> {
   return new Promise((resolve) => {
     const back = el("div", "zen-newpage-backdrop");
     const form = el("form", "zen-newpage zen-agent-question");
     form.setAttribute("role", "dialog");
     form.setAttribute("aria-modal", "true");
     form.noValidate = true;
-    const title = el("h2", "zen-newpage-title", "Ask about the selection");
+    const title = el("h2", "zen-newpage-title", words.title);
     title.id = "zen-agent-question-title";
     form.setAttribute("aria-labelledby", title.id);
-    const label = el("label", "zen-newpage-label", "Question");
+    const label = el("label", "zen-newpage-label", words.label);
     const input = el("input", "zen-newpage-name");
     input.type = "text";
     input.id = "zen-agent-question-input";
@@ -376,7 +445,7 @@ export function askQuestion(doc: Document, selected: string): Promise<string | n
     error.setAttribute("role", "alert");
     const actions = el("div", "zen-newpage-actions");
     const cancel = button("Cancel", () => close(null));
-    const send = el("button", "primary", "Ask");
+    const send = el("button", "primary", words.button);
     send.type = "submit";
     actions.append(cancel, send);
     form.append(title, label, input, hint, error, actions);
@@ -405,7 +474,7 @@ export function askQuestion(doc: Document, selected: string): Promise<string | n
       e.preventDefault();
       const q = input.value.trim();
       if (!q) {
-        error.textContent = "Type a question.";
+        error.textContent = words.empty;
         input.focus();
         return;
       }
@@ -417,7 +486,7 @@ export function askQuestion(doc: Document, selected: string): Promise<string | n
 
 // ---- the Agent panel
 
-const ACTION: Record<AgentRequest["action"], string> = { explain: "Explain", fix: "Fix", ask: "Ask", chat: "Chat" };
+const ACTION: Record<AgentRequest["action"], string> = { explain: "Explain", fix: "Fix", ask: "Ask", chat: "Chat", edit: "Edit" };
 const STATUS: Record<AgentStatus, string> = { waiting: "Waiting", running: "Running", done: "Done", failed: "Failed", cancelled: "Cancelled" };
 /** The quote of a request shows this many lines (and characters) until Show More. */
 const QUOTE_LINES = 3;
@@ -430,6 +499,9 @@ function cutQuote(text: string): string {
   const cut = head.length > QUOTE_CHARS ? head.slice(0, QUOTE_CHARS) : head;
   return cut === text ? text : cut + "…";
 }
+
+type ThinkView = { el: HTMLDetailsElement; summary: HTMLElement; body: HTMLElement };
+type Block = { el: HTMLElement; answer: HTMLElement | null; think: ThinkView | null };
 
 export type AgentPanel = {
   /** Opens it by hand: the focus goes into the panel (into its box, when it has one). */
@@ -460,7 +532,8 @@ export function createAgentPanel(o: { doc: Document; host: AgentHost; layout: Pi
   }
   const session = agentSession(doc, host);
   const id = ++panelSeq;
-  const blocks = new Map<number, { el: HTMLElement; answer: HTMLElement | null }>();
+  const blocks = new Map<number, Block>();
+  const thinkOpen = new Set<number>(); // the requests whose Thinking the user opened (kept when the block is drawn again)
   const expanded = new Set<number>(); // the requests whose whole quote is shown
   const timers = new Set<ReturnType<typeof setTimeout>>();
   let known: readonly AgentInfo[] | null = null; // the agents, once the host has told
@@ -502,7 +575,7 @@ export function createAgentPanel(o: { doc: Document; host: AgentHost; layout: Pi
   chat.onChange(syncHeader);
   const defaultAgent = () => (known?.find((a) => a.default) ?? known?.[0])?.id ?? "";
 
-  function drawBlock(e: AgentEntry): { el: HTMLElement; answer: HTMLElement | null } {
+  function drawBlock(e: AgentEntry): Block {
     const block = el("section", "zen-agent-block");
     block.dataset.n = String(e.n);
     const name = e.agent || defaultAgent();
@@ -531,11 +604,16 @@ export function createAgentPanel(o: { doc: Document; host: AgentHost; layout: Pi
       block.append(more);
     }
     if (e.request.question) block.append(el("p", "zen-agent-question-text", e.request.question));
+    if (e.request.instruction) block.append(el("p", "zen-agent-question-text", e.request.instruction));
 
     let answer: HTMLElement | null = null;
+    let think: ThinkView | null = null;
     const busy = e.status === "running" || e.status === "waiting";
     if (e.status === "running" || e.status === "done") {
-      answer = el("div", "zen-agent-answer", e.text);
+      const parts = splitThinking(e.text);
+      think = parts.thinking === null ? null : drawThinking(e, parts);
+      if (think) block.append(think.el);
+      answer = el("div", "zen-agent-answer", visible(e));
       answer.setAttribute("aria-live", "polite"); // it announces the end, not each piece: busy holds it back
       answer.setAttribute("aria-busy", String(busy));
       block.append(answer);
@@ -571,21 +649,39 @@ export function createAgentPanel(o: { doc: Document; host: AgentHost; layout: Pi
       if (edits && e.origin.where === "editor" && e.origin.replace) {
         const why = el("p", "zen-agent-why");
         why.id = `zen-agent-why-${id}-${e.n}`;
-        const r = add("replace", "Replace", () => {
+        const page = e.origin.whole === true; // an edit of the whole page says how much it changes
+        const r = add("replace", page ? replacePageLabel(e.origin.text, fit(text, e.origin.text)) : "Replace", () => {
           const done = session.replace(e);
-          if (done === "replaced") showStatus(doc, "Replaced the selection. Undo puts it back.");
+          if (done === "replaced") showStatus(doc, page ? "Replaced the page. Undo puts it back." : "Replaced the selection. Undo puts it back.");
           else if (done === "changed") showStatus(doc, "The text has changed", { error: true });
           refreshReplace();
         });
         r.setAttribute("aria-describedby", why.id);
         block.append(why);
         block.append(actions);
-        return { el: block, answer };
+        return { el: block, answer, think };
       }
       if (edits && e.origin.where === "reader" && e.origin.openEditor) add("open-editor", "Open in Editor", () => e.origin.openEditor!());
     }
     if (actions.childElementCount) block.append(actions);
-    return { el: block, answer };
+    return { el: block, answer, think };
+  }
+
+  /** The reasoning of an answer, folded: a closed details above the answer, "Thinking…" while it still streams. Text only. */
+  function drawThinking(e: AgentEntry, parts: Thinking): ThinkView {
+    const d = el("details", "zen-agent-thinking");
+    d.open = thinkOpen.has(e.n);
+    d.addEventListener("toggle", () => { if (d.open) thinkOpen.add(e.n); else thinkOpen.delete(e.n); });
+    const summary = el("summary", "zen-agent-thinking-title");
+    const body = el("div", "zen-agent-thinking-text");
+    d.append(summary, body);
+    const view = { el: d, summary, body };
+    paintThinking(view, parts, e.status === "running");
+    return view;
+  }
+  function paintThinking(v: ThinkView, parts: Thinking, running: boolean): void {
+    v.summary.textContent = parts.open && running ? "Thinking…" : "Thinking";
+    v.body.textContent = (parts.thinking ?? "").trim();
   }
 
   const atBottom = () => thread.scrollHeight - thread.scrollTop - thread.clientHeight <= 24;
@@ -643,7 +739,7 @@ export function createAgentPanel(o: { doc: Document; host: AgentHost; layout: Pi
       const s = session.replaceState(e);
       b.disabled = !s.ok;
       const why = doc.getElementById(b.getAttribute("aria-describedby") ?? "");
-      if (why) why.textContent = s.ok ? "" : s.why;
+      if (why) why.textContent = s.ok || s.why === "No changes" ? "" : s.why; // the button says No changes itself
     }
   }
   const onInput = () => { if (opened) refreshReplace(); };
@@ -678,7 +774,14 @@ export function createAgentPanel(o: { doc: Document; host: AgentHost; layout: Pi
     if (change === "text") {
       const b = blocks.get(e.n);
       const stick = atBottom(); // an answer stays in view only for someone who was already at the bottom
-      if (b?.answer) b.answer.textContent = e.text;
+      if (b?.answer) {
+        const parts = splitThinking(e.text);
+        if (parts.thinking !== null && !b.think) { // the reasoning begins: its fold goes above the answer
+          b.think = drawThinking(e, parts);
+          b.answer.before(b.think.el);
+        } else if (b.think && parts.thinking !== null) paintThinking(b.think, parts, true);
+        b.answer.textContent = visible(e);
+      }
       if (stick) toBottom();
       return;
     }

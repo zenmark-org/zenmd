@@ -974,3 +974,257 @@ test("Set Up an Agent… asks Settings to show Agents", async () => {
   expect((seen.mock.calls[0][0] as CustomEvent).detail).toEqual({ section: "agents" });
   document.removeEventListener(OPEN_AGENT_SETTINGS, seen);
 });
+
+// ---- Phase 2e: Edit… (behaviours 64 to 71)
+
+import { cleanReplacement, splitThinking } from "./ask";
+
+test("Edit… follows Fix… in the editor only, and is disabled with the other agent items while the agents are not known", () => {
+  const edit = vi.fn();
+  const list = selectionEntries(ctx("editor"), makeHost(), { misspelt: false, term: "", glossaries: [] }, acts({ edit }));
+  expect(labelsOf(list).slice(labelsOf(list).indexOf("Explain"))).toEqual(["Explain", "Fix…", "Edit…", "Ask…"]);
+  entryOf(list, "Edit…")!.run();
+  expect(edit).toHaveBeenCalledTimes(1);
+  // The reader has no Edit…, even when the action is given: a rendered selection has no place in the source.
+  const reader = selectionEntries(ctx("reader"), makeHost(), { misspelt: false, term: "", glossaries: [] }, acts({ edit }));
+  expect(labelsOf(reader)).not.toContain("Edit…");
+  expect(labelsOf(reader).slice(labelsOf(reader).indexOf("Explain"))).toEqual(["Explain", "Fix…", "Ask…"]);
+  // Without the action (a host without the editor) it is not offered either.
+  expect(labelsOf(selectionEntries(ctx("editor"), makeHost(), null, acts()))).not.toContain("Edit…");
+  // Until the agents are known, it is there and disabled, in the editor.
+  const pending = selectionEntries(ctx("editor"), makeHost(), null, acts({ edit, agents: null }));
+  for (const l of ["Explain", "Fix…", "Edit…", "Ask…"]) expect(entryOf(pending, l)!.disabled, l).toBe(true);
+  expect(labelsOf(selectionEntries(ctx("reader"), makeHost(), null, acts({ edit, agents: null })))).not.toContain("Edit…");
+  // With no agent set up the group is Set Up an Agent… alone.
+  expect(labelsOf(selectionEntries(ctx("editor"), makeHost(), null, acts({ edit, agents: [] })))).not.toContain("Edit…");
+});
+
+test("the answer of an edit: a leading <think> is folded as Thinking and left out of the answer; a lone code fence is unwrapped", () => {
+  expect(splitThinking("plain answer")).toEqual({ thinking: null, open: false, answer: "plain answer" });
+  expect(splitThinking("<think>why\nand why</think>\n\nNew text\n")).toEqual({ thinking: "why\nand why", open: false, answer: "New text\n" });
+  expect(splitThinking("  <think>x</think>y")).toEqual({ thinking: "x", open: false, answer: "y" });
+  // While it streams the section is not closed yet: Thinking….
+  expect(splitThinking("<think>still going")).toEqual({ thinking: "still going", open: true, answer: "" });
+  expect(splitThinking("<think>")).toEqual({ thinking: "", open: true, answer: "" });
+  // Only a leading section counts.
+  expect(splitThinking("Text <think>x</think> more").thinking).toBeNull();
+  expect(cleanReplacement("```markdown\n# T\n\nText\n```\n")).toBe("# T\n\nText\n");
+  expect(cleanReplacement("```\nText\n```")).toBe("Text\n");
+  expect(cleanReplacement("Here:\n```\nA\n```\n")).toBe("Here:\n```\nA\n```\n");
+  expect(cleanReplacement("```\nA\n```\n\n```\nB\n```\n")).toBe("```\nA\n```\n\n```\nB\n```\n");
+  expect(cleanReplacement("````md\n```go\nx\n```\n````")).toBe("```go\nx\n```\n");
+  expect(cleanReplacement("- a\n- b\n")).toBe("- a\n- b\n");
+});
+
+const PAGE = "# Guide\n\nTeh page has a typo.\n\nAnd more.\n";
+function wholeOrigin(value: { text: string }, o: Partial<AgentOrigin> = {}): AgentOrigin & { replaced: string[] } {
+  return editorOrigin(value, { start: 0, end: value.text.length }, { whole: true, text: value.text, ...o });
+}
+const editReq = (o: Partial<AgentRequest> = {}): AgentRequest => ({ action: "edit", title: "Guide", text: PAGE, instruction: "fix the typo", whole: true, ...o });
+
+test("Replace Page: the label says how many lines change, as one undo step, and only on the text that was captured", async () => {
+  const host = makeHost();
+  mountPanel(host);
+  const s = session(host);
+  const value = { text: PAGE };
+  const origin = wholeOrigin(value);
+  const e = s.ask(editReq(), origin);
+  await settle();
+  expect(blocks()[0].querySelector(".zen-agent-block-title")!.textContent).toBe("Edit · claude");
+  expect(blocks()[0].querySelector(".zen-agent-question-text")!.textContent).toBe("fix the typo");
+  emit("id1", "<think>looking</think>\n```markdown\n# Guide\n\nThe page has a typo.\n\nAnd more.\n```\n", true);
+  await settle();
+  expect(s.answer(e)).toBe("# Guide\n\nThe page has a typo.\n\nAnd more.\n");
+  const r = btn("replace")!;
+  expect(r.textContent).toBe("Replace Page (2 lines changed)");
+  expect(r.disabled).toBe(false);
+  r.click();
+  expect(origin.replaced).toEqual([`0-${PAGE.length}:# Guide\n\nThe page has a typo.\n\nAnd more.\n`]); // one call: one undo step
+  expect(value.text).toBe("# Guide\n\nThe page has a typo.\n\nAnd more.\n");
+  expect(s.replace(e)).not.toBe("replaced"); // once
+});
+
+test("Replace Page says No changes, disabled, when the answer is the same text", async () => {
+  const host = makeHost();
+  mountPanel(host);
+  const s = session(host);
+  const value = { text: PAGE };
+  const e = s.ask(editReq(), wholeOrigin(value));
+  await settle();
+  emit("id1", PAGE, true);
+  await settle();
+  const r = btn("replace")!;
+  expect(r.textContent).toBe("No changes");
+  expect(r.disabled).toBe(true);
+  expect(s.replace(e)).toBe("unavailable");
+});
+
+test("Replace Page is off when the page changed after the request, even only at its end", async () => {
+  const host = makeHost();
+  mountPanel(host);
+  const s = session(host);
+  const value = { text: PAGE };
+  const origin = wholeOrigin(value);
+  const e = s.ask(editReq(), origin);
+  await settle();
+  emit("id1", "# Guide\n\nNew.\n", true);
+  await settle();
+  expect(s.replaceState(e).ok).toBe(true);
+  value.text = PAGE + "A line typed meanwhile.\n"; // the captured text is still its start
+  expect(s.replaceState(e)).toEqual({ ok: false, why: "The text has changed" });
+  expect(s.replace(e)).toBe("changed");
+  value.text = PAGE.replace("typo", "tpyo");
+  expect(s.replace(e)).toBe("changed");
+  expect(origin.replaced).toEqual([]);
+  value.text = PAGE;
+  expect(s.replace(e)).toBe("replaced");
+});
+
+test("an edit that failed, was cancelled or was cut is never offered to Replace", async () => {
+  const host = makeHost();
+  mountPanel(host);
+  const s = session(host);
+  const value = { text: PAGE };
+  const origin = wholeOrigin(value);
+  const failed = s.ask(editReq(), origin);
+  await settle();
+  emit("id1", "# Half", false);
+  emit("id1", "", true, "The answer was too long.");
+  await settle();
+  expect(s.answer(failed)).toBeNull();
+  expect(s.replace(failed)).not.toBe("replaced");
+  expect(btn("replace")).toBeNull();
+  const cancelled = s.ask(editReq(), origin);
+  await settle();
+  emit("id2", "# New");
+  s.cancel(cancelled);
+  expect(s.replace(cancelled)).not.toBe("replaced");
+  // An answer that is only its reasoning has nothing to offer.
+  const silent = s.ask(editReq(), origin);
+  await settle();
+  emit("id3", "<think>thinking only</think>", true);
+  await settle();
+  expect(s.answer(silent)).toBeNull();
+  expect(origin.replaced).toEqual([]);
+});
+
+test("an edit of a selection says Replace, as Fix does, and the range is the selection", async () => {
+  const host = makeHost();
+  mountPanel(host);
+  const s = session(host);
+  const value = { text: "012345Teh quick fox!" };
+  const origin = editorOrigin(value, { start: 6, end: 20 });
+  s.ask({ action: "edit", title: "The Page", text: "Teh quick fox!", instruction: "make it formal" }, origin);
+  await settle();
+  emit("id1", "The quick fox.", true);
+  await settle();
+  expect(btn("replace")!.textContent).toBe("Replace");
+  btn("replace")!.click();
+  expect(origin.replaced).toEqual(["6-20:The quick fox."]);
+});
+
+test("the limits of an edit: a selection 8,000 characters, a whole page 48,000, never cut, with the message", async () => {
+  const host = makeHost();
+  mountPanel(host);
+  const s = session(host);
+  const e1 = s.ask({ action: "edit", title: "T", text: "x".repeat(MAX_AGENT_TEXT + 1), instruction: "tidy" }, editorOrigin({ text: "x" }));
+  expect(e1.status).toBe("failed");
+  expect(e1.error).toContain("8,000");
+  const page = "é".repeat(48000);
+  const e2 = s.ask({ action: "edit", title: "T", text: page, instruction: "tidy", whole: true }, editorOrigin({ text: page }, { start: 0, end: 48000 }, { whole: true }));
+  expect(e2.status).not.toBe("failed");
+  const e3 = s.ask({ action: "edit", title: "T", text: page + "x", instruction: "tidy", whole: true }, editorOrigin({ text: page + "x" }, { start: 0, end: 48001 }, { whole: true }));
+  expect(e3.status).toBe("failed");
+  expect(e3.error).toBe("This page is longer than 48,000 characters: select the part to edit.");
+  expect(askAgent).toHaveBeenCalledTimes(1); // the page that is too long was never sent
+  const e4 = s.ask({ action: "edit", title: "T", text: "ok", instruction: "q".repeat(4001) }, editorOrigin({ text: "ok" }, { start: 0, end: 2 }));
+  expect(e4.status).toBe("failed");
+  expect(e4.error).toContain("4,000");
+});
+
+test("Thinking: a leading <think> is a closed details above the answer, Thinking… while it streams, and is not in Copy or the answer", async () => {
+  const host = makeHost();
+  mountPanel(host);
+  const s = session(host);
+  const e = s.ask(req({ action: "explain" }), readerOrigin());
+  await settle();
+  emit("id1", "<think>let me ");
+  const fold = () => blocks()[0].querySelector<HTMLDetailsElement>("details.zen-agent-thinking");
+  expect(fold()).not.toBeNull();
+  expect(fold()!.open).toBe(false);
+  expect(fold()!.querySelector("summary")!.textContent).toBe("Thinking…");
+  expect(answer()!.textContent).toBe("");
+  emit("id1", "see</think>\nIt means a fox.");
+  expect(fold()!.querySelector("summary")!.textContent).toBe("Thinking");
+  expect(fold()!.textContent).toContain("let me see");
+  expect(answer()!.textContent).toBe("It means a fox.");
+  expect(fold()!.compareDocumentPosition(answer()!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy(); // above the answer
+  emit("id1", "", true);
+  await settle();
+  expect(fold()!.open).toBe(false);
+  expect(fold()!.querySelector("summary")!.textContent).toBe("Thinking");
+  expect(s.answer(e)).toBe("It means a fox.");
+  btn("copy")!.click();
+  await settle();
+  expect(clip).toEqual(["It means a fox."]);
+  // The reasoning is text, never markup.
+  const h = s.ask(req({ action: "ask", question: "q" }), readerOrigin());
+  await settle();
+  emit("id2", "<think><img src=x onerror=alert(1)></think>Fine", true);
+  await settle();
+  expect(blocks()[0].querySelector("img")).toBeNull();
+  expect(s.answer(h)).toBe("Fine");
+  // An answer without reasoning has no fold.
+  const p = s.ask(req({ action: "explain" }), readerOrigin());
+  await settle();
+  emit("id3", "Plain.", true);
+  await settle();
+  expect(blocks()[0].querySelector("details")).toBeNull();
+  expect(s.answer(p)).toBe("Plain.");
+});
+
+test("Edit… in the editor's menu asks for the instruction, then sends the selection as an edit", async () => {
+  const host = makeHost();
+  mountPanel(host);
+  const { ta, replaced } = mountEditor(host);
+  ta.setSelectionRange(6, 20);
+  ta.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: 10, clientY: 10 }));
+  await settle();
+  expect(menuItems().map((x) => x.textContent)).toContain("Edit…");
+  choose("Edit…");
+  await settle();
+  const input = document.querySelector<HTMLInputElement>(".zen-agent-question input")!;
+  expect(input).not.toBeNull();
+  expect(document.activeElement).toBe(input);
+  input.value = "  ";
+  input.form!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+  await settle();
+  expect(askAgent).not.toHaveBeenCalled(); // an empty instruction sends nothing
+  expect(document.querySelector(".zen-agent-question [role=alert]")!.textContent).toBe("Type an instruction.");
+  input.value = "make it formal";
+  input.form!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+  await settle();
+  expect(askAgent).toHaveBeenCalledWith("", { action: "edit", title: "The Page", text: "Teh quick fox!", instruction: "make it formal" });
+  ta.setSelectionRange(0, 0);
+  emit("id1", "The quick fox.", true);
+  btn("replace")!.click();
+  expect(replaced).toEqual(["6-20:The quick fox."]);
+});
+
+test("a reader has no Edit…", async () => {
+  const host = makeHost();
+  mountPanel(host);
+  const root = document.createElement("article");
+  root.textContent = "Teh quick fox!";
+  document.body.append(root);
+  mountSelectionMenu({ doc: document, host, where: "reader", target: root, page: () => ({ path: "p.md", title: "P" }) });
+  const sel = document.getSelection()!;
+  const r = document.createRange();
+  r.selectNodeContents(root);
+  sel.removeAllRanges();
+  sel.addRange(r);
+  root.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: 10, clientY: 10 }));
+  await settle();
+  expect(menuItems().map((x) => x.textContent)).not.toContain("Edit…");
+  expect(menuItems().map((x) => x.textContent)).toContain("Fix…");
+});
