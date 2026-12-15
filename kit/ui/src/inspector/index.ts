@@ -13,8 +13,7 @@ import { createConsoleTab, type ConsoleTab } from "../shell/devpanel";
 import { button, el } from "../shell/dom";
 import { BOTTOM_PANEL_HEIGHT, bindColumns, createTabbedPanel, PANEL_COLLAPSED_KEY, panelColumns, panelEmpty, panelProps } from "../panel";
 import { icon } from "../shell/icons";
-import { createAgentTab, type AgentHost } from "../selection/ask";
-import { INSPECTOR_AGENT, INSPECTOR_CLOSE, INSPECTOR_CONSOLE, INSPECTOR_MARK, INSPECTOR_STATE, INSPECTOR_TOGGLE, inspectorLabel, type InspectorState } from "./events";
+import { INSPECTOR_CLOSE, INSPECTOR_CONSOLE, INSPECTOR_MARK, INSPECTOR_STATE, INSPECTOR_TOGGLE, inspectorLabel, type InspectorState } from "./events";
 import { buildItems } from "./build";
 import { formatDate, formatSize, readingLabel } from "./format";
 import { brokenLinks, failedAlready, isCheck, missingImage, problemTarget, sameProblem, offChecksNote, spellingProblems, structureProblems, visibleProblems, warningProblems, type Filter, type Problem } from "./problems";
@@ -33,7 +32,7 @@ export type InspectorOptions = {
    * The calls the Page Info tab uses (both optional, see KitHost), the add-ons of the build (Spelling needs "vale")
    * and the build's features and log calls (Page Info and Problems need `inspector`, the Console `developer`).
    */
-  host: Pick<KitHost, "pageInfo" | "revealInFinder" | "addons" | "build" | "logs" | "onLog" | "checks"> & Pick<AgentHost, "agents" | "agentPrompt" | "allowAgent" | "askAgent" | "cancelAgent" | "on" | "openEditor">;
+  host: Pick<KitHost, "pageInfo" | "revealInFinder" | "addons" | "build" | "logs" | "onLog" | "checks">;
   /** Choosing a spelling problem also calls this (the editor selects the word in its source); the reader answers INSPECTOR_MARK instead. */
   onSelectIssue?(alert: Alert, index: number): void;
   /** Choosing a Structure problem also calls this with its 1-based line (the editor selects that line in its source). */
@@ -121,12 +120,9 @@ export function createInspector(o: InspectorOptions): InspectorPanel {
   const lintOn = hasAddon(o.host, "vale");
   const pageTabs = hasFeature(o.host, "inspector");
   const consoleFeature = hasFeature(o.host, "developer");
-  // The Agent tab (ui/selection-menu, phase 2): the requests to an agent. It needs the feature and a host that can ask.
-  const agentFeature = pageTabs && hasFeature(o.host, "agents") && !!o.host.askAgent;
   const TABS = [
     ...(pageTabs ? [{ id: "info", label: "Page Info" }, { id: "problems", label: "Problems" }] : []),
     ...(consoleFeature ? [{ id: "console", label: "Console" }, { id: "build", label: "Build" }] : []),
-    ...(agentFeature ? [{ id: "agent", label: "Agent" }] : []),
   ];
   const frame = createTabbedPanel({
     doc: o.doc,
@@ -248,10 +244,6 @@ export function createInspector(o: InspectorOptions): InspectorPanel {
   }
   // The Console's columns come from the Console tab; they take their split from this tab's id.
   if (consoleFeature) bindColumns(frame.body("console").querySelector(".zen-panel-cols"), "console");
-
-  // ---- Agent: the requests on the left, the chosen one on the right (ui/selection-menu)
-  const agentTab = agentFeature ? createAgentTab({ doc: o.doc, host: o.host }) : null;
-  if (agentTab) frame.body("agent").append(agentTab.el);
 
   const rows = panelProps;
   const heading = (t: string) => el("h3", "zen-panel-heading", t);
@@ -478,7 +470,6 @@ export function createInspector(o: InspectorOptions): InspectorPanel {
     frame.setTabVisible("problems", pageTabs && path !== null);
     frame.setTabVisible("console", consoleOn());
     frame.setTabVisible("build", consoleOn());
-    frame.setTabVisible("agent", agentFeature && path !== null);
   }
 
   function sync(): void {
@@ -576,8 +567,6 @@ export function createInspector(o: InspectorOptions): InspectorPanel {
         o.doc.dispatchEvent(new CustomEvent(INSPECTOR_STATE, { detail: { available: false, open: false, count: 0 } satisfies InspectorState }));
       }
       o.doc.removeEventListener(INSPECTOR_CONSOLE, onConsole);
-      o.doc.removeEventListener(INSPECTOR_AGENT, onAgent);
-      agentTab?.destroy();
       o.doc.removeEventListener("keydown", onDevKey);
       stopFollow();
       showInPage(null);
@@ -610,15 +599,6 @@ export function createInspector(o: InspectorOptions): InspectorPanel {
     else inspector.showConsole();
   };
   const onConsole = () => inspector.showConsole();
-  /** A request to an agent: the panel opens on the Agent tab and the focus stays where it was. */
-  const onAgent = () => {
-    if (!agentFeature || !active || path === null) return;
-    syncTabs();
-    inspector.open();
-    frame.setCollapsed(false);
-    frame.select("agent");
-    sync();
-  };
   // The switch turned off takes the Console tab away; a panel left with no tab closes.
   const stopFollow = followDeveloper(() => {
     if (!pageTabs && !consoleOn()) inspector.close();
@@ -629,7 +609,6 @@ export function createInspector(o: InspectorOptions): InspectorPanel {
     o.doc.addEventListener(INSPECTOR_CLOSE, onCloseRequest);
   }
   o.doc.addEventListener(INSPECTOR_CONSOLE, onConsole);
-  o.doc.addEventListener(INSPECTOR_AGENT, onAgent);
   o.doc.addEventListener("keydown", onDevKey);
   toggle.addEventListener("click", onToggle);
   panel.addEventListener("keydown", onKey);

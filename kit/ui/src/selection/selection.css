@@ -32,31 +32,16 @@
 .zen-sel-status-btn:hover { background: var(--btn-bg); }
 .zen-sel-status-btn:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 
-/* Ask an agent (phase 2): the Agent tab of the Inspector and its dialogs. The tab is the panel's two columns, the list
-   the Problems list's pattern; the dialogs are the confirm dialog and the New Page dialog. Tokens only. */
-.zen-agent-list { margin: calc(-1 * var(--space-2)) calc(-1 * var(--space-3)); padding: var(--space-1) 0; }
-.zen-agent-row {
-  width: 100%;
-  display: grid;
-  grid-template-columns: 5em minmax(0, 1fr) auto;
-  gap: 0 var(--space-3);
-  align-items: center;
-  padding: 6px var(--space-3);
-  border: 0;
-  border-radius: 0;
-  background: none;
-  color: var(--fg);
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-}
-.zen-agent-row + .zen-agent-row { border-top: 1px solid var(--rule); }
-.zen-agent-row:hover { background: var(--btn-bg-hover); }
-.zen-agent-row[aria-selected="true"] { background: var(--btn-bg); box-shadow: inset 2px 0 0 var(--fg); }
-.zen-agent-row:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
-.zen-agent-row-action { font-weight: 600; }
-.zen-agent-row-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--fg-muted); }
-.zen-agent-row-status { color: var(--fg-muted); font-variant-numeric: tabular-nums; }
+/* Ask an agent: the Agent panel (a side panel, shell/sidepanel.css) and the dialogs. The panel is one column of blocks, newest
+   first, with the panel's padding and empty text; the dialogs are the confirm dialog and the New Page dialog. Tokens only. */
+.zen-agent-blocks { margin: calc(-1 * var(--space-3)); }
+.zen-agent-block { padding: var(--space-3); }
+.zen-agent-block + .zen-agent-block { border-top: 1px solid var(--rule); }
+.zen-agent-block-head { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-3); margin-bottom: var(--space-2); }
+.zen-agent-block-title { font-weight: 600; min-width: 0; overflow-wrap: anywhere; }
+.zen-agent-status { flex: none; color: var(--fg-muted); font-size: 12px; font-variant-numeric: tabular-nums; }
+.zen-agent-more { margin: calc(-1 * var(--space-2)) 0 var(--space-3); padding: 0 var(--space-1); font-size: 12px; color: var(--fg-muted); text-decoration: underline; }
+.zen-agent-more:hover { color: var(--fg); }
 .zen-agent-quote, .zen-agent-answer {
   margin: 0 0 var(--space-3);
   white-space: pre-wrap;

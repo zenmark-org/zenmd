@@ -22,8 +22,11 @@ const (
 	// EventSelectionActions is Edit > Selection Actions… (Shift+Cmd+A): the window in front opens the selection menu
 	// under its selected text (ui/selection-menu). Like Find it goes to every window and the one in front acts.
 	EventSelectionActions = "menu:selection-actions"
-	EventZoomOut          = "menu:zoom-out"
-	EventZoomReset        = "menu:zoom-reset"
+	// EventAgentPanel is View > Agent Panel (Option+Cmd+A): the window in front opens or closes the Agent panel beside the
+	// page (ui/selection-menu, phase 2b). It goes to every window like Find, and the one in front acts.
+	EventAgentPanel = "menu:agent-panel"
+	EventZoomOut    = "menu:zoom-out"
+	EventZoomReset  = "menu:zoom-reset"
 	// EventZoomChanged is what a window tells Go after it zoomed: the new factor, a number. It greys
 	// Zoom In at 200% and Zoom Out at 75%.
 	EventZoomChanged = "app:zoom"
@@ -106,6 +109,7 @@ const (
 	labelFindPrevious     = "Find Previous"
 	labelSearchFolder     = "Search in Folder…"
 	labelSelectionActions = "Selection Actions…"
+	labelAgentPanel       = "Agent Panel"
 	labelNewPage          = "New Page…"
 	labelOpen             = "Open…"
 	labelOpenEnclosing    = "Open Enclosing Folder"
@@ -184,6 +188,8 @@ func menuSpecFor(dev bool, features []string) []menuItem {
 		{Label: labelZoomIn, Accel: "CmdOrCtrl+Plus", Event: EventZoomIn},
 		{Label: labelZoomOut, Accel: "CmdOrCtrl+-", Event: EventZoomOut},
 	}
+	// The Agent panel (ui/selection-menu, phase 2b) is part of the agents feature: a build without it has no item and no shortcut.
+	view = cat(view, when(has("agents"), sep, menuItem{Label: labelAgentPanel, Accel: "CmdOrCtrl+OptionOrAlt+A", Event: EventAgentPanel}))
 	bar := []menuItem{
 		{Label: Name, Children: cat(
 			[]menuItem{{Label: labelAbout, Role: "About"}}, // the standard macOS panel; the build is the Inspector's Build tab

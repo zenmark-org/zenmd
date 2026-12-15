@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
 import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { beforeEach, expect, test, vi } from "vitest";
 import { createSidePanel, SIDEPANEL_DEFAULT, SIDEPANEL_MAX, SIDEPANEL_MIN, SIDEPANEL_PAGE_MIN, sidePanelKey, type SidePanel } from "./sidepanel";
 
@@ -30,7 +31,7 @@ test("it is an aside named by its title, with a header (title, extra buttons, ×
 });
 
 test("nothing in it is about agents", () => {
-  const src = readFileSync(new URL("./sidepanel.ts", import.meta.url), "utf8") + readFileSync(new URL("./sidepanel.css", import.meta.url), "utf8");
+  const src = readFileSync(resolve(__dirname, "sidepanel.ts"), "utf8") + readFileSync(resolve(__dirname, "sidepanel.css"), "utf8");
   expect(src.toLowerCase()).not.toContain("agent");
 });
 

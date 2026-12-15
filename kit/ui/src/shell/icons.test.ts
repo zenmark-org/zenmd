@@ -32,8 +32,19 @@ test("a new svg each call", () => {
   expect(icon(document, "cog")).not.toBe(icon(document, "cog"));
 });
 
-// One source of truth: the drawings live in the runtime (the exported site draws the same sidebar icon), the kit re-exports them.
-test("the kit's icon is the runtime's", async () => {
+// One source of truth: the drawings live in the runtime (the exported site draws the same sidebar icon), the kit draws them
+// the same. Only an icon the app alone has (the Agent panel's speech bubble: a site never shows it, so it is not in
+// every exported site's script) is drawn here.
+test("the kit draws the runtime's icons as they are", async () => {
   const rt = await import("@zenmd/runtime/icons");
-  expect(rt.icon).toBe(icon);
+  for (const n of ["cog", "export", "search", "pencil", "panel", "printer", "sidebar", "reload", "expand", "text-smaller", "text-larger"] as const) {
+    expect(icon(document, n).outerHTML, n).toBe(rt.icon(document, n).outerHTML);
+  }
+});
+
+test("the speech bubble is a plain bubble, one path with its tail, no sparkle", () => {
+  const svg = icon(document, "speech");
+  expect(svg.getAttribute("class")).toBe("zen-icon");
+  expect(svg.children).toHaveLength(1);
+  expect(svg.querySelector("path")!.getAttribute("d")).toMatch(/^M5 4h14/);
 });

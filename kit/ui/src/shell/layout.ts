@@ -5,6 +5,7 @@ import "../nav/panel.css";
 import { SEARCH_AVAILABLE, SEARCH_OPEN } from "../nav/search";
 import { button, el, iconButton, logo } from "./dom";
 import { icon } from "./icons";
+import type { SidePanel } from "./sidepanel";
 import type { Slots } from "./types";
 
 export const SIDEBAR_DEFAULT = 260;
@@ -47,7 +48,11 @@ export type ViewButton = {
 };
 
 /** A plain action of the top bar (Find, Edit): not part of the view group, so it has no say in what is open. */
-export type TopButton = { id: string; label: string; title: string; icon: Node; onClick(button: HTMLButtonElement): void };
+export type TopButton = {
+  id: string; label: string; title: string; icon: Node; onClick(button: HTMLButtonElement): void;
+  /** The id of the side panel this button opens: it has aria-expanded, which follows that panel (setSidePanel). */
+  sidePanel?: string;
+};
 
 export type NavSide = "left" | "right";
 export const NAV_SIDE_KEY = "zen.navSide";
@@ -121,7 +126,7 @@ export type Layout = {
    */
   setActive(button: "settings" | "export" | "inspector" | (string & {}), on: boolean): void;
   /**
-   * Puts a notice on a view button: a small dot with `description` as its accessible description (Settings: "Update
+   * Puts a notice on a view button or a top button: a small dot with `description` as its accessible description (Settings: "Update
    * ready"); null takes it away. This is the only badge the view buttons have, so a later notice for anything else
    * reuses it.
    */
@@ -130,6 +135,13 @@ export type Layout = {
   addViewButton(b: ViewButton): HTMLButtonElement;
   /** Adds a plain icon button to the top bar's action group, before the Inspector, after the page's own actions. */
   addTopButton(b: TopButton): HTMLButtonElement;
+  /**
+   * Puts a side panel beside the page, on the side away from the sidebar; null takes it away. At most one is there: a
+   * second replaces the first, which is told (`replaced`). It is not in the view group: Settings, Export and the Inspector
+   * neither close it nor are closed by it. The page keeps 480 px; below that the panel gets narrower, and in a window too
+   * narrow for both it replaces the page until it is closed.
+   */
+  setSidePanel(panel: SidePanel | null): void;
   /** Puts a panel at the bottom of the content area, below the page (and Settings); null removes it (a build with `developer` but not `inspector` puts its Console panel here). */
   setBottomPanel(panel: HTMLElement | null): void;
   destroy(): void;
@@ -257,6 +269,9 @@ export function createLayout(handlers: LayoutHandlers = {}): Layout {
 
   let view: HTMLElement | null = null;
   let bottom: HTMLElement | null = null;
+  let sidePanel: SidePanel | null = null;
+  const tops = new Map<string, HTMLButtonElement>(); // the plain buttons of the top bar, by id (notices)
+  const sideButtons = new Map<string, HTMLButtonElement>(); // the top buttons that open a side panel, by the panel's id
   let width = storedWidth();
   let visible = true;
 
@@ -265,7 +280,21 @@ export function createLayout(handlers: LayoutHandlers = {}): Layout {
     edge.setAttribute("aria-valuenow", String(width));
     nav.hidden = edge.hidden = !visible;
     toggle.setAttribute("aria-expanded", String(visible));
+    fitSidePanel();
   };
+
+  /** The side panel gets what the sidebar leaves; the page keeps 480 px of it, or the panel replaces the page. */
+  function fitSidePanel(): void {
+    if (!sidePanel) {
+      content.hidden = false;
+      return;
+    }
+    const win = (doc.defaultView ?? window) as Window;
+    const total = frame.getBoundingClientRect().width || win.innerWidth;
+    sidePanel.fit(total - (visible ? width : 0));
+    content.hidden = sidePanel.replacesPage();
+  }
+  const onResize = () => fitSidePanel();
 
   // Drag: the sidebar starts at the frame's left edge, so its width is the
   // pointer's distance from that edge.
@@ -297,6 +326,7 @@ export function createLayout(handlers: LayoutHandlers = {}): Layout {
   });
   window.addEventListener("mousemove", onMove);
   window.addEventListener("mouseup", onUp);
+  window.addEventListener("resize", onResize);
 
   const layout: Layout = {
     el: frame,
@@ -346,7 +376,7 @@ export function createLayout(handlers: LayoutHandlers = {}): Layout {
       activate(which, on);
     },
     setNotice(which, description) {
-      const btn = footer.get(which)?.el;
+      const btn = footer.get(which)?.el ?? tops.get(which);
       if (!btn) return;
       btn.querySelector(".zen-notice-dot")?.remove();
       if (description === null) {
@@ -372,8 +402,24 @@ export function createLayout(handlers: LayoutHandlers = {}): Layout {
       const btn = button(b.label, () => b.onClick(btn), { className: "ghost zen-settings-button", text: "", title: b.title });
       btn.append(b.icon);
       btn.dataset.action = b.id;
-      topGroup.insertBefore(btn, inspector); // the Inspector stays last
+      if (inspector.parentNode === topGroup) topGroup.insertBefore(btn, inspector); // the Inspector stays last
+      else topGroup.append(btn); // a build without it removed the button
+      tops.set(b.id, btn);
+      if (b.sidePanel) {
+        btn.setAttribute("aria-expanded", String(sidePanel?.id === b.sidePanel));
+        sideButtons.set(b.sidePanel, btn);
+      }
       return btn;
+    },
+    setSidePanel(panel) {
+      if (panel === sidePanel) return fitSidePanel();
+      const old = sidePanel;
+      sidePanel = panel;
+      old?.el.remove();
+      if (panel) frame.append(panel.el); // after the page: the frame is mirrored with the sidebar on the right, so the panel is on the other side
+      sideButtons.forEach((btn, id) => btn.setAttribute("aria-expanded", String(panel?.id === id)));
+      fitSidePanel();
+      if (old && panel) old.replaced();
     },
     setBottomPanel(panel) {
       bottom?.remove();
@@ -386,6 +432,7 @@ export function createLayout(handlers: LayoutHandlers = {}): Layout {
       doc.removeEventListener(SEARCH_OPEN, onSearchOpen);
       window.removeEventListener("mousemove", onMove);
       window.removeEventListener("mouseup", onUp);
+      window.removeEventListener("resize", onResize);
     },
   };
   apply();

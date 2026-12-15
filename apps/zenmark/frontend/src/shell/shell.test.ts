@@ -937,20 +937,20 @@ test("with every feature the same controls are there", async () => {
 // ui/top-bar-actions: Find, Edit and the Inspector are icon buttons in the top bar, each with its feature.
 const topButtons = () => Array.from(root.querySelectorAll<HTMLButtonElement>(".zen-top-actions button")).filter((b) => !b.hidden);
 
-test("top bar: Find, Edit, Print, Inspector in that order as icons with names and tooltips; the footer keeps Settings and Export", async () => {
+test("top bar: Find, Edit, Print, Agent, Inspector in that order as icons with names and tooltips; the footer keeps Settings and Export", async () => {
   const { features: shipped } = await import("./features");
   await boot(buildWith(ALL), shipped).start();
   await tick();
   await tick();
-  expect(topButtons().map((b) => b.getAttribute("aria-label"))).toEqual(["Find", "Smaller text", "Larger text", "Edit", "Print", "Inspector"]);
-  expect(topButtons().map((b) => b.title)).toEqual(["Find (⌘F)", "Smaller text", "Larger text", "Edit (⌘E)", "Print (⌘P)", "Inspector (⌥⌘I)"]);
+  expect(topButtons().map((b) => b.getAttribute("aria-label"))).toEqual(["Find", "Smaller text", "Larger text", "Edit", "Print", "Agent", "Inspector"]);
+  expect(topButtons().map((b) => b.title)).toEqual(["Find (⌘F)", "Smaller text", "Larger text", "Edit (⌘E)", "Print (⌘P)", "Agent Panel (⌥⌘A)", "Inspector (⌥⌘I)"]);
   for (const b of topButtons()) {
     expect(b.querySelector("svg")).not.toBeNull();
     expect(b.textContent).toBe("");
   }
   expect(Array.from(root.querySelectorAll(".zen-sidebar-foot button")).map((b) => b.getAttribute("aria-label"))).toEqual(["Settings", "Export"]);
   // the buttons turn on with their view: Find with its bar (also by key), the Inspector with its panel
-  const [find, , , , , inspector] = topButtons();
+  const [find, , , , , , inspector] = topButtons();
   expect(find.getAttribute("aria-pressed")).toBe("false");
   find.click();
   expect(document.querySelector(".zen-find")).not.toBeNull();
@@ -962,10 +962,11 @@ test("top bar: Find, Edit, Print, Inspector in that order as icons with names an
 });
 
 test.each([
-  ["find", ["Smaller text", "Larger text", "Edit", "Print", "Inspector"]],
-  ["editor", ["Find", "Smaller text", "Larger text", "Print", "Inspector"]],
-  ["print", ["Find", "Smaller text", "Larger text", "Edit", "Inspector"]],
-  ["inspector", ["Find", "Smaller text", "Larger text", "Edit", "Print"]],
+  ["find", ["Smaller text", "Larger text", "Edit", "Print", "Agent", "Inspector"]],
+  ["editor", ["Find", "Smaller text", "Larger text", "Print", "Agent", "Inspector"]],
+  ["print", ["Find", "Smaller text", "Larger text", "Edit", "Agent", "Inspector"]],
+  ["inspector", ["Find", "Smaller text", "Larger text", "Edit", "Print", "Agent"]],
+  ["agents", ["Find", "Smaller text", "Larger text", "Edit", "Print", "Inspector"]],
 ])("top bar: a build without %s has no such button", async (feature, left) => {
   const { features: shipped } = await import("./features");
   await boot(buildWith(ALL.filter((f) => f !== feature)), shipped).start();
@@ -979,7 +980,7 @@ test("top bar: a build with none of the four keeps only A− and A+ (the reader'
   await boot(buildWith(ALL.filter((f) => !["find", "editor", "print", "inspector"].includes(f))), shipped).start();
   await tick();
   await tick();
-  expect(topButtons().map((b) => b.getAttribute("aria-label"))).toEqual(["Smaller text", "Larger text"]);
+  expect(topButtons().map((b) => b.getAttribute("aria-label"))).toEqual(["Smaller text", "Larger text", "Agent"]);
 });
 
 // Intro screen (zenmark-org/zenmd#23)
@@ -1509,4 +1510,37 @@ test("menu:updates opens Settings › Updates", async () => {
   expect(page.textContent).toContain("This version");
   s.destroy();
   shell = undefined;
+});
+
+// ---- the Agent panel (ui/selection-menu, phase 2b)
+
+test("the Agent panel button is in the top bar before the Inspector with the agents feature, and opens the panel; the menu event toggles it", async () => {
+  const { features: shipped } = await import("./features");
+  const api = buildWith(ALL);
+  const s = boot(api, shipped);
+  await s.start();
+  await tick();
+  const btn = root.querySelector<HTMLButtonElement>('.zen-top-actions [data-action="agent"]')!;
+  expect(btn).not.toBeNull();
+  expect(btn.getAttribute("aria-label")).toBe("Agent");
+  expect(btn.getAttribute("aria-expanded")).toBe("false");
+  expect(btn.nextElementSibling?.classList.contains("zen-inspector-button")).toBe(true);
+  btn.click();
+  expect(btn.getAttribute("aria-expanded")).toBe("true");
+  expect(root.querySelector('aside[aria-label="Agent"]')).not.toBeNull();
+  btn.click();
+  expect(root.querySelector('aside[aria-label="Agent"]')).toBeNull();
+  s.destroy();
+});
+
+test("a build without the agents feature has no Agent panel button, panel or menu handler", async () => {
+  const { features: shipped } = await import("./features");
+  const api = buildWith(without("agents"));
+  const s = boot(api, shipped);
+  await s.start();
+  await tick();
+  expect(root.querySelector('[data-action="agent"]')).toBeNull();
+  document.dispatchEvent(new CustomEvent("zen:agent-panel"));
+  expect(root.querySelector("aside.zen-sidepanel")).toBeNull();
+  s.destroy();
 });

@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, expect, test, vi, type Mock } from "vitest";
 import { AGENT_NOT_ALLOWED, type AgentInfo, type AgentOutput, type AgentRequest, type KitHost } from "../host";
-import { createLayout, type Layout } from "../shell/layout";
+import { createLayout } from "../shell/layout";
 import { icon } from "../shell/icons";
 import { createSidePanel } from "../shell/sidepanel";
 import type { MenuEntry } from "../nav/menu";

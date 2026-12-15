@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | in progress (phases 1 and 2 done; phase 2b, the agent panel, and phase 3 specified) |
+| Status | in progress (phases 1, 2 and 2b done; phase 3 specified) |
 | Target version | 0.10.0 (phases 1, 2 and 2b), 0.11.0 (phase 3) |
 | Branch | `feature/ui-selection-menu` (phase 1), `feature/ui-selection-agents` (phase 2), `feature/ui-agent-panel` (phase 2b), `feature/cli-mcp` (phase 3) |
 | Wave | 83 (phase 1), 84 (phase 2), 84b (phase 2b), 85 (phase 3) |
