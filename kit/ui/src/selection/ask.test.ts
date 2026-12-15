@@ -1364,8 +1364,8 @@ test("when an edit's answer is complete the page with it in place is checked: Ch
   const d = later();
   assistCheck = vi.fn(() => d.promise);
   const value = { text: CHECKED };
-  const origin = editorOrigin(value, { start: 9, end: 33 }, { text: value.text.slice(9, 33) }); // "Teh page has a typo."
-  const e = s.ask({ action: "edit", title: "Guide", text: value.text.slice(9, 33), instruction: "fix", target: "section", path: "docs/page.md", page: CHECKED, from: 3, to: 3 }, origin);
+  const origin = editorOrigin(value, { start: 9, end: 29 }, { text: value.text.slice(9, 29) }); // "Teh page has a typo."
+  const e = s.ask({ action: "edit", title: "Guide", text: value.text.slice(9, 29), instruction: "fix", target: "section", path: "docs/page.md", page: CHECKED, from: 3, to: 3 }, origin);
   await settle();
   emit("id1", "The page has a typo.", false);
   await settle();
@@ -1379,7 +1379,7 @@ test("when an edit's answer is complete the page with it in place is checked: Ch
   const [path, before, after] = assistCheck.mock.calls[0];
   expect(path).toBe("docs/page.md");
   expect(before).toBe(CHECKED);
-  expect(after).toBe(CHECKED.slice(0, 9) + "The page has a typo." + CHECKED.slice(33));
+  expect(after).toBe(CHECKED.slice(0, 9) + "The page has a typo." + CHECKED.slice(29));
   expect(checkEl()!.textContent).toBe("Checking…");
   expect(btn("replace")!.disabled).toBe(false); // the list informs, it does not block
   d.resolve({ new: [{ line: 14, message: "lini: the figure does not compile" }], fixed: 2 });
