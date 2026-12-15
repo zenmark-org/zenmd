@@ -233,8 +233,8 @@ test("the runtime stylesheets, which built sites and print use, are untouched; t
   expect(defaults.decls).toContain("--zen-line-height: 1.65");
   expect(defaults.decls).toContain("--zen-text-font: var(--font-body)");
   expect(defaults.decls).toContain("--zen-measure: 94ch");
-  // the page's own values: page.css has 17px/1.65 var(--font-body) and 68ch (a built site, print and PDF keep 68ch)
-  expect(read("runtime/src/css/page.css")).toMatch(/max-width:\s*68ch[\s\S]*font:\s*17px\/1\.65 var\(--font-body\)/);
+  // the page's own values: page.css has 17px/1.65 var(--font-body) and the app's default 94ch (a built site matches the app)
+  expect(read("runtime/src/css/page.css")).toMatch(/max-width:\s*94ch[\s\S]*font:\s*17px\/1\.65 var\(--font-body\)/);
   // the page reads them on screen only, and not in layout pages, the print document or its preview
   const page = parse(shell, /^@media screen$/).filter((r) => r.decls.includes("var(--zen-text-size)"));
   expect(page.length).toBe(1);
