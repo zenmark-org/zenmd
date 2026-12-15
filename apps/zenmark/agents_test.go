@@ -624,3 +624,44 @@ func TestAssistCheckService(t *testing.T) {
 		t.Errorf("the page's text is in the log:\n%s", got)
 	}
 }
+
+// The app tells every window when the agents' settings change, so the panel follows a new default at once (#65).
+func TestAgentsChangedEvent(t *testing.T) {
+	z, ev, _ := agentZen(t, "echo ANSWER\n")
+	count := func() (n int) {
+		for _, e := range ev.all() {
+			if e.Name == "agents:changed" {
+				n++
+			}
+		}
+		return n
+	}
+	if err := z.SetDefaultAgent("t"); err != nil {
+		t.Fatal(err)
+	}
+	if count() != 1 {
+		t.Errorf("SetDefaultAgent sent %d agents:changed", count())
+	}
+	if err := z.AllowAgent("t"); err != nil {
+		t.Fatal(err)
+	}
+	if count() != 2 {
+		t.Errorf("AllowAgent: %d events in all", count())
+	}
+	if err := z.ForgetAgent("t"); err != nil {
+		t.Fatal(err)
+	}
+	if count() != 3 {
+		t.Errorf("ForgetAgent: %d events in all", count())
+	}
+	// A failure sends nothing.
+	if err := z.AllowAgent("nope"); err == nil {
+		t.Fatal("an unknown agent was allowed")
+	}
+	if err := z.SetDefaultAgent(""); err == nil {
+		t.Fatal("an empty default was set")
+	}
+	if count() != 3 {
+		t.Errorf("a failed call sent an event: %d", count())
+	}
+}

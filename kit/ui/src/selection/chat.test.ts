@@ -1177,3 +1177,86 @@ test("the conversation's marker is made once, goes with every request, and New C
   expect(lastRequest().marker).not.toBe(marker);
   expect(lastRequest().history ?? []).toEqual([]);
 });
+
+// ---- behaviour 89: the agent in the panel
+
+const CODEX: AgentInfo = { ...AGENT, id: "codex", default: false, preset: false, kind: "run" };
+const agentBtn = () => shown(panel().querySelector<HTMLButtonElement>("button.zen-chat-agent"));
+const radios = () => Array.from(document.querySelectorAll<HTMLElement>("[role=menuitemradio]"));
+const chooseAgent = (label: RegExp) => { agentBtn()!.click(); radios().find((r) => label.test(r.textContent ?? ""))!.click(); };
+const withTwo = () => { agentList = [AGENT, CODEX]; };
+
+test("the agent button names the agent the next message goes to, with a menu", async () => {
+  withTwo();
+  mount();
+  await settle();
+  const b = agentBtn()!;
+  expect(b.textContent).toBe("claude ▾");
+  expect(b.getAttribute("aria-haspopup")).toBe("menu");
+  expect(b.getAttribute("aria-label")).toBe("Agent: claude");
+  b.click();
+  expect(radios().map((r) => r.textContent)).toEqual(["claude (default)", "codex"]);
+  expect(radios().map((r) => r.getAttribute("aria-checked"))).toEqual(["true", "false"]);
+  key(document.activeElement as HTMLElement, "Escape");
+  expect(radios()).toEqual([]);
+});
+
+test("with one agent the name is plain text, with no menu", async () => {
+  mount();
+  await settle();
+  expect(agentBtn()).toBeNull();
+  const t = shown(panel().querySelector<HTMLElement>(".zen-chat-agent-name"));
+  expect(t?.textContent).toBe("claude");
+  expect(t?.tagName).not.toBe("BUTTON");
+});
+
+test("the chosen agent gets the next messages, kept for the window; the default is sent as empty", async () => {
+  withTwo();
+  mount();
+  await settle();
+  await ask("First?");
+  expect(askAgent.mock.calls.at(-1)![0]).toBe("");
+  chooseAgent(/codex/);
+  expect(agentBtn()!.textContent).toBe("codex ▾");
+  expect(agentBtn()!.getAttribute("aria-label")).toBe("Agent: codex");
+  await ask("Second?");
+  expect(askAgent.mock.calls.at(-1)![0]).toBe("codex");
+  expect(blocks()[0].querySelector(".zen-agent-block-title")!.textContent).toContain("codex");
+  // A new panel in the same window starts as the last one was left.
+  panels.pop()!.destroy();
+  mount();
+  await settle();
+  expect(agentBtn()!.textContent).toBe("codex ▾");
+  chooseAgent(/claude/);
+  await ask("Third?");
+  expect(askAgent.mock.calls.at(-1)![0]).toBe("");
+});
+
+test("a chosen agent that leaves config.yml falls back to the default", async () => {
+  withTwo();
+  mount();
+  await settle();
+  chooseAgent(/codex/);
+  agentList = [AGENT, { ...CODEX, id: "other" }];
+  fire("agents:changed", undefined);
+  await settle();
+  expect(agentBtn()!.textContent).toBe("claude ▾");
+  await ask("Which?");
+  expect(askAgent.mock.calls.at(-1)![0]).toBe("");
+});
+
+test("agents:changed and the window's focus read the list again", async () => {
+  mount();
+  await settle();
+  expect(agentBtn()).toBeNull();
+  agentList = [{ ...AGENT, default: false }, { ...CODEX, default: true }];
+  fire("agents:changed", undefined);
+  await settle();
+  expect(agentBtn()!.textContent).toBe("codex ▾");
+  agentList = [{ ...AGENT, default: true }, { ...CODEX, default: false }];
+  window.dispatchEvent(new Event("focus"));
+  await settle();
+  expect(agentBtn()!.textContent).toBe("claude ▾");
+  agentBtn()!.click();
+  expect(radios().map((r) => r.textContent)).toEqual(["claude (default)", "codex"]);
+});
