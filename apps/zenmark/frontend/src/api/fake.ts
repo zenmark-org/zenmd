@@ -497,7 +497,7 @@ export function createFakeApi(options: FakeOptions = {}): FakeApi {
       api.emit("dictionary:changed", undefined);
     }),
     agents: () => call("agents", [], () => agentList.map((a) => ({ ...a }))),
-    agentPrompt: (r) => call("agentPrompt", [r], () => `Request: ${r.action}\nPage: ${r.title}\n\n${r.history?.length ? `Conversation so far: ${r.history.length} earlier turns\n\n` : ""}${r.question ? `Question: ${r.question}\n\n` : ""}${r.instruction ? `Instruction: ${r.instruction}\n\n` : ""}${r.text}${r.page ? `\n${r.page}` : ""}`),
+    agentPrompt: (r) => call("agentPrompt", [r], () => `Request: ${r.action}\nPage: ${r.title}\n\n${r.history?.length ? `Conversation so far: ${r.history.length} earlier turns\n\n` : ""}${r.question ? `Question: ${r.question}\n\n` : ""}${r.instruction ? `Instruction: ${r.instruction}\n\n` : ""}${r.text}${r.action === "chat" && r.page ? `\n${r.page}` : ""}`),
     allowAgent: (id) => call("allowAgent", [id], () => {
       const a = agentList.find((x) => x.id === id);
       if (!a) throw new Error("This agent is not in config.yml.");

@@ -1469,7 +1469,7 @@ test("the dialog of an edit or insert shows the whole prompt from Go, guide and 
 // The thread stays at the bottom when it was there: the buttons and the check line of a finished answer are in view.
 test("a thread at the bottom stays there when the answer ends and when the check line appears; one scrolled up stays put", async () => {
   const host = checkHost();
-  mountPanel(host);
+  mountPanel(host).ap.open();
   const s = session(host);
   const thread = tab().querySelector<HTMLElement>(".zen-agent-thread")!;
   let top = 0;

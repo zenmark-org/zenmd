@@ -782,11 +782,13 @@ export function createAgentPanel(o: { doc: Document; host: AgentHost; layout: Pi
     const old = blocks.get(e.n);
     if (!old) return draw();
     const focused = old.el.contains(doc.activeElement);
+    const stick = atBottom(); // a thread that was at the bottom keeps the new buttons and the check line in view
     const next = drawBlock(e);
     old.el.replaceWith(next.el);
     blocks.set(e.n, next);
     syncHeader();
     refreshReplace();
+    if (stick) toBottom();
     if (focused && !sp.body.contains(doc.activeElement)) sp.body.focus();
   }
 
