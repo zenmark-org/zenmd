@@ -2,6 +2,10 @@ package site
 
 import (
 	"encoding/json"
+	"github.com/zenmark-org/zenmd/builtins/plugins/lini"
+	"github.com/zenmark-org/zenmd/engine/config"
+	"github.com/zenmark-org/zenmd/engine/plugins"
+	renderer "github.com/zenmark-org/zenmd/engine/render"
 	"reflect"
 	"strings"
 	"testing"
@@ -185,5 +189,33 @@ func TestPortableLiniWithoutTool(t *testing.T) {
 	rep, out = build(t, listingFake{f}, Options{})
 	if len(rep.Warnings) != 0 || !strings.Contains(read(t, out, "a.html"), "lini.js") {
 		t.Errorf("hosted: %v", rep.Warnings)
+	}
+}
+
+// The warning reaches the site as the renderer wraps it (plugin "lini": …), from the real plugin through the
+// real render path, once per figure and page: the build still reports it once.
+func TestPortableLiniWarnsOnceThroughRender(t *testing.T) {
+	reg := plugins.NewRegistry()
+	if err := reg.Register(lini.New()); err != nil {
+		t.Fatal(err)
+	}
+	r := renderer.New(reg, config.Default(), nil).WithOutput("site", map[string]string{"lini": "browser", "portable": "true"})
+	f := liniFake()
+	for _, p := range []string{"a.md", "b.md", "c.md"} {
+		pg, err := r.Render(p, []byte("```lini\n|box| \"A\"\n```\n\n```lini\n|box| \"B\"\n```\n"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(pg.Warnings) == 0 || !strings.HasSuffix(pg.Warnings[0], lini.BrowserInPortable) {
+			t.Fatalf("the render gave %q", pg.Warnings)
+		}
+		f.page(p, p, pg.HTML).with(p, func(x *Page) { x.Warnings = pg.Warnings })
+	}
+	if lini.BrowserInPortable != wantBrowserWarn || liniBrowserWarn != wantBrowserWarn {
+		t.Error("the lini message and the site's copy differ")
+	}
+	rep, _ := build(t, listingFake{f}, Options{Portable: true})
+	if len(rep.Warnings) != 1 || rep.Warnings[0] != "site: "+wantBrowserWarn {
+		t.Errorf("warnings %q", rep.Warnings)
 	}
 }
