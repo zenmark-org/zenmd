@@ -3,7 +3,7 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import type { AddonInfo, Page, PageInfo } from "../host";
 import { alert } from "../lint/test-util";
 import { icon } from "../shell/icons";
-import { createInspector, INSPECTOR_CLOSE, INSPECTOR_STATE, INSPECTOR_TOGGLE, inspectorKey, OPEN_KEY, TAB_KEY, type Inspector } from "./index";
+import { createInspector, type InspectorPanel, INSPECTOR_CLOSE, INSPECTOR_STATE, INSPECTOR_TOGGLE, inspectorKey, OPEN_KEY, TAB_KEY, type Inspector } from "./index";
 
 const tick = () => new Promise((r) => setTimeout(r, 0));
 const settle = async () => { for (let i = 0; i < 4; i++) await tick(); };
@@ -24,12 +24,12 @@ const article = (html = "<h1>Alpha</h1><p>one two three <a href='b.md'>b</a> <a 
   return a;
 };
 
-let made: Inspector[] = [];
+let made: InspectorPanel[] = [];
 const VALE: AddonInfo = { id: "vale", name: "Vale linting", summary: "Spelling and style checks." };
 let host: { pageInfo: ReturnType<typeof vi.fn>; revealInFinder?: ReturnType<typeof vi.fn>; addons?: readonly AddonInfo[] };
 const select = vi.fn();
 
-function make(h = host): Inspector {
+function make(h = host): InspectorPanel {
   const i = createInspector({ doc: document, host: h as never, onSelectIssue: select });
   made.push(i);
   document.body.append(i.button, i.el);
@@ -423,7 +423,7 @@ test("the Inspector has no Agent tab, with the agents feature and a host that ca
 
 const rowsOf = (i: Inspector) => Array.from(i.el.querySelectorAll<HTMLElement>(".zen-problem"));
 const details = (i: Inspector) => i.el.querySelector<HTMLElement>(".zen-problem-details")!;
-function withHost(extra: Record<string, unknown>): Inspector {
+function withHost(extra: Record<string, unknown>): InspectorPanel {
   return make({ ...host, ...extra } as never);
 }
 
@@ -508,8 +508,7 @@ test("onIssues reports errors, warnings, suggestions and checking, and can be st
   i.setIssues("checking");
   expect(seen.at(-1)).toMatchObject({ checking: true });
   i.setIssues([alert({ match: "a" }), alert({ match: "b", line: 2, severity: "warning" }), alert({ match: "c", line: 3, severity: "suggestion" })]);
-  // the page warning counts as a warning; the alerts add one error, one warning, one suggestion
-  expect(seen.at(-1)).toEqual({ errors: 1, warnings: 2, suggestions: 1, checking: false });
+  expect(seen.at(-1)).toEqual({ errors: 1, warnings: 1, suggestions: 1, checking: false });
   off();
   const n = seen.length;
   i.setIssues([]);

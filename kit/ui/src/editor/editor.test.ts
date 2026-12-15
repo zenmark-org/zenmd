@@ -553,6 +553,7 @@ describe("editor: lint", () => {
 
 describe("editor: quiet defaults", () => {
   it("opens with panels closed; another window's open state does not open it", async () => {
+    sessionStorage.clear(); // this window's own storage
     s = await setup();
     expect(document.querySelector<HTMLElement>(".zen-inspector")!.hidden).toBe(true);
     expect(s.slots.main.querySelector(".zen-editor-panes")!.classList.contains("is-split")).toBe(false);

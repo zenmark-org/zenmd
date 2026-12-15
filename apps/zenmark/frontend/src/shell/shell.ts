@@ -528,7 +528,8 @@ export function createShell(root: HTMLElement, { api, features, search, random =
       btn.append(icon(doc, "speech"));
       btn.dataset.action = AGENT_BUTTON;
       host.addButton(AGENT_BUTTON, btn);
-      actions.insertBefore(btn, actions.lastElementChild); // Done stays last
+      // The main window's order: Agent before the Inspector, Done last (without an Inspector, before Done).
+      actions.insertBefore(btn, actions.querySelector(".zen-inspector-toggle") ?? actions.lastElementChild);
     }
   }
 

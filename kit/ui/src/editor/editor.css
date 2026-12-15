@@ -26,6 +26,20 @@
 }
 
 .zen-editor-toolbar .zen-tool:hover { color: var(--fg); }
+/* The problem count: a quiet text button at the right end of the toolbar (ui/editor-panels). */
+.zen-editor-toolbar .zen-problem-count {
+  margin-left: auto;
+  height: 28px;
+  padding: 0 var(--space-2);
+  background: none;
+  font: inherit;
+  font-size: 12px;
+  color: var(--fg-muted);
+  filter: grayscale(1);
+  white-space: nowrap;
+}
+.zen-editor-toolbar .zen-problem-count:hover, .zen-editor-toolbar .zen-problem-count.is-error { color: var(--fg); }
+.zen-editor-toolbar .zen-problem-count:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
 .zen-tool-bold { font-weight: 700; }
 .zen-tool-italic { font-style: italic; }
 .zen-tool-strike { text-decoration: line-through; }

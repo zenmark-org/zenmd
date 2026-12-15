@@ -13,6 +13,7 @@ import { createConsoleTab, type ConsoleTab } from "../shell/devpanel";
 import { button, el } from "../shell/dom";
 import { BOTTOM_PANEL_HEIGHT, bindColumns, createTabbedPanel, PANEL_COLLAPSED_KEY, panelColumns, panelEmpty, panelProps } from "../panel";
 import { icon } from "../shell/icons";
+import type { ProblemCounts } from "../editor/toolbar";
 import { INSPECTOR_CLOSE, INSPECTOR_CONSOLE, INSPECTOR_MARK, INSPECTOR_STATE, INSPECTOR_TOGGLE, inspectorLabel, type InspectorState } from "./events";
 import { buildItems } from "./build";
 import { formatDate, formatSize, readingLabel } from "./format";
@@ -32,7 +33,7 @@ export type InspectorOptions = {
    * The calls the Page Info tab uses (both optional, see KitHost), the add-ons of the build (Spelling needs "vale")
    * and the build's features and log calls (Page Info and Problems need `inspector`, the Console `developer`).
    */
-  host: Pick<KitHost, "pageInfo" | "revealInFinder" | "addons" | "build" | "logs" | "onLog" | "checks">;
+  host: Pick<KitHost, "pageInfo" | "revealInFinder" | "addons" | "build" | "logs" | "onLog" | "checks" | "openExternal">;
   /** Choosing a spelling problem also calls this (the editor selects the word in its source); the reader answers INSPECTOR_MARK instead. */
   onSelectIssue?(alert: Alert, index: number): void;
   /** Choosing a Structure problem also calls this with its 1-based line (the editor selects that line in its source). */
@@ -76,6 +77,12 @@ export type InspectorPanel = Inspector & {
   setCollapsed(collapsed: boolean): void;
   /** Opens on the Console tab, expanded, and focuses it; nothing while the Console is not there (no `developer` feature, or the switch is off). */
   showConsole(): void;
+  /** Opens the panel on a tab, expanded, and focuses the tab; nothing while that tab is not there. */
+  openOn(tab: "info" | "problems" | "console" | "build"): void;
+  /** Called with the Problems' counts (and now) every time they change; returns the stop function. */
+  onIssues(fn: (c: ProblemCounts) => void): () => void;
+  /** The tab shown now. */
+  readonly tab: string;
 };
 
 /** ⌥⌘I (⌃⌥I elsewhere), no Shift. The key is read from the physical key: ⌥I types "ˆ" on a Mac keyboard. */
@@ -331,12 +338,26 @@ export function createInspector(o: InspectorOptions): InspectorPanel {
     }
     renderProblemDetails();
     count = all.length;
+    notifyIssues();
     const tone = all.some((p) => p.severity === "error") ? "error" : all.length ? "warning" : "neutral";
     frame.setCount("problems", count, tone);
     badge.hidden = count === 0;
     badge.textContent = String(count);
     toggle.setAttribute("aria-label", inspectorLabel(count));
     announce();
+  }
+
+  const issueListeners = new Set<(c: ProblemCounts) => void>();
+  const issueCounts = (): ProblemCounts => ({
+    errors: all.filter((p) => p.severity === "error").length,
+    warnings: all.filter((p) => p.severity === "warning").length,
+    suggestions: all.filter((p) => p.severity === "suggestion").length,
+    checking: alerts === "checking" && lintOn,
+  });
+  function notifyIssues(): void {
+    if (issueListeners.size === 0) return;
+    const c = issueCounts();
+    for (const fn of Array.from(issueListeners)) fn({ ...c });
   }
 
   function renderProblemDetails(): void {
@@ -346,7 +367,14 @@ export function createInspector(o: InspectorOptions): InspectorPanel {
       return;
     }
     const box = el("div", "zen-problem-details");
-    box.append(rows([["Message", "message", p.message], ...(p.fix ? [["Fix", "fix", p.fix] as [string, string, string]] : []), ["Where", "where", p.where], ...(p.source ? [["From", "source", p.source] as [string, string, string]] : []), ["Severity", "severity", p.severity], ["Rule", "rule", p.rule, true]]));
+    const reason = p.alert && p.alert.description && p.alert.description !== p.alert.message ? p.alert.description : "";
+    box.append(rows([["Message", "message", p.message], ...(reason ? [["Reason", "reason", reason] as [string, string, string]] : []), ...(p.fix ? [["Fix", "fix", p.fix] as [string, string, string]] : []), ["Where", "where", p.where], ...(p.source ? [["From", "source", p.source] as [string, string, string]] : []), ["Severity", "severity", p.severity], ["Rule", "rule", p.rule, true]]));
+    // Spelling and style alerts: the rule's page, only for an https link, opened outside the app.
+    const link = p.alert?.link ?? "";
+    if (link.startsWith("https://")) {
+      const more = button("Learn more about this rule", () => { void Promise.resolve(o.host.openExternal?.(link)).catch(() => undefined); }, { className: "ghost zen-problem-link", title: link });
+      box.append(more);
+    }
     problemDetails.replaceChildren(box);
   }
 
@@ -524,6 +552,22 @@ export function createInspector(o: InspectorOptions): InspectorPanel {
       sync();
       panel.querySelector<HTMLElement>('[role="tab"][data-tab="console"]')?.focus();
     },
+    openOn(tab) {
+      if (!active) return;
+      syncTabs();
+      if (!frame.visibleTabs.includes(tab)) return;
+      inspector.open();
+      frame.setCollapsed(false);
+      frame.select(tab);
+      sync();
+      panel.querySelector<HTMLElement>(`[role="tab"][data-tab="${tab}"]`)?.focus();
+    },
+    onIssues(fn) {
+      issueListeners.add(fn);
+      fn({ ...issueCounts() });
+      return () => { issueListeners.delete(fn); };
+    },
+    get tab() { return frame.selected; },
     setPage(next: string | null, p?: Page, root?: ParentNode) {
       showInPage(null); // the mark belongs to the page that was shown
       if (next === null || !p || !root) {
@@ -561,6 +605,7 @@ export function createInspector(o: InspectorOptions): InspectorPanel {
       renderProblems();
     },
     destroy() {
+      issueListeners.clear();
       if (o.external) {
         o.doc.removeEventListener(INSPECTOR_TOGGLE, onExternal);
         o.doc.removeEventListener(INSPECTOR_CLOSE, onCloseRequest);
