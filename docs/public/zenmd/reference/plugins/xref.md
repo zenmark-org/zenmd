@@ -98,24 +98,40 @@ The basics <guide/basics>
 :::
 ```
 
-An entry is a path, or `Title <path>`, or an `http(s)` address. It does not
-change the sidebar.
+An entry is a path, or `Title <path>`, or an `http(s)` address. A path that
+starts with `/` is from the folder's root, as in Sphinx; any other is relative
+to the page. The entry `self` links to the page itself.
+
+The pages a toctree lists count as links of the page for the sidebar: they sit
+under the page, in the toctree's order, together with the page's other links
+(see [why the sidebar follows your links](../../explanation/the-sidebar.md)). A
+`hidden` toctree shows nothing in the page but still shapes the sidebar, as a
+"structure only" toctree does in Sphinx. Links to sites and `self` do not.
+
+Without MyST turned on for the folder (`markdown: { dialects: [myst] }` in
+`.zenmd.yml`), a ```` ```{toctree} ```` fence stays code, and the page warns
+that it is MyST syntax. Write `:::toctree` to use it without MyST.
 
 ## Options
 
 | Option | Does |
 |---|---|
 | `caption` | A title over the list. |
-| `hidden` | Shows nothing (MyST keeps a hidden toctree out of the page). |
+| `hidden` | Shows nothing in the page. Its entries still shape the sidebar. |
 | `name` | Makes the list a link target. |
 | `class` | Adds a class name. |
-| `maxdepth`, `numbered`, `titlesonly`, `reversed`, `includehidden`, `glob` | Accepted so a Sphinx page reads; they change nothing. A glob pattern in an entry is not expanded and shows a warning. |
+| `glob` | An entry with `*`, `?` or `[` is a pattern, relative to the page (or the root with `/`). It is replaced by the matching pages in path order, without the page itself. A pattern that matches no page shows a warning, and so does a pattern without `glob`. |
+| `reversed` | Reverses the list after the patterns are expanded, in the page and in the sidebar. |
+| `numbered` | Draws an ordered list (`<ol>`). A depth after it is accepted. Section numbers are not added. |
+| `maxdepth` | `1` (the default) lists the entries' titles. From `2` to `4` (a higher number counts as `4`) each entry also lists the entries of the toctrees in its own page, nested. A page already above it is not listed again, and hidden toctrees of those pages are skipped unless `includehidden` is set. A value that is not a whole number shows a warning and counts as `1`. |
+| `includehidden` | With `maxdepth`, also lists the entries of hidden toctrees of the pages. |
+| `titlesonly` | Accepted so a Sphinx page reads; entries already show titles only. |
 
 Any other option shows a page warning and is ignored.
 
 ## Paths stay in the folder
 
-A path is relative to the page, and `..` may climb to a folder above the page's
+A path is relative to the page (or from the folder's root when it starts with `/`), and `..` may climb to a folder above the page's
 but never out of the open folder. A path that leaves the folder, an absolute
 path, a backslash and a scheme such as `file:` or `javascript:` are refused with
 a warning, and the text stays text. A page or file that is not in the folder shows a warning too.

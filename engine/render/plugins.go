@@ -472,6 +472,7 @@ func (st *state) replaceContainers(src []byte) []byte {
 	if len(st.dialects) > 0 {
 		return st.rewrite(st.replaceWithDialects(src))
 	}
+	st.mystOffNotes(src)
 	if !bytes.Contains(src, []byte(":::")) {
 		return src
 	}

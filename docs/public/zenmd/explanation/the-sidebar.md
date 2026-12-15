@@ -10,6 +10,12 @@ is no `index.md`) and follows its links. A page appears under the first page
 that links to it, in the order of the links. A page nobody links to goes under
 **Other pages**.
 
+A toctree counts as links. The pages listed in a MyST ```` ```{toctree} ```` (or
+`:::toctree`) block count as links of the page, in the order of the list and
+together with its other links, so they sit under it. A `:hidden:` toctree shows
+nothing in the page but still shapes the sidebar. `:glob:` and `:reversed:` count
+as they do in the page. See the [`xref` reference](../reference/plugins/xref.md).
+
 Frontmatter can still steer it: `nav: { title: … }` renames an entry,
 `nav: { order: 2 }` moves it, `nav: { hidden: true }` hides it, and
 `nav: { children: folder, sort: title }` lists a whole folder under its index.
@@ -18,7 +24,7 @@ Frontmatter can still steer it: `nav: { title: … }` renames an entry,
 
 zenmd builds the tree in these steps, in this order. Each step works on the result of the one before.
 
-1. **Links from the home page.** Starting at the home page, each page goes under the first page that links to it, in the order of the links. A page that is linked from two places stays under the first.
+1. **Links from the home page.** Starting at the home page, each page goes under the first page that links to it, in the order of the links (a toctree's entries are links too). A page that is linked from two places stays under the first.
 2. **`nav.parent`.** A page with `nav: { parent: … }` moves under that page, to the place where that page links to it. A wrong parent is a warning on the page, and the page stays where the links put it.
 3. **`nav.order` and `nav.sort`.** Pages with a `nav.order` come first among their siblings, lowest first; the rest keep the order of the links. `nav: { sort: title }` on a page sorts its children by title instead.
 4. **Folder groups.** Pages that a page links to and that sit in the same subfolder are put in a group named after the folder:

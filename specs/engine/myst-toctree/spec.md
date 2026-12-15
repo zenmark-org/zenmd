@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | specified |
+| Status | done |
 | Target version | 0.10.0 |
 | Branch | `feature/engine-myst-toctree` |
 | Wave | 86 |

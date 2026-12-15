@@ -224,7 +224,7 @@ func TestLinksToctreeRootAndGlob(t *testing.T) {
 		}
 		return out
 	})
-	src := "```{toctree}\n:glob:\n:reversed:\n\n/guide/*\npage1\n```\n"
+	src := "```{toctree}\n:glob:\n:reversed:\n\n/guide/*\n/page1\n```\n"
 	got := internal(r.Links("sub/index.md", []byte(src)))
 	if want := []string{"page1.md", "guide/start.md", "guide/more.md"}; !reflect.DeepEqual(got, want) {
 		t.Errorf("links %v, want %v", got, want)

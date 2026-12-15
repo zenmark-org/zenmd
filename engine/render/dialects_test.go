@@ -65,7 +65,8 @@ func TestDialectOff(t *testing.T) {
 		if name == "not in build" {
 			continue
 		}
-		if len(p.Warnings) != 0 {
+		// the fence stays code, and the page says how to turn MyST on
+		if len(p.Warnings) != 1 || !strings.Contains(p.Warnings[0], "```{note} is MyST syntax") {
 			t.Errorf("%s: warnings %v", name, p.Warnings)
 		}
 	}

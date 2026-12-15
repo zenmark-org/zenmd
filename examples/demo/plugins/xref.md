@@ -68,4 +68,9 @@ The Markdown guide <../features/markdown>
 ```
 ````
 
-Paths are relative to the page. A path that leaves the folder is refused.
+Paths are relative to the page, or from the folder's root when they start with `/`.
+A path that leaves the folder is refused. The listed pages also sit under this page
+in the sidebar, in the list's order; add `:hidden:` to keep the list out of the page
+and still shape the sidebar. `:glob:` expands patterns such as `../features/*`,
+`:reversed:` reverses the list, `:numbered:` draws it numbered, and `:maxdepth: 2`
+lists the entries of the toctrees in the listed pages too.
