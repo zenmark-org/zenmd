@@ -31,7 +31,10 @@ const SAMPLE = `agents:
       preset: claude
     local:
       run: [/path/to/agent, --stdin]
-      env: [MY_AGENT_HOME]`;
+      env: [MY_AGENT_HOME]
+    mlx:
+      endpoint: http://127.0.0.1:8080
+      model: mlx-community/Qwen3-4B-4bit`;
 
 const message = (err: unknown) => (err instanceof Error ? err.message : String(err));
 
@@ -104,12 +107,12 @@ export function createAgentsSection(o: { api: AgentsApi; canOpenConfig: () => bo
         failure = `The agents could not be read: ${message(err)}`;
         return [];
       }
-      return list.map((a): SettingsItem => ({ id: a.id, label: a.id, note: a.default ? "Default" : !a.found ? "Not found" : undefined }));
+      return list.map((a): SettingsItem => ({ id: a.id, label: a.id, note: a.default ? "Default" : !a.found ? (a.kind === "endpoint" ? "No server" : "Not found") : undefined }));
     },
     empty: () => failure || "No agents",
     emptyDetail(right) {
       right.append(
-        el("p", "zen-addon-summary", "An agent is a command-line program you have installed, such as Claude Code. Zenmark runs it on the text you select; it does not talk to a model itself."),
+        el("p", "zen-addon-summary", "An agent is a command-line program you have installed, such as Claude Code, or a model server running on this Mac, such as mlx_lm.server or Ollama. Zenmark asks it about the text you select; it does not talk to a model itself."),
         el("p", "zen-settings-hint", "Add one under agents: in config.yml, then come back here. For example:"),
         Object.assign(el("pre", "zen-settings-file-preview"), { textContent: SAMPLE }),
       );
@@ -156,6 +159,18 @@ export function createAgentsSection(o: { api: AgentsApi; canOpenConfig: () => bo
       }, !a.allowed);
       if (o.canOpenConfig()) add("config", "Open config.yml", () => void api.openConfig("global").catch((err) => say(a.id, `Could not open config.yml: ${message(err)}`)), false);
 
+      if (a.kind === "endpoint") {
+        const where = a.endpoint ?? a.command;
+        right.append(
+          el("p", "zen-agent-command", a.endpoint ? (a.model ? `${a.endpoint} · model ${a.model}` : a.endpoint) : a.command),
+          el("p", "zen-settings-hint", a.found ? "Server answering" : `No server at ${where}. Start it, for example with mlx_lm.server, and try again.`),
+          el("p", "zen-settings-hint", "A model server on this Mac: Zenmark sends it the text over a local connection only, and nothing is started. Without a model, the server uses the one it was started with."),
+          el("p", "zen-settings-hint", "Zenmark asks once for each address and model, and again if either changes."),
+          actions,
+          status,
+        );
+        return () => { if (statusEl?.el === status) statusEl = null; };
+      }
       right.append(
         el("p", "zen-agent-command", a.command),
         el("p", "zen-settings-hint", a.found ? "Found" : "Not found. Install it, or give its full path in config.yml."),

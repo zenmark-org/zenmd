@@ -24,11 +24,15 @@ import (
 // AgentInfo is an agent of config.yml as Settings and the first-use dialog show it.
 type AgentInfo struct {
 	ID      string `json:"id"`
-	Command string `json:"command"` // the program's full path, its arguments and the names of its env:
-	Found   bool   `json:"found"`   // the program is there
+	Command string `json:"command"` // the program's full path, its arguments and the names of its env:; for a server, its address and model
+	Found   bool   `json:"found"`   // the program is there; for a server, it answers (GET /v1/models, 2 s)
 	Default bool   `json:"default"`
 	Allowed bool   `json:"allowed"` // the user allowed exactly this command
 	Preset  bool   `json:"preset"`  // a preset, which Zenmark starts with its tools off
+	// Phase 2c: what kind of agent it is, and for a model server on this Mac its address and model ("" for the server's own).
+	Kind     string `json:"kind"` // "preset", "run" or "endpoint"
+	Endpoint string `json:"endpoint,omitempty"`
+	Model    string `json:"model,omitempty"`
 }
 
 // AgentOutput is the payload of the agent:output event: a piece of an answer, and one last event with Done set (and the
@@ -149,10 +153,20 @@ func (z *Zen) Agents() (out []AgentInfo, err error) {
 			def = a.ID
 		}
 	}
-	out = []AgentInfo{}
-	for _, a := range list {
-		out = append(out, AgentInfo{ID: a.ID, Command: a.Command(), Found: a.Found != "", Default: a.ID == def, Allowed: store.Allowed(a), Preset: a.Preset != ""})
+	out = make([]AgentInfo, len(list))
+	var wg sync.WaitGroup
+	for i, a := range list {
+		out[i] = AgentInfo{ID: a.ID, Command: a.Command(), Found: a.Found != "", Default: a.ID == def, Allowed: store.Allowed(a), Preset: a.Preset != "",
+			Kind: a.Kind(), Endpoint: a.Endpoint, Model: a.Model}
+		if a.Endpoint != "" { // a server has no program to find: "found" is whether it answers, asked of all of them at once
+			wg.Add(1)
+			go func() {
+				defer wg.Done()
+				out[i].Found = agents.CheckServer(context.Background(), a)
+			}()
+		}
 	}
+	wg.Wait()
 	return out, nil
 }
 
@@ -235,7 +249,7 @@ func (z *Zen) AskAgent(agent string, r agents.Request) (id string, err error) {
 	if err != nil {
 		return "", err
 	}
-	if a.Found == "" {
+	if !a.Usable() {
 		return "", fmt.Errorf("The program of the agent %q was not found. Install it, or give its full path in config.yml.", a.ID)
 	}
 	if !store.Allowed(a) {

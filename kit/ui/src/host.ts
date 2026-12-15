@@ -32,8 +32,12 @@ export type NewTermResult = { path: string; existed: boolean };
 export type SelectionInfo = { misspelt: boolean; term: string; glossaries: string[] };
 /** What is asked of an agent (ui/selection-menu): the action, the page's title, the selected text, and for `ask` the question. */
 export type AgentRequest = { action: "explain" | "fix" | "ask"; title: string; text: string; question?: string };
-/** An agent of config.yml: its command as it is shown, whether the program was found, the default, and whether this very command is allowed. */
-export type AgentInfo = { id: string; command: string; found: boolean; default: boolean; allowed: boolean; preset: boolean };
+/**
+ * An agent of config.yml: its command as it is shown, whether the program was found, the default, and whether this very command is
+ * allowed. `kind` says what it is; a model server on this Mac (`"endpoint"`) has its `endpoint` address and `model` ("" is the one
+ * the server was started with), its `command` is the address and model as text, and `found` is whether the server answers.
+ */
+export type AgentInfo = { id: string; command: string; found: boolean; default: boolean; allowed: boolean; preset: boolean; kind: "preset" | "run" | "endpoint"; endpoint?: string; model?: string };
 /** A piece of an answer (`text`), or the end (`done`, with the message of a failure in `error`). */
 export type AgentOutput = { id: string; text: string; done: boolean; error: string };
 /** What asking an agent that was not allowed answers with: the error's message holds it (engine/agents.NotAllowed). */

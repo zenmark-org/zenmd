@@ -307,7 +307,7 @@ export function createFakeApi(options: FakeOptions = {}): FakeApi {
 
   /** The words addWord() added (the fake does not tell the two files apart). */
   const dictionary = new Set<string>();
-  const agentList: AgentInfo[] = (options.agents ?? [{ id: "claude", command: "/usr/local/bin/claude -p --restricted --tools", found: true, default: true, allowed: false, preset: true }]).map((a) => ({ ...a }));
+  const agentList: AgentInfo[] = (options.agents ?? [{ id: "claude", command: "/usr/local/bin/claude -p --restricted --tools", found: true, default: true, allowed: false, preset: true, kind: "preset" }]).map((a) => ({ ...a }));
   const agentTimers = new Map<string, ReturnType<typeof setTimeout>>();
   let agentSeq = 0;
   /** Plugin storage: plugin id -> key -> JSON text. */

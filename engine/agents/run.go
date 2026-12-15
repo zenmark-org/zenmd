@@ -86,6 +86,9 @@ func Ask(ctx context.Context, a Agent, r Request, out io.Writer) error {
 // AskWith is Ask with limits of its own.
 func AskWith(ctx context.Context, a Agent, r Request, out io.Writer, limits Limits) error {
 	l := limits.filled()
+	if a.Endpoint != "" {
+		return askEndpoint(ctx, a, r, out, l)
+	}
 	prompt, err := Prompt(r)
 	if err != nil {
 		return err

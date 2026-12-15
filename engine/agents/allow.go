@@ -28,7 +28,12 @@ func StorePath(dir string) string { return filepath.Join(dir, StoreFile) }
 
 // Key is what a permission is for: the agent's id, the full path of its program, its arguments and the names of its
 // extra variables. Changing any of them is another command, which asks again.
+//
+// An agent that is a model server has no program: its permission is for the id, the address and the model.
 func (a Agent) Key() string {
+	if a.Endpoint != "" {
+		return strings.Join([]string{a.ID, KindEndpoint, a.Endpoint, a.Model}, "\x00")
+	}
 	env := slices.Clone(a.Env)
 	slices.Sort(env)
 	parts := []string{a.ID, a.Found, strings.Join(a.Run, "\x1f"), strings.Join(env, "\x1f"), a.Preset}
@@ -78,9 +83,9 @@ func (s *Store) write(f storeFile) error {
 	return config.WriteAtomic(s.path, append(b, '\n'), 0o600)
 }
 
-// Allowed reports whether this very command was allowed. An agent whose program was not found never is.
+// Allowed reports whether this very command was allowed. An agent whose program was not found never is (a server has no program).
 func (s *Store) Allowed(a Agent) bool {
-	if a.Found == "" {
+	if !a.Usable() {
 		return false
 	}
 	s.mu.Lock()
@@ -90,7 +95,7 @@ func (s *Store) Allowed(a Agent) bool {
 
 // Allow remembers the agent and its command; an older permission of the same id is replaced.
 func (s *Store) Allow(a Agent) error {
-	if a.Found == "" {
+	if !a.Usable() {
 		return errors.New("The program of this agent was not found, so it cannot be allowed.")
 	}
 	s.mu.Lock()

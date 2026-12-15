@@ -316,6 +316,7 @@ func TestEndpointLimits(t *testing.T) {
 	}
 	// Silence: the server answers the headers and then says nothing.
 	quiet := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		io.Copy(io.Discard, r.Body)
 		sse(w, chunk("start"))
 		select {
 		case <-r.Context().Done():
@@ -330,6 +331,7 @@ func TestEndpointLimits(t *testing.T) {
 	}
 	// Silence before the first byte as well.
 	mute := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		io.Copy(io.Discard, r.Body)
 		select {
 		case <-r.Context().Done():
 		case <-time.After(10 * time.Second):
@@ -494,7 +496,7 @@ func TestEndpointNoProxy(t *testing.T) {
 		t.Error("the request went through the environment's proxy")
 	}
 	// Go leaves localhost out of proxies by itself, so the setting is checked as it is.
-	tr, ok := endpointClient(Limits{}).Transport.(*http.Transport)
+	tr, ok := endpointClient().Transport.(*http.Transport)
 	if !ok || tr.Proxy != nil {
 		t.Errorf("the transport can use a proxy: %+v", tr)
 	}
@@ -523,7 +525,7 @@ func TestEndpointNoRedirect(t *testing.T) {
 	if target.hits() != 0 {
 		t.Error("a redirect was followed")
 	}
-	if c := endpointClient(Limits{}); c.CheckRedirect == nil || c.CheckRedirect(&http.Request{}, nil) == nil {
+	if c := endpointClient(); c.CheckRedirect == nil || c.CheckRedirect(&http.Request{}, nil) == nil {
 		t.Error("CheckRedirect does not refuse")
 	}
 }

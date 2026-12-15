@@ -142,7 +142,12 @@ func runAsk(args []string, cwd string, stdin io.Reader, stdout, stderr io.Writer
 		def, _ := agents.Pick(cfg, "")
 		for _, a := range found {
 			note := "found"
-			if a.Found == "" {
+			if a.Endpoint != "" { // a server on this Mac: whether it answers, not whether a program is there
+				note = "No server at " + a.Endpoint
+				if agents.CheckServer(context.Background(), a) {
+					note = "Server answering"
+				}
+			} else if a.Found == "" {
 				note = "not found"
 			}
 			if a.ID == def.ID {
@@ -184,13 +189,21 @@ func runAsk(args []string, cwd string, stdin io.Reader, stdout, stderr io.Writer
 		}
 		return fail(stderr, err)
 	}
-	if agent.Found == "" {
+	if !agent.Usable() {
 		return fail(stderr, fmt.Errorf("The program of the agent %s was not found (%s). Install it, or give its full path in config.yml.", agent.ID, agent.Command()))
 	}
 
 	if !yes && !store.Allowed(agent) {
 		question := fmt.Sprintf("zenmd will run the agent %s:\n  %s\n\nand send it this text, which it may pass to its provider:\n\n%s\n"+
 			"Allow it, and remember the permission? [y/N] ", agent.ID, agent.Command(), indent(prompt))
+		if agent.Endpoint != "" {
+			model := "the model the server was started with"
+			if agent.Model != "" {
+				model = "the model " + agent.Model
+			}
+			question = fmt.Sprintf("zenmd will ask the agent %s, a model server on this Mac:\n  %s\n\nand send it this text, using %s. The text goes to that server on this Mac and nowhere else:\n\n%s\n"+
+				"Allow it, and remember the permission? [y/N] ", agent.ID, agent.Endpoint, model, indent(prompt))
+		}
 		ok, err := askTerminal(question)
 		if err != nil {
 			return fail(stderr, fmt.Errorf("The agent %s has not been allowed, and zenmd cannot ask (%v). Allow it in Zenmark's Settings › Agents, or give --yes to send this once.", agent.ID, err))

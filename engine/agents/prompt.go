@@ -108,3 +108,13 @@ func group(n int) string {
 	}
 	return s
 }
+
+// Messages is what is sent to a model server as the chat: one user message that holds the prompt (the same text a program
+// gets on its standard input), markers included.
+func Messages(r Request) ([]Message, error) {
+	p, err := Prompt(r)
+	if err != nil {
+		return nil, err
+	}
+	return []Message{{Role: "user", Content: p}}, nil
+}

@@ -296,7 +296,8 @@ export type ConfirmAgentOptions = {
 /**
  * The dialog of the first use: it names the agent and its command, shows the exact text that will be sent (asked of the host,
  * which builds it), and says that the agent may pass it to its provider and that a custom command may have tools of its
- * own. Cancel is the default; resolves true only for Allow.
+ * own. For a model server on this Mac (phase 2c) it shows the address and the model instead, and says the text goes to a
+ * server on this Mac. Cancel is the default; resolves true only for Allow.
  */
 export async function confirmAgentUse(o: ConfirmAgentOptions): Promise<boolean> {
   const { doc, host } = o;
@@ -314,24 +315,29 @@ export async function confirmAgentUse(o: ConfirmAgentOptions): Promise<boolean> 
     showStatus(doc, "Zenmark could not show what would be sent, so nothing was sent.", { error: true });
     return false;
   }
+  const server = info.kind === "endpoint";
   return new Promise<boolean>((resolve) => {
     let allowed = false;
     const d = confirmDialog({
       doc,
-      title: `Run the agent “${info!.id}”?`,
-      message: "Zenmark will start this command and send it the text below on its standard input. The agent may pass the text to its provider.",
+      title: server ? `Ask the agent “${info!.id}”?` : `Run the agent “${info!.id}”?`,
+      message: server
+        ? "Zenmark will send the text below to a model server on this Mac, and to nothing else."
+        : "Zenmark will start this command and send it the text below on its standard input. The agent may pass the text to its provider.",
       confirm: "Allow",
       onConfirm: () => { allowed = true; },
       onClose: () => queueMicrotask(() => resolve(allowed)), // onConfirm runs just after onClose
     });
     const box = d.el.querySelector(".zen-confirm")!;
-    const command = el("p", "zen-agent-command", info!.command);
+    const command = el("p", "zen-agent-command", server ? `${info!.endpoint ?? info!.command} · ${info!.model ? `model ${info!.model}` : "the model the server was started with"}` : info!.command);
     const sent = el("pre", "zen-agent-sent", prompt);
     sent.tabIndex = 0;
     sent.setAttribute("aria-label", "The text that will be sent");
-    const caveat = el("p", "zen-confirm-message", info!.preset
-      ? "Zenmark starts it with its tools turned off. You are asked once for this command; changing it asks again."
-      : "This is a command of your own: it may have tools of its own, which Zenmark cannot prevent. You are asked once for this command; changing it asks again.");
+    const caveat = el("p", "zen-confirm-message", server
+      ? "The server runs on this Mac. You are asked once for this address and model; changing either asks again."
+      : info!.preset
+        ? "Zenmark starts it with its tools turned off. You are asked once for this command; changing it asks again."
+        : "This is a command of your own: it may have tools of its own, which Zenmark cannot prevent. You are asked once for this command; changing it asks again.");
     box.querySelector(".zen-confirm-message")!.after(command, sent, caveat);
     o.onOpen?.(d);
   });
