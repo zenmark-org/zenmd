@@ -156,14 +156,14 @@ keeps reading and follows the unsaved text live.
 ┌──────────────────────────────────────────────────────────┐
 │ Install ●                                  [Split] [Done] │
 ├──────────────────────────────────────────────────────────┤
-│ B  I  S  H1 H2  “ ”  •  1.  ☐  </>  🔗  ▦                 │  toolbar 36px
+│ B  I  S  H1 H2  “ ”  •  1.  ☐  </>  🔗  ▦      ● 2 problems │  toolbar 36px
 ├───────────────────────────┬──────────────────────────────┤
 │ 1 # Install               │ Install                      │
 │ 2                         │ ───────                      │
 │ 3 Run **zen** …           │ Run zen …                    │
 │   source (mono, numbered) │ preview (as reader)          │
 ├───────────────────────────┴──────────────────────────────┤
-│ Problems  1 error, 1 warning                             │  full width
+│ Inspector (when open) · Problems tab                     │  editor column
 └──────────────────────────────────────────────────────────┘
 ```
 
@@ -178,8 +178,12 @@ keeps reading and follows the unsaved text live.
   latest answer wins. It mounts like the reader, so plugin colours, diagrams
   and scripts work. Links in the preview do nothing.
 - **Scroll sync.** The preview follows the source by proportion.
-- **Source.** Line numbers, syntax colours, and Vale squiggles. The Problems
-  console spans the full width under both panes.
+- **Source.** Line numbers, syntax colours and Vale squiggles. Problems are
+  in the Inspector's Problems tab; the toolbar's count opens it.
+- **Panels.** A new editor window opens with the source only (Split only when
+  it was left on). Header order: dot, Split, Agent, Inspector, Done, as in the
+  main window. Split stacks when the editor column, not the window, is
+  narrower than 900px, so an open Agent panel can stack it.
 - **Toolbar.** Bold ⌘B, italic ⌘I, strikethrough, H1, H2, quote, bullet list,
   numbered list, task, code, link ⌘K, table. Buttons are grayscale text
   glyphs with `aria-label` and a tooltip showing the shortcut. Each wraps the

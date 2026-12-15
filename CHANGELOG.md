@@ -20,6 +20,7 @@ follows [Semantic Versioning](https://semver.org) (see docs/wiki/VERSIONING.md).
 
 ### Changed
 - A built site reads at the app's width: 94ch of text on screen (about GitHub's column) instead of 68ch; print and PDF are unchanged.
+- The editor window is less crowded: problems are listed once, in the Inspector, with a count in the toolbar that opens them; a new editor window opens with no panels, the buttons follow the main window's order, and Split stacks when the Agent panel leaves too little room (#66).
 - Go API: `NativePrint` and `PrintFromContext` in `kit/desktop` take the name of the paper to print on as a last argument; pass `""` for the system's default paper.
 
 ### Fixed
