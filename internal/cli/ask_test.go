@@ -496,3 +496,125 @@ func TestAskEdit(t *testing.T) {
 		t.Errorf("a missing page: %d %q", code, errText)
 	}
 }
+
+// assistFolder is a folder with a page that has a broken link, a second page, and the settings that make it a folder.
+func assistFolder(t *testing.T) (dir, page string) {
+	t.Helper()
+	dir = t.TempDir()
+	files := map[string]string{
+		".zenmd.yml":     "version: 1\n",
+		"README.md":      "# Home\n",
+		"guide/other.md": "# Other page\n",
+		"guide/page.md":  "# Install\n\nFirst, see [x](nope.md).\n\n## Usage\n\nSecond.\n\n## Last\n\nThird.\n",
+	}
+	for name, body := range files {
+		p := filepath.Join(dir, name)
+		os.MkdirAll(filepath.Dir(p), 0o755)
+		if err := os.WriteFile(p, []byte(body), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	return dir, filepath.Join(dir, "guide", "page.md")
+}
+
+// Behaviour 80: zenmd ask edit --section/--lines and zenmd ask insert --line: the answer is spliced into the whole page and
+// printed; the guide and the facts are in the prompt; the new problems go to stderr; the file is never written.
+func TestAskAssist(t *testing.T) {
+	e := newAskEnv(t)
+	dir, page := assistFolder(t)
+	before, _ := os.ReadFile(page)
+	e.script("agent", "cat > '"+e.input+"'\ntouch '"+e.marker+"'\nprintf '## Usage\\n\\nNew text, see [y](new.md).\\n'\n")
+
+	// --section: the heading's section is the target; the page is printed with the section replaced.
+	code, out, errText := ask(t, dir, "", "edit", "rewrite this", "--page", page, "--section", "Usage", "--yes")
+	if code != 0 {
+		t.Fatalf("edit --section: %d %q", code, errText)
+	}
+	want := "# Install\n\nFirst, see [x](nope.md).\n\n## Usage\n\nNew text, see [y](new.md).\n\n## Last\n\nThird.\n"
+	if out != want {
+		t.Errorf("the new page:\n%q\nwant\n%q", out, want)
+	}
+	sent := e.sent()
+	for _, w := range []string{"rewrite this", "Second.", "other.md — Other page", "use these blocks as shown", "lini"} {
+		if !strings.Contains(sent, w) {
+			t.Errorf("the agent was not sent %q:\n%s", w, sent)
+		}
+	}
+	if strings.Contains(sent, "Third.") || strings.Contains(sent, "nope.md") {
+		t.Errorf("only the section is the target, and only its problems are facts:\n%s", sent)
+	}
+	for _, bad := range []string{dir, "guide/page.md"} {
+		if strings.Contains(sent, bad) {
+			t.Errorf("a path leaked (%q):\n%s", bad, sent)
+		}
+	}
+	if !strings.Contains(errText, "1 new problem") || !strings.Contains(errText, "new.md") || !strings.Contains(errText, "line 7") {
+		t.Errorf("the new-problem list on stderr: %q", errText)
+	}
+	if after, _ := os.ReadFile(page); string(after) != string(before) {
+		t.Error("the file was written")
+	}
+
+	// --lines a-b: that part of the page.
+	e.reset()
+	e.script("agent", "cat > '"+e.input+"'\ntouch '"+e.marker+"'\nprintf 'Second, changed.\\n'\n")
+	code, out, errText = ask(t, dir, "", "edit", "change it", "--page", page, "--lines", "7-7", "--yes")
+	if code != 0 || !strings.Contains(out, "## Usage\n\nSecond, changed.\n\n## Last") || strings.Contains(e.sent(), "Third.") {
+		t.Errorf("edit --lines: %d %q %q\nsent:\n%s", code, out, errText, e.sent())
+	}
+	if !strings.Contains(errText, "problem") && errText != "" {
+		t.Logf("stderr: %q", errText)
+	}
+
+	// insert --line n: the text lands after that line, on lines of its own; the whole page is printed.
+	e.reset()
+	e.script("agent", "cat > '"+e.input+"'\ntouch '"+e.marker+"'\nprintf 'A new paragraph.\\n'\n")
+	code, out, errText = ask(t, dir, "", "insert", "add a paragraph", "--page", page, "--line", "3", "--yes")
+	if code != 0 {
+		t.Fatalf("insert: %d %q", code, errText)
+	}
+	if want := "# Install\n\nFirst, see [x](nope.md).\n\nA new paragraph.\n\n## Usage"; !strings.HasPrefix(out, want) {
+		t.Errorf("insert --line 3:\n%q", out)
+	}
+	if !strings.Contains(e.sent(), "add a paragraph") || !strings.Contains(e.sent(), "other.md — Other page") {
+		t.Errorf("insert prompt:\n%s", e.sent())
+	}
+	if after, _ := os.ReadFile(page); string(after) != string(before) {
+		t.Error("the file was written by insert")
+	}
+
+	// Bad ranges and headings exit 2, and nothing is sent.
+	for name, c := range map[string][]string{
+		"no such section": {"edit", "x", "--page", page, "--section", "Nowhere", "--yes"},
+		"lines outside":   {"edit", "x", "--page", page, "--lines", "5-99", "--yes"},
+		"lines reversed":  {"edit", "x", "--page", page, "--lines", "6-3", "--yes"},
+		"lines garbage":   {"edit", "x", "--page", page, "--lines", "a-b", "--yes"},
+		"line outside":    {"insert", "x", "--page", page, "--line", "99", "--yes"},
+		"line zero":       {"insert", "x", "--page", page, "--line", "0", "--yes"},
+		"insert no line":  {"insert", "x", "--page", page, "--yes"},
+		"insert no page":  {"insert", "x", "--line", "1", "--yes"},
+		"both":            {"edit", "x", "--page", page, "--section", "Usage", "--lines", "1-2", "--yes"},
+		"section no page": {"edit", "x", "--section", "Usage", "--yes"},
+		"insert no text":  {"insert", "--page", page, "--line", "1", "--yes"},
+		"line with edit":  {"edit", "x", "--page", page, "--line", "3", "--yes"},
+	} {
+		e.reset()
+		if code, _, errText = ask(t, dir, "", c...); code != 2 || e.ran() || errText == "" {
+			t.Errorf("%s: exit %d, ran %v, %q", name, code, e.ran(), errText)
+		}
+	}
+	_, _, errText = ask(t, dir, "", "edit", "x", "--page", page, "--section", "Nowhere", "--yes")
+	if !strings.Contains(errText, `No section "Nowhere" in page.md`) {
+		t.Errorf("the message: %q", errText)
+	}
+	_, _, errText = ask(t, dir, "", "edit", "x", "--page", page, "--lines", "5-99", "--yes")
+	if !strings.Contains(errText, "Lines 5-99 are outside page.md") {
+		t.Errorf("the message: %q", errText)
+	}
+	// A section heading inside a code fence is not a section.
+	fenced := filepath.Join(dir, "fenced.md")
+	os.WriteFile(fenced, []byte("# T\n\n```\n## Hidden\n```\n"), 0o644)
+	if code, _, _ = ask(t, dir, "", "edit", "x", "--page", fenced, "--section", "Hidden", "--yes"); code != 2 {
+		t.Errorf("a heading in a fence: %d", code)
+	}
+}
