@@ -1714,3 +1714,193 @@ test("the header's range selects the lines in the editor, and is off when the te
   expect(blocks()[0].querySelector('button[data-action="show-lines"]')).toBeNull();
   expect(blocks()[0].querySelector(".zen-agent-change-head")!.textContent).toMatch(/^Whole page: /);
 });
+
+
+// ---- behaviour 90: rendered as it streams
+
+/** A preview whose renders are held until the test lets each one go: the calls, and a way to finish or fail one. */
+function heldPreview() {
+  const calls: { md: string; ok: (html?: string) => void; fail: () => void }[] = [];
+  previewFn = vi.fn((_p: string, md: string) => new Promise<Page>((resolve, reject) => {
+    calls.push({ md, ok: (html) => resolve(htmlPage(html ?? `<p class="rendered">${md}</p>`)), fail: () => reject(new Error("no render")) });
+  }));
+  return calls;
+}
+const heads = () => Array.from(answer()!.querySelectorAll(".zen-page")).map((n) => n.textContent);
+const tailText = () => answer()!.querySelector(".zen-agent-stream-tail")?.textContent ?? "";
+
+async function streaming(host = makeHost(), action: AgentRequest["action"] = "explain") {
+  vi.useFakeTimers();
+  mountPanel(host);
+  const s = session(host);
+  const e = s.ask(req({ action }), readerOrigin());
+  await settle();
+  return { s, e };
+}
+
+test("while it streams, the finished blocks are rendered and the block being written is plain text below", async () => {
+  previewFn = renderedPreview();
+  await streaming();
+  emit("id1", "First **a**\n\nSecond **b**");
+  await settle();
+  expect(previewFn).toHaveBeenCalledTimes(1);
+  expect(previewFn).toHaveBeenCalledWith("docs/page.md", "First **a**\n\n");
+  expect(answer()!.querySelectorAll(".zen-page.zen-agent-rendered")).toHaveLength(1);
+  expect(answer()!.querySelector(".zen-page strong")!.textContent).toBe("a");
+  expect(tailText()).toBe("Second **b**"); // plain: the marks are still there
+  expect(answer()!.getAttribute("aria-busy")).toBe("true");
+});
+
+test("an open fence stays in the plain tail; no blank line yet renders nothing", async () => {
+  previewFn = renderedPreview();
+  await streaming();
+  emit("id1", "One line\nand another");
+  await settle();
+  expect(previewFn).not.toHaveBeenCalled();
+  emit("id1", "\n\n```js\nlet a;\n\nlet b;");
+  await settle();
+  expect(previewFn).toHaveBeenCalledTimes(1);
+  expect(previewFn).toHaveBeenLastCalledWith("docs/page.md", "One line\nand another\n\n");
+  expect(tailText()).toBe("```js\nlet a;\n\nlet b;");
+});
+
+test("renders are at most one every 250 ms; text that arrives in between waits for the next one", async () => {
+  previewFn = renderedPreview();
+  await streaming();
+  emit("id1", "A\n\n");
+  await settle();
+  expect(previewFn).toHaveBeenCalledTimes(1);
+  emit("id1", "B\n\n");
+  await settle();
+  emit("id1", "C\n\nD");
+  await settle();
+  expect(previewFn).toHaveBeenCalledTimes(1); // too soon
+  await vi.advanceTimersByTimeAsync(249);
+  expect(previewFn).toHaveBeenCalledTimes(1);
+  await vi.advanceTimersByTimeAsync(1);
+  await settle();
+  expect(previewFn).toHaveBeenCalledTimes(2);
+  expect(previewFn).toHaveBeenLastCalledWith("docs/page.md", "A\n\nB\n\nC\n\n"); // the two pieces in one render
+  expect(tailText()).toBe("D");
+  await vi.advanceTimersByTimeAsync(1000);
+  await settle();
+  expect(previewFn).toHaveBeenCalledTimes(2); // the head has not changed: nothing to render
+});
+
+test("one render at a time: text during a render waits, and the shown render is never blank", async () => {
+  const calls = heldPreview();
+  await streaming();
+  emit("id1", "A\n\nB");
+  await settle();
+  expect(calls).toHaveLength(1);
+  expect(heads()).toEqual([]); // the first one is not ready: the plain text is there
+  expect(answer()!.textContent).toContain("A");
+  emit("id1", "\n\nC");
+  await vi.advanceTimersByTimeAsync(2000);
+  await settle();
+  expect(calls).toHaveLength(1); // still the one render
+  calls[0].ok();
+  await settle();
+  expect(heads()).toEqual(["A\n\n"]);
+  await vi.advanceTimersByTimeAsync(250);
+  await settle();
+  expect(calls).toHaveLength(2);
+  expect(calls[1].md).toBe("A\n\nB\n\n");
+  expect(heads()).toEqual(["A\n\n"]); // the old render stays until the new one is ready
+  expect(answer()!.textContent).toContain("A");
+  calls[1].ok();
+  await settle();
+  expect(heads()).toEqual(["A\n\nB\n\n"]);
+  expect(tailText()).toBe("C");
+});
+
+test("the final text is rendered whole once the answer ends, and Copy gives the markdown", async () => {
+  previewFn = renderedPreview();
+  const { s, e } = await streaming();
+  emit("id1", "A **a**\n\nB **b**");
+  await settle();
+  emit("id1", "\n\nC **c**", true);
+  await settle();
+  expect(previewFn).toHaveBeenLastCalledWith("docs/page.md", "A **a**\n\nB **b**\n\nC **c**");
+  expect(answer()!.querySelectorAll(".zen-page")).toHaveLength(1);
+  expect(answer()!.querySelectorAll("strong")).toHaveLength(3);
+  expect(answer()!.querySelector(".zen-agent-stream-tail")).toBeNull();
+  btn("copy")!.click();
+  await settle();
+  expect(clip).toEqual(["A **a**\n\nB **b**\n\nC **c**"]);
+  expect(s.answer(e)).toBe("A **a**\n\nB **b**\n\nC **c**");
+});
+
+test("a render that fails keeps the last good one and the plain tail", async () => {
+  const calls = heldPreview();
+  await streaming();
+  emit("id1", "A\n\nB");
+  await settle();
+  calls[0].ok();
+  await settle();
+  emit("id1", "\n\nC");
+  await vi.advanceTimersByTimeAsync(250);
+  await settle();
+  expect(calls).toHaveLength(2);
+  calls[1].fail();
+  await settle();
+  expect(heads()).toEqual(["A\n\n"]);
+  expect(tailText()).toBe("B\n\nC"); // what is not rendered is plain
+  emit("id1", "\n\nD");
+  await vi.advanceTimersByTimeAsync(250);
+  await settle();
+  expect(calls).toHaveLength(3); // the next piece tries again
+});
+
+test("a render that is late when the answer has ended is ignored", async () => {
+  const calls = heldPreview();
+  await streaming();
+  emit("id1", "Old\n\nstill");
+  await settle();
+  emit("id1", " going", true);
+  await settle();
+  expect(calls.map((c) => c.md)).toEqual(["Old\n\n", "Old\n\nstill going"]);
+  calls[0].ok('<p class="rendered">STALE</p>');
+  await settle();
+  expect(answer()!.textContent).not.toContain("STALE");
+  calls[1].ok('<p class="rendered">FINAL</p>');
+  await settle();
+  expect(heads()).toEqual(["FINAL"]);
+  expect(answer()!.textContent).not.toContain("STALE");
+});
+
+test("a render that is late after Clear is ignored", async () => {
+  const calls = heldPreview();
+  const { s } = await streaming();
+  emit("id1", "Old\n\nstill");
+  await settle();
+  s.clear("requests");
+  await settle();
+  expect(tab().querySelector(".zen-agent-block")).toBeNull();
+  calls[0].ok();
+  await settle();
+  await vi.advanceTimersByTimeAsync(1000);
+  await settle();
+  expect(tab().querySelector(".zen-page")).toBeNull();
+  expect(calls).toHaveLength(1);
+});
+
+test("Fix, Edit and the reasoning stay plain while they stream", async () => {
+  previewFn = renderedPreview();
+  await streaming(makeHost(), "fix");
+  emit("id1", "A\n\nB");
+  await settle();
+  expect(previewFn).not.toHaveBeenCalled();
+  expect(answer()!.querySelector(".zen-page")).toBeNull();
+  expect(answer()!.textContent).toBe("A\n\nB");
+});
+
+test("the thinking fold stays plain while the answer is rendered", async () => {
+  previewFn = renderedPreview();
+  await streaming();
+  emit("id1", "<think>hmm **x**\n\nmore</think>A **a**\n\nB");
+  await settle();
+  expect(previewFn).toHaveBeenCalledWith("docs/page.md", "A **a**\n\n");
+  expect(tab().querySelector(".zen-agent-thinking-text")!.textContent).toBe("hmm **x**\n\nmore");
+  expect(tab().querySelector(".zen-agent-thinking-text .zen-page")).toBeNull();
+});

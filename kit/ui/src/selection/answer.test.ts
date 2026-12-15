@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { beforeEach, expect, test, vi } from "vitest";
 import type { Page } from "../host";
-import { changeHeader, diffBody, insertHeader, renderAnswer, sectionTitle, stripMarkers } from "./answer";
+import { changeHeader, diffBody, insertHeader, renderAnswer, sectionTitle, splitFinished, stripMarkers } from "./answer";
 import { diffRows } from "./changes";
 
 // Phase 2g: rendered answers (behaviour 85) and the diff view of an edit (behaviour 86).
@@ -99,4 +99,59 @@ test("the diff: removed and added lines with their numbers and marks, unchanged 
   expect(now).toHaveLength(6 + 12);
   expect(text(now[0])).toBe("1   line 1");
   expect(text(now[11])).toBe("12   line 12");
+});
+
+
+// ---- behaviour 90: the split at the last finished block
+
+test("splitFinished: the head ends at the last blank line, the tail is the block being written", () => {
+  expect(splitFinished("One\n\nTwo\n\nThr")).toEqual({ head: "One\n\nTwo\n\n", tail: "Thr" });
+  expect(splitFinished("One\n\nTwo\n\n")).toEqual({ head: "One\n\nTwo\n\n", tail: "" });
+  expect(splitFinished("One\n  \nTwo")).toEqual({ head: "One\n  \n", tail: "Two" }); // a line of spaces is blank
+});
+
+test("splitFinished: no blank line yet, or only a line break, leaves everything in the tail", () => {
+  expect(splitFinished("")).toEqual({ head: "", tail: "" });
+  expect(splitFinished("One line")).toEqual({ head: "", tail: "One line" });
+  expect(splitFinished("One\nTwo")).toEqual({ head: "", tail: "One\nTwo" });
+  expect(splitFinished("One\n")).toEqual({ head: "", tail: "One\n" });
+  expect(splitFinished("\n\nOne")).toEqual({ head: "", tail: "\n\nOne" }); // blank lines before any text finish nothing
+});
+
+test("splitFinished: a blank line inside an open fence does not finish the block, a closed fence does", () => {
+  expect(splitFinished("Intro\n\n```go\nA\n\nB")).toEqual({ head: "Intro\n\n", tail: "```go\nA\n\nB" });
+  expect(splitFinished("Intro\n\n```go\nA\n\nB\n```\n\nafter")).toEqual({ head: "Intro\n\n```go\nA\n\nB\n```\n\n", tail: "after" });
+  expect(splitFinished("```\nA\n\nB")).toEqual({ head: "", tail: "```\nA\n\nB" }); // an unclosed fence from the start
+  expect(splitFinished("Intro\n\n~~~\nA\n\nB")).toEqual({ head: "Intro\n\n", tail: "~~~\nA\n\nB" });
+  expect(splitFinished("~~~\nA\n\n~~~\n\nz")).toEqual({ head: "~~~\nA\n\n~~~\n\n", tail: "z" });
+});
+
+test("splitFinished: a longer fence closes only with as many marks, of its own kind", () => {
+  expect(splitFinished("````md\n```\nx\n```\n\ny")).toEqual({ head: "", tail: "````md\n```\nx\n```\n\ny" }); // the inner fence is text
+  expect(splitFinished("````md\n```\nx\n```\n````\n\ny")).toEqual({ head: "````md\n```\nx\n```\n````\n\n", tail: "y" });
+  expect(splitFinished("~~~\nx\n```\n\ny")).toEqual({ head: "", tail: "~~~\nx\n```\n\ny" }); // ``` does not close ~~~
+  expect(splitFinished("```\nx\n``` not a close\n\ny")).toEqual({ head: "", tail: "```\nx\n``` not a close\n\ny" });
+});
+
+test("splitFinished: a fence nested in a list item (indented) counts", () => {
+  const t = "- item\n\n  ```sh\n  a\n\n  b";
+  expect(splitFinished(t)).toEqual({ head: "- item\n\n", tail: "  ```sh\n  a\n\n  b" });
+  expect(splitFinished(`${t}\n  \`\`\`\n\n- next`)).toEqual({ head: `${t}\n  \`\`\`\n\n`, tail: "- next" });
+});
+
+test("splitFinished: a ::: container finishes only at its closing line, fences in it too", () => {
+  expect(splitFinished("A\n\n::: note\nx\n\ny")).toEqual({ head: "A\n\n", tail: "::: note\nx\n\ny" });
+  expect(splitFinished("A\n\n::: note\nx\n\ny\n:::\n\nz")).toEqual({ head: "A\n\n::: note\nx\n\ny\n:::\n\n", tail: "z" });
+  expect(splitFinished(":::: outer\n::: inner\nx\n:::\n\ny")).toEqual({ head: "", tail: ":::: outer\n::: inner\nx\n:::\n\ny" }); // the outer one is still open
+  expect(splitFinished("::: a\n```\n:::\n\n```\n\nq")).toEqual({ head: "", tail: "::: a\n```\n:::\n\n```\n\nq" }); // ::: inside a fence is text
+});
+
+test("splitFinished: CRLF line breaks work as LF, and head + tail is always the whole text", () => {
+  const t = "One\r\n\r\nTwo\r\n\r\nThr";
+  expect(splitFinished(t)).toEqual({ head: "One\r\n\r\nTwo\r\n\r\n", tail: "Thr" });
+  expect(splitFinished("```\r\nA\r\n\r\nB")).toEqual({ head: "", tail: "```\r\nA\r\n\r\nB" });
+  for (const x of ["a\n\nb", "```\n\n", "::: x\n\n:::\n\nq", "a\r\n\r\nb"]) {
+    const r = splitFinished(x);
+    expect(r.head + r.tail).toBe(x);
+  }
 });
