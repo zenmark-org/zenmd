@@ -37,7 +37,18 @@ export type AgentTurn = { question: string; answer: string };
  * `chat` (phase 2d) is a question of the Agent panel's box: `text` is "", `question` is the question, `page` is the open page's
  * markdown source when the Page chip is on (never its path) and `history` the earlier turns of the conversation.
  */
-export type AgentRequest = { action: "explain" | "fix" | "ask" | "chat"; title: string; text: string; question?: string; page?: string; history?: AgentTurn[] };
+export type AgentRequest = {
+  action: "explain" | "fix" | "ask" | "chat" | "edit";
+  title: string;
+  text: string;
+  question?: string;
+  page?: string;
+  history?: AgentTurn[];
+  /** Edit (phase 2e): what to change `text` to; the user's own words. */
+  instruction?: string;
+  /** Edit: `text` is the whole page being edited, not a selection (the limit is 48,000 characters, and it is never cut). */
+  whole?: boolean;
+};
 /**
  * An agent of config.yml: its command as it is shown, whether the program was found, the default, and whether this very command is
  * allowed. `kind` says what it is; a model server on this Mac (`"endpoint"`) has its `endpoint` address and `model` ("" is the one

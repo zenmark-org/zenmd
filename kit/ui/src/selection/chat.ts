@@ -6,7 +6,7 @@
 // closing the window forgets it. Menu requests (Explain, Fix…, Ask…) do not read it and do not join it.
 import type { AgentRequest, AgentTurn } from "../host";
 import { el } from "../shell/dom";
-import type { AgentEntry, AgentHost, AgentSession } from "./ask";
+import type { AgentEntry, AgentHost, AgentOrigin, AgentSession } from "./ask";
 import { showStatus } from "./status";
 
 /** A page is cut here, in characters (the Go side cuts the same way). */
@@ -51,6 +51,41 @@ export function trimHistory(turns: readonly AgentTurn[]): AgentTurn[] {
   }
   return keep;
 }
+
+/**
+ * The editor of this window, as the box's Edit toggle sees it (phase 2e): the page's text as it is now (the draft), the
+ * selection, the way to put text in as one undo step, and a way to hear when the text or the selection changes.
+ */
+export type EditorTarget = {
+  path: string;
+  source(): string;
+  /** The editor's selection in UTF-16 units; null when there is none. */
+  selection(): { start: number; end: number } | null;
+  replace(range: { start: number; end: number }, text: string): void;
+  subscribe(fn: () => void): () => void;
+};
+
+const editors = new WeakMap<Document, { target: EditorTarget | null; subs: Set<() => void> }>();
+const editorSlot = (doc: Document) => {
+  let s = editors.get(doc);
+  if (!s) editors.set(doc, (s = { target: null, subs: new Set() }));
+  return s;
+};
+
+/** The editor of this window says it is there. Returns the way to say it is gone. Only one editor is shown at a time: the last one wins. */
+export function registerEditor(doc: Document, target: EditorTarget): () => void {
+  const slot = editorSlot(doc);
+  slot.target = target;
+  slot.subs.forEach((fn) => fn());
+  return () => {
+    if (slot.target !== target) return;
+    slot.target = null;
+    slot.subs.forEach((fn) => fn());
+  };
+}
+
+const words = (s: string): number => s.trim().split(/\s+/).filter(Boolean).length;
+const NOT_EDITABLE = "Open the page in the editor to edit it";
 
 /** What the panel follows: the path of the page shown in the window (or being edited), "" or null for none. */
 export type PageFollower = {
@@ -109,6 +144,10 @@ export function createChat(o: ChatOptions): Chat {
   box.setAttribute("aria-label", "Ask the agent");
   box.setAttribute("aria-describedby", noteEl.id);
   box.spellcheck = true;
+  const editBtn = el("button", "zen-chat-edit", "Edit");
+  editBtn.type = "button";
+  editBtn.dataset.action = "chat-edit";
+  editBtn.setAttribute("aria-pressed", "false");
   const sendBtn = el("button", "primary zen-chat-send", "Send");
   sendBtn.type = "button";
   sendBtn.dataset.action = "chat-send";
@@ -116,8 +155,15 @@ export function createChat(o: ChatOptions): Chat {
   stopBtn.type = "button";
   stopBtn.dataset.action = "chat-stop";
   stopBtn.hidden = true;
-  row.append(box, sendBtn, stopBtn);
-  root.append(context, noteEl, row);
+  row.append(box, editBtn, sendBtn, stopBtn);
+  // Why Edit is off, with the way out: in the reader the page has no place in the editor's text.
+  const editNote = el("div", "zen-chat-edit-note");
+  const editHint = el("p", "zen-chat-edit-hint", NOT_EDITABLE);
+  const openBtn = el("button", "ghost zen-chat-open-editor", "Open in Editor");
+  openBtn.type = "button";
+  openBtn.dataset.action = "chat-open-editor";
+  editNote.append(editHint, openBtn);
+  root.append(context, noteEl, row, editNote);
 
   const turns: AgentTurn[] = []; // the kept turns: only finished, successful ones
   const recorded = new WeakSet<AgentEntry>();
@@ -133,6 +179,9 @@ export function createChat(o: ChatOptions): Chat {
   let gen = 0; // the conversation's number: New Conversation starts another
   let loadSeq = 0;
   let destroyed = false;
+  let editing = false; // the Edit toggle: the next message edits the page or the selection
+  let editor: EditorTarget | null = editorSlot(doc).target;
+  let offEditor: (() => void) | null = null;
 
   const fire = () => changed.forEach((fn) => fn());
   const over = (e: AgentEntry) => e.status === "done" || e.status === "failed" || e.status === "cancelled";
@@ -159,14 +208,38 @@ export function createChat(o: ChatOptions): Chat {
   const tooLong = () => chars(question()) > MAX_CHAT_QUESTION;
   const canSend = () => question() !== "" && !tooLong() && !busy();
 
+  /** What an edit changes now: the editor's selection when it has one with text in it, else the whole page. */
+  function aim(): { text: string; range: { start: number; end: number }; whole: boolean } | null {
+    if (!editor) return null;
+    const src = editor.source();
+    const sel = editor.selection();
+    if (sel) {
+      const start = Math.max(0, Math.min(sel.start, sel.end));
+      const end = Math.min(src.length, Math.max(sel.start, sel.end));
+      const text = src.slice(start, end);
+      if (text.trim()) return { text, range: { start, end }, whole: false };
+    }
+    return { text: src, range: { start: 0, end: src.length }, whole: true };
+  }
+
   function refresh(): void {
     const running = busy();
+    if (!editor) editing = false;
     sendBtn.disabled = !canSend();
     sendBtn.hidden = running;
     stopBtn.hidden = !running;
+    editBtn.disabled = !editor;
+    editBtn.setAttribute("aria-pressed", String(editing));
+    box.placeholder = editing ? "Say how to change the page or the selection…" : "Ask about this page…";
+    editBtn.title = !editor ? NOT_EDITABLE : editing ? "The next message changes the page or the selection. Click to ask a question instead." : "Make the next message an edit of the page or the selection";
+    const showHint = !editor && Boolean(path) && source !== null;
+    editNote.hidden = !showHint;
+    openBtn.hidden = !host.openEditor;
     const n = chars(question());
     const parts: string[] = [];
-    if (chipOn && path && source !== null && pageCut) parts.push(`Only the first ${group(MAX_CHAT_PAGE)} characters are sent.`);
+    const target = editing ? aim() : null;
+    if (!editing && chipOn && path && source !== null && pageCut) parts.push(`Only the first ${group(MAX_CHAT_PAGE)} characters are sent.`);
+    if (target?.whole && chars(target.text) > MAX_CHAT_PAGE) parts.push(`This page is longer than ${group(MAX_CHAT_PAGE)} characters: select the part to edit.`);
     if (n > MAX_CHAT_QUESTION) parts.push(`The question has ${group(n)} characters; the most Zenmark sends is ${group(MAX_CHAT_QUESTION)}.`);
     noteEl.textContent = parts.join(" ");
     noteEl.hidden = parts.length === 0;
@@ -174,6 +247,20 @@ export function createChat(o: ChatOptions): Chat {
   }
 
   function drawChip(): void {
+    const target = editing ? aim() : null;
+    if (target && editor) {
+      // An edit says what it will change: the selection or the page. It is not for leaving out.
+      const n = words(target.text);
+      chip.hidden = false;
+      context.hidden = false;
+      chip.disabled = true;
+      chipLabel.textContent = target.whole ? `Page: ${pageTitle(target.text, editor.path)}` : `Selection: ${n} ${n === 1 ? "word" : "words"}`;
+      chipMark.textContent = "";
+      chip.title = target.whole ? "The whole page is changed. Select part of it to change only that." : "Only the selection is changed.";
+      chip.classList.remove("is-off");
+      return;
+    }
+    chip.disabled = false;
     const show = Boolean(path) && source !== null;
     chip.hidden = !show;
     context.hidden = !show;
@@ -202,9 +289,28 @@ export function createChat(o: ChatOptions): Chat {
     if (active && !over(active)) session.cancel(active);
   });
   chip.addEventListener("click", () => {
+    if (editing) return; // an edit's chip only says what it changes
     chipOn = !chipOn;
     refresh();
   });
+  editBtn.addEventListener("click", () => {
+    if (!editor) return;
+    editing = !editing;
+    refresh();
+  });
+  openBtn.addEventListener("click", () => {
+    if (path && host.openEditor) void host.openEditor(path).catch((err) => showStatus(doc, message(err), { error: true }));
+  });
+
+  // The editor of this window: it comes and goes, and tells when its text or selection changes.
+  function followEditor(): void {
+    offEditor?.();
+    editor = editorSlot(doc).target;
+    offEditor = editor ? editor.subscribe(refresh) : null;
+    refresh();
+  }
+  const slotSubs = editorSlot(doc).subs;
+  slotSubs.add(followEditor);
 
   // ---- the page
 
@@ -253,6 +359,7 @@ export function createChat(o: ChatOptions): Chat {
     else void load(p);
   });
   follow();
+  followEditor();
 
   // ---- sending
 
@@ -295,12 +402,34 @@ export function createChat(o: ChatOptions): Chat {
     });
   }
 
+  /** An edit: the target is captured here, as it is when Send is pressed, from the editor's draft. Not a turn of the conversation. */
+  function startEdit(q: string): void {
+    const t = aim();
+    if (!t || !editor) return;
+    const req: AgentRequest = { action: "edit", title: pageTitle(editor.source(), editor.path), text: t.text, instruction: q };
+    if (t.whole) req.whole = true;
+    const history = trimHistory(turns);
+    if (history.length) req.history = history;
+    const ed = editor;
+    const origin: AgentOrigin = {
+      where: "editor", path: ed.path, text: t.text, range: t.range,
+      ...(t.whole ? { whole: true } : {}),
+      source: () => ed.source(),
+      replace: (range, text) => ed.replace(range, text),
+    };
+    editing = false; // the toggle is for this message only
+    active = session.ask(req, origin, o.agent?.() ?? "");
+    refresh();
+    fire();
+  }
+
   async function send(): Promise<void> {
     if (!canSend()) return;
     const q = question();
     box.value = "";
     autosize();
-    start(q);
+    if (editing && editor) startEdit(q);
+    else start(q);
   }
 
   const offSession = session.subscribe((e, change) => {
@@ -345,6 +474,8 @@ export function createChat(o: ChatOptions): Chat {
       offPages?.();
       offChanged?.();
       offDraft?.();
+      offEditor?.();
+      slotSubs.delete(followEditor);
       offSession();
       turns.length = 0;
       drafts.clear();
