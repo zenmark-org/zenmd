@@ -32,6 +32,7 @@ func runDump(t *testing.T, a Agent, r Request) dump {
 	if err := json.Unmarshal([]byte(out.text()), &d); err != nil {
 		t.Fatalf("the helper printed %q: %v", out.text(), err)
 	}
+	d.Stdin = unmark(d.Stdin)
 	return d
 }
 

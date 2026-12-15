@@ -23,6 +23,7 @@ const askUsage = `Usage: zenmd ask explain|fix [--agent <id>] [--title <text>] [
        zenmd ask edit "<instruction>" [--page <file.md>] [--agent <id>] [--title <text>] [--yes]
        zenmd ask edit "<instruction>" --page <file.md> [--section "<heading>" | --lines a-b] [--agent <id>] [--yes]
        zenmd ask insert "<instruction>" --page <file.md> --line <n> [--agent <id>] [--yes]
+       zenmd ask edit|insert … --page <file.md> --diff
        zenmd ask "<question>" [--agent <id>] [--title <text>] [--yes]
        zenmd ask "<question>" --page <file.md> [--agent <id>] [--title <text>] [--yes]
        zenmd ask --list
@@ -53,6 +54,8 @@ Ask use.
               edit and insert on a page also send a short guide to the blocks the page's plugins add (zenmd plugins
               guide shows it) and facts: the problems in the part to change and the folder's pages as path and title
               (never contents), and print on standard error the problems the new page has that the old one had not.
+  --diff      with edit or insert and --page: print a unified diff of the page (--- a/file.md, +++ b/file.md) instead of the
+              whole new page, so that "zenmd ask edit … --diff | git apply" works; nothing is printed when nothing changes.
   --agent     the agent to use (default: agents.default, else the first)
   --title     the title of the page the text is from, so the agent knows its context
   --yes       send without asking, for this run only
@@ -90,7 +93,7 @@ var askTerminal = func(question string) (bool, error) {
 // answer are never logged or kept.
 func runAsk(args []string, cwd string, stdin io.Reader, stdout, stderr io.Writer) int {
 	var agentID, title, page, section, lines, lineArg string
-	var havePage, yes, list bool
+	var havePage, yes, list, diff bool
 	var words []string
 	for i := 0; i < len(args); i++ {
 		arg := args[i]
@@ -115,6 +118,8 @@ func runAsk(args []string, cwd string, stdin io.Reader, stdout, stderr io.Writer
 			yes = true
 		case arg == "--list":
 			list = true
+		case arg == "--diff":
+			diff = true
 		case arg == "--agent" || strings.HasPrefix(arg, "--agent="):
 			v, ok := value("--agent")
 			if !ok || v == "" {
@@ -157,7 +162,7 @@ func runAsk(args []string, cwd string, stdin io.Reader, stdout, stderr io.Writer
 			words = append(words, arg)
 		}
 	}
-	if list && (len(words) > 0 || agentID != "" || title != "" || yes || havePage || section != "" || lines != "" || lineArg != "") {
+	if list && (diff || len(words) > 0 || agentID != "" || title != "" || yes || havePage || section != "" || lines != "" || lineArg != "") {
 		return fail(stderr, usageError("zenmd ask --list takes nothing else"))
 	}
 	if !list && len(words) == 0 {
@@ -237,6 +242,9 @@ func runAsk(args []string, cwd string, stdin io.Reader, stdout, stderr io.Writer
 	}
 	if inserting && (!havePage || lineArg == "") {
 		return fail(stderr, usageError("zenmd ask insert needs --page <file.md> and --line <n>"))
+	}
+	if diff && !((editing || inserting) && havePage) {
+		return fail(stderr, usageError("--diff goes with edit or insert and --page"))
 	}
 	var assist *assistPage // the folder's session and the page's text, for edit and insert on a page
 	var from, to, at int   // the lines of a partial edit; the line of an insert
@@ -372,11 +380,181 @@ func runAsk(args []string, cwd string, stdin io.Reader, stdout, stderr io.Writer
 			fmt.Fprintln(stderr, "zenmd: "+note)
 		}
 	}
+	if diff && assist != nil {
+		// The change as a patch: the file name only, never the path.
+		fmt.Fprint(stdout, unifiedDiff(filepath.Base(assist.abs), assist.src, out))
+		return 0
+	}
 	if !strings.HasSuffix(out, "\n") {
 		out += "\n"
 	}
 	fmt.Fprint(stdout, out)
 	return 0
+}
+
+// unifiedDiff is the change from before to after as a unified diff of the file `name` (--- a/name, +++ b/name, three lines of
+// context) that `git apply` and `patch -p1` take; "" when the texts are the same. A last line without a line end is marked
+// as git does, and counts as another line when only its line end differs.
+func unifiedDiff(name, before, after string) string {
+	if before == after {
+		return ""
+	}
+	type file struct {
+		keys, lines []string
+		noEOL       bool
+	}
+	read := func(s string) file {
+		var f file
+		if s == "" {
+			return f
+		}
+		f.noEOL = !strings.HasSuffix(s, "\n")
+		f.lines = strings.Split(strings.TrimSuffix(s, "\n"), "\n")
+		f.keys = append([]string(nil), f.lines...)
+		if f.noEOL {
+			f.keys[len(f.keys)-1] += "\x00no newline"
+		}
+		return f
+	}
+	a, b := read(before), read(after)
+	// The edit script: shared start and end, then the longest common run of the middle.
+	lo := 0
+	for lo < len(a.keys) && lo < len(b.keys) && a.keys[lo] == b.keys[lo] {
+		lo++
+	}
+	ea, eb := len(a.keys), len(b.keys)
+	for ea > lo && eb > lo && a.keys[ea-1] == b.keys[eb-1] {
+		ea--
+		eb--
+	}
+	type op struct {
+		kind byte // ' ', '-', '+'
+		i, j int  // lines of a and b it is at
+	}
+	var ops []op
+	for k := 0; k < lo; k++ {
+		ops = append(ops, op{' ', k, k})
+	}
+	x, y := a.keys[lo:ea], b.keys[lo:eb]
+	if len(x)*len(y) > 4_000_000 || len(x) == 0 || len(y) == 0 {
+		for k := range x {
+			ops = append(ops, op{'-', lo + k, 0})
+		}
+		for k := range y {
+			ops = append(ops, op{'+', 0, lo + k})
+		}
+	} else {
+		w := len(y) + 1
+		t := make([]int32, (len(x)+1)*w)
+		for i := len(x) - 1; i >= 0; i-- {
+			for j := len(y) - 1; j >= 0; j-- {
+				if x[i] == y[j] {
+					t[i*w+j] = t[(i+1)*w+j+1] + 1
+				} else {
+					t[i*w+j] = max(t[(i+1)*w+j], t[i*w+j+1])
+				}
+			}
+		}
+		i, j := 0, 0
+		for i < len(x) || j < len(y) {
+			switch {
+			case i < len(x) && j < len(y) && x[i] == y[j]:
+				ops = append(ops, op{' ', lo + i, lo + j})
+				i++
+				j++
+			case j < len(y) && (i == len(x) || t[i*w+j+1] > t[(i+1)*w+j]):
+				ops = append(ops, op{'+', 0, lo + j})
+				j++
+			default:
+				ops = append(ops, op{'-', lo + i, 0})
+				i++
+			}
+		}
+	}
+	for k := 0; ea+k < len(a.keys); k++ {
+		ops = append(ops, op{' ', ea + k, eb + k})
+	}
+	// Hunks: each change with three lines around it; changes closer than that share one.
+	const ctx = 3
+	var out strings.Builder
+	fmt.Fprintf(&out, "--- a/%s\n+++ b/%s\n", name, name)
+	for n := 0; n < len(ops); {
+		for n < len(ops) && ops[n].kind == ' ' {
+			n++
+		}
+		if n >= len(ops) {
+			break
+		}
+		start := max(0, n-ctx)
+		end := n
+		for end < len(ops) {
+			if ops[end].kind != ' ' {
+				end++
+				continue
+			}
+			gap := 0
+			for end+gap < len(ops) && ops[end+gap].kind == ' ' {
+				gap++
+			}
+			if end+gap >= len(ops) || gap > 2*ctx {
+				end += min(gap, ctx)
+				break
+			}
+			end += gap
+		}
+		var oldN, newN int
+		var body strings.Builder
+		for _, o := range ops[start:end] {
+			switch o.kind {
+			case ' ':
+				oldN++
+				newN++
+				body.WriteString(" " + a.lines[o.i] + "\n")
+				if o.i == len(a.lines)-1 && a.noEOL && b.noEOL {
+					body.WriteString("\\ No newline at end of file\n")
+				}
+			case '-':
+				oldN++
+				body.WriteString("-" + a.lines[o.i] + "\n")
+				if o.i == len(a.lines)-1 && a.noEOL {
+					body.WriteString("\\ No newline at end of file\n")
+				}
+			case '+':
+				newN++
+				body.WriteString("+" + b.lines[o.j] + "\n")
+				if o.j == len(b.lines)-1 && b.noEOL {
+					body.WriteString("\\ No newline at end of file\n")
+				}
+			}
+		}
+		// The first line of each side: after the lines of that side before the hunk; where a side has no line in it, the line before.
+		oldAt, newAt := 0, 0
+		for _, o := range ops[:start] {
+			if o.kind != '+' {
+				oldAt++
+			}
+			if o.kind != '-' {
+				newAt++
+			}
+		}
+		if oldN > 0 {
+			oldAt++
+		}
+		if newN > 0 {
+			newAt++
+		}
+		fmt.Fprintf(&out, "@@ -%s +%s @@\n%s", span(oldAt, oldN), span(newAt, newN), body.String())
+		n = end
+	}
+	return out.String()
+}
+
+// span is the "start,count" of a hunk header; a count of 1 is just the start.
+func span(start, n int) string {
+	if n == 1 {
+		return strconv.Itoa(start)
+	}
+	return fmt.Sprintf("%d,%d", start, n)
 }
 
 // assistPage is the page of an edit or an insert with the session of its folder: the source of the guide and the facts, and of

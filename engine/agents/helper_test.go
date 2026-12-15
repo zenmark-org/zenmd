@@ -76,7 +76,8 @@ func TestHelperAgent(t *testing.T) {
 		}
 		env := os.Environ()
 		sort.Strings(env)
-		b, _ := json.Marshal(map[string]any{"args": os.Args[1:], "stdin": in.String(), "cwd": cwd, "env": env, "entries": names})
+		// the prompt's markers would make zenmark remove the line: the test puts the hyphens back (unmark)
+		b, _ := json.Marshal(map[string]any{"args": os.Args[1:], "stdin": strings.ReplaceAll(in.String(), "ZENMARK-DATA-", "ZENMARK_DATA_"), "cwd": cwd, "env": env, "entries": names})
 		out(string(b))
 	case "answer":
 		out("The answer.")
@@ -188,3 +189,6 @@ func TestHelperAgent(t *testing.T) {
 	}
 	os.Exit(0)
 }
+
+// unmark gives back the markers that the dump helper wrote with underscores.
+func unmark(s string) string { return strings.ReplaceAll(s, "ZENMARK_DATA_", "ZENMARK-DATA-") }

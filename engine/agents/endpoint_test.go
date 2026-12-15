@@ -586,7 +586,7 @@ func TestEndpointConversation(t *testing.T) {
 	}))
 	defer srv.Close()
 	r := Request{Action: "chat", Title: "Guide", Question: "and the third?", Page: "# Guide\nPAGE BODY",
-		History: []Turn{{"first?", "one."}, {"second?", "two."}}}
+		History: []Turn{{Question: "first?", Answer: "one."}, {Question: "second?", Answer: "two."}}}
 	var out bytes.Buffer
 	if err := Ask(context.Background(), endpointAgent(srv.URL), r, &out); err != nil || out.String() != "fine" {
 		t.Fatalf("%q, %v", out.String(), err)
@@ -602,17 +602,18 @@ func TestEndpointConversation(t *testing.T) {
 	if err := json.Unmarshal(raw, &body); err != nil {
 		t.Fatal(err)
 	}
-	if !body.Stream || body.Model != "test-model" || len(body.Messages) != 5 {
+	if !body.Stream || body.Model != "test-model" || len(body.Messages) != 8 {
 		t.Fatalf("body = %s", raw)
 	}
-	for i, want := range []fakeMessage{{"user", "first?"}, {"assistant", "one."}, {"user", "second?"}, {"assistant", "two."}} {
-		if body.Messages[i] != want {
-			t.Errorf("message %d = %+v, want %+v", i, body.Messages[i], want)
-		}
+	if body.Messages[0].Role != "system" || strings.Contains(body.Messages[0].Content, "PAGE BODY") ||
+		body.Messages[1].Role != "user" || !strings.Contains(body.Messages[1].Content, "PAGE BODY") || !strings.Contains(body.Messages[1].Content, "ZENMARK-DATA-") ||
+		body.Messages[2] != (fakeMessage{"assistant", "Understood."}) {
+		t.Errorf("the rule and the base page: %+v", body.Messages[:3])
 	}
-	last := body.Messages[4]
-	if last.Role != "user" || !strings.Contains(last.Content, "PAGE BODY") || !strings.Contains(last.Content, "and the third?") || !strings.Contains(last.Content, "ZENMARK-DATA-") {
-		t.Errorf("the newest message = %+v", last)
+	for i, want := range []fakeMessage{{"user", "first?"}, {"assistant", "one."}, {"user", "second?"}, {"assistant", "two."}, {"user", "and the third?"}} {
+		if body.Messages[3+i] != want {
+			t.Errorf("message %d = %+v, want %+v", 3+i, body.Messages[3+i], want)
+		}
 	}
 	if strings.Contains(string(raw), "Conversation so far") {
 		t.Error("the heading for programs was sent to a server")
