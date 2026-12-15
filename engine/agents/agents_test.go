@@ -336,3 +336,21 @@ func boundaryOf(t *testing.T, prompt, text string) string {
 	}
 	return open
 }
+
+// Behaviour 46: List gives an endpoint agent as such, with no program to find.
+func TestListEndpointAgent(t *testing.T) {
+	t.Setenv("HOME", t.TempDir())
+	dir := t.TempDir()
+	global := filepath.Join(dir, "config.yml")
+	writeFile(t, global, "agents:\n  commands:\n    mlx: { endpoint: 'http://127.0.0.1:8080/v1', model: m }\n    ollama: { endpoint: 'http://localhost:11434' }\n", 0o644)
+	list, err := List(config.Load(global, ""))
+	if err != nil || len(list) != 2 {
+		t.Fatalf("List = %+v, %v", list, err)
+	}
+	if list[0].ID != "mlx" || list[0].Endpoint != "http://127.0.0.1:8080" || list[0].Model != "m" || list[0].Kind() != "endpoint" || len(list[0].Run) != 0 || list[0].Found != "" {
+		t.Errorf("mlx = %+v", list[0])
+	}
+	if list[1].ID != "ollama" || list[1].Model != "" {
+		t.Errorf("ollama = %+v", list[1])
+	}
+}

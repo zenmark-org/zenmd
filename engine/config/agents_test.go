@@ -109,3 +109,95 @@ func TestSetAgentDefault(t *testing.T) {
 	}
 	_ = os.Remove
 }
+
+// Behaviours 46 and 47: endpoint: and model:, one kind per agent, and the address rules: this Mac only.
+func TestAgentEndpoint(t *testing.T) {
+	load := func(body string) *Config {
+		dir := t.TempDir()
+		global := filepath.Join(dir, "config.yml")
+		writeCfg(t, global, body)
+		return Load(global, "")
+	}
+	// Good ones: the address is kept without a trailing slash or /v1, the model as given.
+	for addr, want := range map[string]string{
+		"http://127.0.0.1:8080":     "http://127.0.0.1:8080",
+		"http://localhost:11434":    "http://localhost:11434",
+		"http://[::1]:1234":         "http://[::1]:1234",
+		"http://127.0.0.1:8080/":    "http://127.0.0.1:8080",
+		"http://127.0.0.1:8080/v1":  "http://127.0.0.1:8080",
+		"http://127.0.0.1:8080/v1/": "http://127.0.0.1:8080",
+		"http://LocalHost:11434":    "http://localhost:11434",
+	} {
+		c := load("agents:\n  commands:\n    mlx: { endpoint: '" + addr + "', model: mlx-community/Qwen3-4B-4bit }\n")
+		if w := c.Warnings(); len(w) != 0 {
+			t.Errorf("%s: warnings %v", addr, w)
+			continue
+		}
+		got := c.Agents().Commands
+		if len(got) != 1 || got[0].Endpoint != want || got[0].Model != "mlx-community/Qwen3-4B-4bit" || got[0].Preset != "" || len(got[0].Run) != 0 {
+			t.Errorf("%s: commands = %+v, want endpoint %s", addr, got, want)
+		}
+	}
+	// The model is optional.
+	c := load("agents:\n  commands:\n    m: { endpoint: 'http://127.0.0.1:8080' }\n")
+	if got := c.Agents().Commands; len(got) != 1 || got[0].Model != "" || len(c.Warnings()) != 0 {
+		t.Errorf("no model: %+v %v", got, c.Warnings())
+	}
+
+	// Refused ones are ignored with a warning that names the rule.
+	bad := map[string]struct{ body, rule string }{
+		"https":        {"{ endpoint: 'https://127.0.0.1:8080' }", "http://"},
+		"other host":   {"{ endpoint: 'http://example.com:8080' }", "this Mac"},
+		"a LAN host":   {"{ endpoint: 'http://192.168.1.5:8080' }", "this Mac"},
+		"0.0.0.0":      {"{ endpoint: 'http://0.0.0.0:8080' }", "this Mac"},
+		"lookalike":    {"{ endpoint: 'http://localhost.example.com:8080' }", "this Mac"},
+		"no port":      {"{ endpoint: 'http://127.0.0.1' }", "port"},
+		"a path":       {"{ endpoint: 'http://127.0.0.1:8080/api' }", "path"},
+		"v1 and more":  {"{ endpoint: 'http://127.0.0.1:8080/v1/chat' }", "path"},
+		"a user":       {"{ endpoint: 'http://me@127.0.0.1:8080' }", "user"},
+		"a query":      {"{ endpoint: 'http://127.0.0.1:8080/?a=1' }", "query"},
+		"empty query":  {"{ endpoint: 'http://127.0.0.1:8080?' }", "query"},
+		"a fragment":   {"{ endpoint: 'http://127.0.0.1:8080/#x' }", "fragment"},
+		"not text":     {"{ endpoint: 8080 }", "endpoint"},
+		"empty":        {"{ endpoint: '' }", "endpoint"},
+		"with env":     {"{ endpoint: 'http://127.0.0.1:8080', env: [A] }", "env"},
+		"with preset":  {"{ endpoint: 'http://127.0.0.1:8080', preset: claude }", "one of"},
+		"with run":     {"{ endpoint: 'http://127.0.0.1:8080', run: [a] }", "one of"},
+		"model w/o it": {"{ run: [a], model: x }", "model"},
+		"model number": {"{ endpoint: 'http://127.0.0.1:8080', model: 4 }", "model"},
+		"model lines":  {"{ endpoint: 'http://127.0.0.1:8080', model: \"a\\nb\" }", "model"},
+	}
+	for name, b := range bad {
+		c := load("agents:\n  commands:\n    x: " + b.body + "\n")
+		w := c.Warnings()
+		if len(w) == 0 {
+			t.Errorf("%s: no warning", name)
+			continue
+		}
+		if !strings.Contains(strings.Join(w, "\n"), b.rule) {
+			t.Errorf("%s: the warning does not name the rule %q: %v", name, b.rule, w)
+		}
+		if got := c.Agents().Commands; len(got) != 0 {
+			t.Errorf("%s: the agent was kept: %+v", name, got)
+		}
+	}
+	// A folder cannot set one either (the whole key is ignored).
+	dir := t.TempDir()
+	global := filepath.Join(dir, "config.yml")
+	root := filepath.Join(dir, "folder")
+	writeCfg(t, global, "")
+	writeCfg(t, filepath.Join(root, ".zenmd.yml"), "agents:\n  commands:\n    x: { endpoint: 'http://127.0.0.1:8080' }\n")
+	if got := Load(global, root).Agents().Commands; len(got) != 0 {
+		t.Errorf("a folder's endpoint was used: %+v", got)
+	}
+}
+
+// ValidEndpoint is what the agents package asks again before it connects.
+func TestValidEndpoint(t *testing.T) {
+	if base, rule := ValidEndpoint("http://127.0.0.1:8080/v1"); base != "http://127.0.0.1:8080" || rule != "" {
+		t.Errorf("ValidEndpoint = %q, %q", base, rule)
+	}
+	if _, rule := ValidEndpoint("http://10.0.0.1:8080"); rule == "" {
+		t.Error("a LAN address was valid")
+	}
+}
