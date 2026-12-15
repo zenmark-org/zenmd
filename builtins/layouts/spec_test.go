@@ -440,3 +440,25 @@ func TestSpecEscapes(t *testing.T) {
 		t.Error("the template builds no dependency link and marks nothing safe")
 	}
 }
+
+// The header card lines up with the column below it. Its width comes from one grid on .zl-spec, measured in the
+// page's font: a max-width of its own in ch was measured in the header's smaller UI font, so the card was narrower
+// than the text and rail under it and not lined up with them.
+func TestSpecHeadAlignsWithBody(t *testing.T) {
+	b, err := os.ReadFile("spec/spec.css")
+	if err != nil {
+		t.Fatal(err)
+	}
+	css := string(b)
+	if i := strings.Index(css, "@media"); i >= 0 {
+		css = css[:i]
+	}
+	head := regexp.MustCompile(`\[data-zen-layout="spec"\] \.zl-spec-head \{([^}]*)\}`).FindStringSubmatch(css)
+	if head == nil || strings.Contains(head[1], "max-width") {
+		t.Errorf("the header must take its width from the .zl-spec grid, not a max-width of its own: %v", head)
+	}
+	spec := regexp.MustCompile(`\[data-zen-layout="spec"\] \.zl-spec \{([^}]*)\}`).FindStringSubmatch(css)
+	if spec == nil || !regexp.MustCompile(`display:\s*grid`).MatchString(spec[1]) || !regexp.MustCompile(`grid-template-columns:\s*minmax\(0,\s*calc\(68ch \+ 200px \+ var\(--space-7\)\)\)`).MatchString(spec[1]) {
+		t.Errorf(".zl-spec must be one centred grid column as wide as the body and its rail: %v", spec)
+	}
+}
