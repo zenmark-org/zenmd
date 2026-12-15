@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"strings"
 	"testing"
+	"unicode/utf8"
 
 	"github.com/zenmark-org/zenmd/engine/agents"
 	"github.com/zenmark-org/zenmd/engine/lint"
@@ -36,9 +37,9 @@ const assistPage = "# Install\n" + // 1
 
 func assistTree(t *testing.T) string {
 	return tree(t, map[string]string{
-		"README.md":           "# Home\n",
+		"README.md":           "# Home\n\n- [a](guide/install.md)\n- [b](guide/usage.md)\n- [c](guide/deep/more.md)\n- [d](reference/api.md)\n- [e](zeta.md)\n- [f](example.md)\n",
 		"guide/install.md":    assistPage,
-		"guide/usage.md":      "# Usage\n",
+		"guide/usage.md":      "# Using the tool\n",
 		"guide/deep/more.md":  "# More\n",
 		"reference/api.md":    "# API\n",
 		"zeta.md":             "# Zeta\n",
@@ -122,7 +123,7 @@ func TestAssistFacts(t *testing.T) {
 		t.Errorf("pages:\n got %s\nwant %s", strings.Join(paths, ","), want)
 	}
 	for _, p := range all.Pages {
-		if p.Path == "guide/usage.md" && p.Title != "Usage" {
+		if p.Path == "guide/usage.md" && p.Title != "Using the tool" {
 			t.Errorf("a title: %+v", p)
 		}
 	}
@@ -134,8 +135,8 @@ func TestAssistFacts(t *testing.T) {
 // Behaviour 76: at most 400 pages and 16,000 characters of list.
 func TestAssistFactsLimits(t *testing.T) {
 	files := map[string]string{"README.md": "# Home\n"}
-	for i := 0; i < 450; i++ {
-		files[fmt.Sprintf("p/page-%03d.md", i)] = "# " + strings.Repeat("T", 80) + "\n"
+	for i := 0; i < 450; i++ { // nav.title is the title of a page the sidebar lists without a link to it
+		files[fmt.Sprintf("p/page-%03d.md", i)] = fmt.Sprintf("---\nnav:\n  title: Title %03d %s\n---\n# Heading\n", i, strings.Repeat("T", 70))
 	}
 	s, _, _ := checkSession(t, tree(t, files), "", false)
 	f, err := s.AssistFacts("README.md", "# Home\n", 0, 0)
@@ -145,7 +146,7 @@ func TestAssistFactsLimits(t *testing.T) {
 	if len(f.Pages) > agents.MaxPages {
 		t.Errorf("%d pages", len(f.Pages))
 	}
-	if n := len(f.PagesText(0)); n > agents.MaxPageList+len(f.Pages) { // characters, bytes agree for this ASCII list
+	if n := utf8.RuneCountInString(f.PagesText(0)); n > agents.MaxPageList {
 		t.Errorf("the list is %d characters", n)
 	}
 	if len(f.Pages) < 100 || len(f.Pages) >= 400 {
@@ -153,7 +154,7 @@ func TestAssistFactsLimits(t *testing.T) {
 	}
 	files = map[string]string{"README.md": "# Home\n"}
 	for i := 0; i < 450; i++ {
-		files[fmt.Sprintf("p/p%03d.md", i)] = "# T\n"
+		files[fmt.Sprintf("p/p%03d.md", i)] = fmt.Sprintf("---\nnav:\n  title: T%03d\n---\n# H\n", i)
 	}
 	s2, _, _ := checkSession(t, tree(t, files), "", false)
 	if f, _ = s2.AssistFacts("README.md", "# Home\n", 0, 0); len(f.Pages) != agents.MaxPages {

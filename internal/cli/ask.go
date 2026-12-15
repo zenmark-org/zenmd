@@ -10,15 +10,19 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"unicode/utf8"
 
 	"github.com/zenmark-org/zenmd/engine/agents"
 	"github.com/zenmark-org/zenmd/engine/config"
+	"github.com/zenmark-org/zenmd/engine/session"
 )
 
 const askUsage = `Usage: zenmd ask explain|fix [--agent <id>] [--title <text>] [--yes]
        zenmd ask edit "<instruction>" [--page <file.md>] [--agent <id>] [--title <text>] [--yes]
+       zenmd ask edit "<instruction>" --page <file.md> [--section "<heading>" | --lines a-b] [--agent <id>] [--yes]
+       zenmd ask insert "<instruction>" --page <file.md> --line <n> [--agent <id>] [--yes]
        zenmd ask "<question>" [--agent <id>] [--title <text>] [--yes]
        zenmd ask "<question>" --page <file.md> [--agent <id>] [--title <text>] [--yes]
        zenmd ask --list
@@ -34,11 +38,21 @@ Ask use.
   edit        the text changed as the instruction says, as Fix… does with your own words; the new text is printed
               (a leading <think> section and a lone code fence are removed) and nothing is written: redirect it. The
               instruction is at most 4,000 characters.
+  insert      new text for a page, from the instruction: --page and --line n are needed. The text is put after line n,
+              on lines of its own, and the whole new page is printed (the file is never written). The section that
+              line is in is sent as context.
   question    anything else is a question about the text; "explain", "fix" and "edit" are the actions
   --page      ask the question with this page as context (a markdown file; its first 48,000 characters are sent, its
               path is not); the text on standard input is not read. The question is at most 4,000 characters.
               With edit, this file's whole text is the text to change: a page of more than 48,000 characters is refused,
               never cut, and the file is never written.
+  --section   with edit and --page: change only the section under this heading (to the next heading of the same or a
+              higher level) and print the whole new page. Headings in code fences do not count.
+  --lines     with edit and --page: change only lines a-b (1-based, inclusive, "7-9") and print the whole new page.
+  --line      with insert: the line the new text goes after.
+              edit and insert on a page also send a short guide to the blocks the page's plugins add (zenmd plugins
+              guide shows it) and facts: the problems in the part to change and the folder's pages as path and title
+              (never contents), and print on standard error the problems the new page has that the old one had not.
   --agent     the agent to use (default: agents.default, else the first)
   --title     the title of the page the text is from, so the agent knows its context
   --yes       send without asking, for this run only
@@ -75,7 +89,7 @@ var askTerminal = func(question string) (bool, error) {
 // (ui/selection-menu). The agents are those of config.yml: a folder's .zenmd.yml cannot set them. The text and the
 // answer are never logged or kept.
 func runAsk(args []string, cwd string, stdin io.Reader, stdout, stderr io.Writer) int {
-	var agentID, title, page string
+	var agentID, title, page, section, lines, lineArg string
 	var havePage, yes, list bool
 	var words []string
 	for i := 0; i < len(args); i++ {
@@ -113,6 +127,24 @@ func runAsk(args []string, cwd string, stdin io.Reader, stdout, stderr io.Writer
 				return fail(stderr, usageError("--page needs the path of a markdown file"))
 			}
 			page, havePage = v, true
+		case arg == "--section" || strings.HasPrefix(arg, "--section="):
+			v, ok := value("--section")
+			if !ok || strings.TrimSpace(v) == "" {
+				return fail(stderr, usageError("--section needs the text of a heading"))
+			}
+			section = v
+		case arg == "--lines" || strings.HasPrefix(arg, "--lines="):
+			v, ok := value("--lines")
+			if !ok || v == "" {
+				return fail(stderr, usageError("--lines needs a range such as 7-9"))
+			}
+			lines = v
+		case arg == "--line" || strings.HasPrefix(arg, "--line="):
+			v, ok := value("--line")
+			if !ok || v == "" {
+				return fail(stderr, usageError("--line needs a line number"))
+			}
+			lineArg = v
 		case arg == "--title" || strings.HasPrefix(arg, "--title="):
 			v, ok := value("--title")
 			if !ok {
@@ -125,7 +157,7 @@ func runAsk(args []string, cwd string, stdin io.Reader, stdout, stderr io.Writer
 			words = append(words, arg)
 		}
 	}
-	if list && (len(words) > 0 || agentID != "" || title != "" || yes || havePage) {
+	if list && (len(words) > 0 || agentID != "" || title != "" || yes || havePage || section != "" || lines != "" || lineArg != "") {
 		return fail(stderr, usageError("zenmd ask --list takes nothing else"))
 	}
 	if !list && len(words) == 0 {
@@ -187,27 +219,78 @@ func runAsk(args []string, cwd string, stdin io.Reader, stdout, stderr io.Writer
 	r := agents.Request{Title: title}
 	explainOrFix := len(words) == 1 && (words[0] == "explain" || words[0] == "fix")
 	editing := len(words) > 0 && words[0] == "edit"
+	inserting := len(words) > 0 && words[0] == "insert"
 	if havePage && explainOrFix {
 		return fail(stderr, usageError("--page goes with a question or edit, not with explain or fix"))
 	}
-	if editing && len(words) == 1 {
-		return fail(stderr, usageError(`zenmd ask edit needs the instruction (zenmd ask edit "tidy the headings")`))
+	if (editing || inserting) && len(words) == 1 {
+		return fail(stderr, usageError(`zenmd ask `+words[0]+` needs the instruction (zenmd ask `+words[0]+` "tidy the headings")`))
 	}
+	if (section != "" || lines != "") && !(editing && havePage) {
+		return fail(stderr, usageError("--section and --lines go with edit and --page"))
+	}
+	if section != "" && lines != "" {
+		return fail(stderr, usageError("give --section or --lines, not both"))
+	}
+	if lineArg != "" && !inserting {
+		return fail(stderr, usageError("--line goes with insert"))
+	}
+	if inserting && (!havePage || lineArg == "") {
+		return fail(stderr, usageError("zenmd ask insert needs --page <file.md> and --line <n>"))
+	}
+	var assist *assistPage // the folder's session and the page's text, for edit and insert on a page
+	var from, to, at int   // the lines of a partial edit; the line of an insert
 	switch {
 	case explainOrFix:
 		r.Action = words[0]
 	case editing:
 		r.Action, r.Instruction = agents.ActionEdit, strings.Join(words[1:], " ")
+	case inserting:
+		r.Action, r.Instruction = agents.ActionInsert, strings.Join(words[1:], " ")
 	default:
 		r.Action, r.Question = "ask", strings.Join(words, " ")
 	}
-	if havePage && editing {
-		// The page's own text is what is changed: whole, never cut. Prompt refuses one over the limit.
-		src, err := readPage(page, cwd)
-		if err != nil {
+	if havePage && (editing || inserting) {
+		// The page's own text: whole, never cut (a page over the limit is refused by edit, spliced by section or lines).
+		var err error
+		if assist, err = openAssistPage(page, cwd, stderr); err != nil {
 			return fail(stderr, err)
 		}
-		r.Text, r.Whole = src, true
+		defer assist.close()
+		name := filepath.Base(assist.abs)
+		src := assist.src
+		switch {
+		case inserting:
+			n, err := strconv.Atoi(strings.TrimSpace(lineArg))
+			if err != nil || n < 1 || n > agents.LineCount(src) {
+				return fail(stderr, usageError(fmt.Sprintf("Line %s is outside %s", lineArg, name)))
+			}
+			at = n
+			sf, st, _ := agents.SectionAt(src, n)
+			ctx, _ := agents.Lines(src, sf, st)
+			r.Text, r.Line = ctx, n
+		case section != "":
+			var err error
+			if from, to, err = agents.FindSection(src, section); err != nil {
+				return fail(stderr, usageError(fmt.Sprintf("No section %q in %s", strings.TrimLeft(strings.TrimSpace(section), "# "), name)))
+			}
+			r.Text, _ = agents.Lines(src, from, to)
+			r.Target = "section"
+		case lines != "":
+			a, b, ok := strings.Cut(lines, "-")
+			var err1, err2, err3 error
+			var text string
+			from, err1 = strconv.Atoi(strings.TrimSpace(a))
+			to, err2 = strconv.Atoi(strings.TrimSpace(b))
+			if text, err3 = agents.Lines(src, from, to); !ok || err1 != nil || err2 != nil || err3 != nil {
+				return fail(stderr, usageError(fmt.Sprintf("Lines %s are outside %s", lines, name)))
+			}
+			r.Text, r.Target = text, "section"
+		default:
+			r.Text, r.Whole = src, true
+		}
+		assist.from, assist.to = from, to
+		assist.fill(&r)
 	} else if havePage {
 		// A question about a page: no selected text. The page is cut at the limit, and the path is never sent.
 		src, err := readPage(page, cwd)
@@ -271,10 +354,22 @@ func runAsk(args []string, cwd string, stdin io.Reader, stdout, stderr io.Writer
 		return fail(stderr, err)
 	}
 	out := answer.String()
-	if editing {
+	if editing || inserting {
 		out = agents.CleanReplacement(out)
 		if strings.TrimSpace(out) == "" {
 			return fail(stderr, errors.New("The agent printed no new text."))
+		}
+	}
+	if assist != nil {
+		// The whole new page; the problems it adds go to standard error. The file is never written.
+		switch {
+		case inserting:
+			out, _ = agents.InsertAfterLine(assist.src, at, out)
+		case section != "" || lines != "":
+			out, _ = agents.ReplaceLines(assist.src, from, to, out)
+		}
+		if note := assist.check(out); note != "" {
+			fmt.Fprintln(stderr, "zenmd: "+note)
 		}
 	}
 	if !strings.HasSuffix(out, "\n") {
@@ -282,6 +377,85 @@ func runAsk(args []string, cwd string, stdin io.Reader, stdout, stderr io.Writer
 	}
 	fmt.Fprint(stdout, out)
 	return 0
+}
+
+// assistPage is the page of an edit or an insert with the session of its folder: the source of the guide and the facts, and of
+// the check of the new page.
+type assistPage struct {
+	s        *session.Session
+	abs, rel string
+	src      string
+	from, to int
+}
+
+// maxAssistPage is the largest page edit and insert read; the page is spliced whole, so it is never cut.
+const maxAssistPage = 8 << 20
+
+// openAssistPage reads the page at path (relative to cwd) and opens the folder it is in, as the app does. A folder that
+// cannot be opened is said on stderr and the page is then edited without a guide and facts.
+func openAssistPage(path, cwd string, stderr io.Writer) (*assistPage, error) {
+	abs := path
+	if !filepath.IsAbs(abs) {
+		abs = filepath.Join(cwd, abs)
+	}
+	abs = filepath.Clean(abs)
+	f, err := os.Open(abs)
+	if err != nil {
+		return nil, fmt.Errorf("could not read the page %s: %v", filepath.Base(abs), errors.Unwrap(err))
+	}
+	defer f.Close()
+	if fi, err := f.Stat(); err != nil || !fi.Mode().IsRegular() {
+		return nil, fmt.Errorf("the page %s is not a file", filepath.Base(abs))
+	}
+	b, err := io.ReadAll(io.LimitReader(f, maxAssistPage+1))
+	if err != nil || len(b) > maxAssistPage {
+		return nil, fmt.Errorf("the page %s is too large to edit here", filepath.Base(abs))
+	}
+	a := &assistPage{abs: abs, src: strings.ToValidUTF8(string(bytes.TrimPrefix(b, []byte("\xEF\xBB\xBF"))), "\uFFFD")}
+	dir, _ := findRoot(filepath.Dir(abs))
+	rel, err := filepath.Rel(dir, abs)
+	if err != nil || !isMarkdown(abs) {
+		return a, nil // not a page of a folder: no guide, no facts
+	}
+	gp, _ := config.GlobalPath()
+	s := session.New(session.Options{GlobalPath: gp, Version: Version})
+	if err := s.Open(dir); err != nil {
+		s.Close()
+		fmt.Fprintf(stderr, "zenmd: the folder could not be read, so the guide and the facts are left out: %v\n", err)
+		return a, nil
+	}
+	a.s, a.rel = s, filepath.ToSlash(rel)
+	return a, nil
+}
+
+func (a *assistPage) close() {
+	if a.s != nil {
+		a.s.Close()
+	}
+}
+
+// fill puts the guide and the facts of the page into the request.
+func (a *assistPage) fill(r *agents.Request) {
+	if a.s == nil {
+		return
+	}
+	r.Guide = a.s.AssistPlugins(a.rel, a.src)
+	if f, err := a.s.AssistFacts(a.rel, a.src, a.from, a.to); err == nil {
+		r.Facts = &f
+	}
+}
+
+// check says which problems the new page has that the old one had not, and how many it fixed ("" when none, or when the
+// check cannot be made).
+func (a *assistPage) check(page string) string {
+	if a.s == nil {
+		return ""
+	}
+	res, err := a.s.AssistCheck(a.rel, a.src, page)
+	if err != nil {
+		return ""
+	}
+	return agents.CheckText(res.New, res.Fixed)
 }
 
 // readPage is the source of the page at path (relative to cwd): a regular file, read up to a little more than the limit so
