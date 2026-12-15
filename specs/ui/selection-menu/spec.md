@@ -459,6 +459,17 @@ answer. Issue zenmark-org/zenmd#64 (markdown answers) closes with this phase.
     panel follows a new default at once (closes zenmark-org/zenmd#65). Each answer's header keeps naming the agent
     that gave it.
 
+90. **Rendered as it streams.** An Ask answer (behaviour 85) is rendered while it streams, not only at the end. The
+    streamed text is split at the last finished block: the last blank line that is outside a code fence (an open
+    ```` ``` ```` or `~~~` fence, or an open `:::` container, finishes only at its closing line). Everything before it
+    is rendered by the engine (`host.preview`, as behaviour 85) and mounted; the block still being written is shown
+    below it as plain text. Renders are throttled to at most one every 250 ms, one at a time; an answer piece that
+    arrives while a render runs waits for the next one. A new render replaces the old one only when it is ready, so
+    the shown text never blanks. When the answer ends, the whole text is rendered once more (behaviour 85). A plugin
+    block (a `lini` figure, a diagram) is therefore rendered only when it is complete. A render that fails keeps the
+    last good one and the plain tail; Copy gives the markdown; the folded Thinking stays plain; Edit and Insert views
+    (behaviour 86) are unchanged. With `prefers-reduced-motion` nothing animates in any case.
+
 ### Phase 3: MCP
 
 32. `zenmd mcp [folder]` is an MCP server on stdin and stdout for one folder.
@@ -690,6 +701,7 @@ Written first and committed failing, phase by phase.
 | 61 | 87 the line range selects and reveals the lines; disabled when the text changed | `kit/ui/src/selection/ask.test.ts` |
 | 62 | 88 `--diff` prints a unified diff that `git apply` takes | `internal/cli/ask_test.go: TestAskDiff` |
 | 63 | 89 the agent button and its menu, one agent as plain text, the choice per window, falling back, `agents:changed` and focus refresh | `kit/ui/src/selection/chat.test.ts`, `apps/zenmark/agents_test.go: TestAgentsChangedEvent` |
+| 64 | 90 the split at the last finished block (fences, `:::`), rendered head and plain tail, the 250 ms throttle and one render at a time, no blanking, the final render, a failed render keeps the last good one | `kit/ui/src/selection/answer.test.ts`, `kit/ui/src/selection/ask.test.ts` |
 | 33 | 51, 52, 53 permission key, the dialog, Settings' check, `--list` | `engine/agents/allow_test.go: TestAllowedEndpoint`, `apps/zenmark/agents_test.go`, `internal/cli/ask_test.go`, `kit/ui/src/selection/ask.test.ts`, `apps/zenmark/frontend/src/shell/agents.test.ts` |
 
 Edge cases to cover: a selection that starts in one block and ends in another;
