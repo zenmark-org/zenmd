@@ -330,3 +330,80 @@ func TestAskEndpoint(t *testing.T) {
 		t.Errorf("down: %d %q %q", code, out, errText)
 	}
 }
+
+// Behaviour 62: --page sends that page with a question, under the same limits; without it nothing but the question and
+// the text on standard input is sent; the page's path is never sent.
+func TestAskPage(t *testing.T) {
+	e := newAskEnv(t)
+	cwd := t.TempDir()
+	page := filepath.Join(cwd, "private", "guide.md")
+	if err := os.MkdirAll(filepath.Dir(page), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(page, []byte("# Guide\nThe body of the page, zzz.\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	code, out, errText := ask(t, cwd, "", "What is this about?", "--page", page, "--yes", "--title", "Guide")
+	if code != 0 || out != "ANSWER\n" {
+		t.Fatalf("--page: %d %q %q", code, out, errText)
+	}
+	sent := e.sent()
+	for _, want := range []string{"The body of the page, zzz.", "What is this about?", "Guide"} {
+		if !strings.Contains(sent, want) {
+			t.Errorf("the agent was not sent %q:\n%s", want, sent)
+		}
+	}
+	for _, bad := range []string{page, "private", "guide.md", cwd} {
+		if strings.Contains(sent, bad) {
+			t.Errorf("the path leaked (%q):\n%s", bad, sent)
+		}
+	}
+	// Standard input is not read as a selection with --page (a question alone needs no text).
+	e.reset()
+	if code, _, _ = ask(t, cwd, "stdin words", "What?", "--page="+page, "--yes"); code != 0 || strings.Contains(e.sent(), "stdin words") {
+		t.Errorf("stdin was sent with --page: %d", code)
+	}
+	// Without --page the page is not there.
+	e.reset()
+	if code, _, _ = ask(t, cwd, "Teh text", "What?", "--yes"); code != 0 || strings.Contains(e.sent(), "The body of the page") {
+		t.Errorf("without --page: %d", code)
+	}
+	// A page over 48,000 characters is cut there, and zenmd says so.
+	long := filepath.Join(cwd, "long.md")
+	os.WriteFile(long, []byte(strings.Repeat("é", 48000)+"TAIL-IS-CUT"), 0o644)
+	e.reset()
+	code, _, errText = ask(t, cwd, "", "What?", "--page", long, "--yes")
+	if code != 0 || strings.Contains(e.sent(), "TAIL-IS-CUT") || !strings.Contains(e.sent(), strings.Repeat("é", 48000)) || !strings.Contains(errText, "48,000") {
+		t.Errorf("a long page: %d %q", code, errText)
+	}
+	// The question is at most 4,000 characters.
+	if code, _, errText = ask(t, cwd, "", strings.Repeat("q", 4001), "--page", page, "--yes"); code != 1 || !strings.Contains(errText, "4,000") {
+		t.Errorf("a long question: %d %q", code, errText)
+	}
+	// Mistakes: no file, a folder, explain or fix with a page, --page without a value, --list.
+	for name, args := range map[string][]string{
+		"missing":     {"Q?", "--page", filepath.Join(cwd, "nope.md"), "--yes"},
+		"a folder":    {"Q?", "--page", cwd, "--yes"},
+		"explain":     {"explain", "--page", page, "--yes"},
+		"fix":         {"fix", "--page", page, "--yes"},
+		"no value":    {"Q?", "--page"},
+		"empty value": {"Q?", "--page", "", "--yes"},
+	} {
+		e.reset()
+		if code, _, errText = ask(t, cwd, "x", args...); code == 0 || errText == "" || e.ran() {
+			t.Errorf("%s: %d %q (ran: %v)", name, code, errText, e.ran())
+		}
+	}
+	if code, _, _ = ask(t, cwd, "", "--list", "--page", page); code != 2 {
+		t.Errorf("--list --page: %d", code)
+	}
+	// The page also goes to a model server, as the newest message.
+	url, body := modelServer(t)
+	e.config("agents:\n  commands:\n    mlx: { endpoint: '" + url + "' }\n")
+	if code, out, errText = ask(t, cwd, "", "What?", "--page", page, "--yes"); code != 0 || out != "ANSWER\n" {
+		t.Fatalf("server: %d %q %q", code, out, errText)
+	}
+	if b, _ := body.Load().(string); !strings.Contains(b, "The body of the page") || strings.Contains(b, "private") {
+		t.Errorf("request = %s", b)
+	}
+}

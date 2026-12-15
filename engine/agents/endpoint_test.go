@@ -575,3 +575,54 @@ func TestCheckServer(t *testing.T) {
 		t.Errorf("the timeout is %v, want 2 s", old)
 	}
 }
+
+// Behaviour 60: a model server gets the earlier turns as messages with user and assistant roles; the page and the
+// markers are in the newest user message only; the page's path is not sent.
+func TestEndpointConversation(t *testing.T) {
+	var s seen
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		s.record(r)
+		sse(w, chunk("fine"), finish("stop"))
+	}))
+	defer srv.Close()
+	r := Request{Action: "chat", Title: "Guide", Question: "and the third?", Page: "# Guide\nPAGE BODY",
+		History: []Turn{{"first?", "one."}, {"second?", "two."}}}
+	var out bytes.Buffer
+	if err := Ask(context.Background(), endpointAgent(srv.URL), r, &out); err != nil || out.String() != "fine" {
+		t.Fatalf("%q, %v", out.String(), err)
+	}
+	var body struct {
+		Model    string        `json:"model"`
+		Messages []fakeMessage `json:"messages"`
+		Stream   bool          `json:"stream"`
+	}
+	s.mu.Lock()
+	raw := s.body
+	s.mu.Unlock()
+	if err := json.Unmarshal(raw, &body); err != nil {
+		t.Fatal(err)
+	}
+	if !body.Stream || body.Model != "test-model" || len(body.Messages) != 5 {
+		t.Fatalf("body = %s", raw)
+	}
+	for i, want := range []fakeMessage{{"user", "first?"}, {"assistant", "one."}, {"user", "second?"}, {"assistant", "two."}} {
+		if body.Messages[i] != want {
+			t.Errorf("message %d = %+v, want %+v", i, body.Messages[i], want)
+		}
+	}
+	last := body.Messages[4]
+	if last.Role != "user" || !strings.Contains(last.Content, "PAGE BODY") || !strings.Contains(last.Content, "and the third?") || !strings.Contains(last.Content, "ZENMARK-DATA-") {
+		t.Errorf("the newest message = %+v", last)
+	}
+	if strings.Contains(string(raw), "Conversation so far") {
+		t.Error("the heading for programs was sent to a server")
+	}
+	if strings.Contains(string(raw), "\"page\"") || strings.Contains(string(raw), "history") {
+		t.Errorf("the request's own fields were sent: %s", raw)
+	}
+	// A question that is refused is not sent.
+	n := s.hits()
+	if err := Ask(context.Background(), endpointAgent(srv.URL), Request{Action: "chat"}, io.Discard); err == nil || s.hits() != n {
+		t.Errorf("an empty question: %v", err)
+	}
+}

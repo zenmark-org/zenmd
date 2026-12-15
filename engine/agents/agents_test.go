@@ -252,13 +252,14 @@ func TestPrompt(t *testing.T) {
 }
 
 // Behaviour 23: only the selected text, the title and the instruction are sent; there is no way to give a path or the folder.
+// (Behaviour 56 adds the page's text and the earlier turns of the conversation, still never a path.)
 func TestPromptSendsNoPath(t *testing.T) {
 	typ := reflect.TypeOf(Request{})
 	var fields []string
 	for i := 0; i < typ.NumField(); i++ {
 		fields = append(fields, typ.Field(i).Name)
 	}
-	if !reflect.DeepEqual(fields, []string{"Action", "Title", "Text", "Question"}) {
+	if !reflect.DeepEqual(fields, []string{"Action", "Title", "Text", "Question", "Page", "History"}) {
 		t.Errorf("Request has the fields %v", fields)
 	}
 	p, err := Prompt(Request{Action: "explain", Title: "Guide", Text: "some words"})

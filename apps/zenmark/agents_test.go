@@ -481,3 +481,46 @@ func TestAgentEndpointNotLogged(t *testing.T) {
 		}
 	}
 }
+
+// Phase 2d: a chat question is asked as any request; what is in it (the page, the earlier turns, the question, the answer) is
+// never logged, only sizes; the first-use prompt shows the page.
+func TestAgentChat(t *testing.T) {
+	logs := captureLogs(t)
+	z, ev, e := agentZen(t, "printf 'grue-answer'\n")
+	e.config(t, "agents:\n  commands:\n    t: { run: ["+filepath.Join(e.bin, "agent")+"] }\n")
+	r := agents.Request{Action: "chat", Title: "Guide", Question: "plugh-question", Page: "xyzzy-page-body",
+		History: []agents.Turn{{Question: "frobozz-old-question", Answer: "frobozz-old-answer"}}}
+	p, err := z.AgentPrompt(r)
+	if err != nil || !strings.Contains(p, "xyzzy-page-body") || !strings.Contains(p, "plugh-question") || !strings.Contains(p, "frobozz-old-answer") {
+		t.Fatalf("AgentPrompt = %q, %v", p, err)
+	}
+	if _, err := z.AskAgent("t", r); !errors.Is(err, agents.ErrNotAllowed) {
+		t.Fatalf("a chat question before Allow: %v", err)
+	}
+	if e.ran() {
+		t.Fatal("the agent ran without a permission")
+	}
+	if err := z.AllowAgent("t"); err != nil {
+		t.Fatal(err)
+	}
+	id, err := z.AskAgent("t", r)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if text, errText := finished(t, ev, id); text != "grue-answer" || errText != "" {
+		t.Errorf("answer = %q, error = %q", text, errText)
+	}
+	if _, err := z.AskAgent("t", agents.Request{Action: "chat", Title: "Guide", Page: "x"}); err == nil {
+		t.Error("a chat with no question was asked")
+	}
+	time.Sleep(50 * time.Millisecond)
+	got := logs.all()
+	for _, secret := range []string{"xyzzy-page-body", "plugh-question", "frobozz-old-question", "frobozz-old-answer", "grue-answer"} {
+		if strings.Contains(got, secret) {
+			t.Errorf("%q is in the log:\n%s", secret, got)
+		}
+	}
+	if !strings.Contains(got, "chat") {
+		t.Errorf("the outcome of the request is not logged:\n%s", got)
+	}
+}
