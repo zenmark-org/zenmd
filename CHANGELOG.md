@@ -23,6 +23,7 @@ follows [Semantic Versioning](https://semver.org) (see docs/wiki/VERSIONING.md).
 - Go API: `NativePrint` and `PrintFromContext` in `kit/desktop` take the name of the paper to print on as a last argument; pass `""` for the system's default paper.
 
 ### Fixed
+- Portable websites play step-by-step figures: `steps` loads with its helper file, and Lini figures are drawn by the lini tool even with `lini: browser`, which a page opened from disk cannot use; that note is one build warning (plugins/portable-scripts).
 - The spec layout's header card lines up with the text and the rail below it: both share one column measured in the page's font (layouts/spec).
 - The spec layout's header no longer stretches into tall, gappy rows on a page that has a card: it no longer uses the cards plugin's class (layouts/spec).
 - The Agent panel shows the agent the next message goes to and lets you choose it per window, and it follows a new default, Allow or Forget from Settings › Agents at once (#65).

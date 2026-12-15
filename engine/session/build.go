@@ -92,11 +92,23 @@ func WriteSite(env SiteEnv, b SiteOptions, stdout, stderr io.Writer) error {
 		liniMode = "auto"
 	}
 	drafts := (bc.Drafts || b.Drafts) && !b.NoDrafts
+	// Portable output opens from disk and from any web server, so it is the
+	// default; --hosted (or export.portable: false) loads scripts as files.
+	portable := true
+	if bc.Portable != nil {
+		portable = *bc.Portable
+	}
+	if b.Portable {
+		portable = true
+	}
+	if b.Hosted {
+		portable = false
+	}
 	// A headless session that renders for a site: plugins learn it (Context.Output and Export), and the app's own
 	// reading session never does. No events, no watcher, no prompter, so nothing can ask and the trust file is only read.
 	st := New(Options{
 		GlobalPath: env.GlobalPath, Registry: env.Registry, Layouts: env.Layouts, Dialects: env.Dialects, Version: env.Version,
-		Output: "site", Export: map[string]string{"lini": liniMode, "scheme": scheme, "drafts": strconv.FormatBool(drafts)},
+		Output: "site", Export: map[string]string{"lini": liniMode, "scheme": scheme, "drafts": strconv.FormatBool(drafts), "portable": strconv.FormatBool(portable)},
 	})
 	defer st.Close()
 	if err := st.Open(root); err != nil {
@@ -130,18 +142,6 @@ func WriteSite(env SiteEnv, b SiteOptions, stdout, stderr io.Writer) error {
 	id := bc.ID
 	if id == "" {
 		id = filepath.Base(root)
-	}
-	// Portable output opens from disk and from any web server, so it is the
-	// default; --hosted (or export.portable: false) loads scripts as files.
-	portable := true
-	if bc.Portable != nil {
-		portable = *bc.Portable
-	}
-	if b.Portable {
-		portable = true
-	}
-	if b.Hosted {
-		portable = false
 	}
 	var input site.Input = in
 	if env.Wrap != nil {
