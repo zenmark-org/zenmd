@@ -226,3 +226,41 @@ func TestMystHugePage(t *testing.T) {
 		t.Errorf("%d notes", got)
 	}
 }
+
+func TestMystOffNote(t *testing.T) {
+	toc := admonitions("xref", "toctree")
+	note := admonitions("note", "note")
+	off := New(newReg(t, toc, note), config.Default(), fakeResolver{}).WithDialects(mystReg(t))
+	msg := "```{toctree} is MyST syntax: turn on MyST with markdown: { dialects: [myst] } in .zenmd.yml, or write :::toctree"
+	count := func(p Page, sub string) int {
+		n := 0
+		for _, w := range p.Warnings {
+			if strings.Contains(w, sub) {
+				n++
+			}
+		}
+		return n
+	}
+	// twice on a page: one warning, and the fence is still code
+	p := render(t, off, "```{toctree}\npage1\n```\n\ntext\n\n```{toctree}\npage2\n```\n")
+	if n := count(p, msg); n != 1 {
+		t.Errorf("want one note, got %d: %v", n, p.Warnings)
+	}
+	contains(t, p.HTML, "<pre><code")
+	// another name of an enabled plugin has its own note; python has none
+	p = render(t, off, "```{note}\nx\n```\n\n```{python}\nprint(1)\n```\n\n```{nobody}\nx\n```\n")
+	if count(p, "```{note} is MyST syntax") != 1 || count(p, "python") != 0 || count(p, "nobody") != 0 {
+		t.Errorf("warnings %v", p.Warnings)
+	}
+	// a fence inside another fence is code, not syntax
+	p = render(t, off, "````\n```{toctree}\nx\n```\n````\n")
+	if len(p.Warnings) != 0 {
+		t.Errorf("code in code: %v", p.Warnings)
+	}
+	// MyST on: no note
+	on := New(newReg(t, toc, note), folderCfg(t, mystOn), fakeResolver{}).WithDialects(mystReg(t))
+	p = render(t, on, "```{toctree}\npage1\n```\n")
+	if count(p, "is MyST syntax") != 0 {
+		t.Errorf("MyST is on: %v", p.Warnings)
+	}
+}

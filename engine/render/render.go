@@ -67,6 +67,7 @@ type Renderer struct {
 	export map[string]string // the export options of that output (Context.Export); nil when output is ""
 
 	pages     func(glob string) []plugins.PageInfo // the folder's pages for Context.Pages of built-ins (WithPages); nil without a folder
+	linkPages func(glob string) []plugins.PageInfo // the Pages func of LinkHooks in Links (WithLinkPages)
 	pagesUsed func(page string)                    // told which page called Pages, so it can be shown again when the pages change
 }
 
@@ -473,28 +474,6 @@ func (r *Renderer) applyLayout(st *state, pagePath, title string, meta map[strin
 		ver = r.layouts.AssetVersion()
 	}
 	return laidOut{html: res.HTML, ref: LayoutRef{Name: l.Manifest().ID, Source: l.Source()}, assets: l.URLs(ver), template: l.HasTemplate()}
-}
-
-// Links returns the resolved links and images of the page in document order.
-func (r *Renderer) Links(pagePath string, src []byte) []workspace.Link {
-	_, body, _ := config.SplitFrontmatter(src)
-	doc := newMarkdown().Parser().Parse(text.NewReader(body))
-	var out []workspace.Link
-	_ = ast.Walk(doc, func(n ast.Node, entering bool) (ast.WalkStatus, error) {
-		if !entering {
-			return ast.WalkContinue, nil
-		}
-		switch n := n.(type) {
-		case *ast.Link:
-			out = append(out, r.resolve(pagePath, string(n.Destination)))
-		case *ast.Image:
-			out = append(out, r.resolve(pagePath, string(n.Destination)))
-		case *ast.AutoLink:
-			out = append(out, r.resolve(pagePath, autoLinkURL(n, body)))
-		}
-		return ast.WalkContinue, nil
-	})
-	return out
 }
 
 // HTML renders markdown without plugins or a workspace: external links are

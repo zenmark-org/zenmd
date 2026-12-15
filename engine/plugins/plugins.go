@@ -245,6 +245,16 @@ type InlineHook interface {
 	RenderInline(ctx Context, i Inline) (string, error)
 }
 
+// LinkHook is implemented by a built-in plugin whose blocks link to pages
+// without markdown links (xref's toctree). Renderer.Links calls it for each
+// of the plugin's blocks on a page, in document order, to build the sidebar;
+// the destinations are resolved like link destinations, relative to the
+// page. The Context has Path, Config, PageTitle, ReadFile and Pages; Warn and
+// Markdown are nil. It must not render or have side effects.
+type LinkHook interface {
+	BlockLinks(ctx Context, b Block) []string
+}
+
 // HTMLHook rewrites the final HTML before sanitising.
 type HTMLHook interface {
 	HTML(ctx Context, html string) (string, error)
