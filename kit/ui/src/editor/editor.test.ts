@@ -565,6 +565,12 @@ describe("editor: quiet defaults", () => {
     expect(document.querySelector<HTMLElement>(".zen-inspector")!.hidden).toBe(true);
   });
 
+  it("without the inspector feature there is no count", async () => {
+    const api = createFakeApi({ build: { features: ["reader", "nav", "editor"] } });
+    s = await setup("README.md", api);
+    expect(s.slots.main.querySelector(".zen-problem-count")).toBeNull();
+  });
+
   it("settings files have no toolbar count", async () => {
     s = await setup("zen:config/global");
     expect(s.slots.main.querySelector(".zen-problem-count")).toBeNull();
