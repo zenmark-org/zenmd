@@ -781,12 +781,20 @@ func TestBuildOptionsLini(t *testing.T) {
 	fakeLini(t)
 	o, _ := b2.z.BuildOptions()
 	o.Lini = "browser"
+	o.Portable = false // a portable site cannot draw in the browser, so browser counts as auto there (plugins/portable-scripts)
 	res, err := b2.z.BuildWebsite(o)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if page, _ := os.ReadFile(filepath.Join(res.Out, "README.html")); strings.Contains(string(page), "zen-lini-static") {
 		t.Error("the form's browser choice was ignored")
+	}
+	o.Portable = true
+	if res, err = b2.z.BuildWebsite(o); err != nil {
+		t.Fatal(err)
+	}
+	if page, _ := os.ReadFile(filepath.Join(res.Out, "README.html")); !strings.Contains(string(page), "zen-lini-static") {
+		t.Error("a portable site must draw Lini figures with the tool even with browser")
 	}
 	o.Lini = "auto"
 	res, err = b2.z.BuildWebsite(o)
