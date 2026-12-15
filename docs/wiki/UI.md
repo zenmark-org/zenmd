@@ -133,7 +133,7 @@ Spacing scale 4/8/12/16/24/32/48. Radius 6px. No shadows except the modal.
   the selection. In the editor the box has three modes beside Send (`.zen-choice` radios, ⌘1–⌘3): Ask, Edit and
   Insert. The target follows the cursor: the selection, else the section at the cursor, else the page; the chip
   reads "Selection: <n> words", "Section: <heading>" or "Page: <title>" (its ▾ menu widens it), and "At line n" in
-  Insert. An Edit answer offers "Replace Selection", "Replace Section" or "Replace Page (n lines changed)"; an
+  Insert. An Edit answer offers "Replace", "Replace Section" or "Replace Page (n lines changed)"; an
   Insert answer "Insert at Line n". A quiet line under the answer lists the problems the change would add
   ("Checking…" while it runs). An empty Ask sends "Explain this page.". A
   leading reasoning section of any answer is folded as "Thinking". Editor windows have the same panel,
