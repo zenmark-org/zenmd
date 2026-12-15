@@ -95,6 +95,16 @@ For Edit and Insert, the agent also gets the syntax of the Zenmark blocks the pa
 
 When an Edit or Insert answer is complete, Zenmark checks the page with the answer in place, in the background, and shows under the answer what it would change: "Checking…", then for example "1 new problem: line 14: …" or "2 problems fixed", and nothing when nothing changes. It informs you; **Replace** is never held back by it. A check that fails shows nothing.
 
+### Answers in markdown, and the lines an edit changes
+
+A finished answer to a question (Explain, Ask… and the box) is shown as a formatted page: headings, lists, code and the page's own blocks, such as a `lini` figure, in the panel's text size. While it streams it is plain text. Links to pages of the folder open the page; other links ask "Open in your browser?" first. **Copy** copies the markdown. If the answer cannot be rendered, the plain text stays.
+
+An Edit shows what it changes before you press **Replace**: a header such as "Lines 12–18: 3 removed, 4 added" (or "Section Install, lines 12–18", or "Whole page"), then the lines, each with its number, "−" for a removed line (struck through) and "+" for an added one; unchanged lines are folded into a button such as "… 8 unchanged lines". **Preview** beside Copy shows the new text rendered instead. The range in the header is a button: it selects those lines in the editor and scrolls them into view without changing anything, and it is off, with "The text has changed", once the text is no longer where the request found it. An Insert says "Adds 6 lines at line 11", shows the new text rendered, and has a **Source** toggle.
+
+### The page is sent once
+
+A conversation sends the page once, at its first question, and the same page is not sent again: a later question carries only the lines that changed ("The page changed: lines 12–14 are now: …", at most 8,000 characters). When the page changes by more than half, or it is another page, the question starts again from the new page in full. This keeps the start of every question the same, which agents and model servers reuse (Claude Code's prompt cache, the prompt caches of mlx_lm.server and Ollama), so a long page is not read again each time. The markers that set the page and the earlier turns apart from your question are made once per conversation, and **New Conversation** makes new ones. If an agent repeats a marker line in its answer, the line is removed from the answer, as it streams, and from what Copy, Replace and Insert give.
+
 ### Thinking
 
 A model that reasons first writes a `<think>…</think>` section. For any answer, Zenmark shows it folded above the answer as **Thinking** (**Thinking…** while it still streams); open it to read it. It is left out of **Copy** and **Replace**.
@@ -133,7 +143,7 @@ zenmd ask insert "Add a note about macOS" --page guide.md --line 12
 zenmd plugins guide docs --page docs/guide.md
 ```
 
-`ask edit --section` (a heading's title) and `--lines a-b` change one part of the page and print the new text of that part; `ask insert --line n` prints the text that goes after line n, then the problems it would add on standard error. Both use the page's plugin guide and the folder's facts, as the panel does, and neither writes the file: redirect the output. `zenmd plugins guide` prints the syntax guide an agent gets for a folder, or for one page with `--page`.
+`ask edit --section` (a heading's title) and `--lines a-b` change one part of the page and print the new text of that part; `ask insert --line n` prints the text that goes after line n, then the problems it would add on standard error. Both use the page's plugin guide and the folder's facts, as the panel does, and neither writes the file: redirect the output. With `--diff` they print the change as a unified diff of the page (`--- a/guide.md`, `+++ b/guide.md`) instead of the whole new page, so `zenmd ask edit "Tidy the headings" --page guide.md --diff | git apply` works; nothing is printed when nothing changes. `zenmd plugins guide` prints the syntax guide an agent gets for a folder, or for one page with `--page`.
 
 The text comes from standard input and the answer is printed on standard output. `explain` and `fix`, as a single word, are the two actions; `edit` followed by an instruction is the third; any other words are a question.
 

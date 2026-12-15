@@ -572,7 +572,7 @@ test("menu requests stay separate blocks, and do not read or join the conversati
   expect(blocks().some((b) => b.querySelector(".zen-agent-quote"))).toBe(true);
   // The next chat turn knows the chat turn only.
   await ask("Follow-up?");
-  expect(lastRequest().history).toEqual([{ question: "Chat question?", answer: "Chat answer." }]);
+  expect(lastRequest().history).toEqual([{ question: "Chat question?", answer: "Chat answer.", page: GUIDE }]);
   // Clear removes the finished menu requests, not the thread.
   panel().querySelector<HTMLButtonElement>('button[data-action="clear"]')!.click();
   await settle();
@@ -857,7 +857,7 @@ test("an edit sends the section at the cursor, its lines and the page, captured 
   const r = lastRequest();
   expect(r).toEqual({
     action: "edit", title: "The Guide", text: "## Install\n\nRun it.", instruction: "Make it a list", target: "section",
-    path: "docs/guide.md", page: DOC, from: 5, to: 7,
+    path: "docs/guide.md", page: DOC, from: 5, to: 7, marker: expect.stringMatching(/^[0-9a-f]{32}$/),
   });
   const o = entry().origin;
   expect(o.where).toBe("editor");
@@ -885,7 +885,7 @@ test("an edit of the whole page sends it as the editor has it now, with whole se
   expect(chipText()).toBe("Page: The Guide");
   await ask("Tidy the headings");
   const r = lastRequest();
-  expect(r).toEqual({ action: "edit", title: "The Guide", text: GUIDE + "Unsaved line.\n", instruction: "Tidy the headings", whole: true, target: "page", path: "docs/guide.md", page: GUIDE + "Unsaved line.\n" });
+  expect(r).toEqual({ action: "edit", title: "The Guide", text: GUIDE + "Unsaved line.\n", instruction: "Tidy the headings", whole: true, target: "page", path: "docs/guide.md", page: GUIDE + "Unsaved line.\n", marker: expect.stringMatching(/^[0-9a-f]{32}$/) });
   expect(r.question).toBeUndefined();
   const o = entry().origin;
   expect(o.range).toEqual({ start: 0, end: (GUIDE + "Unsaved line.\n").length });
@@ -918,12 +918,12 @@ test("the earlier turns go with an edit as context, and the edit is not a turn",
   await ask("Tidy it");
   const edit = lastRequest();
   expect(edit.action).toBe("edit");
-  expect(edit.history).toEqual([{ question: "What is this?", answer: "A guide." }]);
+  expect(edit.history).toEqual([{ question: "What is this?", answer: "A guide." }]); // the words only: an edit sends its target, not the turns' pages
   await answer("id2", "# The Guide\n\nTidy.\n");
   pick("ask");
   await ask("And now?");
   expect(lastRequest().action).toBe("chat");
-  expect(lastRequest().history).toEqual([{ question: "What is this?", answer: "A guide." }]);
+  expect(lastRequest().history).toEqual([{ question: "What is this?", answer: "A guide.", page: expect.stringContaining("The body of the guide.") }]);
   expect(blocks().map((b) => b.querySelector(".zen-agent-block-title")!.textContent)).toEqual(["Chat · claude", "Edit · claude", "Chat · claude"]);
 });
 
@@ -1018,7 +1018,7 @@ test("in Insert mode the chip says the cursor's line, and the request has the se
   const r = lastRequest();
   expect(r).toEqual({
     action: "insert", title: "The Guide", text: "## Install\n\nRun it.", instruction: "Add a note about macOS", line: 7,
-    path: "docs/guide.md", page: DOC,
+    path: "docs/guide.md", page: DOC, marker: expect.stringMatching(/^[0-9a-f]{32}$/),
   });
   const o = entry().origin;
   expect(o.where).toBe("editor");

@@ -1027,7 +1027,7 @@ test("the answer of an edit: a leading <think> is folded as Thinking and left ou
 });
 
 const PAGE = "# Guide\n\nTeh page has a typo.\n\nAnd more.\n";
-function wholeOrigin(value: { text: string }, o: Partial<AgentOrigin> = {}): AgentOrigin & { replaced: string[] } {
+function wholeOrigin(value: { text: string }, o: Partial<AgentOrigin> = {}): AgentOrigin & { replaced: string[]; selected: string[] } {
   return editorOrigin(value, { start: 0, end: value.text.length }, { whole: true, text: value.text, ...o });
 }
 const editReq = (o: Partial<AgentRequest> = {}): AgentRequest => ({ action: "edit", title: "Guide", text: PAGE, instruction: "fix the typo", whole: true, ...o });

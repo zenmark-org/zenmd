@@ -17,7 +17,7 @@ beforeEach(() => document.body.replaceChildren());
 
 test("renderAnswer renders the markdown through the host, as a snippet of Settings › Plugins is", async () => {
   const preview = vi.fn(async (_p: string, md: string) => page(`<p>Rendered: <strong>${md}</strong></p><script>1</script>`));
-  const el = await renderAnswer({ doc: document, host: { preview, openExternal: vi.fn() }, path: "docs/guide.md", source: "**bold**" });
+  const el = await renderAnswer({ doc: document, host: { preview, openExternal: vi.fn(async () => true) }, path: "docs/guide.md", source: "**bold**" });
   expect(preview).toHaveBeenCalledWith("docs/guide.md", "**bold**");
   expect(el.classList.contains("zen-page")).toBe(true);
   expect(el.classList.contains("zen-agent-rendered")).toBe(true);
@@ -25,7 +25,7 @@ test("renderAnswer renders the markdown through the host, as a snippet of Settin
 });
 
 test("renderAnswer: a failure of the host is a failure; a host without preview too", async () => {
-  await expect(renderAnswer({ doc: document, host: { preview: async () => { throw new Error("no"); }, openExternal: vi.fn() }, path: "a.md", source: "x" })).rejects.toThrow("no");
+  await expect(renderAnswer({ doc: document, host: { preview: async () => { throw new Error("no"); }, openExternal: vi.fn(async () => true) }, path: "a.md", source: "x" })).rejects.toThrow("no");
   await expect(renderAnswer({ doc: document, host: {}, path: "a.md", source: "x" })).rejects.toThrow();
 });
 
@@ -33,7 +33,7 @@ test("links of a rendered answer: a page of the folder opens the page, others go
   const html = '<p><a data-zen-link="internal" data-path="guide/other.md" data-anchor="intro" href="/x">in</a> ' +
     '<a data-zen-link="external" href="https://example.com/a">out</a> <a href="mailto:a@b.c">mail</a> ' +
     '<a href="javascript:alert(1)">js</a> <a data-zen-link="broken" href="nope.md">broken</a> <a href="#local">local</a> <a href="file:///etc/passwd">file</a></p>';
-  const host = { preview: async () => page(html), openExternal: vi.fn(async () => undefined) };
+  const host = { preview: async () => page(html), openExternal: vi.fn(async () => true) };
   const openPage = vi.fn();
   const el = await renderAnswer({ doc: document, host, path: "docs/guide.md", source: "x", openPage });
   document.body.append(el);

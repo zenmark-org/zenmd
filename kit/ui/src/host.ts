@@ -30,8 +30,11 @@ export type NewTermResult = { path: string; existed: boolean };
  * first ("" is the top level).
  */
 export type SelectionInfo = { misspelt: boolean; term: string; glossaries: string[] };
-/** One finished question of the box and its answer. */
-export type AgentTurn = { question: string; answer: string };
+/**
+ * One finished question of the box and its answer. `page` (phase 2g) is the page the turn saw, set only when it is not the page
+ * the turn before saw; `nopage` says the turn was asked with the Page chip off. The engine works the diffs out from them.
+ */
+export type AgentTurn = { question: string; answer: string; page?: string; nopage?: boolean };
 /**
  * What is asked of an agent (ui/selection-menu): the action, the page's title, the selected text, and for `ask` the question.
  * `chat` (phase 2d) is a question of the Agent panel's box: `text` is "", `question` is the question, `page` is the open page's
@@ -62,6 +65,8 @@ export type AgentRequest = {
   from?: number;
   to?: number;
   line?: number;
+  /** The conversation's secret (phase 2g): lower-case hex made when the conversation began; the data markers of every turn come from it. */
+  marker?: string;
 };
 /** What checking an answer found (phase 2f): the problems the page would have that it has not now, and how many it fixes. */
 export type AssistCheck = { new: { line: number; message: string }[]; fixed: number };

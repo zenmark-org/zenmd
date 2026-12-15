@@ -44,7 +44,7 @@ export function pageTitle(source: string, path: string): string {
 }
 
 /** The turns that are sent: the oldest go first until the questions and answers together are at most 96,000 characters. */
-export function trimHistory(turns: readonly AgentTurn[]): AgentTurn[] {
+export function trimHistory<T extends AgentTurn>(turns: readonly T[]): T[] {
   const keep = turns.filter((t) => t.question.trim() && t.answer.trim());
   let size = keep.reduce((n, t) => n + chars(t.question) + chars(t.answer), 0);
   while (keep.length && size > MAX_CHAT_HISTORY) {
@@ -66,6 +66,8 @@ export type EditorTarget = {
   /** The cursor's offset (the end of the selection when there is one); without it the selection's end, else the top. */
   cursor?(): number;
   replace(range: { start: number; end: number }, text: string): void;
+  /** Selects the range and scrolls it into view, as Find does; nothing changes (phase 2g, behaviour 87). */
+  select?(range: { start: number; end: number }): void;
   subscribe(fn: () => void): () => void;
 };
 
@@ -92,6 +94,15 @@ export function registerEditor(doc: Document, target: EditorTarget): () => void 
     slot.mode = "ask"; // the page has no place in an editor now: only Ask is left
     slot.subs.forEach((fn) => fn());
   };
+}
+
+/** A new conversation's secret: 32 lower-case hex characters, from the system's random numbers. */
+function newMarker(): string {
+  const bytes = new Uint8Array(16);
+  const c = (globalThis as { crypto?: Crypto }).crypto;
+  if (c?.getRandomValues) c.getRandomValues(bytes);
+  else for (let i = 0; i < bytes.length; i++) bytes[i] = Math.floor(Math.random() * 256);
+  return Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
 }
 
 const words = (s: string): number => s.trim().split(/\s+/).filter(Boolean).length;
@@ -200,7 +211,10 @@ export function createChat(o: ChatOptions): Chat {
   editNote.append(editHint, openBtn);
   root.append(context, noteEl, row, controls, editNote);
 
-  const turns: AgentTurn[] = []; // the kept turns: only finished, successful ones
+  /** A kept turn, and the page it saw: null when the Page chip was off. */
+  type Kept = AgentTurn & { seen: string | null };
+  const turns: Kept[] = []; // the kept turns: only finished, successful ones
+  let marker = newMarker(); // the conversation's secret: the data markers of every turn come from it (behaviour 83)
   const recorded = new WeakSet<AgentEntry>();
   const drafts = new Map<string, string>(); // the editor's unsaved text, by path (page:draft)
   const changed: (() => void)[] = [];
@@ -536,9 +550,25 @@ export function createChat(o: ChatOptions): Chat {
       req.title = title;
       req.page = cutPage(text).text;
     }
-    const history = trimHistory(turns);
+    req.marker = marker;
+    const history = historyOf();
     if (history.length) req.history = history;
     return req;
+  }
+
+  /**
+   * The earlier turns as they are sent (behaviour 81): each carries the page it saw only when that is not the page of the turn
+   * before it, and a turn asked without the page says so; the engine works the changes out from them.
+   */
+  function historyOf(): AgentTurn[] {
+    let last: string | null = null;
+    return trimHistory(turns).map(({ question, answer, seen }): AgentTurn => {
+      if (seen === null) return { question, answer, nopage: true };
+      const t: AgentTurn = { question, answer };
+      if (seen !== last) t.page = seen;
+      last = seen;
+      return t;
+    });
   }
 
   function start(q: string): void {
@@ -548,7 +578,7 @@ export function createChat(o: ChatOptions): Chat {
     build(q).then((req) => {
       preparing = false;
       if (destroyed || mine !== gen) return refresh(); // New Conversation came in between
-      active = session.ask(req, { where: "reader", path: "", text: "" }, o.agent?.() ?? "");
+      active = session.ask(req, { where: "reader", path: editor?.path ?? path ?? "", text: "" }, o.agent?.() ?? "");
       refresh();
       fire();
     }, (err) => {
@@ -568,11 +598,14 @@ export function createChat(o: ChatOptions): Chat {
       ...(whole ? { whole: true } : {}),
       source: () => ed.source(),
       replace: (r, t) => ed.replace(r, t),
+      ...(ed.select ? { select: (r: { start: number; end: number }) => ed.select!(r) } : {}),
     };
   }
+  /** An edit or an insert reads the earlier turns' words only (its target goes in full, the page only through a question), and the conversation's markers. */
   function withHistory(req: AgentRequest): AgentRequest {
-    const history = trimHistory(turns);
+    const history = trimHistory(turns).map(({ question, answer }) => ({ question, answer }));
     if (history.length) req.history = history;
+    req.marker = marker;
     return req;
   }
 
@@ -618,7 +651,7 @@ export function createChat(o: ChatOptions): Chat {
         const answer = session.answer(e);
         if (answer !== null && e.request.question) {
           recorded.add(e);
-          turns.push({ question: e.request.question, answer });
+          turns.push({ question: e.request.question, answer, seen: e.request.page ?? null });
         }
       }
     }
@@ -637,6 +670,7 @@ export function createChat(o: ChatOptions): Chat {
     newConversation() {
       for (const e of session.entries()) if (e.request.action === "chat" && !over(e)) session.cancel(e);
       turns.length = 0;
+      marker = newMarker(); // the next conversation has markers of its own
       active = null;
       gen++;
       session.clear("chat");

@@ -451,7 +451,7 @@ export function createShell(root: HTMLElement, { api, features, search, random =
     // The Agent panel (a side panel) and its top bar button, between Print and the Inspector. A build without the agents feature has neither.
     if (has("agents")) {
       // The box of the panel asks about the page shown in the window (phase 2d): the path of the store's page, nothing else.
-      const panel = createAgentPanel({ doc, host: api, layout, pages: { current: () => store.get().path || null, subscribe: (fn) => store.subscribe(() => fn()) } });
+      const panel = createAgentPanel({ doc, host: api, layout, pages: { current: () => store.get().path || null, subscribe: (fn) => store.subscribe(() => fn()) }, openPage: (p, a) => navigate(p, a) });
       agentPanel = panel;
       layout.addTopButton({ id: AGENT_BUTTON, label: "Agent", title: "Agent Panel (⌥⌘A)", icon: icon(doc, "speech"), sidePanel: AGENT_BUTTON, onClick: () => panel.toggle() });
     }

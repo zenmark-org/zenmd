@@ -121,3 +121,42 @@
 .zen-agent-thinking-title { cursor: pointer; }
 .zen-agent-thinking-title:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 .zen-agent-thinking-text { max-height: 12em; overflow: auto; margin-top: var(--space-2); padding-left: var(--space-2); border-left: 1px solid var(--rule); white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; }
+
+/* Phase 2g: a finished Ask answer, rendered as a page at the panel's text size (as Settings › Plugins renders a snippet). */
+.zen-agent-answer .zen-page.zen-agent-rendered {
+  max-width: none;
+  margin: 0;
+  padding: 0;
+  font: 14px/1.5 var(--font-ui);
+  white-space: normal;
+}
+.zen-agent-answer .zen-page.zen-agent-rendered > :last-child { margin-bottom: 0; }
+.zen-agent-answer:has(> .zen-agent-rendered) { white-space: normal; }
+.zen-agent-answer .zen-agent-rendered h1 { font-size: 1.3em; }
+.zen-agent-answer .zen-agent-rendered h2 { font-size: 1.15em; }
+.zen-agent-answer .zen-agent-rendered h3, .zen-agent-answer .zen-agent-rendered h4 { font-size: 1em; }
+.zen-agent-answer .zen-agent-rendered pre { font-size: 12px; }
+
+/* The lines an edit changes (behaviour 86): black and white only. The marks are "−" and "+", the removed text is struck
+   through in the quiet colour, and the unchanged lines are folded into buttons. */
+.zen-agent-change-head { margin: 0 0 var(--space-2); color: var(--fg-muted); font-size: 12px; overflow-wrap: anywhere; user-select: text; }
+.zen-agent-lines { padding: 0 var(--space-1); font-size: 12px; color: var(--fg); text-decoration: underline; }
+.zen-agent-lines:disabled { color: var(--fg-muted); text-decoration: none; }
+.zen-agent-diff {
+  margin: 0 0 var(--space-3);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius);
+  font: 12px/1.5 var(--font-mono);
+  overflow: auto;
+  max-height: 24em;
+  user-select: text;
+}
+.zen-diff-row { display: flex; align-items: baseline; gap: var(--space-2); padding: 0 var(--space-2); }
+.zen-diff-n { flex: none; min-width: 3ch; text-align: right; color: var(--fg-muted); font-variant-numeric: tabular-nums; user-select: none; }
+.zen-diff-mark { flex: none; width: 1ch; white-space: pre; user-select: none; }
+.zen-diff-text { flex: 1; min-width: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.zen-diff-row.is-removed .zen-diff-text { color: var(--fg-muted); text-decoration: line-through; }
+.zen-diff-row.is-added { background: var(--bg-subtle); }
+.zen-diff-row.is-added .zen-diff-text { font-weight: 600; }
+.zen-diff-fold { display: block; width: 100%; padding: 0 var(--space-2); text-align: left; font: inherit; color: var(--fg-muted); background: transparent; border-radius: 0; }
+.zen-diff-fold:hover { color: var(--fg); background: var(--bg-subtle); }
