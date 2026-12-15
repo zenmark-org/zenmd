@@ -92,8 +92,22 @@
 .zen-chat-row { display: flex; align-items: flex-end; gap: var(--space-2); }
 .zen-chat-box { flex: 1; min-width: 0; resize: none; font: 14px/1.5 var(--font-ui); }
 .zen-chat-row button { flex: none; font-size: 12px; padding: 4px var(--space-3); }
-/* Phase 2e: the Edit toggle (pressed as the Find bar's toggles), why it is off with the way out, and the chip of an edit. */
-.zen-chat-edit[aria-pressed="true"] { background: var(--btn-primary-bg); color: var(--btn-primary-fg); }
+/* Phases 2e and 2f: the mode (the plugin kit's .zen-choice radios) beside Send, the chip's menu, why Edit is off with the way out. */
+.zen-chat-controls { display: flex; align-items: center; gap: var(--space-3); margin-top: var(--space-2); }
+.zen-chat-modes { display: flex; flex: 1; min-width: 0; flex-wrap: wrap; gap: 0 var(--space-3); }
+.zen-chat-mode { font-size: 12px; margin: 0; }
+.zen-chat-controls button { flex: none; font-size: 12px; padding: 4px var(--space-3); }
+.zen-chat-context { align-items: center; gap: 2px; }
+.zen-chat-context .zen-chat-chip { min-width: 0; }
+.zen-chat-chip-menu {
+  flex: none; padding: 2px var(--space-2); border: 1px solid var(--rule); border-radius: var(--radius); background: var(--btn-bg);
+  color: var(--fg); font-size: 12px; cursor: pointer;
+}
+.zen-chat-chip-menu:hover { background: var(--btn-bg-hover); }
+.zen-chat-chip-menu:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.zen-chat-chip-menu[hidden] { display: none; }
+/* What checking an answer found (behaviour 77): plain text under it, line by line. */
+.zen-agent-check { margin: 0 0 var(--space-3); color: var(--fg-muted); font-size: 12px; white-space: pre-line; overflow-wrap: anywhere; }
 .zen-chat-edit-note { display: flex; align-items: baseline; gap: var(--space-2); margin-top: var(--space-2); }
 .zen-chat-edit-note[hidden] { display: none; }
 .zen-chat-edit-hint { flex: 1; min-width: 0; margin: 0; color: var(--fg-muted); font-size: 12px; overflow-wrap: anywhere; }

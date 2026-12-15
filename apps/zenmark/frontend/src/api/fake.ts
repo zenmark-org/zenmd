@@ -8,7 +8,7 @@ type Method = "startup" | "appReady" | "pickFolder" | "cancelOpen" | "closeFolde
   | "siteTemplates" | "pickSiteFolder" | "createSite" | "revealTemplates" | "templatesDir"
   | "pageTemplates" | "updateTemplate" | "revealPageTemplates" | "copyPageTemplate" | "openPageTemplate"
   | "buildOptions" | "buildWebsite" | "cancelBuild" | "saveBuildDefaults" | "pickBuildFolder" | "openBuiltSite" | "revealBuiltSite"
-  | "printPage" | "printSite" | "printWindow" | "exportPdf" | "revealExport" | "printReady" | "printFailed" | "pdfDefaults" | "savePdfDefaults" | "pickPdfFile" | "runPdfExport" | "previewPdf" | "openExport" | "pdfExportFailed" | "page" | "source" | "preview" | "save" | "openExternal" | "openEditor" | "lint" | "pageInfo" | "revealInFinder" | "openConfig" | "createPage" | "suggestPageName" | "newTerm" | "glossaryFolders" | "selectionInfo" | "addWord" | "removeWord" | "agents" | "agentPrompt" | "allowAgent" | "forgetAgent" | "setDefaultAgent" | "askAgent" | "cancelAgent"
+  | "printPage" | "printSite" | "printWindow" | "exportPdf" | "revealExport" | "printReady" | "printFailed" | "pdfDefaults" | "savePdfDefaults" | "pickPdfFile" | "runPdfExport" | "previewPdf" | "openExport" | "pdfExportFailed" | "page" | "source" | "preview" | "save" | "openExternal" | "openEditor" | "lint" | "pageInfo" | "revealInFinder" | "openConfig" | "createPage" | "suggestPageName" | "newTerm" | "glossaryFolders" | "selectionInfo" | "addWord" | "removeWord" | "agents" | "agentPrompt" | "allowAgent" | "forgetAgent" | "setDefaultAgent" | "askAgent" | "cancelAgent" | "assistCheck"
   | "plugins" | "pluginTrust" | "pluginStorageGet" | "pluginStorageSet" | "pluginInvoke" | "pluginStream" | "pluginCancel" | "pluginStorageKeys"
   | "reorderNav" | "setNavHidden" | "fileTree" | "search" | "dialects" | "setDialect" | "dialectHint" | "dismissDialectHint" | "checks" | "setCheck"
   | "updateStatus" | "checkForUpdates" | "downloadUpdate" | "restartToUpdate" | "openReleasePage" | "setUpdatePrefs"
@@ -516,7 +516,7 @@ export function createFakeApi(options: FakeOptions = {}): FakeApi {
       if (!a) throw new Error("No agents are set up. Add one under agents: in config.yml.");
       if (!a.allowed) throw new Error(`agent not allowed: ${a.id}`);
       const id = `fake-${++agentSeq}`;
-      const words = (options.agentAnswer ? options.agentAnswer(r.action, r.text) : r.action === "fix" ? r.text : r.action === "edit" ? `<think>The instruction is “${(r.instruction ?? "").slice(0, 60)}”. I keep the markdown and change only what it asks.</think>\n${r.text.replace(/\s+$/, "")}${r.whole ? "\n\nEdited as asked." : " (edited)"}\n` : r.action === "chat" ? `About “${(r.question ?? "").slice(0, 40)}”${r.page ? ` and the page “${r.title}”` : ""}: a sample answer.` : `About “${r.text.slice(0, 40)}”: a sample answer.`).split(/(?<=\s)/);
+      const words = (options.agentAnswer ? options.agentAnswer(r.action, r.text) : r.action === "fix" ? r.text : r.action === "insert" ? `A new paragraph, added after line ${r.line ?? 1}.\n` : r.action === "edit" ? `<think>The instruction is “${(r.instruction ?? "").slice(0, 60)}”. I keep the markdown and change only what it asks.</think>\n${r.text.replace(/\s+$/, "")}${r.target === "page" || r.whole ? "\n\nEdited as asked." : " (edited)"}\n` : r.action === "chat" ? `About “${(r.question ?? "").slice(0, 40)}”${r.page ? ` and the page “${r.title}”` : ""}: a sample answer.` : `About “${r.text.slice(0, 40)}”: a sample answer.`).split(/(?<=\s)/);
       const step = () => {
         const w = words.shift();
         if (w === undefined) { agentTimers.delete(id); return api.emit("agent:output", { id, text: "", done: true, error: "" }); }
@@ -526,6 +526,7 @@ export function createFakeApi(options: FakeOptions = {}): FakeApi {
       agentTimers.set(id, setTimeout(step, 60));
       return id;
     }),
+    assistCheck: (path, before, after) => call("assistCheck", [path, before, after], () => ({ new: [], fixed: 0 })),
     cancelAgent: (id) => call("cancelAgent", [id], () => {
       const t = agentTimers.get(id);
       if (t !== undefined) clearTimeout(t);

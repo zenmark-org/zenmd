@@ -6,7 +6,7 @@
 // finish well can never be used by Replace, whatever the buttons do: the state says what an answer is.
 //
 // Everything that comes from an agent goes in through textContent. Nothing is ever replaced without a click.
-import { AGENT_NOT_ALLOWED, hasFeature, type AgentInfo, type AgentOutput, type AgentRequest, type KitHost } from "../host";
+import { AGENT_NOT_ALLOWED, hasFeature, type AgentInfo, type AgentOutput, type AgentRequest, type AssistCheck, type KitHost } from "../host";
 import { confirmDialog } from "../nav/menu";
 import { panelEmpty } from "../panel";
 import { copyText } from "../shell/clipboard";
@@ -14,6 +14,7 @@ import { button, el } from "../shell/dom";
 import type { Layout } from "../shell/layout";
 import { createSidePanel, type SidePanel } from "../shell/sidepanel";
 import { createChat, MAX_CHAT_PAGE, MAX_CHAT_QUESTION, type PageFollower } from "./chat";
+import { insertionAfter, lineEnd, lineStart } from "./section";
 import { replacePageLabel } from "./changes";
 import { shortText } from "./entries";
 import { showStatus } from "./status";
@@ -28,7 +29,7 @@ export const AGENT_PANEL = "zen:agent-panel";
 export const AGENT_BUTTON = "agent";
 
 /** The host calls the agents use; a host that leaves one out gets no agent items. */
-export type AgentHost = Pick<KitHost, "build"> & Partial<Pick<KitHost, "agents" | "agentPrompt" | "allowAgent" | "askAgent" | "cancelAgent" | "on" | "openEditor" | "source">>;
+export type AgentHost = Pick<KitHost, "build"> & Partial<Pick<KitHost, "agents" | "agentPrompt" | "allowAgent" | "askAgent" | "cancelAgent" | "assistCheck" | "on" | "openEditor" | "source">>;
 
 /** Where the selected text came from, and what can be done with an answer there. */
 export type AgentOrigin = {
@@ -150,7 +151,7 @@ export function cleanReplacement(text: string): string {
 
 /** What of the agent's output is the answer: without the reasoning, and for an edit as Replace gets it (when it is over). */
 function visible(e: { request: AgentRequest; text: string; status: AgentStatus }): string {
-  return e.request.action === "edit" && e.status === "done" ? cleanReplacement(e.text) : splitThinking(e.text).answer;
+  return (e.request.action === "edit" || e.request.action === "insert") && e.status === "done" ? cleanReplacement(e.text) : splitThinking(e.text).answer;
 }
 
 /** The session of a document (a window): made on first use, so the menu and the Agent panel share it. */
@@ -275,7 +276,9 @@ export function agentSession(doc: Document, host: AgentHost): AgentSession {
       notify(e, "added");
       doc.dispatchEvent(new CustomEvent(AGENT_PANEL, { detail: { open: true } }));
       const n = count(request.text);
-      const page = request.action === "edit" && request.whole === true; // a whole page is never cut: it is sent whole or not at all
+      // A whole page or a section is never cut: it is sent whole or not at all. An insert's text is only context: Go cuts it.
+      const unit = request.action !== "edit" ? "" : request.whole === true || request.target === "page" ? "page" : request.target === "section" ? "section" : "";
+      const page = unit !== "";
       const refuse = (error: string) => {
         e.error = error;
         e.waitingFor = "";
@@ -283,11 +286,11 @@ export function agentSession(doc: Document, host: AgentHost): AgentSession {
       };
       if (request.action === "chat" && count(request.question ?? "") > MAX_CHAT_QUESTION) {
         refuse(`The question has more than ${group(MAX_CHAT_QUESTION)} characters, which is the most Zenmark sends.`);
-      } else if (request.action === "edit" && count(request.instruction ?? "") > MAX_CHAT_QUESTION) {
+      } else if ((request.action === "edit" || request.action === "insert") && count(request.instruction ?? "") > MAX_CHAT_QUESTION) {
         refuse(`The instruction has more than ${group(MAX_CHAT_QUESTION)} characters, which is the most Zenmark sends.`);
       } else if (page && n > MAX_CHAT_PAGE) {
-        refuse(`This page is longer than ${group(MAX_CHAT_PAGE)} characters: select the part to edit.`);
-      } else if (!page && n > MAX_AGENT_TEXT) {
+        refuse(`This ${unit} is longer than ${group(MAX_CHAT_PAGE)} characters: select the part to edit.`);
+      } else if (!page && request.action !== "insert" && n > MAX_AGENT_TEXT) {
         refuse(`The selection has ${group(n)} characters. Zenmark sends at most 8,000: select less.`);
       } else {
         pump();
@@ -310,10 +313,17 @@ export function agentSession(doc: Document, host: AgentHost): AgentSession {
     },
     replaceState(e) {
       const o = e.origin;
-      if (e.replaced) return { ok: false, why: "Already replaced" };
+      const insert = e.request.action === "insert";
+      if (e.replaced) return { ok: false, why: insert ? "Already inserted" : "Already replaced" };
       const answer = session.answer(e);
       if (answer === null || o.where !== "editor" || !o.range || !o.source || !o.replace || e.request.action === "explain") return { ok: false, why: "" };
       const now = o.source();
+      // An insert goes after a line: that line must still be there, at the same place.
+      if (insert) {
+        const line = e.request.line ?? 0;
+        return now.slice(o.range.start, o.range.end) === o.text && lineStart(now, line) === o.range.start && lineEnd(now, line) === o.range.end
+          ? { ok: true, why: "" } : { ok: false, why: "The text has changed" };
+      }
       // A whole page is the range 0..length: text added after it was captured is a change too.
       if (now.slice(o.range.start, o.range.end) !== o.text || (o.whole && now.length !== o.range.end)) return { ok: false, why: "The text has changed" };
       if (o.whole && fit(answer, o.text) === o.text) return { ok: false, why: "No changes" };
@@ -324,6 +334,13 @@ export function agentSession(doc: Document, host: AgentHost): AgentSession {
       const o = e.origin;
       const state = session.replaceState(e);
       if (answer === null || !state.ok) return state.why === "The text has changed" ? "changed" : "unavailable";
+      if (e.request.action === "insert") { // one insertion at the end of the line: one undo step, nothing removed
+        const at = insertionAfter(o.source!(), e.request.line ?? 0, answer);
+        o.replace!({ start: at.at, end: at.at }, at.text);
+        (e as Entry).replaced = true;
+        notify(e as Entry, "status");
+        return "replaced";
+      }
       const text = fit(answer, o.text);
       const range = o.range!;
       o.replace!(range, text);
@@ -486,7 +503,7 @@ export function askQuestion(doc: Document, selected: string, words: QuestionWord
 
 // ---- the Agent panel
 
-const ACTION: Record<AgentRequest["action"], string> = { explain: "Explain", fix: "Fix", ask: "Ask", chat: "Chat", edit: "Edit" };
+const ACTION: Record<AgentRequest["action"], string> = { explain: "Explain", fix: "Fix", ask: "Ask", chat: "Chat", edit: "Edit", insert: "Insert" };
 const STATUS: Record<AgentStatus, string> = { waiting: "Waiting", running: "Running", done: "Done", failed: "Failed", cancelled: "Cancelled" };
 /** The quote of a request shows this many lines (and characters) until Show More. */
 const QUOTE_LINES = 3;
@@ -573,6 +590,38 @@ export function createAgentPanel(o: { doc: Document; host: AgentHost; layout: Pi
     fresh.disabled = !chat.hasConversation();
   }
   chat.onChange(syncHeader);
+  // Phase 2f (behaviour 77): what checking an answer found, by request: "checking", or the lines to show (none shows no line).
+  const checks = new Map<number, string>();
+  /** The words under an answer: the new problems and the fixed ones; "" when there is nothing to say. */
+  function checkText(r: AssistCheck): string {
+    const out: string[] = [];
+    if (r.new.length === 1) out.push(`1 new problem: line ${r.new[0].line}: ${r.new[0].message}`);
+    else if (r.new.length > 1) out.push(`${r.new.length} new problems:`, ...r.new.map((p) => `  line ${p.line}: ${p.message}`));
+    if (r.fixed > 0) out.push(`${r.fixed} ${r.fixed === 1 ? "problem" : "problems"} fixed`);
+    return out.join("\n");
+  }
+  /** The page as it would be with the answer in place; null when there is no such place (the text changed, a reader, no path). */
+  function afterAnswer(e: AgentEntry): { before: string; after: string } | null {
+    const o = e.origin;
+    const a = session.answer(e);
+    if (a === null || !e.request.path || o.where !== "editor" || !o.source || !o.range || !session.replaceState(e).ok) return null;
+    const before = o.source();
+    if (e.request.action === "insert") {
+      const at = insertionAfter(before, e.request.line ?? 0, a);
+      return { before, after: before.slice(0, at.at) + at.text + before.slice(at.at) };
+    }
+    return { before, after: before.slice(0, o.range.start) + fit(a, o.text) + before.slice(o.range.end) };
+  }
+  function startCheck(e: AgentEntry): void {
+    if ((e.request.action !== "edit" && e.request.action !== "insert") || !host.assistCheck || checks.has(e.n)) return;
+    const w = afterAnswer(e);
+    if (!w) return;
+    checks.set(e.n, "Checking…");
+    void host.assistCheck(e.request.path!, w.before, w.after).then(
+      (r) => checks.set(e.n, checkText(r)),
+      () => checks.set(e.n, ""), // a check that failed says nothing
+    ).then(() => { if (opened && session.entries().includes(e)) redraw(e); });
+  }
   const defaultAgent = () => (known?.find((a) => a.default) ?? known?.[0])?.id ?? "";
 
   function drawBlock(e: AgentEntry): Block {
@@ -589,8 +638,9 @@ export function createAgentPanel(o: { doc: Document; host: AgentHost; layout: Pi
     const short = cutQuote(whole);
     const full = expanded.has(e.n);
     quoted.textContent = full ? whole : short;
-    if (!turn) block.append(quoted);
-    if (!turn && short !== whole) {
+    const quote = !turn && e.request.action !== "insert"; // an insert's text is only the context
+    if (quote) block.append(quoted);
+    if (quote && short !== whole) {
       const more = button(full ? "Show Less" : "Show More", () => {
         if (expanded.has(e.n)) expanded.delete(e.n);
         else expanded.add(e.n);
@@ -617,6 +667,12 @@ export function createAgentPanel(o: { doc: Document; host: AgentHost; layout: Pi
       answer.setAttribute("aria-live", "polite"); // it announces the end, not each piece: busy holds it back
       answer.setAttribute("aria-busy", String(busy));
       block.append(answer);
+      const found = checks.get(e.n);
+      if (found) {
+        const c = el("p", "zen-agent-check", found);
+        c.setAttribute("aria-live", "polite");
+        block.append(c);
+      }
     }
     if (e.status === "waiting") block.append(el("p", "zen-agent-message", e.waitingFor === "permission" ? "Waiting for your answer to the question about running this agent." : "Waiting for the request before it."));
     if (e.status === "failed") {
@@ -650,9 +706,12 @@ export function createAgentPanel(o: { doc: Document; host: AgentHost; layout: Pi
         const why = el("p", "zen-agent-why");
         why.id = `zen-agent-why-${id}-${e.n}`;
         const page = e.origin.whole === true; // an edit of the whole page says how much it changes
-        const r = add("replace", page ? replacePageLabel(e.origin.text, fit(text, e.origin.text)) : "Replace", () => {
+        const insert = e.request.action === "insert";
+        const section = e.request.target === "section";
+        const label = insert ? `Insert at Line ${e.request.line ?? 1}` : page ? replacePageLabel(e.origin.text, fit(text, e.origin.text)) : section ? "Replace Section" : "Replace";
+        const r = add("replace", label, () => {
           const done = session.replace(e);
-          if (done === "replaced") showStatus(doc, page ? "Replaced the page. Undo puts it back." : "Replaced the selection. Undo puts it back.");
+          if (done === "replaced") showStatus(doc, insert ? "Inserted the text. Undo takes it out." : page ? "Replaced the page. Undo puts it back." : section ? "Replaced the section. Undo puts it back." : "Replaced the selection. Undo puts it back.");
           else if (done === "changed") showStatus(doc, "The text has changed", { error: true });
           refreshReplace();
         });
@@ -765,6 +824,7 @@ export function createAgentPanel(o: { doc: Document; host: AgentHost; layout: Pi
 
   const off = session.subscribe((e, change) => {
     if (e && change === "status") notice(e);
+    if (e && change === "status" && e.status === "done") startCheck(e);
     if (!opened) return;
     if (change === "added" || change === "cleared" || !e) {
       draw();

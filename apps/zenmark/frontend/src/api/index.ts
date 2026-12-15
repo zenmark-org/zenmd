@@ -1,6 +1,6 @@
 // The typed client for the Go services. Types and the Api interface mirror
 // docs/wiki/PLAN.md "Service API" exactly; UI features import only from here.
-import type { AgentInfo, AgentOutput, AgentRequest, FileTree, SearchOptions, SearchResult, NewTermResult, AddonInfo, Alert, BuildInfo, CheckInfo, DialectInfo, Draft, KitHost, LayoutSource, LintResult, OpenProgress, Page, PageInfo, PluginStreamEvent, SelectionInfo, Workspace as KitWorkspace } from "@zenmd/kit";
+import type { AgentInfo, AgentOutput, AgentRequest, AssistCheck, FileTree, SearchOptions, SearchResult, NewTermResult, AddonInfo, Alert, BuildInfo, CheckInfo, DialectInfo, Draft, KitHost, LayoutSource, LintResult, OpenProgress, Page, PageInfo, PluginStreamEvent, SelectionInfo, Workspace as KitWorkspace } from "@zenmd/kit";
 import type { UpdatePrefs, UpdateStatus } from "../shell/updates";
 import { createFakeApi, sampleWorkspace, type FakeOptions } from "./fake";
 import { inApp, wailsReady } from "./detect";
@@ -248,6 +248,8 @@ export interface Api extends KitHost {
   askAgent(agent: string, r: AgentRequest): Promise<string>;
   /** Stops the request and the programs the agent started. */
   cancelAgent(id: string): Promise<void>;
+  /** Checks an answer before it is accepted (phase 2f): the problems the page would have with it, against the ones it has now. */
+  assistCheck(path: string, before: string, after: string): Promise<AssistCheck>;
   /** Every built-in and external plugin, for Settings › Plugins (ui/plugins). */
   plugins(): Promise<PluginInfo[]>;
   /** Every built-in and external layout, for Settings › Layouts and File › New Page (core/layouts). */
