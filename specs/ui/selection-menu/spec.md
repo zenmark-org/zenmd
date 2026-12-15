@@ -2,12 +2,12 @@
 
 | | |
 |---|---|
-| Status | in progress (phases 1, 2, 2b, 2c, 2d, 2e and 2f done; phase 3 specified) |
-| Target version | 0.10.0 (phases 1, 2, 2b, 2c, 2d, 2e and 2f), 0.11.0 (phase 3) |
-| Branch | `feature/ui-selection-menu` (phase 1), `feature/ui-selection-agents` (phase 2), `feature/ui-agent-panel` (phase 2b), `feature/agents-local-chat` (phases 2c and 2d, one branch: they share files), `feature/agents-edit` (phase 2e), `feature/agents-assist` (phase 2f), `feature/cli-mcp` (phase 3) |
-| Wave | 83 (phase 1), 84 (phase 2), 84b (phase 2b), 84c (phases 2c and 2d), 84e (phase 2e), 84f (phase 2f), 85 (phase 3) |
+| Status | in progress (phases 1, 2, 2b, 2c, 2d, 2e and 2f done; phases 2g and 3 specified) |
+| Target version | 0.10.0 (phases 1 to 2g), 0.11.0 (phase 3) |
+| Branch | `feature/ui-selection-menu` (phase 1), `feature/ui-selection-agents` (phase 2), `feature/ui-agent-panel` (phase 2b), `feature/agents-local-chat` (phases 2c and 2d, one branch: they share files), `feature/agents-edit` (phase 2e), `feature/agents-assist` (phase 2f), `feature/agents-polish` (phase 2g), `feature/cli-mcp` (phase 3) |
+| Wave | 83 (phase 1), 84 (phase 2), 84b (phase 2b), 84c (phases 2c and 2d), 84e (phase 2e), 84f (phase 2f), 84g (phase 2g), 85 (phase 3) |
 | Depends on | ui/sidebar-menu (the menu), ui/find, ui/folder-search, ui/editor, ui/lint, ui/inspector, ui/settings-layout, kit/features, engine/session |
-| Owns | **Phase 1:** `kit/ui/src/selection/{index,entries,menu,selection.css}` (+ tests, new), `engine/session/{selection,dictionary}.go` (+ tests, new), `engine/session/lint.go`, `engine/config/dictionary_edit.go` (+ test, new), `internal/cli/dictionary.go` (+ test, new), `apps/zenmark/selection.go` (+ test, new), `apps/zenmark/frontend/src/shell/newterm.ts` (+ test). **Phase 2:** `engine/agents/**` (new), `internal/cli/ask.go` (+ test, new), `apps/zenmark/agents.go` (+ test, new), `kit/ui/src/selection/ask.ts` (+ test, new), `apps/zenmark/frontend/src/shell/agents.ts` (+ test, new). **Phase 2b:** `kit/ui/src/shell/sidepanel.{ts,css}` (+ test, new), `kit/ui/src/shell/layout.ts` (+ test), `kit/ui/src/shell/icons.ts` (+ test), `kit/ui/src/selection/ask.ts` (+ test), `kit/ui/src/inspector/{index,events}.ts` (+ tests; the Agent tab leaves), `apps/zenmark/frontend/src/shell/shell.ts`, `apps/zenmark/menu.go` and `menustate.go` (+ tests), `docs/public/zenmd/how-tos/ask-an-agent.md`, `examples/demo/features/agents.md`. **Phase 2c:** `engine/agents/endpoint.go` (+ test, new), `engine/agents/{agents,allow,run}.go` (+ tests), `engine/config/agents.go` (+ test), `apps/zenmark/agents.go` (+ test), `internal/cli/ask.go` (+ test), `kit/ui/src/selection/ask.ts` (+ test; the first-use dialog), `apps/zenmark/frontend/src/shell/agents.ts` (+ test), `docs/public/zenmd/how-tos/ask-an-agent.md`, `docs/public/zenmd/reference/configuration.md`. **Phase 2d:** the phase 2c paths, `engine/agents/prompt.go` (+ test), `kit/ui/src/selection/{ask.ts,selection.css}` (+ test), `kit/ui/src/selection/chat.ts` (+ test, new). **Phase 2e:** `engine/agents/prompt.go` (+ test), `kit/ui/src/selection/{ask,chat,entries,index}.ts` (+ tests), `kit/ui/src/selection/selection.css`, `kit/ui/src/selection/changes.ts` (+ test, new), `internal/cli/ask.go` (+ test), `docs/public/zenmd/how-tos/ask-an-agent.md`. **Phase 2f:** `engine/agents/{prompt,guide,facts}.go` (+ tests; `guide.go` and `facts.go` new), `engine/session/assist.go` (+ test, new), `apps/zenmark/agents.go` (+ test), `internal/cli/{ask,plugins}.go` (+ tests), `kit/ui/src/selection/{ask,chat,changes}.ts` (+ tests), `kit/ui/src/selection/section.ts` (+ test, new), `kit/ui/src/selection/selection.css`, `apps/zenmark/frontend/src/shell/agents.ts` (+ test), `docs/public/zenmd/how-tos/ask-an-agent.md`, `examples/demo/features/agents.md`. **Phase 3:** `engine/mcp/**` (new), `internal/cli/mcp.go` (+ test, new), `apps/zenmark/share.go` (+ test, new) |
+| Owns | **Phase 1:** `kit/ui/src/selection/{index,entries,menu,selection.css}` (+ tests, new), `engine/session/{selection,dictionary}.go` (+ tests, new), `engine/session/lint.go`, `engine/config/dictionary_edit.go` (+ test, new), `internal/cli/dictionary.go` (+ test, new), `apps/zenmark/selection.go` (+ test, new), `apps/zenmark/frontend/src/shell/newterm.ts` (+ test). **Phase 2:** `engine/agents/**` (new), `internal/cli/ask.go` (+ test, new), `apps/zenmark/agents.go` (+ test, new), `kit/ui/src/selection/ask.ts` (+ test, new), `apps/zenmark/frontend/src/shell/agents.ts` (+ test, new). **Phase 2b:** `kit/ui/src/shell/sidepanel.{ts,css}` (+ test, new), `kit/ui/src/shell/layout.ts` (+ test), `kit/ui/src/shell/icons.ts` (+ test), `kit/ui/src/selection/ask.ts` (+ test), `kit/ui/src/inspector/{index,events}.ts` (+ tests; the Agent tab leaves), `apps/zenmark/frontend/src/shell/shell.ts`, `apps/zenmark/menu.go` and `menustate.go` (+ tests), `docs/public/zenmd/how-tos/ask-an-agent.md`, `examples/demo/features/agents.md`. **Phase 2c:** `engine/agents/endpoint.go` (+ test, new), `engine/agents/{agents,allow,run}.go` (+ tests), `engine/config/agents.go` (+ test), `apps/zenmark/agents.go` (+ test), `internal/cli/ask.go` (+ test), `kit/ui/src/selection/ask.ts` (+ test; the first-use dialog), `apps/zenmark/frontend/src/shell/agents.ts` (+ test), `docs/public/zenmd/how-tos/ask-an-agent.md`, `docs/public/zenmd/reference/configuration.md`. **Phase 2d:** the phase 2c paths, `engine/agents/prompt.go` (+ test), `kit/ui/src/selection/{ask.ts,selection.css}` (+ test), `kit/ui/src/selection/chat.ts` (+ test, new). **Phase 2e:** `engine/agents/prompt.go` (+ test), `kit/ui/src/selection/{ask,chat,entries,index}.ts` (+ tests), `kit/ui/src/selection/selection.css`, `kit/ui/src/selection/changes.ts` (+ test, new), `internal/cli/ask.go` (+ test), `docs/public/zenmd/how-tos/ask-an-agent.md`. **Phase 2f:** `engine/agents/{prompt,guide,facts}.go` (+ tests; `guide.go` and `facts.go` new), `engine/session/assist.go` (+ test, new), `apps/zenmark/agents.go` (+ test), `internal/cli/{ask,plugins}.go` (+ tests), `kit/ui/src/selection/{ask,chat,changes}.ts` (+ tests), `kit/ui/src/selection/section.ts` (+ test, new), `kit/ui/src/selection/selection.css`, `apps/zenmark/frontend/src/shell/agents.ts` (+ test), `docs/public/zenmd/how-tos/ask-an-agent.md`, `examples/demo/features/agents.md`. **Phase 2g:** `engine/agents/{prompt,run,endpoint}.go` (+ tests), `engine/agents/clean.go` (+ test, new), `internal/cli/ask.go` (+ test), `kit/ui/src/selection/{ask,chat,changes}.ts` (+ tests), `kit/ui/src/selection/answer.ts` (+ test, new), `kit/ui/src/selection/selection.css`, `docs/public/zenmd/how-tos/ask-an-agent.md`. **Phase 3:** `engine/mcp/**` (new), `internal/cli/mcp.go` (+ test, new), `apps/zenmark/share.go` (+ test, new) |
 
 ## Purpose
 
@@ -405,6 +405,50 @@ phase 3 later lets agents with tools look things up themselves.
     `zenmd plugins guide [folder] [--page f.md]` prints the syntax guide. A bad heading or
     range exits 2 with "No section \"<heading>\" in f.md" or "Lines a-b are outside f.md".
 
+### Phase 2g: polish (the page once, markdown answers, the lines that change)
+
+Found while using phase 2f with Claude Code and Qwen3 on mlx_lm.server: every message sent the whole page again, answers
+showed raw markdown, an edit did not say which lines it changes, and a small model copied the data markers into its
+answer. Issue zenmark-org/zenmd#64 (markdown answers) closes with this phase.
+
+81. **The page once per conversation.** A conversation's prompt starts the same way every turn: the rule, then the page
+    as it was at the conversation's first message (the base), then the earlier turns. A turn whose page differs from the
+    one the previous turn saw carries, with its question, only the change: a line diff of the page since then ("The page
+    changed: lines 12–14 are now: …", at most 8,000 characters). When the change would be longer than half the page,
+    or the base is no longer the open page (another page, or New Conversation), the turn starts a new base and sends the
+    page in full. Edit and Insert turns send their target in full every time (it is what they change), and the page as
+    context only through the base and the diffs. Agents reuse a prompt prefix they have seen (Claude Code's prompt
+    cache, mlx_lm.server's and Ollama's prompt cache), so an unchanged page is not read again.
+82. **Endpoint messages.** For a model server the rule is a `system` message, the base page is the first `user` message
+    (with an `assistant` "Understood." after it), and each turn is a `user` message (question, plus the diff of
+    behaviour 81) and its `assistant` answer. The newest question is the last message. Only the newest message is new
+    from one turn to the next.
+83. **Markers per conversation.** The data markers (behaviour 67) are made once per conversation, not per request, so
+    the base page's block is the same bytes every turn; a marker that any text of the conversation holds is never
+    used (`nextMark`). New Conversation makes new markers.
+84. **Echoed markers removed.** A line of an answer that holds a marker of its request (`ZENMARK-DATA-` and its hex), or
+    nothing but such a marker and punctuation, is removed as the answer streams (the engine holds back a partial line
+    until it can tell), and from what Copy, Replace, Insert and `zenmd ask` give. Nothing else in the answer changes.
+    The rule also says, once: "Never repeat the marker lines in your answer."
+85. **Answers in markdown.** When an Ask answer (Explain, Ask…, the box) is complete it is shown rendered: the engine
+    renders it as it renders a page (`host.preview` at the open page's path, the sanitiser and the page's plugins, so a
+    `lini` block is a figure), in a `.zen-page` block at the panel's text size, as Settings › Plugins renders a
+    snippet (`mountPage`). While it streams it is plain text. Links to pages of the folder open the page; other links go
+    through the usual "Open in your browser?" check. Copy copies the markdown source. If rendering fails, the plain text
+    stays. The folded Thinking stays plain text.
+86. **The lines that change.** An Edit answer shows the change, not only the new text: a header "Lines 12–18: 3 removed,
+    4 added" (or "Section Install, lines 12–18", or "Whole page: …"), then a line diff (`changes.ts`): removed lines
+    with "−" and struck through in the quiet text colour, added lines with "+", unchanged lines folded as "… 8 unchanged
+    lines" (a button that shows them), with each line's number. A **Preview** toggle beside Copy shows the new text
+    rendered (behaviour 85) instead. An Insert answer's header says "Adds 6 lines at line 11", and the answer is shown
+    rendered, with a **Source** toggle. Black and white only: the marks are "−", "+" and strike-through, never colour.
+87. **Show the lines in the editor.** The header's line range is a button: it selects those lines in the editor and
+    scrolls them into view (the editor's own selection, as Find does), without changing anything. It is disabled with
+    "The text has changed" when the target no longer matches (behaviour 69).
+88. **CLI.** `zenmd ask edit … --diff` prints a unified diff of the page (`--- a/f.md`, `+++ b/f.md`) instead of the whole
+    new page, so `zenmd ask edit … --diff | git apply` works; `zenmd ask insert … --diff` the same. Echoed markers are
+    removed from everything `zenmd ask` prints.
+
 ### Phase 3: MCP
 
 32. `zenmd mcp [folder]` is an MCP server on stdin and stdout for one folder.
@@ -627,6 +671,14 @@ Written first and committed failing, phase by phase.
 | 52 | 78 the order, cutting the page list then the snippets, never the target; the dialog shows all | `engine/agents/prompt_test.go: TestAssistPromptLimits`, `kit/ui/src/selection/ask.test.ts` |
 | 53 | 79 an empty Ask sends "Explain this page."; empty Edit and Insert keep Send disabled | `kit/ui/src/selection/chat.test.ts` |
 | 54 | 80 `zenmd ask edit --section/--lines`, `zenmd ask insert --line`, `zenmd plugins guide`, bad ranges exit 2 | `internal/cli/ask_test.go: TestAskAssist`, `internal/cli/plugins_test.go: TestPluginsGuide` |
+| 55 | 81 the base page once; a changed page sends only its diff; a big change or another page starts a new base | `engine/agents/prompt_test.go: TestConversationBase`, `kit/ui/src/selection/chat.test.ts` |
+| 56 | 82 endpoint messages: system rule, base page first, only the newest message new | `engine/agents/endpoint_test.go: TestEndpointStablePrefix` |
+| 57 | 83 markers per conversation, never one a text holds, new on New Conversation | `engine/agents/prompt_test.go: TestConversationMarkers`, `kit/ui/src/selection/chat.test.ts` |
+| 58 | 84 echoed markers removed while streaming (split across pieces) and from Copy, Replace, Insert, `zenmd ask` | `engine/agents/clean_test.go: TestStripMarkers`, `engine/agents/run_test.go`, `internal/cli/ask_test.go` |
+| 59 | 85 a finished Ask answer rendered (plugins, sanitiser), plain while streaming, links, Copy gives source, failure keeps text | `kit/ui/src/selection/answer.test.ts` |
+| 60 | 86 the diff view: header, −/+ lines with numbers, folded unchanged lines, Preview and Source toggles | `kit/ui/src/selection/changes.test.ts`, `kit/ui/src/selection/answer.test.ts` |
+| 61 | 87 the line range selects and reveals the lines; disabled when the text changed | `kit/ui/src/selection/ask.test.ts` |
+| 62 | 88 `--diff` prints a unified diff that `git apply` takes | `internal/cli/ask_test.go: TestAskDiff` |
 | 33 | 51, 52, 53 permission key, the dialog, Settings' check, `--list` | `engine/agents/allow_test.go: TestAllowedEndpoint`, `apps/zenmark/agents_test.go`, `internal/cli/ask_test.go`, `kit/ui/src/selection/ask.test.ts`, `apps/zenmark/frontend/src/shell/agents.test.ts` |
 
 Edge cases to cover: a selection that starts in one block and ends in another;
@@ -688,6 +740,8 @@ folder path with spaces and quotes; malformed and very long JSON-RPC lines.
 | An insert or a section edit lands in the wrong place | the place is captured at send and checked before the click; disabled with "The text has changed"; one undo step | `ask.test.ts` |
 | The guide or the facts send what the user did not see | the first-use dialog shows the whole prompt; the page list holds paths and titles inside the open folder only, never contents; no absolute path | `TestAssistFacts`, `TestAssistPrompt` |
 | An external plugin's help text gives the agent orders | the guide is inside the data markers with the page; help is capped by `CheckHelp` | `TestGuide` |
+| A page or an answer forges a marker to close its block | markers stay secret per conversation and are never one any text of the conversation holds; echoed markers are removed from answers | `TestConversationMarkers`, `TestStripMarkers` |
+| A rendered answer runs scripts or loads remote content | rendered by the engine with the page sanitiser, as a page is; links go through the external-link check | `answer.test.ts` |
 | The conversation is kept | in memory only, per window; never written to disk or logged | `chat.test.ts`, `TestAgentNotLogged` |
 | Selected text in logs | the text, prompts and answers are never logged, only sizes and outcomes | `TestSelectionNotLogged`, `TestAgentNotLogged` |
 
@@ -746,6 +800,12 @@ folder path with spaces and quotes; malformed and very long JSON-RPC lines.
     regenerated; the fake api gives facts and a check; `internal/cli/{cli,reference}.go` and the generated CLI reference;
     `docs/wiki/UI.md` Agents bullet: the three modes, the section chip, Insert at Line n, the new-problem line. Issue
     zenmark-org/zenmd#63 (applying an answer) closes with this phase.
+  - *Phase 2g:* `kit/ui/src/host.ts` and the Go `agents.Request` gain the conversation's `base?` page and `marker?`
+    (or the frontend keeps them and the request carries them; the bindings are regenerated); `kit/ui/src/selection/index.ts`
+    for selecting a line range in the editor if `editorTarget` needs a method; `internal/cli/reference.go`;
+    `docs/wiki/UI.md` Agents bullet: rendered answers, the diff view, Preview and Source. A Claude Code session kept
+    with `--resume` would avoid sending the page at all, but needs session persistence, which writes the page under
+    `~/.claude`; it is left out, and the preset keeps `--no-session-persistence`.
   - *Phase 3:* `engine/mcp` in `TestPackageLayout`; `internal/cli/{cli,reference}.go`; the quit hook in `apps/zenmark/app.go`.
   - *Each phase:* its row in `specs/README.md`, `docs/wiki/UI.md` (Views, the selection menu),
     the generated CLI reference, and a how-to in `docs/public/zenmd/how-tos/`. Phases 2 and 3 also move the
@@ -770,6 +830,9 @@ folder path with spaces and quotes; malformed and very long JSON-RPC lines.
   - *Phase 2f:* "The Agent panel helps with the page: Ask, Edit or Insert on the selection, the section at the cursor or
     the whole page, using the page's own Zenmark blocks; problems a change adds are shown before you accept it, and
     `zenmd ask insert` and `zenmd plugins guide` do the same in a terminal (ui/selection-menu)."
+  - *Phase 2g:* "Agent answers are shown as formatted markdown, an edit shows the lines it changes before you accept
+    it, a conversation sends the page once and then only what changed, and `zenmd ask edit --diff` prints a patch
+    (ui/selection-menu)."
   - *Phase 3:* "`zenmd mcp` lets agents read a folder's pages, search, problems and glossary,
     and the selection you share with them (ui/selection-menu)."
 
@@ -843,6 +906,15 @@ One brief per phase. A phase starts when the one before it is merged.
 > in `internal/cli/plugins.go`. The engine calls come first (CLI first): build and test them with `zenmd ask` and
 > `zenmd plugins guide`, then the panel. No new dependency. Tests first (rows 46–54). The same rules and checks as
 > phase 1; read docs/wiki/PLUGIN-UI.md for the mode control (`.zen-choice`).
+
+> **Phase 2g.** Implement behaviours 81–88 of the same spec: the page once per conversation with diffs after it, a
+> stable prompt prefix for endpoints and programs, markers per conversation, echoed markers removed while streaming,
+> rendered Ask answers, and the diff view of an Edit with the line range that selects the lines in the editor.
+> Context: prompts and `Messages` in `engine/agents/prompt.go` (the marker today is made per request by `secret` and
+> `boundary`), streaming in `run.go` and `endpoint.go` (strip markers where `emit` writes, holding a partial line),
+> the thread in `kit/ui/src/selection/ask.ts`, the box in `chat.ts`, the line diff in `changes.ts`, and the snippet
+> preview in `apps/zenmark/frontend/src/shell/pluginhelp.ts` (`api.preview` + `mountPage`) as the pattern for
+> rendering. Tests first (rows 55–62). The same rules and checks as phase 1; black and white tokens only.
 
 > **Phase 3.** Implement behaviours 32–37 of the same spec. Context: the readers are
 > `engine/session`, `engine/search` and `workspace.Resolve`; the server uses only the
