@@ -449,6 +449,16 @@ answer. Issue zenmark-org/zenmd#64 (markdown answers) closes with this phase.
     new page, so `zenmd ask edit … --diff | git apply` works; `zenmd ask insert … --diff` the same. Echoed markers are
     removed from everything `zenmd ask` prints.
 
+89. **The agent in the panel.** The box's chip row shows, on its right, the agent the next message goes to: a quiet
+    button with the agent's name ("claude ▾", `aria-haspopup="menu"`, "Agent: claude" as its accessible name). Its
+    menu lists the agents of `config.yml` as `menuitemradio`s, the default marked "(default)"; choosing one sends this
+    window's next messages to it (kept per window, as the mode is), and the default stays as Settings › Agents set it.
+    With one agent the name is plain text, with no menu. A chosen agent that leaves `config.yml` falls back to the
+    default. The list and the default are read again when the panel opens, when the window gains focus, and when
+    `agents:changed` arrives: the app emits it after Use as Default, Allow and Forget in Settings › Agents, so the
+    panel follows a new default at once (closes zenmark-org/zenmd#65). Each answer's header keeps naming the agent
+    that gave it.
+
 ### Phase 3: MCP
 
 32. `zenmd mcp [folder]` is an MCP server on stdin and stdout for one folder.
@@ -679,6 +689,7 @@ Written first and committed failing, phase by phase.
 | 60 | 86 the diff view: header, −/+ lines with numbers, folded unchanged lines, Preview and Source toggles | `kit/ui/src/selection/changes.test.ts`, `kit/ui/src/selection/answer.test.ts` |
 | 61 | 87 the line range selects and reveals the lines; disabled when the text changed | `kit/ui/src/selection/ask.test.ts` |
 | 62 | 88 `--diff` prints a unified diff that `git apply` takes | `internal/cli/ask_test.go: TestAskDiff` |
+| 63 | 89 the agent button and its menu, one agent as plain text, the choice per window, falling back, `agents:changed` and focus refresh | `kit/ui/src/selection/chat.test.ts`, `apps/zenmark/agents_test.go: TestAgentsChangedEvent` |
 | 33 | 51, 52, 53 permission key, the dialog, Settings' check, `--list` | `engine/agents/allow_test.go: TestAllowedEndpoint`, `apps/zenmark/agents_test.go`, `internal/cli/ask_test.go`, `kit/ui/src/selection/ask.test.ts`, `apps/zenmark/frontend/src/shell/agents.test.ts` |
 
 Edge cases to cover: a selection that starts in one block and ends in another;
