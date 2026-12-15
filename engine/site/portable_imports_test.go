@@ -211,7 +211,7 @@ func TestPortableLiniWarnsOnceThroughRender(t *testing.T) {
 		}
 		f.page(p, p, pg.HTML).with(p, func(x *Page) { x.Warnings = pg.Warnings })
 	}
-	if lini.BrowserInPortable != wantBrowserWarn || liniBrowserWarn != wantBrowserWarn {
+	if lini.BrowserInPortable != wantBrowserWarn || LiniBrowserWarn != wantBrowserWarn {
 		t.Error("the lini message and the site's copy differ")
 	}
 	rep, _ := build(t, listingFake{f}, Options{Portable: true})

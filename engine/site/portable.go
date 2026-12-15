@@ -105,7 +105,8 @@ func carry(read func(assetRef) ([]byte, error), a assetRef, files map[string]str
 
 // The two Lini messages of a portable build are about the whole build, not a page: they are reported once.
 const (
-	liniBrowserWarn = "lini: browser draws in the reader's browser, which a portable site cannot do; Lini figures are images made by the lini tool"
+	// LiniBrowserWarn is what the lini plugin warns on each figure when export.lini is browser in a portable build.
+	LiniBrowserWarn = "lini: browser draws in the reader's browser, which a portable site cannot do; Lini figures are images made by the lini tool"
 	liniNoToolWarn  = "Lini figures in a portable site need the lini tool: install it with `cargo install lini`; they are shown as source"
 )
 
@@ -120,8 +121,9 @@ func rejectedScript(page string, a assetRef) (string, string) {
 
 // pageWarn records a warning a page's render gave; the build-wide ones are recorded once, without the page.
 func (s *site) pageWarn(page, msg string) {
-	if msg == liniBrowserWarn {
-		page = ""
+	// the renderer wraps a plugin's warning as `plugin "lini": …`
+	if strings.HasSuffix(msg, LiniBrowserWarn) {
+		page, msg = "", LiniBrowserWarn
 	}
 	s.warn(page, msg)
 }

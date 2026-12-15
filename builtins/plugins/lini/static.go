@@ -66,7 +66,7 @@ func modeOf(ctx plugins.Context) string {
 // portableOf says that the site is built portable (Export["portable"], "true").
 func portableOf(ctx plugins.Context) bool { return ctx.Export["portable"] == "true" }
 
-// BrowserInPortable is the warning a portable build gives (once, the build merges the copies) when export.lini is browser.
+// BrowserInPortable (the same text as site.LiniBrowserWarn, which engine/site tests against this) is the warning a portable build gives (once, the build merges the copies) when export.lini is browser.
 const BrowserInPortable = "lini: browser draws in the reader's browser, which a portable site cannot do; Lini figures are images made by the lini tool"
 
 // ScriptFree says that a figure the tool drew needs no script: the page loads
