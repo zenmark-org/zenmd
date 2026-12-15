@@ -113,6 +113,11 @@ func TestSpecHeader(t *testing.T) {
 			t.Errorf("header lacks %q in %s", w, p.HTML)
 		}
 	}
+	// The header is the plugin kit's frame, not a card: the cards plugin styles .zen-card as a column, which on a page
+	// with a card stretched the facts to 24em tall and pushed Copy Prompt to the bottom.
+	if strings.Contains(p.HTML, "zen-card") {
+		t.Errorf("the header must not use the cards plugin's class zen-card: %s", p.HTML)
+	}
 	// the header sits above the title
 	if h, i := strings.Index(p.HTML, "<dl"), strings.Index(p.HTML, "<h1"); h < 0 || i < 0 || h > i {
 		t.Errorf("the header must come before the page title: dl %d h1 %d", h, i)
