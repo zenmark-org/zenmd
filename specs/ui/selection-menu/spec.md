@@ -2,12 +2,12 @@
 
 | | |
 |---|---|
-| Status | in progress (phases 1, 2, 2b, 2c, 2d and 2e done; phase 3 specified) |
-| Target version | 0.10.0 (phases 1, 2, 2b, 2c, 2d and 2e), 0.11.0 (phase 3) |
-| Branch | `feature/ui-selection-menu` (phase 1), `feature/ui-selection-agents` (phase 2), `feature/ui-agent-panel` (phase 2b), `feature/agents-local-chat` (phases 2c and 2d, one branch: they share files), `feature/agents-edit` (phase 2e), `feature/cli-mcp` (phase 3) |
-| Wave | 83 (phase 1), 84 (phase 2), 84b (phase 2b), 84c (phases 2c and 2d), 84e (phase 2e), 85 (phase 3) |
+| Status | in progress (phases 1, 2, 2b, 2c, 2d and 2e done; phases 2f and 3 specified) |
+| Target version | 0.10.0 (phases 1, 2, 2b, 2c, 2d, 2e and 2f), 0.11.0 (phase 3) |
+| Branch | `feature/ui-selection-menu` (phase 1), `feature/ui-selection-agents` (phase 2), `feature/ui-agent-panel` (phase 2b), `feature/agents-local-chat` (phases 2c and 2d, one branch: they share files), `feature/agents-edit` (phase 2e), `feature/agents-assist` (phase 2f), `feature/cli-mcp` (phase 3) |
+| Wave | 83 (phase 1), 84 (phase 2), 84b (phase 2b), 84c (phases 2c and 2d), 84e (phase 2e), 84f (phase 2f), 85 (phase 3) |
 | Depends on | ui/sidebar-menu (the menu), ui/find, ui/folder-search, ui/editor, ui/lint, ui/inspector, ui/settings-layout, kit/features, engine/session |
-| Owns | **Phase 1:** `kit/ui/src/selection/{index,entries,menu,selection.css}` (+ tests, new), `engine/session/{selection,dictionary}.go` (+ tests, new), `engine/session/lint.go`, `engine/config/dictionary_edit.go` (+ test, new), `internal/cli/dictionary.go` (+ test, new), `apps/zenmark/selection.go` (+ test, new), `apps/zenmark/frontend/src/shell/newterm.ts` (+ test). **Phase 2:** `engine/agents/**` (new), `internal/cli/ask.go` (+ test, new), `apps/zenmark/agents.go` (+ test, new), `kit/ui/src/selection/ask.ts` (+ test, new), `apps/zenmark/frontend/src/shell/agents.ts` (+ test, new). **Phase 2b:** `kit/ui/src/shell/sidepanel.{ts,css}` (+ test, new), `kit/ui/src/shell/layout.ts` (+ test), `kit/ui/src/shell/icons.ts` (+ test), `kit/ui/src/selection/ask.ts` (+ test), `kit/ui/src/inspector/{index,events}.ts` (+ tests; the Agent tab leaves), `apps/zenmark/frontend/src/shell/shell.ts`, `apps/zenmark/menu.go` and `menustate.go` (+ tests), `docs/public/zenmd/how-tos/ask-an-agent.md`, `examples/demo/features/agents.md`. **Phase 2c:** `engine/agents/endpoint.go` (+ test, new), `engine/agents/{agents,allow,run}.go` (+ tests), `engine/config/agents.go` (+ test), `apps/zenmark/agents.go` (+ test), `internal/cli/ask.go` (+ test), `kit/ui/src/selection/ask.ts` (+ test; the first-use dialog), `apps/zenmark/frontend/src/shell/agents.ts` (+ test), `docs/public/zenmd/how-tos/ask-an-agent.md`, `docs/public/zenmd/reference/configuration.md`. **Phase 2d:** the phase 2c paths, `engine/agents/prompt.go` (+ test), `kit/ui/src/selection/{ask.ts,selection.css}` (+ test), `kit/ui/src/selection/chat.ts` (+ test, new). **Phase 2e:** `engine/agents/prompt.go` (+ test), `kit/ui/src/selection/{ask,chat,entries,index}.ts` (+ tests), `kit/ui/src/selection/selection.css`, `kit/ui/src/selection/changes.ts` (+ test, new), `internal/cli/ask.go` (+ test), `docs/public/zenmd/how-tos/ask-an-agent.md`. **Phase 3:** `engine/mcp/**` (new), `internal/cli/mcp.go` (+ test, new), `apps/zenmark/share.go` (+ test, new) |
+| Owns | **Phase 1:** `kit/ui/src/selection/{index,entries,menu,selection.css}` (+ tests, new), `engine/session/{selection,dictionary}.go` (+ tests, new), `engine/session/lint.go`, `engine/config/dictionary_edit.go` (+ test, new), `internal/cli/dictionary.go` (+ test, new), `apps/zenmark/selection.go` (+ test, new), `apps/zenmark/frontend/src/shell/newterm.ts` (+ test). **Phase 2:** `engine/agents/**` (new), `internal/cli/ask.go` (+ test, new), `apps/zenmark/agents.go` (+ test, new), `kit/ui/src/selection/ask.ts` (+ test, new), `apps/zenmark/frontend/src/shell/agents.ts` (+ test, new). **Phase 2b:** `kit/ui/src/shell/sidepanel.{ts,css}` (+ test, new), `kit/ui/src/shell/layout.ts` (+ test), `kit/ui/src/shell/icons.ts` (+ test), `kit/ui/src/selection/ask.ts` (+ test), `kit/ui/src/inspector/{index,events}.ts` (+ tests; the Agent tab leaves), `apps/zenmark/frontend/src/shell/shell.ts`, `apps/zenmark/menu.go` and `menustate.go` (+ tests), `docs/public/zenmd/how-tos/ask-an-agent.md`, `examples/demo/features/agents.md`. **Phase 2c:** `engine/agents/endpoint.go` (+ test, new), `engine/agents/{agents,allow,run}.go` (+ tests), `engine/config/agents.go` (+ test), `apps/zenmark/agents.go` (+ test), `internal/cli/ask.go` (+ test), `kit/ui/src/selection/ask.ts` (+ test; the first-use dialog), `apps/zenmark/frontend/src/shell/agents.ts` (+ test), `docs/public/zenmd/how-tos/ask-an-agent.md`, `docs/public/zenmd/reference/configuration.md`. **Phase 2d:** the phase 2c paths, `engine/agents/prompt.go` (+ test), `kit/ui/src/selection/{ask.ts,selection.css}` (+ test), `kit/ui/src/selection/chat.ts` (+ test, new). **Phase 2e:** `engine/agents/prompt.go` (+ test), `kit/ui/src/selection/{ask,chat,entries,index}.ts` (+ tests), `kit/ui/src/selection/selection.css`, `kit/ui/src/selection/changes.ts` (+ test, new), `internal/cli/ask.go` (+ test), `docs/public/zenmd/how-tos/ask-an-agent.md`. **Phase 2f:** `engine/agents/{prompt,guide,facts}.go` (+ tests; `guide.go` and `facts.go` new), `engine/session/assist.go` (+ test, new), `apps/zenmark/agents.go` (+ test), `internal/cli/{ask,plugins}.go` (+ tests), `kit/ui/src/selection/{ask,chat,changes}.ts` (+ tests), `kit/ui/src/selection/section.ts` (+ test, new), `kit/ui/src/selection/selection.css`, `apps/zenmark/frontend/src/shell/agents.ts` (+ test), `docs/public/zenmd/how-tos/ask-an-agent.md`, `examples/demo/features/agents.md`. **Phase 3:** `engine/mcp/**` (new), `internal/cli/mcp.go` (+ test, new), `apps/zenmark/share.go` (+ test, new) |
 
 ## Purpose
 
@@ -327,6 +327,84 @@ It is built in three phases. Each one is useful alone and merges on its own:
     element, closed) above the answer, and is left out of Copy and Replace. While it is
     still streaming, the fold says "Thinking…".
 
+### Phase 2f: assist with the page (ask, edit, insert)
+
+The goal of the agent features is to help with the text the user already has: explain it,
+change it, fix it and add to it, using Zenmark's own blocks. Four examples set the bar:
+"Edit this section so it doesn't mention X", "Create a lini step diagram here for X",
+"Fix the links and spellings in this page" and "Explain this page". Zenmark puts the facts
+the agent needs in the prompt, so this works with any agent, a small local model included;
+phase 3 later lets agents with tools look things up themselves.
+
+72. **Three modes.** In the editor, the box has a mode control beside Send, a
+    `role="radiogroup"` of three: **Ask** (the answer stays in the panel; behaviour 54),
+    **Edit** (the answer replaces the target; behaviours 64–69) and **Insert** (the answer is
+    new text put at the cursor). It replaces the phase 2e Edit toggle. The mode is the
+    user's choice, never guessed from the wording; it is kept per window and starts as Ask.
+    ⌘1, ⌘2 and ⌘3 in the box pick a mode. In the reader only Ask is enabled, with "Open the
+    page in the editor to edit it" and Open in Editor (behaviour 65).
+73. **The target follows the cursor.** In Edit mode the target is, in this order: the
+    editor's selection; else the **section** the cursor is in, from its heading line to the
+    line before the next heading of the same or a higher level (`section.ts`; text before
+    the first heading is the section "Top of page"; headings inside code fences do not
+    count); else the whole page. The chip names it: "Selection: 42 words", "Section:
+    Install" or "Page: Home". Clicking the chip widens the target one step (selection →
+    section → page) and back; the chip has a menu of the three (`aria-haspopup`). The
+    target text and its place are captured at send, as in behaviour 66. In Ask mode the
+    same chip decides what is sent as context (behaviour 55); in Insert mode the chip says
+    "At line 12" and the section is sent as context.
+74. **Insert.** The answer is new markdown and nothing else (the rule of behaviour 67).
+    The button reads **Insert at Line 12**: it puts the text at the cursor captured at
+    send, on lines of its own (a blank line before and after when the place is not
+    already a blank line), as one undo step. It is disabled with "The text has changed"
+    when the line at that place is no longer the captured one. The answer is cleaned as in
+    behaviour 68.
+75. **The syntax guide.** Every Edit and Insert prompt carries a short guide to the blocks
+    this page can use: for each plugin switched on for the page (the folder's config and
+    the page's frontmatter, built-in and external), its name, its block names, its
+    `Help.Summary` and its first `Help.Snippets` (the snippets Settings › Plugins shows),
+    then the rule "To add a figure, a diagram, a callout, tabs, steps or another block, use
+    these blocks as shown; do not use Mermaid, HTML or another syntax unless the page
+    already does." Plugins are listed in a fixed order: those the instruction names first
+    ("lini", "steps", "diagram"), then those the target already uses, then the rest. The
+    guide is at most 12,000 characters; a plugin that does not fit is listed by name only.
+    Ask prompts carry no guide. `zenmd plugins guide [folder] [--page f.md]` prints the
+    same guide (behaviour 80).
+76. **Facts for a fix.** An Edit prompt also carries, inside the data markers:
+    - the target's problems, each with its line and message: the page's warnings (broken
+      links, unknown pages, plugin and option warnings), the spelling and style alerts
+      (ui/lint, when the build has it) and the Problems list's structure items, only those
+      whose lines fall in the target; at most 100;
+    - the folder's pages, as `path — title` lines, so a link can point at a page that
+      exists; at most 400 pages and 16,000 characters, nearest folders first.
+    An Insert prompt carries the page list only. The facts come from one engine call,
+    `Session.AssistFacts(path, content, from, to)` (`engine/session/assist.go`), which the
+    app and `zenmd ask` both use (CLI first).
+77. **A check before accepting.** When an Edit or Insert answer is complete, Zenmark checks
+    the page as it would be with the answer in place (`Session.AssistCheck`, the same
+    warnings and lint, run on the unsaved text) and lists, under the answer, only the
+    problems that are new: "1 new problem: line 14: lini: the figure does not compile". A
+    problem the target already had and still has is not listed; one the answer removed is
+    counted as "2 problems fixed". Replace and Insert stay enabled: the list informs, it does
+    not block. While the check runs, the line says "Checking…"; if it fails, nothing is
+    shown.
+78. **Prompt order and limits.** Edit and Insert prompts are, in order: the rule, the
+    instruction, the syntax guide, the facts, the earlier turns (behaviour 57), then the
+    target or the context inside the markers. The whole prompt keeps the limits of
+    behaviours 55 and 67; when it would be longer, the page list is cut first, then the
+    guide's snippets, never the target. The first-use dialog shows the full prompt, guide
+    and facts included.
+79. **Explain this page** is Ask mode with the chip on Page and the box empty: Send with an
+    empty box in Ask mode sends "Explain this page." (or "Explain this section." /
+    "Explain this selection." after the chip). An empty box in Edit or Insert mode keeps
+    Send disabled.
+80. **CLI.** `zenmd ask edit "<instr>" --page f.md [--section "<heading>" | --lines a-b]`
+    edits that part of the page and prints the whole new page; `zenmd ask insert "<instr>"
+    --page f.md --line n` prints the whole new page with the text inserted; both carry the
+    guide and the facts, print the new-problem list on stderr, and never write the file.
+    `zenmd plugins guide [folder] [--page f.md]` prints the syntax guide. A bad heading or
+    range exits 2 with "No section \"<heading>\" in f.md" or "Lines a-b are outside f.md".
+
 ### Phase 3: MCP
 
 32. `zenmd mcp [folder]` is an MCP server on stdin and stdout for one folder.
@@ -540,6 +618,15 @@ Written first and committed failing, phase by phase.
 | 43 | 68, 71 `<think>` removed and folded; a lone code fence unwrapped; nothing else touched | `kit/ui/src/selection/ask.test.ts`, `engine/agents/prompt_test.go: TestCleanReplacement` |
 | 44 | 69 Replace Page as one undo, changed text, failure, the line count, No changes | `kit/ui/src/selection/ask.test.ts`, `kit/ui/src/selection/changes.test.ts` |
 | 45 | 70 `zenmd ask edit`, `--page`, never writes | `internal/cli/ask_test.go: TestAskEdit` |
+| 46 | 72 the three modes, ⌘1–⌘3, kept per window, the reader | `kit/ui/src/selection/chat.test.ts` |
+| 47 | 73 the section at the cursor: levels, top of page, fenced headings; the chip, widening and its menu | `kit/ui/src/selection/section.test.ts`, `kit/ui/src/selection/chat.test.ts` |
+| 48 | 74 Insert at the cursor on lines of its own, one undo, disabled when the line changed | `kit/ui/src/selection/ask.test.ts` |
+| 49 | 75 the guide: page's plugins only, the order, the 12,000 limit, names only past it, no guide for Ask | `engine/agents/guide_test.go: TestGuide`, `engine/agents/prompt_test.go: TestAssistPrompt` |
+| 50 | 76 the facts: problems in the target only, the page list and its limits | `engine/session/assist_test.go: TestAssistFacts`, `engine/agents/facts_test.go` |
+| 51 | 77 new problems only, problems fixed, Checking…, a failed check shows nothing | `engine/session/assist_test.go: TestAssistCheck`, `kit/ui/src/selection/ask.test.ts` |
+| 52 | 78 the order, cutting the page list then the snippets, never the target; the dialog shows all | `engine/agents/prompt_test.go: TestAssistPromptLimits`, `kit/ui/src/selection/ask.test.ts` |
+| 53 | 79 an empty Ask sends "Explain this page."; empty Edit and Insert keep Send disabled | `kit/ui/src/selection/chat.test.ts` |
+| 54 | 80 `zenmd ask edit --section/--lines`, `zenmd ask insert --line`, `zenmd plugins guide`, bad ranges exit 2 | `internal/cli/ask_test.go: TestAskAssist`, `internal/cli/plugins_test.go: TestPluginsGuide` |
 | 33 | 51, 52, 53 permission key, the dialog, Settings' check, `--list` | `engine/agents/allow_test.go: TestAllowedEndpoint`, `apps/zenmark/agents_test.go`, `internal/cli/ask_test.go`, `kit/ui/src/selection/ask.test.ts`, `apps/zenmark/frontend/src/shell/agents.test.ts` |
 
 Edge cases to cover: a selection that starts in one block and ends in another;
@@ -598,6 +685,9 @@ folder path with spaces and quotes; malformed and very long JSON-RPC lines.
 | A page gives the agent orders | the page and earlier turns are inside the markers as data, as the selection is | `TestChatPrompt` |
 | An edit changes more than the user meant | Replace only after a click, with the size of the change on the button; one undo step; nothing saved until ⌘S; disabled if the text changed meanwhile | `ask.test.ts`, `changes.test.ts` |
 | A page tells the agent to slip something into the edit | the page is data inside the markers; the change count shows how much changes; the user reviews before saving | `TestEditPrompt` |
+| An insert or a section edit lands in the wrong place | the place is captured at send and checked before the click; disabled with "The text has changed"; one undo step | `ask.test.ts` |
+| The guide or the facts send what the user did not see | the first-use dialog shows the whole prompt; the page list holds paths and titles inside the open folder only, never contents; no absolute path | `TestAssistFacts`, `TestAssistPrompt` |
+| An external plugin's help text gives the agent orders | the guide is inside the data markers with the page; help is capped by `CheckHelp` | `TestGuide` |
 | The conversation is kept | in memory only, per window; never written to disk or logged | `chat.test.ts`, `TestAgentNotLogged` |
 | Selected text in logs | the text, prompts and answers are never logged, only sizes and outcomes | `TestSelectionNotLogged`, `TestAgentNotLogged` |
 
@@ -651,6 +741,11 @@ folder path with spaces and quotes; malformed and very long JSON-RPC lines.
   - *Phase 2e:* `kit/ui/src/host.ts` `AgentRequest.action` gains `"edit"` and the request `instruction?`; the Go
     `agents.Request` the same; `internal/cli/{cli,reference}.go` and the generated CLI reference; `docs/wiki/UI.md` Agents
     bullet: Edit…, the Edit toggle, "Replace Page (n lines changed)", the folded Thinking.
+  - *Phase 2f:* `kit/ui/src/host.ts` `AgentRequest` gains `mode?: "ask" | "edit" | "insert"`, `from?`/`to?` (the target's
+    lines) and `line?`, and the host `assistCheck(path, content)`; the Go `agents.Request` the same, so the bindings are
+    regenerated; the fake api gives facts and a check; `internal/cli/{cli,reference}.go` and the generated CLI reference;
+    `docs/wiki/UI.md` Agents bullet: the three modes, the section chip, Insert at Line n, the new-problem line. Issue
+    zenmark-org/zenmd#63 (applying an answer) closes with this phase.
   - *Phase 3:* `engine/mcp` in `TestPackageLayout`; `internal/cli/{cli,reference}.go`; the quit hook in `apps/zenmark/app.go`.
   - *Each phase:* its row in `specs/README.md`, `docs/wiki/UI.md` (Views, the selection menu),
     the generated CLI reference, and a how-to in `docs/public/zenmd/how-tos/`. Phases 2 and 3 also move the
@@ -672,6 +767,9 @@ folder path with spaces and quotes; malformed and very long JSON-RPC lines.
     conversation, and `zenmd ask --page` sends a page with a question (ui/selection-menu)."
   - *Phase 2e:* "Edit… asks an agent to change the selection or the whole page with your instruction; Replace puts the
     result in the editor as one undo step, and `zenmd ask edit` does the same in a terminal (ui/selection-menu)."
+  - *Phase 2f:* "The Agent panel helps with the page: Ask, Edit or Insert on the selection, the section at the cursor or
+    the whole page, using the page's own Zenmark blocks; problems a change adds are shown before you accept it, and
+    `zenmd ask insert` and `zenmd plugins guide` do the same in a terminal (ui/selection-menu)."
   - *Phase 3:* "`zenmd mcp` lets agents read a folder's pages, search, problems and glossary,
     and the selection you share with them (ui/selection-menu)."
 
@@ -734,6 +832,17 @@ One brief per phase. A phase starts when the one before it is merged.
 > undo step stay as they are, a whole page is the range 0..length), the box and chip in `chat.ts`, the prompt
 > in `engine/agents/prompt.go`, `zenmd ask` in `internal/cli/ask.go`. The line count is a small line diff in
 > a new `changes.ts` (no new dependency). Tests first (rows 40–45). The same rules and checks as phase 1.
+
+> **Phase 2f.** Implement behaviours 72–80 of the same spec: the Ask · Edit · Insert modes in the box, the target
+> that follows the cursor (selection, section, page), Insert at the cursor, the syntax guide built from each plugin's
+> `Manifest.Help` (`engine/plugins`), the facts (problems in the target, the folder's pages) from one engine call
+> `Session.AssistFacts`, and the new-problem check `Session.AssistCheck` on the unsaved text. Context: the box,
+> chip and Edit toggle in `kit/ui/src/selection/chat.ts` (the toggle becomes the mode control), Replace and its
+> capture in `ask.ts` (Insert reuses them), the prompt in `engine/agents/prompt.go`, page warnings in
+> `engine/session`, Vale alerts through `Session.Lint`, the page list from the session's index, `zenmd plugins`
+> in `internal/cli/plugins.go`. The engine calls come first (CLI first): build and test them with `zenmd ask` and
+> `zenmd plugins guide`, then the panel. No new dependency. Tests first (rows 46–54). The same rules and checks as
+> phase 1; read docs/wiki/PLUGIN-UI.md for the mode control (`.zen-choice`).
 
 > **Phase 3.** Implement behaviours 32–37 of the same spec. Context: the readers are
 > `engine/session`, `engine/search` and `workspace.Resolve`; the server uses only the
