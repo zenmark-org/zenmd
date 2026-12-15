@@ -38,7 +38,7 @@ export type AgentTurn = { question: string; answer: string };
  * markdown source when the Page chip is on (never its path) and `history` the earlier turns of the conversation.
  */
 export type AgentRequest = {
-  action: "explain" | "fix" | "ask" | "chat" | "edit";
+  action: "explain" | "fix" | "ask" | "chat" | "edit" | "insert";
   title: string;
   text: string;
   question?: string;
@@ -48,7 +48,23 @@ export type AgentRequest = {
   instruction?: string;
   /** Edit: `text` is the whole page being edited, not a selection (the limit is 48,000 characters, and it is never cut). */
   whole?: boolean;
+  /**
+   * Phase 2f. Edit: what `text` is, "selection" (the default), "section" or "page"; a section and a page have the page's limit.
+   * Insert: `text` is the section the cursor is in, as context, and `line` the line the new text goes after.
+   */
+  target?: "selection" | "section" | "page";
+  /**
+   * The page being edited (edit and insert): its path in the folder and its whole text, and the lines of the target (`from`,
+   * `to`; 1-based, inclusive; none is the whole page). Only the app reads them, to find the facts and the plugins' guide in
+   * the open folder; the path never reaches the agent.
+   */
+  path?: string;
+  from?: number;
+  to?: number;
+  line?: number;
 };
+/** What checking an answer found (phase 2f): the problems the page would have that it has not now, and how many it fixes. */
+export type AssistCheck = { new: { line: number; message: string }[]; fixed: number };
 /**
  * An agent of config.yml: its command as it is shown, whether the program was found, the default, and whether this very command is
  * allowed. `kind` says what it is; a model server on this Mac (`"endpoint"`) has its `endpoint` address and `model` ("" is the one
@@ -219,6 +235,8 @@ export interface KitHost extends RuntimeHost {
    */
   agents?(): Promise<AgentInfo[]>;
   agentPrompt?(r: AgentRequest): Promise<string>;
+  /** Checks an answer before it is accepted (phase 2f): the page's problems with the answer in place against the page as it is. Rejects when it cannot say. */
+  assistCheck?(path: string, before: string, after: string): Promise<AssistCheck>;
   allowAgent?(id: string): Promise<void>;
   askAgent?(agent: string, r: AgentRequest): Promise<string>;
   cancelAgent?(id: string): Promise<void>;

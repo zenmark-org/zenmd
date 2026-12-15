@@ -4,7 +4,7 @@
 // (kit/ui/test/boundary.test.ts); an app gives it a KitHost.
 export { AGENT_NOT_ALLOWED, hasAddon, hasFeature } from "./host";
 export type {
-  AddonInfo, AgentInfo, AgentOutput, AgentRequest, AgentTurn, Alert, BuildInfo, CheckInfo, Crumb, DialectInfo, Draft, FileNode, FileTree, KitHost, SearchMatch, SearchOptions, SearchPage, SearchResult, LayoutSource, LintResult, LogEntry, LogLevel, NavNode, NewTermResult, OpenProgress, Page, PageInfo, PageLayoutRef, PluginStreamEvent, SelectionInfo, Workspace,
+  AddonInfo, AgentInfo, AgentOutput, AgentRequest, AgentTurn, Alert, AssistCheck, BuildInfo, CheckInfo, Crumb, DialectInfo, Draft, FileNode, FileTree, KitHost, SearchMatch, SearchOptions, SearchPage, SearchResult, LayoutSource, LintResult, LogEntry, LogLevel, NavNode, NewTermResult, OpenProgress, Page, PageInfo, PageLayoutRef, PluginStreamEvent, SelectionInfo, Workspace,
 } from "./host";
 export { button, el, iconButton, logo } from "./shell/dom";
 export { icon, type IconName } from "./shell/icons";
