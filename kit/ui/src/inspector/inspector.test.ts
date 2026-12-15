@@ -406,3 +406,15 @@ test("external without vale: the state carries no count", () => {
   expect(states.at(-1)).toMatchObject({ available: true, count: 0 });
   document.removeEventListener(INSPECTOR_STATE, on);
 });
+
+// ui/selection-menu phase 2b (behaviour 45): the answers of an agent are in the Agent panel beside the page, not in a tab.
+test("the Inspector has no Agent tab, with the agents feature and a host that can ask, and ignores a request to an agent", () => {
+  const h = { ...host, build: { features: ["reader", "inspector", "developer", "agents"] }, askAgent: vi.fn(), agents: vi.fn(async () => []) };
+  const i = make(h as never);
+  i.setPage("docs/a.md", page(), article());
+  expect(i.el.querySelector('[data-tab="agent"], [data-section="agent"]')).toBeNull();
+  expect(Array.from(i.el.querySelectorAll('[role="tab"]')).map((t) => t.textContent)).not.toContain("Agent");
+  document.dispatchEvent(new CustomEvent("zen:inspector-agent"));
+  document.dispatchEvent(new CustomEvent("zen:agent-panel", { detail: { open: true } }));
+  expect(i.isOpen).toBe(false);
+});
