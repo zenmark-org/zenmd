@@ -12,6 +12,7 @@ export { copyText } from "./shell/clipboard";
 export { createHistory, type Entry, type History } from "./shell/history";
 export { closeWindowKey, reloadKey, shellAction, zoomKey, type ShellAction } from "./shell/keys";
 export { createLayout, type Layout, type LayoutHandlers } from "./shell/layout";
+export { createSidePanel, type SidePanel, type SidePanelOptions } from "./shell/sidepanel";
 export { createOpening, type Opening, type OpeningOptions } from "./shell/opening";
 export { installConsoleCapture, type ConsoleCapture } from "./shell/console";
 export { developerEnabled, developerKey, followDeveloper, setDeveloperEnabled } from "./shell/developer";
@@ -23,7 +24,7 @@ export { FOLDER_ONLY_TIP, fileName, isSingle, mountSingleSidebar, outlineOf, win
 export { applyTheme, followTheme, setTheme, storedTheme, THEME_KEY, type Theme } from "./shell/theme";
 export { FEATURE_IDS, type AppState, type Ctx, type Feature, type FeatureId, type Slots, type Store } from "./shell/types";
 export { navFeature } from "./nav";
-export { agentSession, confirmAgentUse, MAX_AGENT_TEXT, mountSelectionMenu, OPEN_AGENT_SETTINGS, selectionEntries, SELECTION_WAIT, type AgentSession, type SelectionMenu, type SelectionMenuOptions } from "./selection";
+export { AGENT_BUTTON, AGENT_PANEL, agentSession, confirmAgentUse, createAgentPanel, MAX_AGENT_TEXT, mountSelectionMenu, OPEN_AGENT_SETTINGS, selectionEntries, SELECTION_WAIT, type AgentPanel, type AgentSession, type SelectionMenu, type SelectionMenuOptions } from "./selection";
 export { SEARCH_OPEN } from "./nav/search";
 export { FIND_ON_PAGE } from "./page";
 export { handleLinkClick, mountPage, pageFeature, pageHooks } from "./page";

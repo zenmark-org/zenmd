@@ -91,6 +91,8 @@ func TestMenuSpecProduction(t *testing.T) {
 		"Actual Size [CmdOrCtrl+0]",
 		"Zoom In [CmdOrCtrl+Plus]",
 		"Zoom Out [CmdOrCtrl+-]",
+		"-",
+		"Agent Panel [CmdOrCtrl+OptionOrAlt+A]",
 		"# Window",
 		"Minimise [CmdOrCtrl+M]",
 		"Zoom",
@@ -387,6 +389,7 @@ func TestMenuPerFeature(t *testing.T) {
 		gone    []string // rows (prefix) that must not be there without the feature
 	}{
 		{"reader", []string{"Selection Actions…"}}, // the selection menu (ui/selection-menu)
+		{"agents", []string{"Agent Panel"}},        // the agent panel (ui/selection-menu, phase 2b)
 		{"nav", []string{"Search in Folder…"}},
 		{"find", []string{"> Find", "  Find…", "  Find Next", "  Find Previous"}},
 		{"editor", []string{"New Page…"}},
@@ -507,12 +510,15 @@ func TestViewMenu(t *testing.T) {
 			{Label: "Zoom In", Accel: "CmdOrCtrl+Plus", Event: "menu:zoom-in"},
 			{Label: "Zoom Out", Accel: "CmdOrCtrl+-", Event: "menu:zoom-out"},
 		}
+		if name == "full" { // the Agent Panel item (phase 2b) comes after a separator
+			want = append(want, menuItem{Separator: true}, menuItem{Label: "Agent Panel", Accel: "CmdOrCtrl+OptionOrAlt+A", Event: "menu:agent-panel"})
+		}
 		got := bar[i].Children
 		if len(got) != len(want) {
 			t.Fatalf("%s: View items %+v", name, got)
 		}
 		for j := range want {
-			if got[j].Label != want[j].Label || got[j].Accel != want[j].Accel || got[j].Event != want[j].Event || got[j].Role != "" {
+			if got[j].Separator != want[j].Separator || got[j].Label != want[j].Label || got[j].Accel != want[j].Accel || got[j].Event != want[j].Event || got[j].Role != "" {
 				t.Errorf("%s: View item %d = %+v, want %+v", name, j, got[j], want[j])
 			}
 		}
@@ -628,5 +634,39 @@ func TestUpdatesMenuItem(t *testing.T) {
 	// spec label and not by the changing one.
 	if labelCheckUpdates != "Check for Updates…" {
 		t.Errorf("label %q", labelCheckUpdates)
+	}
+}
+
+// View › Agent Panel (⌥⌘A, ui/selection-menu phase 2b): an event for the window in front, needing an open folder or
+// file, and a shortcut no other item has.
+func TestAgentPanelMenu(t *testing.T) {
+	if EventAgentPanel != "menu:agent-panel" {
+		t.Fatalf("event %q", EventAgentPanel)
+	}
+	if !folderOnly(labelAgentPanel) || realFolderOnly(labelAgentPanel) {
+		t.Errorf("%q should need an open folder or file, not a real folder", labelAgentPanel)
+	}
+	uses := 0
+	var walk func(items []menuItem)
+	walk = func(items []menuItem) {
+		for _, it := range items {
+			if it.Accel == "CmdOrCtrl+OptionOrAlt+A" {
+				uses++
+				if it.Label != "Agent Panel" || it.Event != EventAgentPanel {
+					t.Errorf("⌥⌘A is %+v", it)
+				}
+			}
+			walk(it.Children)
+		}
+	}
+	walk(menuSpecFor(true, allFeatures))
+	if uses != 1 {
+		t.Errorf("⌥⌘A is on %d items, want 1", uses)
+	}
+	// a build without agents has neither the item nor the shortcut
+	for _, l := range rows(menuSpecFor(true, without("agents"))) {
+		if strings.Contains(l, "Agent Panel") || strings.Contains(l, "OptionOrAlt+A") {
+			t.Errorf("without agents: %q", l)
+		}
 	}
 }

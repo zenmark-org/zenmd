@@ -1,6 +1,6 @@
 # Ask an agent about selected text
 
-Zenmark can hand the text you select to a command-line agent that you have installed, such as Claude Code, and show its answer next to the page. Zenmark does not talk to a model itself and keeps no key: it starts the program you name in `config.yml`, sends it the text, and shows what it prints.
+Zenmark can hand the text you select to a command-line agent that you have installed, such as Claude Code, and show its answer in a panel beside the page. Zenmark does not talk to a model itself and keeps no key: it starts the program you name in `config.yml`, sends it the text, and shows what it prints.
 
 Nothing is sent until you have allowed that agent, and nothing is changed in a page until you press **Replace**.
 
@@ -32,7 +32,9 @@ A custom command may have tools of its own, such as reading files or running com
 1. Select text in a page or in the editor, then right-click it, or choose **Edit › Selection Actions…** (Shift+Cmd+A).
 2. Choose **Explain**, **Fix…** or **Ask…**. **Ask…** opens a small dialog for your question.
 3. The first time you use an agent, a dialog shows its command and the exact text that will be sent, and says that the agent may pass it to its provider. Choose **Allow** to continue, or **Cancel** to send nothing. The permission is remembered for that command; if you change the program, its arguments or its `env` list, Zenmark asks again.
-4. The Inspector opens on its **Agent** tab. The requests are on the left, newest first. The right shows the selected request, with the answer as it arrives. **Cancel** stops the agent and any program it started.
+4. The **Agent panel** opens beside the page, and your selection keeps the focus. Each request is a block, newest first: the action and the agent (such as "Fix · claude"), your selected text cut to three lines (**Show More** shows all of it), the question for **Ask…**, and the answer as it arrives. **Stop** ends the agent and any program it started.
+
+The panel has a button in the top bar, a speech bubble between Print and the Inspector. **View › Agent Panel** (Option+Cmd+A) and that button open and close it, and so do the × in its header and Esc inside it. Closing it stops nothing: a request goes on, and a dot on the button tells you when an answer is ready or a request failed. The panel stays open while you use Settings, Export or the Inspector. Drag its inner edge, or use the left and right arrow keys on it, to change its width (280 to 560 pixels; it is remembered). The page never gets narrower than 400 pixels, so in a very narrow window the panel takes the page's place until you close it. **Clear** in its header removes the requests that are over.
 
 At most 8,000 characters are sent. A longer selection is refused with a message that says so; select less.
 
@@ -42,7 +44,7 @@ When a request is done:
 - In the editor, **Replace** puts the answer in place of the selected text, as one edit that **Undo** takes back. It is off, with a note, if the text at that place has changed since you selected it. **Explain** never replaces.
 - In the reader, **Open in Editor** opens the page so that you can make the change.
 
-An answer that did not finish is never offered to Replace: a request that failed, was cancelled, was cut at the size limit or stopped because the agent was silent for two minutes shows its message instead, with **Try Again**. One request runs at a time; the others wait.
+An answer that did not finish is never offered to Replace: a request that failed, was cancelled, was cut at the size limit or stopped because the agent was silent for two minutes shows its message instead, with **Try Again**. One request runs at a time; the others wait, and say so.
 
 ## Check and manage agents
 
@@ -53,7 +55,7 @@ Settings › Agents lists the agents of `config.yml` on the left. The right show
 - **Forget Permission** makes Zenmark ask again.
 - **Open config.yml** opens the file in the editor.
 
-With no agent set up, **Set Up an Agent…** in the selection menu opens this page, which shows an example.
+With no agent set up, **Set Up an Agent…** in the selection menu and in the Agent panel opens this page, which shows an example.
 
 ## From the command line
 

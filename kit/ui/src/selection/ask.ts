@@ -1,17 +1,18 @@
-// Ask an agent (ui/selection-menu, phase 2): the requests of one window, the Agent tab of the Inspector that shows them,
-// and the two dialogs (the first use of an agent, and the question of Ask…).
+// Ask an agent (ui/selection-menu, phases 2 and 2b): the requests of one window, the Agent panel beside the page that shows
+// them (a side panel, shell/sidepanel.ts), and the two dialogs (the first use of an agent, and the question of Ask…).
 //
 // Zenmark does not talk to a model. The host runs a command-line agent the user has installed (engine/agents) and sends
 // its output as agent:output events. What is here is the state of each request, kept so that a request that did not
 // finish well can never be used by Replace, whatever the buttons do: the state says what an answer is.
 //
 // Everything that comes from an agent goes in through textContent. Nothing is ever replaced without a click.
-import { AGENT_NOT_ALLOWED, type AgentInfo, type AgentOutput, type AgentRequest, type KitHost } from "../host";
-import { INSPECTOR_AGENT } from "../inspector/events";
+import { AGENT_NOT_ALLOWED, hasFeature, type AgentInfo, type AgentOutput, type AgentRequest, type KitHost } from "../host";
 import { confirmDialog } from "../nav/menu";
-import { panelColumns, panelEmpty } from "../panel";
+import { panelEmpty } from "../panel";
 import { copyText } from "../shell/clipboard";
 import { button, el } from "../shell/dom";
+import type { Layout } from "../shell/layout";
+import { createSidePanel, type SidePanel } from "../shell/sidepanel";
 import { shortText } from "./entries";
 import { showStatus } from "./status";
 
@@ -19,6 +20,10 @@ import { showStatus } from "./status";
 export const MAX_AGENT_TEXT = 8000;
 /** Set Up an Agent… asks the shell to show Settings › Agents; whoever does it calls preventDefault. detail: { section: "agents" }. */
 export const OPEN_AGENT_SETTINGS = "zen:open-agent-settings";
+/** Opens, closes or toggles the Agent panel (detail: `{ open?: boolean }`; no detail toggles). A request sends `{ open: true }`. */
+export const AGENT_PANEL = "zen:agent-panel";
+/** The id of the Agent panel's top bar button and of the side panel: `layout.addTopButton({ id: AGENT_BUTTON, sidePanel: AGENT_BUTTON, … })`. */
+export const AGENT_BUTTON = "agent";
 
 /** The host calls the agents use; a host that leaves one out gets no agent items. */
 export type AgentHost = Pick<KitHost, "build"> & Partial<Pick<KitHost, "agents" | "agentPrompt" | "allowAgent" | "askAgent" | "cancelAgent" | "on" | "openEditor">>;
@@ -59,7 +64,7 @@ export interface AgentEntry {
 
 type Entry = { -readonly [K in keyof AgentEntry]: AgentEntry[K] } & { id: string; dialog: { close(): void } | null };
 
-export type AgentChange = "added" | "status" | "text";
+export type AgentChange = "added" | "status" | "text" | "cleared";
 
 export type AgentSession = {
   /** Newest first. */
@@ -68,6 +73,8 @@ export type AgentSession = {
   ask(request: AgentRequest, origin: AgentOrigin, agent?: string): AgentEntry;
   /** Cancels a waiting or running request; one that is over is left as it is. */
   cancel(entry: AgentEntry): void;
+  /** Removes the requests that are over (done, failed or cancelled); the ones that wait or run stay. */
+  clear(): void;
   /** Asks the same again, as a new request. */
   retry(entry: AgentEntry): AgentEntry;
   /** The answer: only a request that finished successfully with some text has one. */
@@ -93,7 +100,7 @@ function fit(answer: string, original: string): string {
   return head + answer.replace(/^(\r?\n)+/, "").replace(/(\r?\n)+$/, "") + tail;
 }
 
-/** The session of a document (a window): made on first use, so the menu and the Agent tab share it. */
+/** The session of a document (a window): made on first use, so the menu and the Agent panel share it. */
 export function agentSession(doc: Document, host: AgentHost): AgentSession {
   const have = sessions.get(doc);
   if (have?.host === host) return have.session;
@@ -213,7 +220,7 @@ export function agentSession(doc: Document, host: AgentHost): AgentSession {
       const e: Entry = { n: ++seq, request, origin: { ...origin }, agent, status: "waiting", text: "", error: "", waitingFor: "turn", replaced: false, id: "", dialog: null };
       list.push(e);
       notify(e, "added");
-      doc.dispatchEvent(new CustomEvent(INSPECTOR_AGENT));
+      doc.dispatchEvent(new CustomEvent(AGENT_PANEL, { detail: { open: true } }));
       const n = count(request.text);
       if (n > MAX_AGENT_TEXT) {
         e.error = `The selection has ${group(n)} characters. Zenmark sends at most 8,000: select less.`;
@@ -225,6 +232,12 @@ export function agentSession(doc: Document, host: AgentHost): AgentSession {
       return e;
     },
     cancel: (e) => cancel(e as Entry),
+    clear() {
+      const over = (e: Entry) => e.status === "done" || e.status === "failed" || e.status === "cancelled";
+      if (!list.some(over)) return;
+      for (let i = list.length - 1; i >= 0; i--) if (over(list[i])) list.splice(i, 1);
+      notify(null, "cleared");
+    },
     retry: (e) => session.ask(e.request, e.origin, e.agent),
     answer: (e) => (e.status === "done" && e.text.trim() ? e.text : null),
     replaceState(e) {
@@ -386,117 +399,131 @@ export function askQuestion(doc: Document, selected: string): Promise<string | n
   });
 }
 
-// ---- the Agent tab
+
+// ---- the Agent panel
 
 const ACTION: Record<AgentRequest["action"], string> = { explain: "Explain", fix: "Fix", ask: "Ask" };
 const STATUS: Record<AgentStatus, string> = { waiting: "Waiting", running: "Running", done: "Done", failed: "Failed", cancelled: "Cancelled" };
-let tabSeq = 0;
+/** The quote of a request shows this many lines (and characters) until Show More. */
+const QUOTE_LINES = 3;
+const QUOTE_CHARS = 160;
+let panelSeq = 0;
+
+/** The selected text cut to three lines, with … when something was left out; the text itself when it is short. */
+function cutQuote(text: string): string {
+  const head = text.split("\n").slice(0, QUOTE_LINES).join("\n");
+  const cut = head.length > QUOTE_CHARS ? head.slice(0, QUOTE_CHARS) : head;
+  return cut === text ? text : cut + "…";
+}
+
+export type AgentPanel = {
+  /** Opens it by hand: the focus goes into the panel. */
+  open(): void;
+  /** Closes it. Cancels nothing: a request goes on and its answer is there when the panel opens again. */
+  close(): void;
+  toggle(): void;
+  isOpen(): boolean;
+  destroy(): void;
+};
 
 /**
- * The Agent tab's content: the requests of this window on the left, newest first (the empty text is there too), and on the
- * right the chosen one's text, answer and buttons. The Inspector's panel columns; nothing of its own.
+ * The Agent panel: this window's requests as one column of blocks, newest first, in the shared side panel (the panel has the
+ * frame, the width and the header; this fills its body). The request session, Replace and Try Again are phase 2's, as they
+ * are. A build without the `agents` feature, or a host that cannot ask, gets an inert panel: nothing is added anywhere.
+ *
+ * It opens by itself when a request starts (the AGENT_PANEL event, the focus stays at the selection) and by hand (open,
+ * toggle: the focus goes into the panel). While it is closed, the button carries a notice dot for an answer or a failure.
  */
-export function createAgentTab(o: { doc: Document; host: AgentHost }): { el: HTMLElement; destroy(): void } {
-  const { doc, host } = o;
+export function createAgentPanel(o: { doc: Document; host: AgentHost; layout: Pick<Layout, "setSidePanel" | "setNotice"> }): AgentPanel {
+  const { doc, host, layout } = o;
+  if (!hasFeature(host, "agents") || !host.askAgent) {
+    return { open() {}, close() {}, toggle() {}, isOpen: () => false, destroy() {} };
+  }
   const session = agentSession(doc, host);
-  const cols = panelColumns({ id: "agent", doc });
-  const id = ++tabSeq;
-  let selected: AgentEntry | null = null;
-  let answerEl: HTMLElement | null = null;
-  let copied: ReturnType<typeof setTimeout> | undefined;
+  const id = ++panelSeq;
+  const blocks = new Map<number, { el: HTMLElement; answer: HTMLElement | null }>();
+  const expanded = new Set<number>(); // the requests whose whole quote is shown
+  const timers = new Set<ReturnType<typeof setTimeout>>();
+  let known: readonly AgentInfo[] | null = null; // the agents, once the host has told
+  let opened = false;
+  let before: HTMLElement | null = null; // where the focus was when the panel was opened by hand
 
-  const rowsOf = () => Array.from(cols.left.querySelectorAll<HTMLElement>(".zen-agent-row"));
-  /** Chooses a request: the rows only change their mark (so the focus stays), the right column is drawn again. */
-  function select(e: AgentEntry | null): void {
-    selected = e;
-    const rows = rowsOf();
-    if (!e || rows.length !== session.entries().length) drawList();
-    else for (const r of rows) {
-      const on = r.dataset.n === String(e.n);
-      r.setAttribute("aria-selected", String(on));
-      r.tabIndex = on ? 0 : -1;
-    }
-    drawDetails();
-  }
+  const clear = button("Clear", () => session.clear(), { className: "ghost" });
+  clear.dataset.action = "clear";
+  const sp: SidePanel = createSidePanel(doc, {
+    id: AGENT_BUTTON,
+    title: "Agent",
+    headerButtons: [clear],
+    onClose: () => close(),
+    onReplaced: () => { opened = false; },
+  });
+  sp.body.tabIndex = -1; // the focus can be put in it
 
-  function drawList(): void {
-    const entries = session.entries();
-    if (entries.length === 0) {
-      cols.left.replaceChildren(panelEmpty("No requests yet", "Select text, right-click, and choose Explain, Fix… or Ask…."));
-      return;
-    }
-    const box = el("div", "zen-agent-list");
-    box.setAttribute("role", "listbox");
-    box.setAttribute("aria-label", "Agent requests");
-    for (const e of entries) {
-      const r = el("button", "zen-agent-row");
-      r.type = "button";
-      r.setAttribute("role", "option");
-      r.setAttribute("aria-selected", String(e === selected));
-      r.tabIndex = e === selected ? 0 : -1;
-      r.dataset.n = String(e.n);
-      r.append(el("span", "zen-agent-row-action", ACTION[e.request.action]), el("span", "zen-agent-row-text", shortText(e.request.text)), el("span", "zen-agent-row-status", STATUS[e.status]));
-      r.addEventListener("click", () => select(e));
-      box.append(r);
-    }
-    box.addEventListener("keydown", (k) => {
-      const step = k.key === "ArrowDown" ? 1 : k.key === "ArrowUp" ? -1 : 0;
-      if (!step) return;
-      k.preventDefault();
-      const rows = rowsOf();
-      const next = rows[rows.indexOf(k.target as HTMLElement) + step];
-      if (next) { next.click(); next.focus(); }
-    });
-    cols.left.replaceChildren(box);
-  }
+  const isOver = (e: AgentEntry) => e.status === "done" || e.status === "failed" || e.status === "cancelled";
+  const defaultAgent = () => (known?.find((a) => a.default) ?? known?.[0])?.id ?? "";
 
-  function drawDetails(): void {
-    answerEl = null;
-    const e = selected;
-    if (!e) {
-      cols.right.replaceChildren();
-      return;
-    }
-    const heading = (t: string) => el("h3", "zen-panel-heading", t);
-    const nodes: HTMLElement[] = [heading(ACTION[e.request.action])];
+  function drawBlock(e: AgentEntry): { el: HTMLElement; answer: HTMLElement | null } {
+    const block = el("section", "zen-agent-block");
+    block.dataset.n = String(e.n);
+    const name = e.agent || defaultAgent();
+    const head = el("div", "zen-agent-block-head");
+    head.append(el("span", "zen-agent-block-title", name ? `${ACTION[e.request.action]} · ${name}` : ACTION[e.request.action]), el("span", "zen-agent-status", STATUS[e.status]));
+    block.append(head);
+
+    const whole = e.request.text;
     const quoted = el("pre", "zen-agent-quote");
-    quoted.textContent = e.request.text.length > 600 ? e.request.text.slice(0, 600) + "…" : e.request.text;
-    nodes.push(heading("Selected text"), quoted);
-    if (e.request.question) nodes.push(heading("Question"), el("p", "zen-agent-question-text", e.request.question));
+    const short = cutQuote(whole);
+    const full = expanded.has(e.n);
+    quoted.textContent = full ? whole : short;
+    block.append(quoted);
+    if (short !== whole) {
+      const more = button(full ? "Show Less" : "Show More", () => {
+        if (expanded.has(e.n)) expanded.delete(e.n);
+        else expanded.add(e.n);
+        const full2 = expanded.has(e.n);
+        quoted.textContent = full2 ? whole : short;
+        more.textContent = full2 ? "Show Less" : "Show More";
+        more.setAttribute("aria-expanded", String(full2));
+      }, { className: "ghost zen-agent-more" });
+      more.dataset.action = "show-more";
+      more.setAttribute("aria-expanded", String(full));
+      block.append(more);
+    }
+    if (e.request.question) block.append(el("p", "zen-agent-question-text", e.request.question));
+
+    let answer: HTMLElement | null = null;
     const busy = e.status === "running" || e.status === "waiting";
     if (e.status === "running" || e.status === "done") {
-      const a = el("div", "zen-agent-answer", e.text);
-      a.setAttribute("aria-live", "polite"); // it announces the end, not each piece: busy holds it back
-      a.setAttribute("aria-busy", String(busy));
-      answerEl = a;
-      nodes.push(heading("Answer"), a);
+      answer = el("div", "zen-agent-answer", e.text);
+      answer.setAttribute("aria-live", "polite"); // it announces the end, not each piece: busy holds it back
+      answer.setAttribute("aria-busy", String(busy));
+      block.append(answer);
     }
-    if (e.status === "waiting") nodes.push(el("p", "zen-agent-message", e.waitingFor === "permission" ? "Waiting for your answer to the question about running this agent." : "Waiting for the request before it."));
+    if (e.status === "waiting") block.append(el("p", "zen-agent-message", e.waitingFor === "permission" ? "Waiting for your answer to the question about running this agent." : "Waiting for the request before it."));
     if (e.status === "failed") {
       const m = el("p", "zen-agent-message", e.error);
       m.setAttribute("role", "alert");
-      nodes.push(m);
+      block.append(m);
     }
-    if (e.status === "cancelled") nodes.push(el("p", "zen-agent-message", "Cancelled."));
+    if (e.status === "cancelled") block.append(el("p", "zen-agent-message", "Cancelled."));
 
     const actions = el("div", "zen-inspector-actions");
-    const add = (action: string, label: string, run: () => void, disabled = false): HTMLButtonElement => {
+    const add = (action: string, label: string, run: () => void): HTMLButtonElement => {
       const b = button(label, run);
       b.dataset.action = action;
-      b.disabled = disabled;
       actions.append(b);
       return b;
     };
-    if (busy) add("cancel", "Cancel", () => session.cancel(e));
-    if (e.status === "failed" || e.status === "cancelled") add("retry", "Try Again", () => { select(session.retry(e)); });
+    if (busy) add("stop", "Stop", () => session.cancel(e));
+    if (e.status === "failed" || e.status === "cancelled") add("retry", "Try Again", () => { session.retry(e); });
     if (e.status === "done") {
       const text = session.answer(e) ?? "";
       const copy = add("copy", "Copy", () => {
         void copyText(doc, text).then((ok) => {
           if (!ok) return showStatus(doc, "Could not copy to the clipboard", { error: true });
           copy.textContent = "Copied";
-          clearTimeout(copied);
-          copied = setTimeout(() => { copy.textContent = "Copy"; }, 1500);
+          const t = setTimeout(() => { timers.delete(t); copy.textContent = "Copy"; }, 1500);
+          timers.add(t);
         });
       });
       const edits = e.request.action !== "explain";
@@ -510,45 +537,152 @@ export function createAgentTab(o: { doc: Document; host: AgentHost }): { el: HTM
           refreshReplace();
         });
         r.setAttribute("aria-describedby", why.id);
-        nodes.push(why);
+        block.append(why);
+        block.append(actions);
+        return { el: block, answer };
       }
       if (edits && e.origin.where === "reader" && e.origin.openEditor) add("open-editor", "Open in Editor", () => e.origin.openEditor!());
     }
-    nodes.push(actions);
-    cols.right.replaceChildren(...nodes);
-    refreshReplace();
+    if (actions.childElementCount) block.append(actions);
+    return { el: block, answer };
   }
 
-  /** The Replace button follows the editor's text: it says why it is off. */
-  function refreshReplace(): void {
-    const e = selected;
-    const b = cols.right.querySelector<HTMLButtonElement>('button[data-action="replace"]');
-    if (!e || !b) return;
-    const s = session.replaceState(e);
-    b.disabled = !s.ok;
-    const why = doc.getElementById(b.getAttribute("aria-describedby") ?? "");
-    if (why) why.textContent = s.ok ? "" : s.why;
+  /** The body: the blocks, or the text that says what to do. Redrawn when a request is added or removed. */
+  function draw(): void {
+    const entries = session.entries();
+    const focused = sp.body.contains(doc.activeElement);
+    blocks.clear();
+    clear.disabled = !entries.some(isOver);
+    if (entries.length === 0) {
+      if (known !== null && known.length === 0) {
+        const none = panelEmpty("No agent is set up", "Zenmark runs a command-line agent you have installed. Add one under agents: in config.yml, then choose it in Settings › Agents.");
+        const setUp = button("Set Up an Agent…", () => {
+          const handled = !doc.dispatchEvent(new CustomEvent(OPEN_AGENT_SETTINGS, { detail: { section: "agents" }, cancelable: true }));
+          if (!handled) showStatus(doc, "Add an agent under agents: in config.yml, then choose it in Settings › Agents.");
+        });
+        none.append(setUp);
+        sp.body.replaceChildren(none);
+      } else {
+        sp.body.replaceChildren(panelEmpty("No requests yet", "Select text, then choose Explain, Fix or Ask from its menu (⇧⌘A)."));
+      }
+    } else {
+      const col = el("div", "zen-agent-blocks");
+      for (const e of entries) {
+        const b = drawBlock(e);
+        blocks.set(e.n, b);
+        col.append(b.el);
+      }
+      sp.body.replaceChildren(col);
+    }
+    refreshReplace();
+    if (focused && !sp.body.contains(doc.activeElement)) sp.body.focus(); // what had the focus was redrawn
   }
-  const onInput = () => refreshReplace();
+
+  /** Redraws one block after its request changed (its status), in place. */
+  function redraw(e: AgentEntry): void {
+    const old = blocks.get(e.n);
+    if (!old) return draw();
+    const focused = old.el.contains(doc.activeElement);
+    const next = drawBlock(e);
+    old.el.replaceWith(next.el);
+    blocks.set(e.n, next);
+    clear.disabled = !session.entries().some(isOver);
+    refreshReplace();
+    if (focused && !sp.body.contains(doc.activeElement)) sp.body.focus();
+  }
+
+  /** The Replace buttons follow the editor's text: each says why it is off. */
+  function refreshReplace(): void {
+    for (const e of session.entries()) {
+      const b = blocks.get(e.n)?.el.querySelector<HTMLButtonElement>('button[data-action="replace"]');
+      if (!b) continue;
+      const s = session.replaceState(e);
+      b.disabled = !s.ok;
+      const why = doc.getElementById(b.getAttribute("aria-describedby") ?? "");
+      if (why) why.textContent = s.ok ? "" : s.why;
+    }
+  }
+  const onInput = () => { if (opened) refreshReplace(); };
   doc.addEventListener("input", onInput, true);
 
+  function refreshAgents(): void {
+    void Promise.resolve(host.agents?.()).then((list) => {
+      const next = list ?? [];
+      const changed = known === null || next.length !== known.length || next.some((a, i) => a.id !== known![i].id || a.default !== known![i].default);
+      known = next;
+      if (opened && changed) draw();
+    }, () => {});
+  }
+
+  function notice(e: AgentEntry): void {
+    if (opened) return;
+    if (e.status === "done") layout.setNotice(AGENT_BUTTON, "Answer ready");
+    else if (e.status === "failed") layout.setNotice(AGENT_BUTTON, "Agent failed");
+    else if (e.status === "running") layout.setNotice(AGENT_BUTTON, "Agent working");
+    else if (e.status === "cancelled") layout.setNotice(AGENT_BUTTON, null);
+  }
+
   const off = session.subscribe((e, change) => {
-    if (change === "added") return select(e);
+    if (e && change === "status") notice(e);
+    if (!opened) return;
+    if (change === "added" || change === "cleared" || !e) return draw();
     if (change === "text") {
-      if (e === selected && answerEl) answerEl.textContent = e!.text;
+      const b = blocks.get(e.n);
+      if (b?.answer) b.answer.textContent = e.text;
       return;
     }
-    drawList();
-    if (e === selected) drawDetails();
+    redraw(e);
   });
-  const first = session.entries()[0] ?? null;
-  select(first);
+
+  function show(focus: boolean): void {
+    const was = opened;
+    if (!was) {
+      opened = true;
+      layout.setNotice(AGENT_BUTTON, null);
+      layout.setSidePanel(sp);
+      draw();
+      refreshAgents();
+    }
+    if (focus) {
+      if (!was && !sp.el.contains(doc.activeElement)) before = doc.activeElement instanceof HTMLElement && doc.activeElement !== doc.body ? doc.activeElement : null;
+      sp.body.focus();
+    }
+  }
+
+  function close(): void {
+    if (!opened) return;
+    opened = false;
+    const back = sp.el.contains(doc.activeElement) && before?.isConnected ? before : null;
+    before = null;
+    layout.setSidePanel(null);
+    back?.focus();
+  }
+
+  const onEvent = (ev: Event) => {
+    const want = (ev as CustomEvent<{ open?: boolean } | null>).detail?.open;
+    if (want === true) show(false);
+    else if (want === false) close();
+    else if (opened) close();
+    else show(true);
+  };
+  doc.addEventListener(AGENT_PANEL, onEvent);
+
   return {
-    el: cols.el,
+    open: () => show(true),
+    close,
+    toggle: () => (opened ? close() : show(true)),
+    isOpen: () => opened,
     destroy() {
       off();
-      clearTimeout(copied);
+      doc.removeEventListener(AGENT_PANEL, onEvent);
       doc.removeEventListener("input", onInput, true);
+      timers.forEach((t) => clearTimeout(t));
+      timers.clear();
+      if (opened) {
+        opened = false;
+        layout.setSidePanel(null);
+      }
+      sp.destroy();
     },
   };
 }

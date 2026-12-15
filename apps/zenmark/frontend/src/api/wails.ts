@@ -588,7 +588,7 @@ const api: Api = {
       if (list.length) fn(list);
     });
   },
-  on(event: "workspace:changed" | "page:changed" | "workspace:opened" | "page:draft" | "plugin:stream" | "plugins:changed" | "layouts:changed" | "menu:new-page" | "menu:settings" | "menu:close-folder" | "workspace:opening" | "menu:new-site" | "menu:build-website" | "build:progress" | "pdf:export" | "menu:print-page" | "menu:find" | "menu:find-next" | "menu:find-previous" | "menu:zoom-in" | "menu:zoom-out" | "menu:zoom-reset" | "menu:search-folder" | "menu:selection-actions" | "dictionary:changed" | "menu:updates" | "updates:changed" | "agent:output", fn: (p: any) => void): () => void {
+  on(event: "workspace:changed" | "page:changed" | "workspace:opened" | "page:draft" | "plugin:stream" | "plugins:changed" | "layouts:changed" | "menu:new-page" | "menu:settings" | "menu:close-folder" | "workspace:opening" | "menu:new-site" | "menu:build-website" | "build:progress" | "pdf:export" | "menu:print-page" | "menu:find" | "menu:find-next" | "menu:find-previous" | "menu:zoom-in" | "menu:zoom-out" | "menu:zoom-reset" | "menu:search-folder" | "menu:selection-actions" | "menu:agent-panel" | "dictionary:changed" | "menu:updates" | "updates:changed" | "agent:output", fn: (p: any) => void): () => void {
     if (event === "agent:output") {
       return Events.On("agent:output", (e: { data: unknown }) => {
         const d = payload(e.data) as { id?: unknown; text?: unknown; done?: unknown; error?: unknown } | null;
@@ -605,7 +605,7 @@ const api: Api = {
     if (event === "menu:build-website") return Events.On("menu:build-website", () => fn(undefined));
     if (event === "menu:print-page") return Events.On("menu:print-page", () => fn(undefined));
     if (event === "menu:find" || event === "menu:find-next" || event === "menu:find-previous") return Events.On(event, () => fn(undefined));
-    if (event === "menu:selection-actions" || event === "dictionary:changed") return Events.On(event, () => fn(undefined));
+    if (event === "menu:selection-actions" || event === "menu:agent-panel" || event === "dictionary:changed") return Events.On(event, () => fn(undefined));
     if (event === "menu:zoom-in" || event === "menu:zoom-out" || event === "menu:zoom-reset") return Events.On(event, () => fn(undefined));
     if (event === "build:progress") {
       return Events.On("build:progress", (e: { data: unknown }) => {

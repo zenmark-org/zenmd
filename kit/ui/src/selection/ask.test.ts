@@ -1,9 +1,11 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, expect, test, vi, type Mock } from "vitest";
 import { AGENT_NOT_ALLOWED, type AgentInfo, type AgentOutput, type AgentRequest, type KitHost } from "../host";
-import { createInspector } from "../inspector";
+import { createLayout } from "../shell/layout";
+import { icon } from "../shell/icons";
+import { createSidePanel } from "../shell/sidepanel";
 import type { MenuEntry } from "../nav/menu";
-import { agentSession, MAX_AGENT_TEXT, OPEN_AGENT_SETTINGS, type AgentOrigin, type AgentSession } from "./ask";
+import { agentSession, AGENT_PANEL, createAgentPanel, MAX_AGENT_TEXT, OPEN_AGENT_SETTINGS, type AgentOrigin, type AgentSession } from "./ask";
 import { selectionEntries, type SelectionActions, type SelectionContext } from "./entries";
 import { mountSelectionMenu } from "./index";
 
@@ -20,6 +22,7 @@ let agentList: AgentInfo[];
 let nextId = 0;
 let clip: string[];
 let sessions: AgentSession[];
+let panels: { destroy(): void }[];
 
 function makeHost(features = FEATURES): KitHost {
   return {
@@ -50,6 +53,7 @@ beforeEach(() => {
   nextId = 0;
   clip = [];
   sessions = [];
+  panels = [];
   askAgent = vi.fn(async () => `id${++nextId}`);
   cancelAgent = vi.fn(async () => undefined);
   allowAgent = vi.fn(async () => undefined);
@@ -59,6 +63,7 @@ beforeEach(() => {
   Object.defineProperty(window, "innerHeight", { value: 700, configurable: true });
 });
 afterEach(() => {
+  for (const p of panels) p.destroy();
   for (const s of sessions) s.destroy();
   document.getSelection()?.removeAllRanges();
   vi.useRealTimers();
@@ -80,14 +85,18 @@ function session(host = makeHost()): AgentSession {
   sessions.push(s);
   return s;
 }
-function inspector(host = makeHost()) {
-  const i = createInspector({ doc: document, host: host as never, pageWarnings: true });
-  document.body.append(i.el);
-  i.setPage("docs/page.md", { path: "docs/page.md", title: "The Page", html: "<p>x</p>", frontmatter: {}, breadcrumb: [], assets: { css: [], js: [] }, warnings: [], layout: { name: "article", source: "" }, structure: [] } as never, document.createElement("div"));
-  return i;
+/** What the shell does: a layout, the panel on it, and the top bar's button. */
+function mountPanel(host = makeHost()) {
+  const layout = createLayout();
+  document.body.append(layout.el);
+  layout.el.getBoundingClientRect = () => ({ left: 0, right: 1400, top: 0, bottom: 0, width: 1400, height: 0, x: 0, y: 0, toJSON() {} });
+  const ap = createAgentPanel({ doc: document, host, layout });
+  panels.push(ap);
+  const button = layout.addTopButton({ id: "agent", label: "Agent", title: "Agent Panel (⌥⌘A)", icon: icon(document, "speech"), sidePanel: "agent", onClick: () => ap.toggle() });
+  return { layout, ap, button };
 }
-const tab = () => document.querySelector<HTMLElement>('[data-section="agent"]')!;
-const rows = () => Array.from(tab().querySelectorAll<HTMLElement>(".zen-agent-row"));
+const tab = () => document.querySelector<HTMLElement>('aside[aria-label="Agent"]')!; // the panel; it was the Inspector's tab in phase 2
+const blocks = () => Array.from(document.querySelectorAll<HTMLElement>('aside[aria-label="Agent"] .zen-agent-block'));
 const answer = () => tab().querySelector<HTMLElement>(".zen-agent-answer");
 const message = () => tab().querySelector<HTMLElement>(".zen-agent-message");
 const btn = (action: string) => tab().querySelector<HTMLButtonElement>(`button[data-action="${action}"]`);
@@ -339,47 +348,247 @@ test("in the reader there is nothing to replace", async () => {
   expect(s.replace(e)).not.toBe("replaced");
 });
 
-// ---- the tab (behaviours 25, 27, 28; UI)
+// ---- the panel (behaviours 25, 27, 28, 38–45; UI)
 
-test("the Agent tab has no requests at first: the empty text is in the left column", () => {
-  inspector();
-  expect(tab().querySelector(".zen-panel-col-main .zen-panel-empty-title")?.textContent).toBe("No requests yet");
-  expect(tab().querySelector(".zen-panel-col-side")?.textContent).toBe("");
-  expect(tab().querySelector(".zen-panel-sep")).not.toBeNull(); // the panel's two resizable columns
+test("with no request yet the panel says what to do", async () => {
+  mountPanel().ap.open();
+  await settle();
+  expect(tab().textContent).toContain("Select text, then choose Explain, Fix or Ask from its menu (⇧⌘A).");
+  expect(blocks()).toHaveLength(0);
 });
 
-test("the tab is there with the feature and not without it", () => {
-  inspector(makeHost(["reader", "inspector"]));
-  expect(document.querySelector('[data-section="agent"]')).toBeNull();
-  document.body.replaceChildren();
-  inspector();
-  expect(document.querySelector('[role="tab"][data-tab="agent"]')?.textContent).toContain("Agent");
+test("with no agent set up the panel says so and Set Up an Agent… opens Settings › Agents", async () => {
+  agentList = [];
+  mountPanel().ap.open();
+  await settle();
+  expect(tab().textContent).toContain("No agent is set up");
+  expect(tab().textContent).not.toContain("Select text, then choose");
+  const seen = vi.fn((e: Event) => e.preventDefault());
+  document.addEventListener(OPEN_AGENT_SETTINGS, seen);
+  const setUp = Array.from(tab().querySelectorAll("button")).find((b) => b.textContent === "Set Up an Agent…")!;
+  expect(setUp).toBeDefined();
+  setUp.click();
+  expect(seen).toHaveBeenCalledTimes(1);
+  expect((seen.mock.calls[0][0] as CustomEvent).detail).toEqual({ section: "agents" });
+  document.removeEventListener(OPEN_AGENT_SETTINGS, seen);
 });
 
-test("a request shows in the tab: the list on the left, newest first, the text and answer on the right", async () => {
+test("the panel is there with the feature and not without it: no panel, no event handling, nothing on the layout", async () => {
+  const { ap, layout } = mountPanel(makeHost(["reader", "inspector"]));
+  ap.open();
+  ap.toggle();
+  document.dispatchEvent(new CustomEvent(AGENT_PANEL, { detail: { open: true } }));
+  await settle();
+  expect(ap.isOpen()).toBe(false);
+  expect(document.querySelector("aside")).toBeNull();
+  expect(layout.el.querySelector(".zen-sidepanel")).toBeNull();
+  const noAsk = makeHost();
+  delete (noAsk as { askAgent?: unknown }).askAgent; // a host that cannot ask
+  mountPanel(noAsk).ap.open();
+  expect(document.querySelector("aside")).toBeNull();
+});
+
+test("a request opens the panel; the focus stays where it was (at the selection)", async () => {
   const host = makeHost();
-  inspector(host);
+  const { ap, button } = mountPanel(host);
+  const ta = document.createElement("textarea");
+  document.body.append(ta);
+  ta.focus();
+  expect(ap.isOpen()).toBe(false);
+  expect(button.getAttribute("aria-expanded")).toBe("false");
+  const s = session(host);
+  s.ask(req(), readerOrigin());
+  await settle();
+  expect(ap.isOpen()).toBe(true);
+  expect(button.getAttribute("aria-expanded")).toBe("true");
+  expect(tab()).not.toBeNull();
+  expect(document.activeElement).toBe(ta);
+});
+
+test("opening it by hand puts the focus in it; Esc closes it and returns the focus", async () => {
+  const { ap, button, layout } = mountPanel();
+  const ta = document.createElement("textarea");
+  document.body.append(ta);
+  ta.focus();
+  button.click();
+  expect(ap.isOpen()).toBe(true);
+  expect(tab().contains(document.activeElement)).toBe(true);
+  expect(layout.el.contains(tab())).toBe(true);
+  tab().dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
+  expect(ap.isOpen()).toBe(false);
+  expect(button.getAttribute("aria-expanded")).toBe("false");
+  expect(document.querySelector('aside[aria-label="Agent"]')).toBeNull();
+  expect(document.activeElement).toBe(ta);
+  ap.toggle(); // by hand again, and the × does the same as Esc
+  tab().querySelector<HTMLButtonElement>(".zen-panel-close")!.click();
+  expect(ap.isOpen()).toBe(false);
+});
+
+test("zen:agent-panel opens, closes or toggles", async () => {
+  const { ap } = mountPanel();
+  const send = (detail?: { open?: boolean }) => document.dispatchEvent(new CustomEvent(AGENT_PANEL, { detail }));
+  send({ open: true });
+  expect(ap.isOpen()).toBe(true);
+  send({ open: true });
+  expect(ap.isOpen()).toBe(true);
+  send({ open: false });
+  expect(ap.isOpen()).toBe(false);
+  send();
+  expect(ap.isOpen()).toBe(true);
+  send();
+  expect(ap.isOpen()).toBe(false);
+});
+
+test("another side panel replaces it, and the panel knows it is closed", async () => {
+  const { ap, layout, button } = mountPanel();
+  ap.open();
+  expect(ap.isOpen()).toBe(true);
+  const other = createSidePanel(document, { id: "outline", title: "Outline", onClose: () => {} });
+  layout.setSidePanel(other);
+  expect(ap.isOpen()).toBe(false);
+  expect(button.getAttribute("aria-expanded")).toBe("false");
+});
+
+test("closing it cancels nothing: the request goes on, and the answer is there when it opens again", async () => {
+  const host = makeHost();
+  const { ap } = mountPanel(host);
+  const s = session(host);
+  const e = s.ask(req({ action: "explain" }), readerOrigin());
+  await settle();
+  emit("id1", "part one ");
+  ap.close();
+  expect(cancelAgent).not.toHaveBeenCalled();
+  expect(e.status).toBe("running");
+  emit("id1", "and two", true);
+  expect(e.status).toBe("done");
+  ap.open();
+  expect(answer()!.textContent).toBe("part one and two");
+});
+
+test("while it is closed the button carries a dot for an answer or a failure; opening clears it", async () => {
+  const host = makeHost();
+  const { ap, button } = mountPanel(host);
+  const s = session(host);
+  s.ask(req({ action: "explain" }), readerOrigin());
+  await settle();
+  expect(button.querySelector(".zen-notice-dot")).toBeNull(); // open: no dot
+  emit("id1", "x", true);
+  expect(button.querySelector(".zen-notice-dot")).toBeNull();
+  s.ask(req({ action: "explain" }), readerOrigin());
+  await settle();
+  ap.close();
+  emit("id2", "answer", true);
+  expect(button.querySelectorAll(".zen-notice-dot")).toHaveLength(1);
+  expect(button.getAttribute("aria-description")).toBe("Answer ready");
+  ap.open();
+  expect(button.querySelector(".zen-notice-dot")).toBeNull();
+  expect(button.hasAttribute("aria-description")).toBe(false);
+  s.ask(req({ action: "fix" }), readerOrigin());
+  await settle();
+  ap.close();
+  emit("id3", "", true, "Error: not signed in");
+  expect(button.getAttribute("aria-description")).toBe("Agent failed");
+  ap.toggle();
+  expect(button.querySelector(".zen-notice-dot")).toBeNull();
+});
+
+test("the requests are one column of blocks, newest first: action and agent, the quote, the answer, the buttons", async () => {
+  const host = makeHost();
+  mountPanel(host);
   const s = session(host);
   s.ask(req({ action: "explain", text: "first text" }), readerOrigin({ text: "first text" }));
   await settle();
   emit("id1", "", true, "");
   s.ask(req({ action: "fix", text: "second text" }), editorOrigin({ text: "xx second text yy" }, { start: 3, end: 14 }));
   await settle();
-  expect(rows()).toHaveLength(2);
-  expect(rows()[0].textContent).toContain("Fix");
-  expect(rows()[0].textContent).toContain("second text");
-  expect(rows()[1].textContent).toContain("Explain");
-  expect(rows()[0].querySelector(".zen-agent-row-status")?.textContent).toBe("Running");
-  expect(tab().textContent).toContain("second text");
-  // the second request is the chosen one; the first is chosen by a click
-  rows()[1].click();
-  expect(rows()[1].getAttribute("aria-selected")).toBe("true");
-  expect(tab().querySelector(".zen-panel-col-side")?.textContent).toContain("first text");
+  expect(blocks()).toHaveLength(2);
+  expect(blocks()[0].querySelector(".zen-agent-block-title")!.textContent).toBe("Fix · claude");
+  expect(blocks()[0].textContent).toContain("second text");
+  expect(blocks()[1].querySelector(".zen-agent-block-title")!.textContent).toBe("Explain · claude");
+  expect(blocks()[0].querySelector(".zen-agent-status")?.textContent).toBe("Running");
+  expect(blocks()[1].querySelector(".zen-agent-status")?.textContent).toBe("Failed");
+  expect(tab().querySelector(".zen-panel-sep, [role=listbox], .zen-agent-row")).toBeNull(); // one column: no list, no split
+});
+
+test("Ask… shows the question; a named agent is the one shown", async () => {
+  const host = makeHost();
+  mountPanel(host);
+  const s = session(host);
+  s.ask(req({ action: "ask", question: "Why a fox?" }), readerOrigin(), "local");
+  await settle();
+  expect(blocks()[0].querySelector(".zen-agent-block-title")!.textContent).toBe("Ask · local");
+  expect(blocks()[0].querySelector(".zen-agent-question-text")!.textContent).toBe("Why a fox?");
+});
+
+test("the quote is cut to three lines, and Show More shows the whole text", async () => {
+  const host = makeHost();
+  mountPanel(host);
+  const s = session(host);
+  const text = "line 1\nline 2\nline 3\nline 4\nline 5";
+  s.ask(req({ action: "explain", text }), readerOrigin({ text }));
+  await settle();
+  const quote = () => blocks()[0].querySelector<HTMLElement>(".zen-agent-quote")!;
+  const more = () => blocks()[0].querySelector<HTMLButtonElement>('button[data-action="show-more"]')!;
+  expect(quote().textContent).toBe("line 1\nline 2\nline 3…");
+  expect(more().textContent).toBe("Show More");
+  expect(more().getAttribute("aria-expanded")).toBe("false");
+  more().click();
+  expect(quote().textContent).toBe(text);
+  expect(more().textContent).toBe("Show Less");
+  expect(more().getAttribute("aria-expanded")).toBe("true");
+  more().click();
+  expect(quote().textContent).toBe("line 1\nline 2\nline 3…");
+  more().click();
+  emit("id1", "y"); // a change of the request keeps the choice
+  expect(quote().textContent).toBe(text);
+  // a short selection has nothing to show more of
+  s.ask(req({ action: "explain", text: "short" }), readerOrigin({ text: "short" }));
+  await settle();
+  expect(blocks()[0].querySelector('button[data-action="show-more"]')).toBeNull();
+  expect(blocks()[0].querySelector(".zen-agent-quote")!.textContent).toBe("short");
+});
+
+test("Clear removes the finished requests and keeps the ones that run or wait", async () => {
+  const host = makeHost();
+  mountPanel(host);
+  const s = session(host);
+  s.ask(req({ text: "done one" }), readerOrigin({ text: "done one" }));
+  await settle();
+  emit("id1", "x", true);
+  s.ask(req({ text: "failed one" }), readerOrigin({ text: "failed one" }));
+  await settle();
+  emit("id2", "", true, "boom");
+  s.ask(req({ text: "running one" }), readerOrigin({ text: "running one" }));
+  await settle();
+  s.ask(req({ text: "waiting one" }), readerOrigin({ text: "waiting one" }));
+  const clear = tab().querySelector<HTMLButtonElement>('.zen-panel-head button[data-action="clear"]')!;
+  expect(clear.textContent).toBe("Clear");
+  clear.click();
+  expect(blocks().map((b) => b.querySelector(".zen-agent-quote")!.textContent)).toEqual(["waiting one", "running one"]);
+  expect(clear.disabled).toBe(true); // nothing finished is left
+  expect(s.entries()).toHaveLength(2);
+});
+
+test("Clear is off while nothing is finished, and the empty text comes back when all are gone", async () => {
+  const host = makeHost();
+  mountPanel(host).ap.open();
+  const s = session(host);
+  const clear = () => tab().querySelector<HTMLButtonElement>('button[data-action="clear"]')!;
+  expect(clear().disabled).toBe(true);
+  s.ask(req(), readerOrigin());
+  await settle();
+  expect(clear().disabled).toBe(true);
+  emit("id1", "x", true);
+  expect(clear().disabled).toBe(false);
+  clear().click();
+  expect(blocks()).toHaveLength(0);
+  expect(tab().textContent).toContain("Select text, then choose Explain, Fix or Ask from its menu (⇧⌘A).");
+  expect(clear().disabled).toBe(true);
 });
 
 test("the answer is plain text in a region that announces its end, not each piece", async () => {
   const host = makeHost();
-  inspector(host);
+  mountPanel(host);
   const s = session(host);
   s.ask(req({ action: "explain" }), readerOrigin());
   await settle();
@@ -392,32 +601,21 @@ test("the answer is plain text in a region that announces its end, not each piec
   emit("id1", "", true);
   expect(answer()!.getAttribute("aria-busy")).toBe("false");
   expect(tab().querySelector("img, b, script")).toBeNull();
-  expect(tab().querySelector(".zen-panel-col-side")!.innerHTML).not.toContain("<img");
+  expect(tab().innerHTML).not.toContain("<img");
 });
 
-test("a request opens the Inspector on the Agent tab", async () => {
+test("buttons: Stop while it runs; then Copy; Replace in the editor; Open in Editor in the reader", async () => {
   const host = makeHost();
-  const i = inspector(host);
-  expect(i.isOpen).toBe(false);
-  const s = session(host);
-  s.ask(req(), readerOrigin());
-  await settle();
-  expect(i.isOpen).toBe(true);
-  expect(document.querySelector('[role="tab"][data-tab="agent"]')?.getAttribute("aria-selected")).toBe("true");
-});
-
-test("buttons: Cancel while it runs; then Copy; Replace in the editor; Open in Editor in the reader", async () => {
-  const host = makeHost();
-  inspector(host);
+  mountPanel(host);
   const s = session(host);
   const value = { text: "012345Teh quick fox!" };
   s.ask(req(), editorOrigin(value));
   await settle();
-  expect(btn("cancel")).not.toBeNull();
+  expect(btn("stop")!.textContent).toBe("Stop");
   expect(btn("copy")).toBeNull();
   expect(btn("replace")).toBeNull();
   emit("id1", "The quick fox.", true);
-  expect(btn("cancel")).toBeNull();
+  expect(btn("stop")).toBeNull();
   expect(btn("retry")).toBeNull();
   btn("copy")!.click();
   await settle();
@@ -428,9 +626,24 @@ test("buttons: Cancel while it runs; then Copy; Replace in the editor; Open in E
   expect(value.text).toBe("012345The quick fox.!");
 });
 
+test("Stop stops the agent and the block says Cancelled", async () => {
+  const host = makeHost();
+  mountPanel(host);
+  const s = session(host);
+  s.ask(req(), readerOrigin());
+  await settle();
+  btn("stop")!.click();
+  await settle();
+  expect(cancelAgent).toHaveBeenCalledWith("id1");
+  expect(blocks()[0].querySelector(".zen-agent-status")?.textContent).toBe("Cancelled");
+  expect(message()!.textContent).toBe("Cancelled.");
+  expect(btn("retry")).not.toBeNull();
+  expect(btn("copy")).toBeNull();
+});
+
 test("the disabled Replace says why through aria-describedby, and follows the editor's text", async () => {
   const host = makeHost();
-  inspector(host);
+  mountPanel(host);
   const s = session(host);
   const value = { text: "012345Teh quick fox!" };
   s.ask(req(), editorOrigin(value));
@@ -445,9 +658,31 @@ test("the disabled Replace says why through aria-describedby, and follows the ed
   expect(why?.textContent).toBe("The text has changed");
 });
 
+test("each block keeps its own Replace state", async () => {
+  const host = makeHost();
+  mountPanel(host);
+  const s = session(host);
+  const a = { text: "012345Teh quick fox!" };
+  const b = { text: "012345Teh quick fox!" };
+  s.ask(req(), editorOrigin(a));
+  await settle();
+  emit("id1", "A.", true);
+  s.ask(req(), editorOrigin(b));
+  await settle();
+  emit("id2", "B.", true);
+  a.text = "changed " + a.text;
+  document.dispatchEvent(new Event("input", { bubbles: true }));
+  const replaceOf = (i: number) => blocks()[i].querySelector<HTMLButtonElement>('button[data-action="replace"]')!;
+  expect(replaceOf(0).disabled).toBe(false); // the newest is the second, over b
+  expect(replaceOf(1).disabled).toBe(true);
+  const why = document.getElementById(replaceOf(1).getAttribute("aria-describedby")!)!;
+  expect(why.textContent).toBe("The text has changed");
+  expect(document.getElementById(replaceOf(0).getAttribute("aria-describedby")!)!.id).not.toBe(why.id);
+});
+
 test("in the reader Fix and Ask offer Copy and Open in Editor, never Replace; Explain offers Copy only", async () => {
   const host = makeHost();
-  inspector(host);
+  mountPanel(host);
   const s = session(host);
   const open = vi.fn();
   s.ask(req({ action: "fix" }), readerOrigin({ openEditor: open }));
@@ -460,69 +695,57 @@ test("in the reader Fix and Ask offer Copy and Open in Editor, never Replace; Ex
   s.ask(req({ action: "ask", question: "why?" }), readerOrigin({ openEditor: open }));
   await settle();
   emit("id2", "because", true);
-  expect(btn("replace")).toBeNull();
-  expect(btn("open-editor")).not.toBeNull();
+  const first = blocks()[0];
+  expect(first.querySelector('button[data-action="replace"]')).toBeNull();
+  expect(first.querySelector('button[data-action="open-editor"]')).not.toBeNull();
   s.ask(req({ action: "explain" }), readerOrigin({ openEditor: open }));
   await settle();
   emit("id3", "it means", true);
-  expect(btn("copy")).not.toBeNull();
-  expect(btn("replace")).toBeNull();
-  expect(btn("open-editor")).toBeNull();
+  const third = blocks()[0];
+  expect(third.querySelector('button[data-action="copy"]')).not.toBeNull();
+  expect(third.querySelector('button[data-action="replace"]')).toBeNull();
+  expect(third.querySelector('button[data-action="open-editor"]')).toBeNull();
 });
 
 test("a failed request shows the message and Try Again, and no Copy, Replace or Open in Editor", async () => {
   const host = makeHost();
-  inspector(host);
+  mountPanel(host);
   const s = session(host);
   s.ask(req(), editorOrigin({ text: "012345Teh quick fox!" }));
   await settle();
   emit("id1", "partial", true, "Error: not signed in");
   expect(message()!.textContent).toBe("Error: not signed in");
   expect(btn("retry")).not.toBeNull();
-  for (const a of ["copy", "replace", "open-editor", "cancel"]) expect(btn(a), a).toBeNull();
-  expect(rows()[0].querySelector(".zen-agent-row-status")?.textContent).toBe("Failed");
+  for (const a of ["copy", "replace", "open-editor", "stop"]) expect(btn(a), a).toBeNull();
+  expect(blocks()[0].querySelector(".zen-agent-status")?.textContent).toBe("Failed");
   btn("retry")!.click();
   await settle();
   expect(askAgent).toHaveBeenCalledTimes(2);
+  expect(blocks()).toHaveLength(2); // the new request is the newest block; the failed one stays
+  expect(blocks()[0].querySelector(".zen-agent-status")?.textContent).toBe("Running");
 });
 
-test("a cancelled request says so and offers Try Again", async () => {
+test("a waiting request's block says so", async () => {
   const host = makeHost();
-  inspector(host);
+  mountPanel(host);
+  const s = session(host);
+  s.ask(req({ text: "a" }), readerOrigin());
+  s.ask(req({ text: "b" }), readerOrigin());
+  await settle();
+  expect(blocks()[0].querySelector(".zen-agent-status")?.textContent).toBe("Waiting");
+  expect(blocks()[0].querySelector(".zen-agent-message")!.textContent).toContain("Waiting for the request before it.");
+  expect(blocks()[0].querySelector('button[data-action="stop"]')).not.toBeNull();
+});
+
+test("the buttons are in the tab order, and the panel has no listbox to navigate", async () => {
+  const host = makeHost();
+  mountPanel(host);
   const s = session(host);
   s.ask(req(), readerOrigin());
   await settle();
-  btn("cancel")!.click();
-  await settle();
-  expect(rows()[0].querySelector(".zen-agent-row-status")?.textContent).toBe("Cancelled");
-  expect(btn("retry")).not.toBeNull();
-  expect(btn("copy")).toBeNull();
-});
-
-test("a waiting request's row says so", async () => {
-  const host = makeHost();
-  inspector(host);
-  const s = session(host);
-  s.ask(req({ text: "a" }), readerOrigin());
-  s.ask(req({ text: "b" }), readerOrigin());
-  await settle();
-  expect(rows()[0].querySelector(".zen-agent-row-status")?.textContent).toBe("Waiting");
-});
-
-test("rows are keyboard reachable: one tab stop, arrow keys move", async () => {
-  const host = makeHost();
-  inspector(host);
-  const s = session(host);
-  s.ask(req({ text: "a" }), readerOrigin());
-  await settle();
   emit("id1", "x", true);
-  s.ask(req({ text: "b" }), readerOrigin());
-  await settle();
-  const list = tab().querySelector<HTMLElement>('[role="listbox"]')!;
-  expect(list.getAttribute("aria-label")).toBe("Agent requests");
-  rows()[0].focus();
-  rows()[0].dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true }));
-  expect(rows()[1].getAttribute("aria-selected")).toBe("true");
+  for (const b of Array.from(tab().querySelectorAll("button"))) expect(b.tabIndex, b.textContent ?? "").toBeGreaterThanOrEqual(0);
+  expect(tab().querySelector('[role="listbox"]')).toBeNull();
 });
 
 // ---- the first use (behaviour 24)
@@ -641,9 +864,9 @@ function mountEditor(host: KitHost, value = "012345Teh quick fox!"): { ta: HTMLT
 const menuItems = () => Array.from(document.querySelectorAll<HTMLElement>("[role=menuitem]"));
 const choose = (label: string) => menuItems().find((i) => i.textContent === label)!.click();
 
-test("Explain in the menu asks the agent for the selected text and shows the Agent tab", async () => {
+test("Explain in the menu asks the agent for the selected text and shows the Agent panel", async () => {
   const host = makeHost();
-  const i = inspector(host);
+  const { ap } = mountPanel(host);
   const { ta } = mountEditor(host);
   ta.setSelectionRange(6, 20);
   ta.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: 10, clientY: 10 }));
@@ -652,13 +875,13 @@ test("Explain in the menu asks the agent for the selected text and shows the Age
   choose("Explain");
   await settle();
   expect(askAgent).toHaveBeenCalledWith("", { action: "explain", title: "The Page", text: "Teh quick fox!" });
-  expect(i.isOpen).toBe(true);
-  expect(rows()).toHaveLength(1);
+  expect(ap.isOpen()).toBe(true);
+  expect(blocks()).toHaveLength(1);
 });
 
 test("Fix… in the editor can Replace, and the range is the one that was selected, whatever the live selection is", async () => {
   const host = makeHost();
-  inspector(host);
+  mountPanel(host);
   const { ta, replaced } = mountEditor(host);
   ta.setSelectionRange(6, 20);
   ta.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: 10, clientY: 10 }));
@@ -675,7 +898,7 @@ test("Fix… in the editor can Replace, and the range is the one that was select
 
 test("Ask… asks for the question first; an empty one sends nothing, Esc cancels", async () => {
   const host = makeHost();
-  inspector(host);
+  mountPanel(host);
   const { ta } = mountEditor(host);
   const open = async () => {
     ta.setSelectionRange(6, 20);

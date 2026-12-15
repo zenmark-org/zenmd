@@ -35,6 +35,3 @@ export type InspectorState = { available: boolean; open: boolean; count: number 
 export function inspectorLabel(count: number): string {
   return count > 0 ? `Inspector, ${count} ${count === 1 ? "issue" : "issues"}` : "Inspector";
 }
-
-/** The selection menu (a request to an agent) -> inspector: show the Agent tab; ignored while the tab is not there. */
-export const INSPECTOR_AGENT = "zen:inspector-agent";

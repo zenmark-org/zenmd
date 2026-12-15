@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | in progress (phases 1 and 2 done; phase 2b, the agent panel, and phase 3 specified) |
+| Status | in progress (phases 1, 2 and 2b done; phase 3 specified) |
 | Target version | 0.10.0 (phases 1, 2 and 2b), 0.11.0 (phase 3) |
 | Branch | `feature/ui-selection-menu` (phase 1), `feature/ui-selection-agents` (phase 2), `feature/ui-agent-panel` (phase 2b), `feature/cli-mcp` (phase 3) |
 | Wave | 83 (phase 1), 84 (phase 2), 84b (phase 2b), 85 (phase 3) |
@@ -187,7 +187,7 @@ It is built in three phases. Each one is useful alone and merges on its own:
     notice dot (`setNotice`), "Answer ready" or "Agent failed". Opening the panel clears it.
 42. Its width is 360 px by default, resizable by dragging its inner edge between 280
     and 560 px, and remembered like the sidebar's. The page never gets narrower than
-    480 px: when the window is too narrow for both, the panel gets narrower first, and
+    400 px: when the window is too narrow for both, the panel gets narrower first, and
     below 280 px it does not open beside the page but replaces it until it is closed.
 43. The panel shows this window's requests as one column, newest at the top. Each
     request is a block: the action and agent ("Fix · claude"), the selected text as a

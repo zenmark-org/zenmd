@@ -521,7 +521,7 @@ describe("editor: add-ons", () => {
     expect(slots.main.querySelector(".zen-lint-mirror")).not.toBeNull();
     // the Inspector has Page Info and Problems (no Spelling filter); the Console is hidden while its switch is off
     const inspectorTabs = Array.from(document.querySelectorAll<HTMLElement>(".zen-inspector [role=tab]")).filter((t) => !t.hidden).map((t) => t.dataset.tab);
-    expect(inspectorTabs).toEqual(["info", "problems", "agent"]);
+    expect(inspectorTabs).toEqual(["info", "problems"]);
     expect(Array.from(document.querySelectorAll<HTMLSelectElement>(".zen-inspector .zen-problems-filter option")).map((o) => o.value)).toEqual(["all", "checks"]);
   });
 });

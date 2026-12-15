@@ -4,8 +4,8 @@
 // editor under a small header.
 import type { Api, NavNode, Workspace } from "../api";
 import {
-  applyAppTheme, button, closeWindowKey, OPEN_AGENT_SETTINGS, createHistory, createInspector, fileName, FIND_ON_PAGE, INSPECTOR_CONSOLE, createLayout, createOpening, createStore, developerEnabled, el, followDeveloper, hasFeature, isSingle, mountPreview, mountSingleSidebar, reloadKey, shellAction, windowTitle,
-  type Ctx, type Feature, type Inspector, type Layout, type Store,
+  AGENT_BUTTON, AGENT_PANEL, applyAppTheme, button, closeWindowKey, createAgentPanel, icon, OPEN_AGENT_SETTINGS, createHistory, createInspector, fileName, FIND_ON_PAGE, INSPECTOR_CONSOLE, createLayout, createOpening, createStore, developerEnabled, el, followDeveloper, hasFeature, isSingle, mountPreview, mountSingleSidebar, reloadKey, shellAction, windowTitle,
+  type AgentPanel, type Ctx, type Feature, type Inspector, type Layout, type Store,
 } from "@zenmd/kit";
 import { navSideRow } from "@zenmd/kit/shell/layout";
 import { applyAccessibility, storedAccessibility } from "@zenmd/kit/shell/a11y";
@@ -142,6 +142,8 @@ export function createShell(root: HTMLElement, { api, features, search, random =
   const has = (id: string) => hasFeature(api, id);
 
   let layout: Layout | null = null;
+  let agentPanel: AgentPanel | null = null; // the Agent panel beside the page (ui/selection-menu, phase 2b): the agents feature
+
   let homeSettings = false; // Settings shown on the home screen (no folder open)
   // The Console panel of a build that has `developer` but not `inspector` (the page feature owns the Inspector otherwise).
   let consolePanel: Inspector | null = null;
@@ -250,6 +252,8 @@ export function createShell(root: HTMLElement, { api, features, search, random =
     homeSettings = false;
     newPage?.close();
     newTerm?.close();
+    agentPanel?.destroy();
+    agentPanel = null;
     layout?.destroy();
     layout = null;
     editorTitle = null;
@@ -441,6 +445,12 @@ export function createShell(root: HTMLElement, { api, features, search, random =
     }
     if (!has("inspector")) layout.el.querySelector(".zen-inspector-button")?.remove();
     if (!has("export")) layout.el.querySelector(".zen-export-button")?.remove();
+    // The Agent panel (a side panel) and its top bar button, between Print and the Inspector. A build without the agents feature has neither.
+    if (has("agents")) {
+      const panel = createAgentPanel({ doc, host: api, layout });
+      agentPanel = panel;
+      layout.addTopButton({ id: AGENT_BUTTON, label: "Agent", title: "Agent Panel (⌥⌘A)", icon: icon(doc, "speech"), sidePanel: AGENT_BUTTON, onClick: () => panel.toggle() });
+    }
     // The Console is a tab of the Inspector, which the page feature owns. A build with `developer` but not `inspector`
     // has a panel of its own with the Console tab only (⌥⌘J, no button), there while the setting is on (ui/inspector).
     if (has("developer") && !has("inspector")) {
@@ -721,6 +731,8 @@ export function createShell(root: HTMLElement, { api, features, search, random =
     settings?.open("agents");
   };
   document.addEventListener(OPEN_AGENT_SETTINGS, onAgentSettings);
+  // View › Agent Panel (⌥⌘A): the window in front opens or closes the panel. The event goes to every window; an editor window has none.
+  const offAgentMenu = has("agents") ? api.on("menu:agent-panel", () => { if (kind.kind === "main" && doc.hasFocus()) doc.dispatchEvent(new CustomEvent(AGENT_PANEL)); }) : () => {};
   // Zenmark › Check for Updates…: Go checks, this shows where.
   const offUpdatesMenu = api.on("menu:updates", () => {
     if (!settings) openSettings();
@@ -792,6 +804,7 @@ export function createShell(root: HTMLElement, { api, features, search, random =
       newSite?.close();
       offSettings();
       document.removeEventListener(OPEN_AGENT_SETTINGS, onAgentSettings);
+      offAgentMenu();
       offUpdatesMenu();
       updates?.destroy?.();
       offCloseFolder();

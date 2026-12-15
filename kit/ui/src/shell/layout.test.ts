@@ -1,10 +1,11 @@
 // @vitest-environment happy-dom
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { beforeEach, expect, test } from "vitest";
+import { beforeEach, expect, test, vi } from "vitest";
 import { INSPECTOR_CLOSE, INSPECTOR_STATE, INSPECTOR_TOGGLE } from "../inspector/events";
 import { SEARCH_AVAILABLE, SEARCH_OPEN } from "../nav/search";
 import { icon } from "./icons";
+import { createSidePanel, type SidePanel } from "./sidepanel";
 import { createLayout, navSideRow, setNavSide, SIDEBAR_DEFAULT, SIDEBAR_MAX, SIDEBAR_MIN, storedNavSide, WIDTH_KEY } from "./layout";
 
 beforeEach(() => localStorage.clear());
@@ -558,4 +559,118 @@ test("a notice puts one dot with a description on a view button", () => {
   expect(settings.hasAttribute("aria-description")).toBe(false);
   // An unknown button is ignored.
   l.setNotice("nope", "x");
+});
+
+// ---- the side panel (ui/selection-menu phase 2b, behaviours 38, 39, 42; Tests rows 25 and 26)
+
+const panelOf = (id = "agent", title = "Agent"): SidePanel => createSidePanel(document, { id, title, onClose: () => {} });
+const frameWidth = (l: ReturnType<typeof createLayout>, px: number) => {
+  l.el.getBoundingClientRect = () => ({ left: 0, right: px, top: 0, bottom: 0, width: px, height: 0, x: 0, y: 0, toJSON() {} });
+};
+
+test("a side panel sits beside the page, on the side away from the sidebar, after the page in the frame", () => {
+  const l = createLayout();
+  document.body.append(l.el);
+  frameWidth(l, 1400);
+  const p = panelOf();
+  l.setSidePanel(p);
+  expect(Array.from(l.el.children).map((c) => c.className.split(" ")[0])).toEqual(["zen-sidebar", "zen-resizer", "zen-content", "zen-sidepanel"]);
+  expect(p.el.parentElement).toBe(l.el);
+  // the frame is mirrored when the sidebar is on the right, so the same order puts the panel on the left
+  const css = readFileSync(resolve(__dirname, "../nav/panel.css"), "utf8") + readFileSync(resolve(__dirname, "sidepanel.css"), "utf8");
+  expect(css).toMatch(/\.zen-frame\[data-nav-side="right"\]\s*\{\s*flex-direction:\s*row-reverse/);
+  expect(css).toMatch(/\.zen-frame\[data-nav-side="right"\]\s+\.zen-sidepanel/);
+  l.setSidePanel(null);
+  expect(l.el.querySelector(".zen-sidepanel")).toBeNull();
+  l.el.remove();
+});
+
+test("a side panel is not in the view group: Settings, Export and the Inspector neither close it nor are closed by it", () => {
+  const closed: string[] = [];
+  const l = createLayout({ onCloseView: (v) => closed.push(v) });
+  document.body.append(l.el);
+  frameWidth(l, 1400);
+  const p = panelOf();
+  l.setSidePanel(p);
+  const view = document.createElement("section");
+  l.showView(view);
+  l.setActive("settings", true);
+  expect(l.el.contains(p.el) && !p.el.hidden).toBe(true);
+  l.setActive("export", true);
+  expect(p.el.isConnected).toBe(true);
+  l.setActive("inspector", true);
+  expect(p.el.isConnected && !p.el.hidden).toBe(true);
+  document.dispatchEvent(new CustomEvent(INSPECTOR_STATE, { detail: { available: true, open: true, count: 0 } }));
+  expect(p.el.isConnected).toBe(true);
+  l.setActive("inspector", false);
+  l.showView(null);
+  expect(p.el.isConnected).toBe(true);
+  expect(closed.every((v) => v === "settings")).toBe(true); // the Inspector closed the Settings view, as before; the panel is none of it
+  l.el.remove();
+});
+
+test("only one side panel is open at a time: a second replaces the first, which is told", () => {
+  const l = createLayout();
+  document.body.append(l.el);
+  frameWidth(l, 1400);
+  const replaced = vi.fn();
+  const a = createSidePanel(document, { id: "agent", title: "Agent", onClose: () => {}, onReplaced: replaced });
+  const b = panelOf("outline", "Outline");
+  l.setSidePanel(a);
+  l.setSidePanel(a); // the same again changes nothing
+  expect(replaced).not.toHaveBeenCalled();
+  l.setSidePanel(b);
+  expect(replaced).toHaveBeenCalledTimes(1);
+  expect(l.el.querySelectorAll(".zen-sidepanel")).toHaveLength(1);
+  expect(a.el.isConnected).toBe(false);
+  expect(b.el.parentElement).toBe(l.el);
+  l.setSidePanel(null);
+  expect(l.el.querySelector(".zen-sidepanel")).toBeNull();
+  expect(replaced).toHaveBeenCalledTimes(1); // taking the panel away yourself is not being replaced
+  l.el.remove();
+});
+
+test("the page keeps 400 px: the panel is fitted to the frame and again when the window, the sidebar or its width change", () => {
+  const l = createLayout();
+  document.body.append(l.el);
+  const p = panelOf();
+  frameWidth(l, 1400);
+  l.setSidePanel(p);
+  expect(p.shownWidth()).toBe(360);
+  frameWidth(l, 900); // 900 - 260 (sidebar) - 400 = 240: below 280
+  window.dispatchEvent(new Event("resize"));
+  expect(p.replacesPage()).toBe(true);
+  expect(l.el.querySelector<HTMLElement>(".zen-content")!.hidden).toBe(true); // it replaces the page until it is closed
+  l.toggleSidebar(); // the sidebar gives its 260 back
+  expect(p.replacesPage()).toBe(false);
+  expect(p.shownWidth()).toBe(360);
+  expect(l.el.querySelector<HTMLElement>(".zen-content")!.hidden).toBe(false);
+  l.toggleSidebar();
+  frameWidth(l, 1000); // 1000 - 260 - 400 = 340
+  l.setSidebarWidth(300); // 1000 - 300 - 400 = 300
+  expect(p.shownWidth()).toBe(300);
+  l.setSidePanel(null);
+  expect(l.el.querySelector<HTMLElement>(".zen-content")!.hidden).toBe(false); // the page is back when the panel goes
+  l.el.remove();
+});
+
+test("a top button with a side panel id has aria-expanded that follows the panel; the notice dot works on top buttons", () => {
+  const l = createLayout();
+  document.body.append(l.el);
+  frameWidth(l, 1400);
+  const b = l.addTopButton({ id: "agent", label: "Agent", title: "Agent Panel (⌥⌘A)", icon: icon(document, "speech"), sidePanel: "agent", onClick: () => {} });
+  const plain = l.addTopButton({ id: "x", label: "X", title: "X", icon: icon(document, "pencil"), onClick: () => {} });
+  expect(b.getAttribute("aria-expanded")).toBe("false");
+  expect(plain.hasAttribute("aria-expanded")).toBe(false);
+  l.setSidePanel(panelOf());
+  expect(b.getAttribute("aria-expanded")).toBe("true");
+  l.setSidePanel(panelOf("outline", "Outline"));
+  expect(b.getAttribute("aria-expanded")).toBe("false");
+  l.setSidePanel(null);
+  l.setNotice("agent", "Answer ready");
+  expect(b.querySelectorAll(".zen-notice-dot")).toHaveLength(1);
+  expect(b.getAttribute("aria-description")).toBe("Answer ready");
+  l.setNotice("agent", null);
+  expect(b.querySelector(".zen-notice-dot")).toBeNull();
+  l.el.remove();
 });

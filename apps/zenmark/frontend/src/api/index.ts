@@ -302,7 +302,7 @@ export interface Api extends KitHost {
   /** View › Actual Size, Zoom In, Zoom Out (⌘0, ⌘+, ⌘−): sent to every window, the one in front steps the zoom (ui/accessibility). */
   on(event: "menu:zoom-in" | "menu:zoom-out" | "menu:zoom-reset" | "menu:search-folder", fn: () => void): () => void;
   /** Edit › Selection Actions… (⇧⌘A) and a word added to or removed from the dictionary, in any window (ui/selection-menu). */
-  on(event: "menu:selection-actions" | "dictionary:changed", fn: () => void): () => void;
+  on(event: "menu:selection-actions" | "menu:agent-panel" | "dictionary:changed", fn: () => void): () => void;
   /** What a running agent printed, a piece at a time, then its end (ui/selection-menu, phase 2). */
   on(event: "agent:output", fn: (e: AgentOutput) => void): () => void;
 }
