@@ -567,7 +567,12 @@ describe("editor: quiet defaults", () => {
 
   it("without the inspector feature there is no count", async () => {
     const api = createFakeApi({ build: { features: ["reader", "nav", "editor"] } });
-    s = await setup("README.md", api);
+    const store = createStore({ path: "README.md", mode: "edit" });
+    const slots: Slots = { nav: document.createElement("nav"), breadcrumb: document.createElement("div"), actions: document.createElement("div"), main: document.createElement("main") };
+    document.body.append(slots.actions, slots.main);
+    const unmount = editorFeature.mount(slots, { api, store, brand: "Zenmark", navigate: () => {} });
+    for (let i = 0; i < 5; i++) await tick();
+    s = { api, store, slots, ta: slots.main.querySelector("textarea")!, unmount };
     expect(s.slots.main.querySelector(".zen-problem-count")).toBeNull();
   });
 
