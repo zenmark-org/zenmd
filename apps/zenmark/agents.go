@@ -34,6 +34,8 @@ type AgentInfo struct {
 	Kind     string `json:"kind"` // "preset", "run" or "endpoint"
 	Endpoint string `json:"endpoint,omitempty"`
 	Model    string `json:"model,omitempty"`
+	// MaxTokens is the most tokens a model server is asked for (behaviour 91); 0 for the other kinds.
+	MaxTokens int `json:"maxTokens,omitempty"`
 }
 
 // AgentOutput is the payload of the agent:output event: a piece of an answer, and one last event with Done set (and the
@@ -159,6 +161,9 @@ func (z *Zen) Agents() (out []AgentInfo, err error) {
 	for i, a := range list {
 		out[i] = AgentInfo{ID: a.ID, Command: a.Command(), Found: a.Found != "", Default: a.ID == def, Allowed: store.Allowed(a), Preset: a.Preset != "",
 			Kind: a.Kind(), Endpoint: a.Endpoint, Model: a.Model}
+		if a.Endpoint != "" {
+			out[i].MaxTokens = a.Limit()
+		}
 		if a.Endpoint != "" { // a server has no program to find: "found" is whether it answers, asked of all of them at once
 			wg.Add(1)
 			go func() {

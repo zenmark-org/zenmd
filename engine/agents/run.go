@@ -187,6 +187,7 @@ type state struct {
 	stopped   error  // why Zenmark stopped it (silence, size)
 	given     int    // bytes of answer written to out
 	visible   bool   // some of it is not white space
+	lastEnd   string // the last finish_reason of a model server
 	thinking  bool   // a <think> section of a server's reasoning field is open (endpoint.go)
 	pending   []byte // the start of a character, for the plain text
 	head      []byte // the first bytes of standard output, for a failure's message

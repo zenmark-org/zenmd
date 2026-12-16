@@ -29,6 +29,8 @@ type Agent struct {
 	// to ask for ("" is the one the server was started with). It has no Run, Env or Found: nothing is started.
 	Endpoint string
 	Model    string
+	// MaxTokens is max_tokens: of the agent (0 = not set; the request then asks for DefaultMaxTokens).
+	MaxTokens int
 }
 
 // Agent kinds, as AgentInfo gives them.
@@ -76,7 +78,7 @@ func List(c *config.Config) ([]Agent, error) {
 	for _, cmd := range c.Agents().Commands {
 		a := Agent{ID: cmd.ID, Env: slices.Clone(cmd.Env), Preset: cmd.Preset}
 		if cmd.Endpoint != "" {
-			a.Endpoint, a.Model = cmd.Endpoint, cmd.Model
+			a.Endpoint, a.Model, a.MaxTokens = cmd.Endpoint, cmd.Model, cmd.MaxTokens
 			out = append(out, a)
 			continue
 		}

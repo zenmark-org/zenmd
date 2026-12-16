@@ -751,11 +751,6 @@ func TestEndpointStablePrefix(t *testing.T) {
 	}
 }
 
-func reasoningChunk(text string) string {
-	b, _ := json.Marshal(map[string]any{"choices": []any{map[string]any{"index": 0, "delta": map[string]any{"reasoning": text}, "finish_reason": nil}}})
-	return "data: " + string(b)
-}
-
 func sentMaxTokens(t *testing.T, s *seen) int {
 	t.Helper()
 	s.mu.Lock()
@@ -808,7 +803,7 @@ func TestEndpointLengthLimit(t *testing.T) {
 		return out.String(), err
 	}
 	thinkingOnly := func(w http.ResponseWriter, r *http.Request) {
-		sse(w, reasoningChunk("Let me think"), finish("length"), "data: [DONE]")
+		sse(w, reasoningChunk("reasoning", "Let me think"), finish("length"), "data: [DONE]")
 	}
 	want := "The model used its 8192 tokens thinking and stopped before it answered. Raise max_tokens for this agent in config.yml, or ask for less."
 	_, err := failure(thinkingOnly, nil)
@@ -835,7 +830,7 @@ func TestEndpointLengthLimit(t *testing.T) {
 	}
 	// Text at the limit is kept.
 	out, err := failure(func(w http.ResponseWriter, r *http.Request) {
-		sse(w, reasoningChunk("hm"), chunk("Half an ans"), finish("length"), "data: [DONE]")
+		sse(w, reasoningChunk("reasoning", "hm"), chunk("Half an ans"), finish("length"), "data: [DONE]")
 	}, nil)
 	if err != nil || !strings.Contains(out, "Half an ans") {
 		t.Errorf("partial: %q %v", out, err)

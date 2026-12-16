@@ -232,7 +232,7 @@ test("a model server that does not answer says where it looked and how to start 
   expect(text).toMatch(/mlx_lm\.server/);
   expect(text).not.toContain("Server answering");
   expect(button(s, "test")!.disabled).toBe(true);
-  expect(detail(s).querySelector("p.zen-agent-command")!.textContent).toBe("http://localhost:11434");
+  expect(detail(s).querySelector("p.zen-agent-command")!.textContent).toBe("http://localhost:11434 · up to 4096 tokens");
 });
 
 test("Test on a model server sends the fixed sentence as for any agent", async () => {
