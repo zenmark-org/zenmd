@@ -380,14 +380,14 @@ func modelServer(t *testing.T, answer string) (url string, chats *atomic.Int32, 
 func TestAgentEndpointService(t *testing.T) {
 	z, ev, e := agentZen(t, "printf 'ANSWER'\n")
 	url, chats, models := modelServer(t, "from the server")
-	e.config(t, "agents:\n  default: mlx\n  commands:\n    mlx: { endpoint: '"+url+"', model: m1 }\n    t: { run: ["+filepath.Join(e.bin, "agent")+"] }\n")
+	e.config(t, "agents:\n  default: mlx\n  commands:\n    mlx: { endpoint: '"+url+"', model: m1, max_tokens: 1500 }\n    t: { run: ["+filepath.Join(e.bin, "agent")+"] }\n")
 
 	list, err := z.Agents()
 	if err != nil || len(list) != 2 {
 		t.Fatalf("Agents = %+v, %v", list, err)
 	}
 	mlx, prog := list[0], list[1]
-	if mlx.ID != "mlx" || mlx.Kind != "endpoint" || mlx.Endpoint != url || mlx.Model != "m1" || !mlx.Found || !mlx.Default || mlx.Allowed || mlx.Preset {
+	if mlx.ID != "mlx" || mlx.Kind != "endpoint" || mlx.Endpoint != url || mlx.Model != "m1" || mlx.MaxTokens != 1500 || !mlx.Found || !mlx.Default || mlx.Allowed || mlx.Preset {
 		t.Errorf("mlx = %+v", mlx)
 	}
 	if !strings.Contains(mlx.Command, url) {

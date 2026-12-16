@@ -750,3 +750,94 @@ func TestEndpointStablePrefix(t *testing.T) {
 		t.Errorf("the answer = %q", out.String())
 	}
 }
+
+func reasoningChunk(text string) string {
+	b, _ := json.Marshal(map[string]any{"choices": []any{map[string]any{"index": 0, "delta": map[string]any{"reasoning": text}, "finish_reason": nil}}})
+	return "data: " + string(b)
+}
+
+func sentMaxTokens(t *testing.T, s *seen) int {
+	t.Helper()
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	var body struct {
+		MaxTokens *int `json:"max_tokens"`
+	}
+	if err := json.Unmarshal(s.body, &body); err != nil || body.MaxTokens == nil {
+		t.Fatalf("no max_tokens in %s (%v)", s.body, err)
+	}
+	return *body.MaxTokens
+}
+
+// Behaviour 91: the request carries max_tokens, the agent's or 8192.
+func TestEndpointMaxTokensSent(t *testing.T) {
+	var s seen
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		s.record(r)
+		sse(w, chunk("ok"), finish("stop"), "data: [DONE]")
+	}))
+	defer srv.Close()
+	a := endpointAgent(srv.URL)
+	if err := Ask(context.Background(), a, endpointReq, io.Discard); err != nil {
+		t.Fatal(err)
+	}
+	if got := sentMaxTokens(t, &s); got != 8192 {
+		t.Errorf("default max_tokens = %d", got)
+	}
+	a.MaxTokens = 2000
+	if err := Ask(context.Background(), a, endpointReq, io.Discard); err != nil {
+		t.Fatal(err)
+	}
+	if got := sentMaxTokens(t, &s); got != 2000 {
+		t.Errorf("max_tokens = %d", got)
+	}
+}
+
+// Behaviour 91: thinking only, ended by the limit, is its own failure; other empty answers keep the old message; an
+// answer with text at the limit is kept.
+func TestEndpointLengthLimit(t *testing.T) {
+	failure := func(h http.HandlerFunc, a func(*Agent)) (string, error) {
+		srv := httptest.NewServer(h)
+		defer srv.Close()
+		ag := endpointAgent(srv.URL)
+		if a != nil {
+			a(&ag)
+		}
+		var out bytes.Buffer
+		err := Ask(context.Background(), ag, endpointReq, &out)
+		return out.String(), err
+	}
+	thinkingOnly := func(w http.ResponseWriter, r *http.Request) {
+		sse(w, reasoningChunk("Let me think"), finish("length"), "data: [DONE]")
+	}
+	want := "The model used its 8192 tokens thinking and stopped before it answered. Raise max_tokens for this agent in config.yml, or ask for less."
+	_, err := failure(thinkingOnly, nil)
+	var f *Failure
+	if !errors.As(err, &f) || f.Error() != want {
+		t.Errorf("thinking only: %v", err)
+	}
+	_, err = failure(thinkingOnly, func(a *Agent) { a.MaxTokens = 300 })
+	if !errors.As(err, &f) || !strings.Contains(f.Error(), "used its 300 tokens") {
+		t.Errorf("thinking only, 300: %v", err)
+	}
+	// A single JSON object.
+	_, err = failure(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		io.WriteString(w, `{"choices":[{"message":{"role":"assistant","content":"","reasoning":"hmm"},"finish_reason":"length"}]}`)
+	}, nil)
+	if !errors.As(err, &f) || !strings.Contains(f.Error(), "used its 8192 tokens thinking") {
+		t.Errorf("object: %v", err)
+	}
+	// Empty for another reason.
+	_, err = failure(func(w http.ResponseWriter, r *http.Request) { sse(w, finish("stop"), "data: [DONE]") }, nil)
+	if !errors.As(err, &f) || f.Error() != "The server answered with nothing." {
+		t.Errorf("stop: %v", err)
+	}
+	// Text at the limit is kept.
+	out, err := failure(func(w http.ResponseWriter, r *http.Request) {
+		sse(w, reasoningChunk("hm"), chunk("Half an ans"), finish("length"), "data: [DONE]")
+	}, nil)
+	if err != nil || !strings.Contains(out, "Half an ans") {
+		t.Errorf("partial: %q %v", out, err)
+	}
+}

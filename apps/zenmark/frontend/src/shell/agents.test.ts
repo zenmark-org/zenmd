@@ -6,8 +6,8 @@ import { createAgentsSection, type AgentsApi } from "./agents";
 const CLAUDE: AgentInfo = { id: "claude", command: "/opt/homebrew/bin/claude -p --restricted --tools", found: true, default: true, allowed: true, preset: true, kind: "preset" };
 const LOCAL: AgentInfo = { id: "local", command: "/opt/my-agent --stdin (env: MY_AGENT_HOME)", found: true, default: false, allowed: false, preset: false, kind: "run" };
 const GONE: AgentInfo = { id: "gone", command: "/nowhere/agent", found: false, default: false, allowed: false, preset: false, kind: "run" };
-const MLX: AgentInfo = { id: "mlx", command: "http://127.0.0.1:8080 (model qwen)", found: true, default: false, allowed: false, preset: false, kind: "endpoint", endpoint: "http://127.0.0.1:8080", model: "qwen" };
-const DOWN: AgentInfo = { id: "down", command: "http://localhost:11434", found: false, default: false, allowed: false, preset: false, kind: "endpoint", endpoint: "http://localhost:11434", model: "" };
+const MLX: AgentInfo = { id: "mlx", command: "http://127.0.0.1:8080 (model qwen)", found: true, default: false, allowed: false, preset: false, kind: "endpoint", endpoint: "http://127.0.0.1:8080", model: "qwen", maxTokens: 8192 };
+const DOWN: AgentInfo = { id: "down", command: "http://localhost:11434", found: false, default: false, allowed: false, preset: false, kind: "endpoint", endpoint: "http://localhost:11434", model: "", maxTokens: 4096 };
 
 let list: AgentInfo[];
 let listeners: Set<(e: AgentOutput) => void>;
@@ -242,4 +242,14 @@ test("Test on a model server sends the fixed sentence as for any agent", async (
   button(s, "test")!.click();
   await settle();
   expect(asked.map(([id]) => id)).toContain("mlx");
+});
+
+// Behaviour 91: the limit is shown with the address and model.
+test("a model server shows its token limit", async () => {
+  list = [CLAUDE, MLX, DOWN].map((a) => ({ ...a }));
+  const s = await make();
+  rows(s).find((r) => r.dataset.item === "mlx")!.click();
+  expect(detail(s).querySelector(".zen-agent-command")!.textContent).toBe("http://127.0.0.1:8080 · model qwen · up to 8192 tokens");
+  rows(s).find((r) => r.dataset.item === "down")!.click();
+  expect(detail(s).querySelector(".zen-agent-command")!.textContent).toBe("http://localhost:11434 · up to 4096 tokens");
 });

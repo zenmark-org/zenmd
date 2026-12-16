@@ -201,3 +201,46 @@ func TestValidEndpoint(t *testing.T) {
 		t.Error("a LAN address was valid")
 	}
 }
+
+// Behaviour 91: max_tokens: an integer 256-131072, only with endpoint:; anything else warns and the agent is ignored.
+func TestAgentMaxTokens(t *testing.T) {
+	load := func(body string) *Config {
+		dir := t.TempDir()
+		global := filepath.Join(dir, "config.yml")
+		writeCfg(t, global, body)
+		return Load(global, "")
+	}
+	for body, want := range map[string]int{
+		"{ endpoint: 'http://127.0.0.1:8080', max_tokens: 4096 }":   4096,
+		"{ endpoint: 'http://127.0.0.1:8080', max_tokens: 256 }":    256,
+		"{ endpoint: 'http://127.0.0.1:8080', max_tokens: 131072 }": 131072,
+		"{ endpoint: 'http://127.0.0.1:8080' }":                     0,
+	} {
+		c := load("agents:\n  commands:\n    x: " + body + "\n")
+		got := c.Agents().Commands
+		if len(c.Warnings()) != 0 || len(got) != 1 || got[0].MaxTokens != want {
+			t.Errorf("%s: %+v %v", body, got, c.Warnings())
+		}
+	}
+	for name, body := range map[string]string{
+		"too small":   "{ endpoint: 'http://127.0.0.1:8080', max_tokens: 255 }",
+		"too big":     "{ endpoint: 'http://127.0.0.1:8080', max_tokens: 131073 }",
+		"text":        "{ endpoint: 'http://127.0.0.1:8080', max_tokens: lots }",
+		"fraction":    "{ endpoint: 'http://127.0.0.1:8080', max_tokens: 1000.5 }",
+		"negative":    "{ endpoint: 'http://127.0.0.1:8080', max_tokens: -1 }",
+		"no endpoint": "{ run: [a], max_tokens: 4096 }",
+		"preset":      "{ preset: claude, max_tokens: 4096 }",
+	} {
+		c := load("agents:\n  commands:\n    x: " + body + "\n")
+		if w := strings.Join(c.Warnings(), "\n"); !strings.Contains(w, "max_tokens") {
+			t.Errorf("%s: warning %q", name, w)
+		}
+		got := c.Agents().Commands
+		if name == "no endpoint" || name == "preset" {
+			continue
+		}
+		if len(got) != 1 || got[0].MaxTokens != 0 {
+			t.Errorf("%s: %+v (the value is ignored, the agent is kept)", name, got)
+		}
+	}
+}
