@@ -23,8 +23,9 @@
 /* A group heading is a button that folds its rows: the same text, with a chevron (as the nav tree's); the row count after the name stays quiet. */
 .zen-settings-group { display: flex; flex-direction: column; gap: 2px; }
 .zen-settings-group[hidden] { display: none; }
-/* Rows of a folding group start under the heading's name (the chevron's 10px and its gap); padding, so the selected and hover background still covers the full row. */
-.zen-settings-group .zen-settings-item { padding-left: calc(var(--space-2) + 10px + var(--space-1)); }
+/* Rows of a folding group start under the heading's name (the chevron's 10px and its gap); padding, so the selected and hover background still covers the full row.
+   Rows before the first group (All plugins) have no heading and are not indented. */
+.zen-settings-list-heading + .zen-settings-group .zen-settings-item { padding-left: calc(var(--space-2) + 10px + var(--space-1)); }
 .zen-settings-group-count { font-weight: 400; color: var(--fg-muted); }
 button.zen-settings-list-heading { display: flex; align-items: center; gap: var(--space-1); width: 100%; border: 0; border-radius: var(--radius); background: none; text-align: left; cursor: pointer; }
 button.zen-settings-list-heading:hover { background: var(--btn-bg); }

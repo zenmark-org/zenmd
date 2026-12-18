@@ -39,7 +39,7 @@ test("groups have space above, none above the first; the button heading hovers l
 });
 
 test("rows in a folding group are indented with padding, not margin", () => {
-  const rule = settingsCss.split("}").map((r) => r.trim()).find((r) => /\.zen-settings-group\s+\.zen-settings-item\s*\{/.test(r)) ?? "";
+  const rule = settingsCss.split("}").map((r) => r.trim()).find((r) => /\.zen-settings-list-heading \+ \.zen-settings-group\s+\.zen-settings-item\s*\{/.test(r)) ?? "";
   expect(rule).toMatch(/padding-left:/);
   expect(rule).not.toMatch(/margin/);
 });
