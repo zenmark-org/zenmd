@@ -465,10 +465,11 @@ func (s *Session) Plugins() []PluginInfo {
 		info.Source, info.Status, info.Kind = "builtin", onOff(enabled(m.ID, m.Default)), "builtin"
 		out = append(out, info)
 	}
-	if s.ext == nil {
-		return out
+	var cands []candidate
+	if s.ext != nil {
+		cands = s.ext.cands
 	}
-	for _, c := range s.ext.cands {
+	for _, c := range cands {
 		m := c.p.Manifest()
 		st := c.status
 		switch st {
@@ -482,7 +483,9 @@ func (s *Session) Plugins() []PluginInfo {
 		}
 		out = append(out, info)
 	}
-	out = append(out, s.ext.invalid...)
+	if s.ext != nil {
+		out = append(out, s.ext.invalid...)
+	}
 	// By category, then id; the built-ins' order inside a group is their id.
 	sort.SliceStable(out, func(i, j int) bool {
 		a, b := out[i], out[j]
