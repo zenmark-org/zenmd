@@ -10,6 +10,7 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"slices"
 	"sort"
 
 	"github.com/zenmark-org/zenmd/internal/atomicfile"
@@ -144,9 +145,18 @@ func Install(dir string, builtins fs.FS) error {
 	for _, t := range list {
 		if have, done := rec.Installed[t.ID]; done {
 			// A copy nobody edited follows the built-in; an edited one, one
-			// without a fingerprint and a deleted one are left alone.
-			if want, ok := rec.Fingerprints[t.ID]; ok && newer(t.Version, have) {
-				copyPath := filepath.Join(sites, t.ID)
+			// without a fingerprint and a deleted one are left alone. The
+			// exception is a copy from before fingerprints that is exactly a
+			// version zen shipped: nobody edited it, so it follows too, whatever
+			// version the record says (an old update wrote <id>.new and moved it on).
+			copyPath := filepath.Join(sites, t.ID)
+			old := false
+			if _, ok := rec.Fingerprints[t.ID]; !ok {
+				if cur, err := fingerprintDir(copyPath); err == nil && slices.Contains(shipped[t.ID], cur) {
+					rec.Fingerprints[t.ID], old, changed = cur, true, true
+				}
+			}
+			if want, ok := rec.Fingerprints[t.ID]; ok && (old || newer(t.Version, have)) {
 				if cur, err := fingerprintDir(copyPath); err == nil && cur == want {
 					if fp, err := fingerprintFS(t.fsys); err == nil && replaceTree(t.fsys, copyPath) == nil {
 						rec.Installed[t.ID], rec.Fingerprints[t.ID] = t.Version, fp
