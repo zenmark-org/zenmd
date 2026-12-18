@@ -82,7 +82,7 @@ func TestSpecbookManifest(t *testing.T) {
 	if strings.Join(keys, ",") != "title,author" {
 		t.Errorf("asks %v", keys)
 	}
-	if tp.Ask[0].Default != "{{folder}}" || tp.Ask[1].Default != "the team" {
+	if tp.Ask[0].Default != "{{folder}}" || tp.Ask[1].Default != "{{user}}" {
 		t.Errorf("defaults %q %q", tp.Ask[0].Default, tp.Ask[1].Default)
 	}
 }

@@ -189,7 +189,7 @@ func (t TemplatesAPI) List() []SiteTemplate {
 				Label   string `json:"label"`
 				Default string `json:"default"`
 				Type    string `json:"type,omitempty"`
-			}{a.Key, a.Label, a.Default, a.Type})
+			}{a.Key, a.Label, sitetemplates.FillUser(a.Default), a.Type})
 		}
 		out = append(out, st)
 	}

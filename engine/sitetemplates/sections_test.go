@@ -286,6 +286,9 @@ func TestNewBlueprint(t *testing.T) {
 			t.Errorf("blueprint.yml lacks %q:\n%s", w, text)
 		}
 	}
+	if !strings.Contains(text, `default: "{{user}}"`) {
+		t.Errorf("the starter's author should start with the account's name:\n%s", text)
+	}
 	// The file is valid and listed, and builds.
 	list, _ := List(dir)
 	if len(list) != 1 || list[0].Err != "" || list[0].ID != "mine" {

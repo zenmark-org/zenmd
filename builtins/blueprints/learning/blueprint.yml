@@ -1,10 +1,10 @@
 id: learning
 name: Learning path
 description: Courses with steps, quizzes and checklists, and a glossary
-version: 1.2.0
+version: 1.3.0
 order: 20
 requires: { layouts: [landing, course], plugins: [quiz, check] }
 ask:
   title: { label: Site title, default: "{{folder}}" }
-  author: { label: Author, default: "the team" }
+  author: { label: Author, default: "{{user}}" }
 ignore: [".DS_Store"]

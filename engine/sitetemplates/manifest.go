@@ -18,7 +18,7 @@ import (
 	"gopkg.in/yaml.v3"
 )
 
-// Ask is a value asked when a site is created. Default may hold {{folder}}, {{date}} and
+// Ask is a value asked when a site is created. Default may hold {{folder}}, {{date}}, {{user}} (the full name of the account on this computer) and
 // {{key}} of an ask before it. Type is "" (text) or "boolean": a yes/no whose value is
 // "true" or "false", set with --set key=true (the app shows a checkbox). A section may be
 // made only when a boolean ask is true (Section.When, Page.When).
@@ -83,7 +83,7 @@ var (
 )
 
 // reserved names are filled by zen and cannot be asked.
-var reserved = map[string]bool{"date": true, "folder": true}
+var reserved = map[string]bool{"date": true, "folder": true, "user": true}
 
 // ParseManifest reads a blueprint.yml. Unknown keys are an error, so a typo
 // never goes unnoticed. The result has no Dir or files; List adds them.

@@ -1,10 +1,10 @@
 id: planner
 name: Planner
 description: A roadmap, weekly plans, decision records, meeting notes and an ideas list
-version: 1.2.0
+version: 1.3.0
 order: 30
 requires: { layouts: [landing, wide], plugins: [diagram] }
 ask:
   title: { label: Plan title, default: "{{folder}}" }
-  author: { label: Owner, default: "the team" }
+  author: { label: Owner, default: "{{user}}" }
 ignore: [".DS_Store"]
