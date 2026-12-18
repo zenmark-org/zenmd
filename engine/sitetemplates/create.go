@@ -51,7 +51,7 @@ func replace(s string, vals map[string]string) string {
 }
 
 // values works out every placeholder: the built-ins, then each ask key from
-// values (an empty one takes its default, which may use {{folder}} and {{key}} of an earlier ask).
+// values (an empty one takes its default, which may use {{folder}}, {{date}}, {{user}} and {{key}} of an earlier ask).
 func (t Template) values(given map[string]string, folder string) (map[string]string, error) {
 	today := now().Format("2006-01-02")
 	out := map[string]string{"date": today, "today": today, "folder": folder, "title": "", "author": ""}
@@ -93,7 +93,18 @@ func (t Template) values(given map[string]string, folder string) (map[string]str
 			return nil, err
 		}
 		if v == "" {
-			v = replace(a.Default, out)
+			// {{user}} is for defaults only: it is not in out, so files keep it as typed.
+			v = a.Default
+			if strings.Contains(v, "{{user}}") {
+				defs := make(map[string]string, len(out)+1)
+				for k, x := range out {
+					defs[k] = x
+				}
+				defs["user"] = UserName()
+				v = replace(v, defs)
+			} else {
+				v = replace(v, out)
+			}
 		}
 		if a.Type == AskBoolean {
 			b, ok := parseBool(v)

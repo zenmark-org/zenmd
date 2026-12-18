@@ -30,7 +30,7 @@ requires:                        # the layouts and plugins the pages use
 
 ask:                             # questions asked when a folder is made
   title:   { label: Site title, default: "{{folder}}" }
-  author:  { label: Author, default: "the team" }
+  author:  { label: Author, default: "{{user}}" }
   product: { label: Product name, default: "{{title}}" }
 
 layout: docs                     # the new folder's default layout (.zenmd.yml layout:)
@@ -99,6 +99,9 @@ the field. `title` is always asked first.
   new folder's name, and `{{date}}`, today's date.
 - A default may use `{{folder}}`, `{{date}}`, and any question asked before
   it, as in `product: { default: "{{title}}" }`.
+- A default may also be `{{user}}`: the full name of the account on this
+  computer, so the form starts with your name, to keep or change. Without a
+  name it is "the team". It works in a default only, not in a file's text.
 - Key names start with a lower case letter and use letters, digits, `_` and `-`.
 
 `zenmd init --blueprint my-docs --title "Acme"` answers a question from the

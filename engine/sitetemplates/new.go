@@ -26,7 +26,7 @@ requires: { layouts: [docs, landing], plugins: [] }
 # add here can be used in every file and page of the blueprint.
 ask:
   title:  { label: Site title, default: "{{folder}}" }
-  author: { label: Author, default: "the team" }
+  author: { label: Author, default: "{{user}}" }
 
 layout: docs                   # the folder's default layout (.zenmd.yml layout:)
 

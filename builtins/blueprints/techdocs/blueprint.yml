@@ -1,12 +1,12 @@
 id: techdocs
 name: Technical documentation
 description: Overview, getting started, how-tos, explanation, reference, troubleshooting, releases and glossary
-version: 2.9.0
+version: 2.10.0
 order: 10
 requires: { layouts: [docs, landing, term, glossary, release, troubleshooting], plugins: [codeblock, diagram, openapi] }
 ask:
   title: { label: Site title, default: "{{folder}}" }
-  author: { label: Author, default: "the team" }
+  author: { label: Author, default: "{{user}}" }
   product: { label: Product name, default: "{{title}}" }
   examples: { label: "Include example pages", type: boolean, default: true }
   api: { label: "Add an API reference (OpenAPI)", type: boolean, default: false }
