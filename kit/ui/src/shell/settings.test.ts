@@ -442,7 +442,7 @@ test("rows before the first group stay on top, and rows without a group join the
   await settle();
   expect(rows(v, "g").map((r) => r.dataset.item)).toEqual(["all", "alpha", "beta", "gamma", "loose"]);
   expect(headings(v, "g").map((h) => h.textContent)).toEqual(["One (2)", "Two (2)"]);
-  expect(rows(v, "g")[0].closest(".zen-settings-group")!.previousElementSibling!.classList.contains("zen-settings-list-heading")).toBe(false);
+  expect(rows(v, "g")[0].closest(".zen-settings-group")!.previousElementSibling).toBeNull(); // no heading over the leading rows
 });
 
 test("the first enabled item is chosen from the grouped order", async () => {

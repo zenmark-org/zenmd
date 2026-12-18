@@ -17,7 +17,7 @@ test("the top bar's action group is right-aligned on its own", () => {
 
 // Settings list headings: one prominent style for every kind (button or plain), the count quiet, rows under a folding group indented.
 const settingsCss = readFileSync(new URL("./settings.css", import.meta.url), "utf8");
-const ruleOf = (sel: string) => settingsCss.split("}").map((r) => r.trim()).find((r) => r.startsWith(sel + " {") || r.startsWith(sel + "{")) ?? "";
+const ruleOf = (sel: string) => settingsCss.match(new RegExp(`^${sel.replace(/[.\\[\]()]/g, "\\$&")}\\s*\\{[^}]*\\}`, "m"))?.[0] ?? "";
 
 test("the Settings list heading is 600 13px in --fg, for both kinds", () => {
   const rule = ruleOf(".zen-settings-list-heading");

@@ -16,13 +16,18 @@
 .zen-settings-item[aria-disabled="true"]:hover { background: none; color: var(--fg-muted); }
 .zen-settings-item:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 .zen-settings-item-note { font-size: 11px; font-weight: 400; color: var(--fg-muted); }
-/* A group name over the rows: the muted small text of the notes. */
-.zen-settings-list-heading { padding: var(--space-1) var(--space-2); font: 11px/1.4 var(--font-ui); color: var(--fg-muted); }
-/* A group heading is a button that folds its rows: the same small muted text, with a chevron (as the nav tree's) and the row count. */
+/* A group name over the rows, for every kind of heading (the folding button and the plain one): 600 13px in --fg, bolder than the 13px rows below it.
+   A little more space above each group than between rows, none above the first. */
+.zen-settings-list-heading { margin-top: var(--space-2); padding: var(--space-1) var(--space-2); font: 600 13px/1.4 var(--font-ui); color: var(--fg); }
+.zen-settings-list > .zen-settings-list-heading:first-child { margin-top: 0; }
+/* A group heading is a button that folds its rows: the same text, with a chevron (as the nav tree's); the row count after the name stays quiet. */
 .zen-settings-group { display: flex; flex-direction: column; gap: 2px; }
 .zen-settings-group[hidden] { display: none; }
-button.zen-settings-list-heading { display: flex; align-items: center; gap: var(--space-1); width: 100%; margin: 0; border: 0; border-radius: var(--radius); background: none; text-align: left; cursor: pointer; }
-button.zen-settings-list-heading:hover { color: var(--fg); }
+/* Rows of a folding group start under the heading's name (the chevron's 10px and its gap); padding, so the selected and hover background still covers the full row. */
+.zen-settings-group .zen-settings-item { padding-left: calc(var(--space-2) + 10px + var(--space-1)); }
+.zen-settings-group-count { font-weight: 400; color: var(--fg-muted); }
+button.zen-settings-list-heading { display: flex; align-items: center; gap: var(--space-1); width: 100%; border: 0; border-radius: var(--radius); background: none; text-align: left; cursor: pointer; }
+button.zen-settings-list-heading:hover { background: var(--btn-bg); }
 button.zen-settings-list-heading:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 .zen-settings-group-chevron { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 10px; height: 10px; }
 .zen-settings-group-chevron::before { content: ""; width: 5px; height: 5px; margin-left: -2px; border-right: 1.5px solid currentColor; border-bottom: 1.5px solid currentColor; transform: rotate(-45deg); transition: transform 0.12s ease; }
