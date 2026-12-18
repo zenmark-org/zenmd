@@ -1,6 +1,7 @@
 id: wide
 version: 0.1.0
 description: Full pane width for tables, diagrams and dashboards
+category: pages
 template: layout.html
 css: [wide.css]
 help:

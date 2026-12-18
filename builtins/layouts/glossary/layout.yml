@@ -1,6 +1,7 @@
 id: glossary
 version: 0.1.0
 description: A-Z index built from the term pages of a folder
+category: reference
 template: layout.html
 css: [glossary.css]
 js: [glossary.js]

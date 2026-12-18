@@ -1,6 +1,7 @@
 id: docs
 version: 0.1.0
 description: Documentation page with a contents rail and previous and next links
+category: docs
 template: layout.html
 css: [docs.css]
 options:

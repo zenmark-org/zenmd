@@ -122,7 +122,7 @@ export function createPageTemplatesSection(opts: { api: Api; hasWorkspace(): boo
       return [];
     }
     return templates.map((t): SettingsItem => ({
-      id: t.id, label: t.name || t.id,
+      id: t.id, label: t.name || t.id, group: t.categoryLabel || undefined,
       note: [t.error ? "Invalid" : "", sourceNote(t), t.update ? "Update available" : ""].filter(Boolean).join(" · "),
     }));
   }
@@ -193,6 +193,7 @@ export function createPageTemplatesSection(opts: { api: Api; hasWorkspace(): boo
     const head = el("div", "zen-plugin-help-head");
     if (t.version) head.append(el("span", "zen-settings-plugin-version", t.version));
     head.append(el("span", "zen-settings-plugin-kind", sourceNote(t)));
+    if (t.categoryLabel) head.append(el("span", "zen-settings-plugin-category", t.categoryLabel));
     right.append(head);
     if (t.description) right.append(el("p", "zen-plugin-help-description", t.description));
     if (t.error) right.append(el("p", "zen-settings-plugin-problem", t.error));

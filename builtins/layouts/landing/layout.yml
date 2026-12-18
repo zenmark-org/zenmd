@@ -1,6 +1,7 @@
 id: landing
 version: 0.1.0
 description: Home page of a folder with a hero and cards for its pages
+category: pages
 template: layout.html
 css: [landing.css]
 fields:

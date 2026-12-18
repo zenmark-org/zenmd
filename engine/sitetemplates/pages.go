@@ -10,6 +10,7 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/zenmark-org/zenmd/engine/layouts"
 	"github.com/zenmark-org/zenmd/internal/atomicfile"
 	"gopkg.in/yaml.v3"
 )
@@ -40,6 +41,7 @@ type OutlineItem struct {
 // PageTemplate is a page template as Settings and zenmd templates show it.
 type PageTemplate struct {
 	ID, Name, Description, Version, Layout string
+	Category                               string // a layouts.Categories id; a copy that names none takes the built-in's, any other file that names none is "other"
 	Source                                 string // SourceBuiltin, SourceCustom or SourceFolder
 	Edited                                 bool   // an installed copy of a built-in one that you changed (or cannot be shown unchanged)
 	Path                                   string // the file: the installed copy, "" for a built-in one with none
@@ -56,6 +58,7 @@ type pageDoc struct {
 	Description string    `yaml:"description"`
 	Version     string    `yaml:"version"`
 	Layout      string    `yaml:"layout"`
+	Category    any       `yaml:"category"`
 	Skeleton    string    `yaml:"skeleton"`
 	Fields      yaml.Node `yaml:"fields"`
 	Structure   yaml.Node `yaml:"structure"`
@@ -79,6 +82,16 @@ func parsePage(id string, data []byte) PageTemplate {
 	p := PageTemplate{ID: id, Name: d.Name, Description: d.Description, Version: d.Version, Layout: d.Layout, Skeleton: d.Skeleton}
 	if p.Name == "" {
 		p.Name = id
+	}
+	// "" for none; the caller settles it (ListPages). Anything that is not a listed id is "other".
+	switch c := d.Category.(type) {
+	case nil:
+	case string:
+		if strings.TrimSpace(c) != "" {
+			p.Category = layouts.CategoryOf(c)
+		}
+	default:
+		p.Category = "other"
 	}
 	if d.Fields.Kind == yaml.MappingNode {
 		for i := 0; i+1 < len(d.Fields.Content); i += 2 {
@@ -260,7 +273,7 @@ func InstallPages(dir string, builtins fs.FS) error {
 // ListPages lists the page templates a folder can use: its own
 // .zen/templates (folder is its root, "" for none), then those in
 // <dir>/pages, then the built-in ones, each id once, where the first source
-// wins. They are sorted in that order and then by name.
+// wins. They are sorted by category, then name, then id.
 func ListPages(dir string, builtins fs.FS, folder string) ([]PageTemplate, []string) {
 	by := map[string]PageTemplate{}
 	for _, id := range builtinPageIDs(builtins) {
@@ -284,6 +297,9 @@ func ListPages(dir string, builtins fs.FS, folder string) ([]PageTemplate, []str
 		if have, ok := rec.Installed[id]; ok {
 			if b, _, ok := builtinPage(builtins, id); ok {
 				p.Source = SourceBuiltin
+				if p.Category == "" { // an installed copy that names none takes the built-in's, edited or not
+					p.Category = b.Category
+				}
 				// Unedited: the fingerprint of the file is the one recorded at install.
 				want, has := rec.Fingerprints[id]
 				p.Edited = !has || fingerprintBytes(data) != want
@@ -305,23 +321,18 @@ func ListPages(dir string, builtins fs.FS, folder string) ([]PageTemplate, []str
 			}
 		}
 	}
-	rank := func(p PageTemplate) int {
-		switch {
-		case p.Source == SourceFolder:
-			return 0
-		case p.Path != "": // a file in templates/pages: an installed copy or your own
-			return 1
-		}
-		return 2 // built-in with no copy
-	}
 	out := make([]PageTemplate, 0, len(by))
 	for _, p := range by {
+		if p.Category == "" { // the folder's own file and your own, with none: Other
+			p.Category = "other"
+		}
 		out = append(out, p)
 	}
+	// By category, then name, then id. Which source wins for an id was settled above.
 	sort.Slice(out, func(i, j int) bool {
 		a, b := out[i], out[j]
-		if ra, rb := rank(a), rank(b); ra != rb {
-			return ra < rb
+		if ca, cb := layouts.CategoryIndex(a.Category), layouts.CategoryIndex(b.Category); ca != cb {
+			return ca < cb
 		}
 		if a.Name != b.Name {
 			return a.Name < b.Name

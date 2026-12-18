@@ -1,6 +1,7 @@
 id: release
 version: 1.1.0
 description: "A release page: the version is the title, with the date and an optional name"
+category: project
 template: layout.html
 css: [release.css]
 title: "v{{version}}"

@@ -1,6 +1,7 @@
 id: how-to
 name: How-to guide
 description: "Steps that get the reader to one result"
+category: docs
 version: 1.1.0
 layout: docs
 fields:

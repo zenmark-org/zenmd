@@ -1,6 +1,7 @@
 id: troubleshooting
 version: 1.0.0
 description: "One problem and its fix: the problem as the heading, the exact error message under it, and the versions it affects"
+category: docs
 template: layout.html
 css: [troubleshooting.css]
 fields:

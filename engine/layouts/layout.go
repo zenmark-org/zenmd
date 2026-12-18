@@ -68,6 +68,9 @@ type Manifest struct {
 	// Requires lists the plugins the layout's pages rely on (`requires:` in
 	// layout.yml); kit/assembly checks an app includes them.
 	Requires []string
+	// Category is one of Categories ("" when layout.yml names none); an unknown
+	// one is stored as "other" and noted (Layout.Notes).
+	Category string
 	// Structure is the layout's `structure:` block as YAML (fields, body and
 	// rules, read by engine/structure), nil for a layout without one.
 	Structure []byte
@@ -89,6 +92,8 @@ type Layout struct {
 	guard *extplugins.Guard
 	// Built-in layouts: their files.
 	fsys fs.FS
+	// notes are soft problems: the layout works, Settings shows them.
+	notes []string
 	// assetHash is the 12 hex digits of a hash of a built-in layout's css and
 	// js files, taken at load.
 	assetHash string
@@ -98,6 +103,9 @@ type Layout struct {
 
 // Manifest returns the layout's definition.
 func (l *Layout) Manifest() Manifest { return l.man }
+
+// Notes are what is wrong with the layout without stopping it (an unknown category).
+func (l *Layout) Notes() []string { return append([]string(nil), l.notes...) }
 
 // Source is builtin, folder or user.
 func (l *Layout) Source() string { return l.source }
@@ -176,6 +184,7 @@ type rawLayout struct {
 	Options     map[string]rawOption `yaml:"options"`
 	Help        any                  `yaml:"help"`
 	Requires    []string             `yaml:"requires"`
+	Category    string               `yaml:"category"`
 	Structure   yaml.Node            `yaml:"structure"`
 }
 
@@ -235,6 +244,13 @@ func parse(data []byte, folder string, f files, source string) (*Layout, error) 
 		return nil, errors.New("a layout needs a template, css or js")
 	}
 	m := Manifest{ID: raw.ID, Version: raw.Version, Description: raw.Description, Template: raw.Template, TitleField: raw.Title}
+	var notes []string
+	if c := strings.ToLower(strings.TrimSpace(raw.Category)); c != "" {
+		m.Category = CategoryOf(c)
+		if m.Category == "other" && c != "other" {
+			notes = append(notes, fmt.Sprintf("unknown category %q; it is listed under Other", raw.Category))
+		}
+	}
 	seenReq := map[string]bool{}
 	for _, r := range raw.Requires {
 		if !plugins.ValidName(r) {
@@ -253,7 +269,7 @@ func parse(data []byte, folder string, f files, source string) (*Layout, error) 
 		}
 		m.Structure = b
 	}
-	l := &Layout{source: source, files: map[string]bool{}}
+	l := &Layout{source: source, files: map[string]bool{}, notes: notes}
 	for _, g := range []struct {
 		kind  string
 		names []string

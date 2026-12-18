@@ -115,8 +115,8 @@ func TestListPagesSources(t *testing.T) {
 	if len(list) != 3 {
 		t.Fatalf("list: %+v", list)
 	}
-	// The order: by category (docs: how-to; reference: term; other: lesson), whatever the source.
-	if list[0].ID != "how-to" || list[1].ID != "term" || list[2].ID != "lesson" {
+	// The order: by category (how-to is docs; the folder's term and your lesson name none: Other), then name.
+	if list[0].ID != "how-to" || list[1].ID != "lesson" || list[2].ID != "term" {
 		t.Errorf("order: %v %v %v", list[0].ID, list[1].ID, list[2].ID)
 	}
 	if by["term"].Source != SourceFolder || by["term"].Name != "Term here" || by["term"].Path != filepath.Join(root, ".zen", "templates", "term.yml") {

@@ -1,6 +1,7 @@
 id: reference
 name: Reference
 description: "Facts to look up: dry, complete and exact"
+category: reference
 version: 1.0.1
 layout: docs
 fields:

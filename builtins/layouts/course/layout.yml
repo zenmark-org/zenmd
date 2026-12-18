@@ -1,6 +1,7 @@
 id: course
 version: 0.1.0
 description: Show a page as a step-by-step course
+category: present
 css: [course.css]
 js: [course.js]
 requires: [check]

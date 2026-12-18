@@ -1,6 +1,7 @@
 id: slides
 version: 0.1.0
 description: Show a page as slides
+category: present
 css: [slides.css]
 js: [slides.js]
 structure:

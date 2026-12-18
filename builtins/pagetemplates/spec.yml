@@ -1,6 +1,7 @@
 id: spec
 name: Spec
 description: "A feature spec: its facts in the frontmatter, then Purpose, Behaviour, Architecture, Interfaces, Tests, UI, Security, Notes and Prompt"
+category: project
 version: 1.0.0
 layout: spec
 fields:

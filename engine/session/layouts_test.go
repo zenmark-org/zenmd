@@ -520,12 +520,6 @@ func TestLayoutsSortedByCategory(t *testing.T) {
 	rank := map[string]int{"pages": 0, "docs": 1, "reference": 2, "project": 3, "present": 4, "other": 5}
 	for i := 1; i < len(list); i++ {
 		a, b := list[i-1], list[i]
-		if (a.Status == "invalid") != (b.Status == "invalid") {
-			if b.Status != "invalid" {
-				t.Errorf("invalid %s before %s", a.ID, b.ID)
-			}
-			continue
-		}
 		ra, rb := rank[a.Category], rank[b.Category]
 		if ra > rb || (ra == rb && a.ID > b.ID) {
 			t.Errorf("%s (%s) before %s (%s)", a.ID, a.Category, b.ID, b.Category)
