@@ -30,6 +30,7 @@ Ask an agent about your pages: select text, or use the Agent panel beside the pa
 - Go API: `NativePrint` and `PrintFromContext` in `kit/desktop` take the name of the paper to print on as a last argument; pass `""` for the system's default paper.
 
 ### Fixed
+- Blueprints installed by an early version of Zenmark update by themselves when you have not edited them; they stayed on the old version, so New Site missed the newer options (core/init).
 - New Site shows its yes/no options (Include example pages, Add an API reference) as check boxes again, not as text boxes holding "true" and "false"; Settings › Agents shows a model server's token limit.
 - `config.yml` opens in the editor with no folder open; it said "Zenmark could not start".
 - Settings › Plugins lists each category once; with no folder open the categories repeated.

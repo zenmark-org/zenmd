@@ -47,7 +47,7 @@ that you can edit, copy or add to. Use them from the command line
    `~` expands to the home folder, and a relative path is relative to the config folder. `.zen.yml` cannot set it; the key there is a warning.
 4. **Built-in presets are installed for editing**:
    - The first time templates are listed, zen copies the three built-ins (`techdocs`, `learning`, `planner`) into `<templates dir>/sites/`. It writes `<templates dir>/sites/.zen-templates.yml` recording which built-ins it installed and their version.
-   - An installed template the user edited is never overwritten; a copy that was not edited is brought to the newer built-in version when the templates are listed. A preset the user deleted is not installed again.
+   - An installed template the user edited is never overwritten; a copy that was not edited is brought to the newer built-in version when the templates are listed. A copy from before fingerprints counts as not edited when it is exactly a version zen shipped (`engine/sitetemplates/shipped.go`, `TestInstallAdoptsOldCopies`). A preset the user deleted is not installed again.
    - A newer built-in version is listed as "update available" and installed only on request (`zen init --update <id>`), into `<id>.new/`, beside the user's copy.
    - If the templates dir can't be written to, the built-ins are listed straight from the app bundle, with a note.
 5. **Listing**: every folder under `sites/` with a valid `template.yml` is a template, sorted by `order`, then `name`. An invalid one is listed with its error and cannot be used. Two templates with the same `id`: the first in folder-name order wins, and a warning is shown.
