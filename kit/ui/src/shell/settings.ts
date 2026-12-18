@@ -433,6 +433,14 @@ export function createSettingsFrame(sections: SettingsSection[]): SettingsView {
   const enabled = (pane: Pane) => pane.items.filter((i) => !i.disabled);
   /** The group of each item: its own, else the last one before it (rows before the first group have none). */
   const groupsOf = (items: SettingsItem[]) => { let g: string | undefined; return items.map((i) => (g = i.group ?? g)); };
+  /** The items with every group in one run: rows before the first group on top, groups in order of first appearance, rows in their given order. */
+  const gather = (items: SettingsItem[]): SettingsItem[] => {
+    const gs = groupsOf(items);
+    const order: (string | undefined)[] = [];
+    for (const g of gs) if (g !== undefined && !order.includes(g)) order.push(g);
+    order.unshift(undefined); // rows before the first group stay on top
+    return order.flatMap((g) => items.filter((_, i) => gs[i] === g));
+  };
   const headOf = (pane: Pane, group: string) => Array.from(pane.list.querySelectorAll<HTMLElement>(".zen-settings-list-heading[aria-controls]")).find((h) => h.dataset.group === group);
   let groupSeq = 0;
 
@@ -497,7 +505,9 @@ export function createSettingsFrame(sections: SettingsSection[]): SettingsView {
           head.setAttribute("aria-controls", id);
           const chevron = el("span", "zen-settings-group-chevron");
           chevron.setAttribute("aria-hidden", "true");
-          head.append(chevron, el("span", "zen-settings-group-name", `${g} (${n})`));
+          const label = el("span", "zen-settings-group-label");
+          label.append(el("span", "zen-settings-group-name", g), " ", el("span", "zen-settings-group-count", `(${n})`));
+          head.append(chevron, label);
           parts.push(head);
         }
         parts.push(box);
@@ -572,6 +582,7 @@ export function createSettingsFrame(sections: SettingsSection[]): SettingsView {
       failed = `Could not read ${pane.section.label}: ${message(err)}`;
     }
     if (mine !== pane.seq) return;
+    got = gather(got);
     pane.items = got;
     const want = pane.section.current?.() ?? pane.selected;
     pane.selected = got.some((i) => i.id === want && !i.disabled) ? want : (enabled(pane)[0]?.id ?? "");

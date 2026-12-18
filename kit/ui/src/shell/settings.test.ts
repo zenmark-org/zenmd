@@ -413,3 +413,50 @@ test("developer section", async () => {
   await settle();
   expect(detail(v, "developer").querySelector<HTMLInputElement>("input[type=checkbox]")!.checked).toBe(true);
 });
+
+// ---- one heading per group, however the rows come
+
+test("rows of one group that are not next to each other go under one heading, in order", async () => {
+  const items = () => [grouped("Alpha", "One"), grouped("Gamma", "Two"), grouped("Beta", "One"), grouped("Delta", "Two"), grouped("Eps", "One")];
+  const v = groupedFrame(items);
+  await settle();
+  expect(headings(v, "g").map((h) => h.textContent)).toEqual(["One (3)", "Two (2)"]);
+  expect(rows(v, "g").map((r) => r.dataset.item)).toEqual(["alpha", "beta", "eps", "gamma", "delta"]);
+  expect(shown(v, "g")).toEqual(["alpha", "beta", "eps"]); // One holds the selection: open; Two folded
+  // keyboard order follows the page
+  const r = (id: string) => rows(v, "g").find((x) => x.dataset.item === id)!;
+  r("eps").focus();
+  key(r("eps"), "ArrowDown");
+  expect(document.activeElement).toBe(head(v, "g", "Two"));
+  head(v, "g", "Two").click();
+  expect(shown(v, "g")).toEqual(["alpha", "beta", "eps", "gamma", "delta"]);
+  key(head(v, "g", "Two"), "ArrowDown");
+  expect(document.activeElement).toBe(r("gamma"));
+  // folding One hides all three of its rows
+  head(v, "g", "One").click();
+  expect(shown(v, "g")).toEqual(["gamma", "delta"]);
+});
+
+test("rows before the first group stay on top, and rows without a group join the group before them", async () => {
+  const v = groupedFrame(() => [{ id: "all", label: "All" }, grouped("Alpha", "One"), grouped("Gamma", "Two"), { id: "loose", label: "Loose" }, grouped("Beta", "One")]);
+  await settle();
+  expect(rows(v, "g").map((r) => r.dataset.item)).toEqual(["all", "alpha", "beta", "gamma", "loose"]);
+  expect(headings(v, "g").map((h) => h.textContent)).toEqual(["One (2)", "Two (2)"]);
+  expect(rows(v, "g")[0].closest(".zen-settings-group")!.previousElementSibling).toBeNull(); // no heading over the leading rows
+});
+
+test("the first enabled item is chosen from the grouped order", async () => {
+  const v = groupedFrame(() => [grouped("Gamma", "Two"), grouped("Alpha", "One"), grouped("Delta", "Two")]);
+  await settle();
+  expect(rows(v, "g")[0].dataset.item).toBe("gamma");
+  expect(rows(v, "g")[0].getAttribute("aria-selected")).toBe("true");
+});
+
+test("a group heading's name and count are separate spans, the text is unchanged", async () => {
+  const v = groupedFrame();
+  await settle();
+  const h = head(v, "g", "One");
+  expect(h.textContent).toBe("One (2)");
+  expect(h.querySelector(".zen-settings-group-name")!.textContent).toBe("One");
+  expect(h.querySelector(".zen-settings-group-count")!.textContent).toBe("(2)");
+});
