@@ -292,7 +292,7 @@ const api: Api = {
     const list = ((await call(Zen.SiteTemplates())) ?? []) as Raw[];
     return list.map((t) => ({
       id: String(t?.id ?? ""), name: String(t?.name ?? ""), description: String(t?.description ?? ""), version: String(t?.version ?? ""),
-      ask: (Array.isArray(t?.ask) ? t.ask : []).map((a: Raw) => ({ key: String(a?.key ?? ""), label: String(a?.label ?? ""), default: String(a?.default ?? "") })),
+      ask: (Array.isArray(t?.ask) ? t.ask : []).map((a: Raw) => ({ key: String(a?.key ?? ""), label: String(a?.label ?? ""), default: String(a?.default ?? ""), ...(a?.type === "boolean" ? { type: "boolean" } : {}) })),
       builtin: t?.builtin === true, update: String(t?.update ?? ""), error: String(t?.error ?? ""),
     }));
   },
@@ -483,7 +483,7 @@ const api: Api = {
   },
   async agents() {
     const list = ((await call(Zen.Agents())) as Raw[] | null) ?? [];
-    return list.map((x) => { const a: Raw = x ?? {}; return { id: String(a.id ?? ""), command: String(a.command ?? ""), found: Boolean(a.found), default: Boolean(a.default), allowed: Boolean(a.allowed), preset: Boolean(a.preset), kind: a.kind === "endpoint" ? "endpoint" as const : a.kind === "preset" || a.preset ? "preset" as const : "run" as const, endpoint: a.endpoint ? String(a.endpoint) : undefined, model: a.model ? String(a.model) : undefined }; });
+    return list.map((x) => { const a: Raw = x ?? {}; return { id: String(a.id ?? ""), command: String(a.command ?? ""), found: Boolean(a.found), default: Boolean(a.default), allowed: Boolean(a.allowed), preset: Boolean(a.preset), kind: a.kind === "endpoint" ? "endpoint" as const : a.kind === "preset" || a.preset ? "preset" as const : "run" as const, endpoint: a.endpoint ? String(a.endpoint) : undefined, model: a.model ? String(a.model) : undefined, ...(typeof a.maxTokens === "number" && a.maxTokens > 0 ? { maxTokens: a.maxTokens } : {}) }; });
   },
   async agentPrompt(r) {
     return String((await call(Zen.AgentPrompt(r as never))) ?? "");

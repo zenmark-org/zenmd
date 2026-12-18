@@ -19,6 +19,8 @@ vi.mock("../../bindings/github.com/zenmark-org/zenmd/apps/zenmark/index.js", () 
     Startup: binding("Startup"),
     BuildOptions: binding("BuildOptions"),
     PickFolder: binding("PickFolder"),
+    SiteTemplates: binding("SiteTemplates"),
+    Agents: binding("Agents"),
     OpenEnclosingFolder: binding("OpenEnclosingFolder"),
     Page: binding("Page"),
     Source: binding("Source"),
@@ -662,5 +664,34 @@ describe("wails api", () => {
     expect(calls.slice(-2)).toEqual([{ name: "NewTerm", args: ["g", "Slug"] }, { name: "GlossaryFolders", args: [] }]);
     results.NewTerm = new Error("give the term a name");
     await expect(api.newTerm("g", " ")).rejects.toThrow("give the term a name");
+  });
+
+  it("siteTemplates keeps the type of an ask (boolean only), none for text", async () => {
+    const api = (await import("./wails")).default;
+    results.SiteTemplates = [{ id: "docs", name: "Docs", ask: [
+      { key: "examples", label: "Include example pages", default: "true", type: "boolean" },
+      { key: "title", label: "Title", default: "" },
+      { key: "x", label: "X", default: "", type: "weird" },
+    ] }];
+    const [t] = await api.siteTemplates();
+    expect(t.ask).toEqual([
+      { key: "examples", label: "Include example pages", default: "true", type: "boolean" },
+      { key: "title", label: "Title", default: "" },
+      { key: "x", label: "X", default: "" },
+    ]);
+    expect("type" in t.ask[1]).toBe(false);
+  });
+
+  it("agents keeps maxTokens of a model server when it is a positive number", async () => {
+    const api = (await import("./wails")).default;
+    results.Agents = [
+      { id: "a", command: "", kind: "endpoint", endpoint: "http://x/v1", model: "m", maxTokens: 4096 },
+      { id: "b", command: "", kind: "endpoint", endpoint: "http://x/v1" },
+      { id: "c", command: "x", maxTokens: "9" },
+    ];
+    const l = await api.agents();
+    expect(l[0].maxTokens).toBe(4096);
+    expect("maxTokens" in l[1]).toBe(false);
+    expect("maxTokens" in l[2]).toBe(false);
   });
 });
