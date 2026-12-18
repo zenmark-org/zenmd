@@ -19,6 +19,7 @@ vi.mock("../../bindings/github.com/zenmark-org/zenmd/apps/zenmark/index.js", () 
     Startup: binding("Startup"),
     BuildOptions: binding("BuildOptions"),
     PickFolder: binding("PickFolder"),
+    SiteTemplates: binding("SiteTemplates"),
     OpenEnclosingFolder: binding("OpenEnclosingFolder"),
     Page: binding("Page"),
     Source: binding("Source"),
@@ -662,5 +663,21 @@ describe("wails api", () => {
     expect(calls.slice(-2)).toEqual([{ name: "NewTerm", args: ["g", "Slug"] }, { name: "GlossaryFolders", args: [] }]);
     results.NewTerm = new Error("give the term a name");
     await expect(api.newTerm("g", " ")).rejects.toThrow("give the term a name");
+  });
+
+  it("siteTemplates keeps the type of an ask (boolean only), none for text", async () => {
+    const api = (await import("./wails")).default;
+    results.SiteTemplates = [{ id: "docs", name: "Docs", ask: [
+      { key: "examples", label: "Include example pages", default: "true", type: "boolean" },
+      { key: "title", label: "Title", default: "" },
+      { key: "x", label: "X", default: "", type: "weird" },
+    ] }];
+    const [t] = await api.siteTemplates();
+    expect(t.ask).toEqual([
+      { key: "examples", label: "Include example pages", default: "true", type: "boolean" },
+      { key: "title", label: "Title", default: "" },
+      { key: "x", label: "X", default: "" },
+    ]);
+    expect("type" in t.ask[1]).toBe(false);
   });
 });
