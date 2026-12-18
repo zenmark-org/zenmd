@@ -483,7 +483,7 @@ const api: Api = {
   },
   async agents() {
     const list = ((await call(Zen.Agents())) as Raw[] | null) ?? [];
-    return list.map((x) => { const a: Raw = x ?? {}; return { id: String(a.id ?? ""), command: String(a.command ?? ""), found: Boolean(a.found), default: Boolean(a.default), allowed: Boolean(a.allowed), preset: Boolean(a.preset), kind: a.kind === "endpoint" ? "endpoint" as const : a.kind === "preset" || a.preset ? "preset" as const : "run" as const, endpoint: a.endpoint ? String(a.endpoint) : undefined, model: a.model ? String(a.model) : undefined }; });
+    return list.map((x) => { const a: Raw = x ?? {}; return { id: String(a.id ?? ""), command: String(a.command ?? ""), found: Boolean(a.found), default: Boolean(a.default), allowed: Boolean(a.allowed), preset: Boolean(a.preset), kind: a.kind === "endpoint" ? "endpoint" as const : a.kind === "preset" || a.preset ? "preset" as const : "run" as const, endpoint: a.endpoint ? String(a.endpoint) : undefined, model: a.model ? String(a.model) : undefined, ...(typeof a.maxTokens === "number" && a.maxTokens > 0 ? { maxTokens: a.maxTokens } : {}) }; });
   },
   async agentPrompt(r) {
     return String((await call(Zen.AgentPrompt(r as never))) ?? "");
