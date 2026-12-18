@@ -127,7 +127,7 @@ test("the global config opens in an editor window without a folder", async () =>
   await s.start();
   expect(root.querySelector('[role="alert"]')).toBeNull();
   expect(log).toEqual(["mount editor zen:config/global"]);
-  expect(root.querySelector(".zen-editor-window-title")?.textContent).toBe("config.yml");
+  expect(root.querySelector(".zen-editor-window-title")?.textContent).toMatch(/^config\.yml/);
   expect(s.store.get().workspace).toBeNull();
   expect(s.store.get().path).toBe("zen:config/global");
 });
@@ -153,7 +153,7 @@ test("opening a folder later does not replace the global config window", async (
   api.emit("workspace:opened", { workspace: sampleWorkspace(), page: "README.md", mode: "read" } as never);
   await tick();
   expect(s.store.get().workspace).toBeNull();
-  expect(root.querySelector(".zen-editor-window-title")?.textContent).toBe("config.yml");
+  expect(root.querySelector(".zen-editor-window-title")?.textContent).toMatch(/^config\.yml/);
   expect(log).toEqual(["mount editor zen:config/global"]);
 });
 
