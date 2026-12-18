@@ -54,3 +54,28 @@ func TestPluginsSortedByCategory(t *testing.T) {
 		t.Errorf("odd: %+v", o)
 	}
 }
+
+// With no folder open the list is in the same order: by category, then id,
+// every category in one run (the settings list draws a heading per run).
+func TestPluginsSortedWithNoFolder(t *testing.T) {
+	z := New(Options{ConfigDir: t.TempDir()})
+	t.Cleanup(z.Close)
+	list := z.Plugins()
+	if len(list) < 2 {
+		t.Fatalf("want built-in plugins, got %+v", list)
+	}
+	seen := map[string]bool{}
+	for i, p := range list {
+		if i > 0 {
+			q := list[i-1]
+			if q.Category != p.Category {
+				if seen[p.Category] {
+					t.Errorf("category %q is not in one run: %+v", p.Category, list)
+				}
+			} else if q.ID > p.ID {
+				t.Errorf("%s before %s in %s", q.ID, p.ID, p.Category)
+			}
+		}
+		seen[p.Category] = true
+	}
+}
