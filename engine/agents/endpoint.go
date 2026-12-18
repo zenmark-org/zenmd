@@ -32,6 +32,20 @@ type chatBody struct {
 	Model    string    `json:"model,omitempty"`
 	Messages []Message `json:"messages"`
 	Stream   bool      `json:"stream"`
+	// MaxTokens is always sent: a server that is not told caps the answer itself (mlx_lm.server: 512), and a reasoning
+	// model can spend all of it thinking.
+	MaxTokens int `json:"max_tokens"`
+}
+
+// DefaultMaxTokens is the limit a request names when the agent has no max_tokens:.
+const DefaultMaxTokens = 8192
+
+// Limit is the max_tokens the agent's requests carry.
+func (a Agent) Limit() int {
+	if a.MaxTokens > 0 {
+		return a.MaxTokens
+	}
+	return DefaultMaxTokens
 }
 
 // lookupIP resolves a host name for the dialer. The tests replace it, to make a name that resolves elsewhere.
@@ -151,7 +165,7 @@ func askEndpoint(ctx context.Context, a Agent, r Request, out io.Writer, l Limit
 	if ctx.Err() != nil {
 		return ErrCancelled
 	}
-	body, err := json.Marshal(chatBody{Model: a.Model, Messages: msgs, Stream: true})
+	body, err := json.Marshal(chatBody{Model: a.Model, Messages: msgs, Stream: true, MaxTokens: a.Limit()})
 	if err != nil {
 		return &Failure{"Zenmark could not make the request."}
 	}
@@ -228,6 +242,9 @@ func askEndpoint(ctx context.Context, a Agent, r Request, out io.Writer, l Limit
 	visible := st.visible
 	st.mu.Unlock()
 	if !visible {
+		if st.lastEnd == "length" {
+			return &Failure{fmt.Sprintf("The model used its %d tokens thinking and stopped before it answered. Raise max_tokens for this agent in config.yml, or ask for less.", a.Limit())}
+		}
 		return &Failure{"The server answered with nothing."}
 	}
 	return nil
@@ -384,6 +401,9 @@ func (s *state) apply(c *chatChunk) (end bool, err error) {
 		s.emit(*text)
 	}
 	end = ch.FinishReason != nil && *ch.FinishReason != ""
+	if end {
+		s.lastEnd = *ch.FinishReason
+	}
 	if end {
 		s.endThinking()
 	}

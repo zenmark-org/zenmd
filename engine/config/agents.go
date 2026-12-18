@@ -35,6 +35,8 @@ type AgentCommand struct {
 	Env      []string
 	Endpoint string
 	Model    string
+	// MaxTokens is the most tokens a model server is asked for (max_tokens:, 256 to 131072); 0 is not set (agents use 8192).
+	MaxTokens int
 }
 
 // AgentSettings are the agents of config.yml, by id; Default is the id the menu uses ("" when none is named).
@@ -119,6 +121,36 @@ func parseAgents(v any, warn func(string, ...any)) AgentSettings {
 	return out
 }
 
+// The range max_tokens: may have.
+const (
+	MinMaxTokens = 256
+	MaxMaxTokens = 131072
+)
+
+// tokenLimit reads a max_tokens: value: a whole number in range.
+func tokenLimit(v any) (int, bool) {
+	var n int
+	switch x := v.(type) {
+	case int:
+		n = x
+	case int64:
+		n = int(x)
+	case uint64:
+		if x > MaxMaxTokens {
+			return 0, false
+		}
+		n = int(x)
+	case float64:
+		if x != float64(int(x)) {
+			return 0, false
+		}
+		n = int(x)
+	default:
+		return 0, false
+	}
+	return n, n >= MinMaxTokens && n <= MaxMaxTokens
+}
+
 // maxModel is the longest model name that is read.
 const maxModel = 200
 
@@ -175,7 +207,7 @@ func parseAgent(id string, v any, warn func(string, ...any)) (AgentCommand, bool
 		return bad("must be a mapping with preset:, run: or endpoint:")
 	}
 	for k := range m {
-		if k != "preset" && k != "run" && k != "env" && k != "endpoint" && k != "model" {
+		if k != "preset" && k != "run" && k != "env" && k != "endpoint" && k != "model" && k != "max_tokens" {
 			return bad(fmt.Sprintf("has the unknown key %q", k))
 		}
 	}
@@ -184,6 +216,7 @@ func parseAgent(id string, v any, warn func(string, ...any)) (AgentCommand, bool
 	run, hasRun := m["run"]
 	endpoint, hasEndpoint := m["endpoint"]
 	_, hasModel := m["model"]
+	mt, hasMax := m["max_tokens"]
 	_, hasEnv := m["env"]
 	kinds := 0
 	for _, has := range []bool{hasPreset, hasRun, hasEndpoint} {
@@ -196,6 +229,9 @@ func parseAgent(id string, v any, warn func(string, ...any)) (AgentCommand, bool
 	}
 	if hasModel && !hasEndpoint {
 		return bad("has model:, which only goes with endpoint:")
+	}
+	if hasMax && !hasEndpoint {
+		return bad("has max_tokens:, which only goes with endpoint:")
 	}
 	if hasEndpoint && hasEnv {
 		return bad("has env:, which does not go with endpoint: (nothing is started, so there is no environment)")
@@ -214,6 +250,13 @@ func parseAgent(id string, v any, warn func(string, ...any)) (AgentCommand, bool
 				return bad("needs model: to be a name on one line")
 			}
 			a.Model = name
+		}
+		if hasMax && mt != nil {
+			if n, ok := tokenLimit(mt); ok {
+				a.MaxTokens = n
+			} else {
+				warn("agents.commands.%s has max_tokens: that is not a whole number from %d to %d; it is ignored", id, MinMaxTokens, MaxMaxTokens)
+			}
 		}
 	case hasPreset:
 		name, _ := preset.(string)

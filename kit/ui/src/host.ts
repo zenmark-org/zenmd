@@ -75,7 +75,7 @@ export type AssistCheck = { new: { line: number; message: string }[]; fixed: num
  * allowed. `kind` says what it is; a model server on this Mac (`"endpoint"`) has its `endpoint` address and `model` ("" is the one
  * the server was started with), its `command` is the address and model as text, and `found` is whether the server answers.
  */
-export type AgentInfo = { id: string; command: string; found: boolean; default: boolean; allowed: boolean; preset: boolean; kind: "preset" | "run" | "endpoint"; endpoint?: string; model?: string };
+export type AgentInfo = { id: string; command: string; found: boolean; default: boolean; allowed: boolean; preset: boolean; kind: "preset" | "run" | "endpoint"; endpoint?: string; model?: string; maxTokens?: number };
 /** A piece of an answer (`text`), or the end (`done`, with the message of a failure in `error`). */
 export type AgentOutput = { id: string; text: string; done: boolean; error: string };
 /** What asking an agent that was not allowed answers with: the error's message holds it (engine/agents.NotAllowed). */

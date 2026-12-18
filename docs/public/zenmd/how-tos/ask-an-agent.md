@@ -20,6 +20,7 @@ agents:
     mlx:
       endpoint: http://127.0.0.1:8080
       model: mlx-community/Qwen3-4B-4bit
+      max_tokens: 8192
     ollama:
       endpoint: http://localhost:11434
       model: llama3.2
@@ -45,6 +46,7 @@ ollama serve                                           # listens on http://local
 - `endpoint` is `http://` with the host `localhost`, `127.0.0.1` or `[::1]`, a port, and no path other than an optional `/v1`. Any other address is ignored with a warning that names the rule: Zenmark sends text to this Mac only. It also checks, when it connects, that the address the host resolves to is a loopback address, uses no proxy (not even one set in the environment) and does not follow redirects.
 - `model` is the model to ask for, sent as you write it. Leave it out to use the one the server was started with. LM Studio and `llama-server` work the same way; Ollama needs the model's name.
 - `env` does not go with `endpoint`: nothing is started, so there is no environment, and no key is sent.
+- `max_tokens` is the most tokens the model may write, thinking included (256 to 131072, 8192 when you leave it out). A reasoning model, such as Qwen3, thinks before it answers and can use all of its tokens on that. Then the answer fails with "The model used its 8192 tokens thinking and stopped before it answered. Raise max_tokens for this agent in config.yml, or ask for less." Raise `max_tokens` for that agent. `zenmd ask` sends the same limit. An answer that has text when it reaches the limit is kept as it is.
 
 Settings › Agents shows the address and model, and checks whether the server answers: "Server answering", or "No server at …" with how to start one. If the server is not running when you ask, the request fails with the same advice and offers **Try Again**. `zenmd ask --list` shows the same check.
 

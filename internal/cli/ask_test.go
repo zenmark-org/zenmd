@@ -719,3 +719,24 @@ func TestAskEchoedMarkers(t *testing.T) {
 		}
 	}
 }
+
+// Behaviour 91: zenmd ask sends the limit, the agent's or 8192.
+func TestAskMaxTokens(t *testing.T) {
+	e := newAskEnv(t)
+	cwd := t.TempDir()
+	url, body := modelServer(t)
+	e.config("agents:\n  commands:\n    mlx: { endpoint: '" + url + "' }\n")
+	if code, _, errText := ask(t, cwd, "Some text", "explain", "--yes"); code != 0 {
+		t.Fatalf("%d %q", code, errText)
+	}
+	if b, _ := body.Load().(string); !strings.Contains(b, `"max_tokens":8192`) {
+		t.Errorf("default: %s", b)
+	}
+	e.config("agents:\n  commands:\n    mlx: { endpoint: '" + url + "', max_tokens: 1024 }\n")
+	if code, _, errText := ask(t, cwd, "Some text", "explain", "--yes"); code != 0 {
+		t.Fatalf("%d %q", code, errText)
+	}
+	if b, _ := body.Load().(string); !strings.Contains(b, `"max_tokens":1024`) {
+		t.Errorf("set: %s", b)
+	}
+}

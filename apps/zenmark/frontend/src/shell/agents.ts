@@ -34,7 +34,8 @@ const SAMPLE = `agents:
       env: [MY_AGENT_HOME]
     mlx:
       endpoint: http://127.0.0.1:8080
-      model: mlx-community/Qwen3-4B-4bit`;
+      model: mlx-community/Qwen3-4B-4bit
+      max_tokens: 8192`;
 
 const message = (err: unknown) => (err instanceof Error ? err.message : String(err));
 
@@ -162,7 +163,7 @@ export function createAgentsSection(o: { api: AgentsApi; canOpenConfig: () => bo
       if (a.kind === "endpoint") {
         const where = a.endpoint ?? a.command;
         right.append(
-          el("p", "zen-agent-command", a.endpoint ? (a.model ? `${a.endpoint} · model ${a.model}` : a.endpoint) : a.command),
+          el("p", "zen-agent-command", a.endpoint ? [a.endpoint, a.model ? `model ${a.model}` : "", a.maxTokens ? `up to ${a.maxTokens} tokens` : ""].filter(Boolean).join(" · ") : a.command),
           el("p", "zen-settings-hint", a.found ? "Server answering" : `No server at ${where}. Start it, for example with mlx_lm.server, and try again.`),
           el("p", "zen-settings-hint", "A model server on this Mac: Zenmark sends it the text over a local connection only, and nothing is started. Without a model, the server uses the one it was started with."),
           el("p", "zen-settings-hint", "Zenmark asks once for each address and model, and again if either changes."),
