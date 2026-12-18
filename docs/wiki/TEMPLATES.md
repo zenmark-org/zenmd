@@ -86,7 +86,7 @@ version: 1.0.0
 order: 50
 ask:
   title: { label: Site title, default: "{{folder}}" }
-  author: { label: Author, default: the team }
+  author: { label: Author, default: "{{user}}" }
 ignore: [".DS_Store"]
 ```
 
