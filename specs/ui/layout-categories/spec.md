@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | in progress |
+| Status | done |
 | Target version | 0.10.0 (MINOR: a manifest key, a command and grouped lists; nothing changes for pages) |
 | Branch | `feature/ui-layout-categories` |
 | Wave | 89 |

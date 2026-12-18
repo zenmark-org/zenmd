@@ -56,6 +56,9 @@ them. Each copy is recorded with its version and a SHA-256 fingerprint in
 - **Page templates:** `zenmd templates list` and `zenmd templates show <id>`.
   A folder's `.zen/templates/<id>.yml` wins over `templates/pages/<id>.yml`,
   which wins over the built-in one.
+- **Category:** `category: <id>` groups a page template in Settings › Templates
+  and `zenmd templates list`, with the ids of [LAYOUTS.md](LAYOUTS.md#category).
+  An installed copy of a built-in one that names none takes the built-in's.
 - **Labels:** Settings › Templates and `zenmd templates list` say where a page
   template comes from: **Built-in** (no copy, or an installed copy whose
   fingerprint still matches `.zen-templates.yml`), **Built-in · Edited**

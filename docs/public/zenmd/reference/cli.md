@@ -17,7 +17,7 @@ Every `zenmd` command and what it does. `zenmd help` prints the same, and `zenmd
 | `zenmd init --list` | List the blueprints; --update <id> updates one; --dir prints their folder. |
 | `zenmd blueprint list` | List the blueprints. |
 | `zenmd blueprint new <id> [--from <id>]` | Write a new blueprint into the blueprints folder. |
-| `zenmd templates list` | List the page templates, where each comes from, and its version. |
+| `zenmd templates list [--json]` | List the page templates, grouped by category, where each comes from, and its version. |
 | `zenmd templates show <id>` | Print a page template's fields, structure and skeleton. |
 | `zenmd templates update <id>` | Bring a built-in page template to its newer version (zenmd init --update <id> does it for a blueprint). |
 | `zenmd templates --dir` | Print the templates folder (blueprints/, pages/). |
@@ -25,6 +25,7 @@ Every `zenmd` command and what it does. `zenmd help` prints the same, and `zenmd
 | `zenmd search <text> [folder] [--case] [--word] [--hidden] [--json]` | Find text in every page of the folder, one line per match, <page>:<line>:<col>: <line>; exits 1 when nothing is found. |
 | `zenmd tree [folder] [--files] [--json] [--nav-folders auto\|off]` | Print the Pages tree (titles, paths in parentheses), or with --files the folder as it is on disk, with (other) or (hidden) after pages; --json for either. |
 | `zenmd plugins [folder] [--json]` | List the plugins a folder renders with, grouped by category, with whether each is on and where it comes from. |
+| `zenmd layouts [folder] [--json]` | List the layouts a folder can use, grouped by category, with whether each is on and where it comes from. |
 | `zenmd plugins guide [folder] [--page <file.md>]` | Print the syntax guide an agent gets for a folder (or for the page): each enabled plugin's blocks, inlines and examples, at most 12,000 characters. |
 | `zenmd glossary add "<Term>" [--folder <folder>] [--definition <text>] [--open]` | Add a term: <folder>/<slug>.md from the term template (the folder is found when there is one glossary). |
 | `zenmd glossary list [folder]` | List the terms A to Z with their definitions. |
@@ -95,7 +96,7 @@ run the command and paste its output between the markers.
 - `zenmd export site` takes `--lini auto|static|browser` to say how [Lini figures](plugins/lini.md) are drawn. With the `lini` add-on, `auto` and `static` write them as SVG images. See [export options](export-options.md).
 - `zenmd init --blueprint <id>` takes `--title`, `--author` and `--set key=value` to answer the blueprint's questions. `--no-examples` is the same as `--set examples=false`: the blueprint makes its sections and their index pages, but no example pages.
 - `zenmd glossary add` takes `--folder`, `--definition` and `--open`.
-- `zenmd plugins --json` prints the list as JSON.
+- `zenmd plugins --json`, `zenmd layouts --json` and `zenmd templates list --json` print the list as JSON.
 - `zenmd version --verbose` adds a status line for an add-on that has one, such as the `lini` tool it will run.
 
 ## zenmd check
@@ -190,7 +191,7 @@ commands run from inside it.
 
 | Kind | Commands | What they need |
 |---|---|---|
-| Pure command line | `export site`, `build`, `export options`, `init`, `blueprint`, `templates`, `check`, `search`, `tree`, `plugins`, `glossary list`, `glossary add` without `--open`, `release import`, `help`, `version` | Nothing of the app: no window opens. |
+| Pure command line | `export site`, `build`, `export options`, `init`, `blueprint`, `templates`, `check`, `search`, `tree`, `plugins`, `layouts`, `glossary list`, `glossary add` without `--open`, `release import`, `help`, `version` | Nothing of the app: no window opens. |
 | Opens a window | `zenmd`, `zenmd <path>`, `zenmd edit`, `zenmd glossary add --open` | They start Zenmark and wait until it quits. |
 | Needs a window server | `zenmd export pdf` | The PDF is laid out in a hidden window of a background app: no window is shown, there is no Dock icon, and it does not talk to a running Zenmark. It fails with `export pdf needs a logged-in macOS session` when there is no such session. |
 | Network | `zenmd update` | Downloads from the release feed. |
@@ -239,7 +240,7 @@ A few commands use the codes differently:
 | `zenmd check` | 2 | `--format`, `--severity` or `--template` has a value that does not exist. |
 | `zenmd search` | 1 | Nothing was found (the `0 matches in 0 pages` line is still printed), or the folder does not exist or is a file. |
 | `zenmd search` | 2 | The text is missing, empty or longer than 200 characters. |
-| `zenmd tree`, `zenmd plugins` | 1 | The folder does not exist, is a file or cannot be opened. |
+| `zenmd tree`, `zenmd plugins`, `zenmd layouts` | 1 | The folder does not exist, is a file or cannot be opened. |
 | `zenmd glossary add` | 1 | The term already exists (with `--open`, the existing page is opened instead and it exits 0 when the window closes), the folder has no glossary or several, or `--folder` is outside the project. |
 | `zenmd glossary list` | 1 | The folder has no glossary or several, or `--folder` is outside the project. An empty glossary exits 0. |
 | `zenmd release import` | 1 | The changelog cannot be read or has no sections, or `--folder` is outside the project. Pages edited by hand are kept, and that exits 0. |

@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/zenmark-org/zenmd/engine/layouts"
 	"github.com/zenmark-org/zenmd/engine/plugins"
 	"gopkg.in/yaml.v3"
 )
@@ -14,8 +15,7 @@ import (
 // pendingDocs lists built-ins whose reference and demo pages another branch of
 // the same wave writes. Remove an id when its pages merge: the test fails for
 // an id that is listed here and has its pages, so the entry cannot be left.
-var pendingDocs = map[string]string{
-}
+var pendingDocs = map[string]string{}
 
 func repoRoot(t *testing.T) string {
 	t.Helper()
@@ -152,6 +152,39 @@ func TestDocsGroupedByCategory(t *testing.T) {
 		for id := range category {
 			if !seen[id] {
 				t.Errorf("%s: %s is not listed", filepath.Base(c.path), id)
+			}
+		}
+	}
+}
+
+// The layout tables of the reference and the demo follow the layouts' categories.
+func TestLayoutDocsGroupedByCategory(t *testing.T) {
+	root := repoRoot(t)
+	ref := filepath.Join(root, "docs", "public", "zenmd", "reference")
+	for _, c := range []struct{ path, heading string }{
+		{filepath.Join(ref, "builtins.md"), "### "},
+		{filepath.Join(ref, "layouts", "index.md"), "## "},
+		{filepath.Join(root, "examples", "demo", "layouts", "index.md"), "## "},
+	} {
+		under, in, got := "", false, map[string]string{}
+		for _, line := range strings.Split(readFile(t, c.path), "\n") {
+			switch {
+			case strings.HasPrefix(line, c.heading):
+				under, in = strings.TrimPrefix(line, c.heading), false
+			case strings.HasPrefix(line, "| Layout |"):
+				in = true
+			case !strings.HasPrefix(line, "|"):
+				in = false
+			case in && !strings.HasPrefix(line, "|---"):
+				id := strings.Trim(strings.Split(line, "|")[1], " ")
+				id, _, _ = strings.Cut(strings.TrimPrefix(id, "["), "]")
+				got[strings.Trim(id, "`")] = under
+			}
+		}
+		for _, l := range Layouts("test").All() {
+			m := l.Manifest()
+			if want := layouts.CategoryLabel(m.Category); got[m.ID] != want {
+				t.Errorf("%s: layout %s is under %q, want %q", c.path, m.ID, got[m.ID], want)
 			}
 		}
 	}

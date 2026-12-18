@@ -795,7 +795,17 @@ func TestTemplatesCommand(t *testing.T) {
 		t.Fatal(err)
 	}
 	lines := strings.Split(strings.TrimSpace(out), "\n")
-	if len(lines) != 11 || !strings.HasPrefix(lines[0], "lesson") || !strings.Contains(lines[0], "this folder") {
+	var lesson string
+	n := 0
+	for _, l := range lines { // headings and blank lines between the groups; one line per template, indented
+		if strings.HasPrefix(l, "  ") {
+			n++
+			if strings.HasPrefix(strings.TrimSpace(l), "lesson") {
+				lesson = l
+			}
+		}
+	}
+	if n != 11 || !strings.Contains(lesson, "this folder") || !strings.Contains(out, "\nOther\n  lesson") || !strings.HasPrefix(out, "Technical documentation\n") {
 		t.Errorf("list:\n%s", out)
 	}
 	if !strings.Contains(out, "how-to") || !strings.Contains(out, "built-in") || strings.Contains(out, "yours") || !strings.Contains(out, "1.0.1") {

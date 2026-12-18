@@ -11,6 +11,7 @@ follows [Semantic Versioning](https://semver.org) (see docs/wiki/VERSIONING.md).
 Ask an agent about your pages: select text, or use the Agent panel beside the page, with a command-line agent such as Claude Code or a model running on your Mac. Answers can edit the page, and you see the changes before you accept them.
 
 ### Added
+- Settings › Layouts and Settings › Templates group their lists by category, as Plugins does: General pages, Technical documentation, Reference and glossary, Specs and releases, Presentations and courses. Set your own with `category:` in `layout.yml` or a page template. `zenmd layouts` lists a folder's layouts, and `zenmd templates list` takes `--json` (ui/layout-categories).
 - Right-click selected text in a page or the editor (or Edit › Selection Actions…, ⇧⌘A) to add a word to the dictionary, make a glossary term, copy it as a quote or search for it; hold ⇧ for the system's menu. `dictionary:` in `.zenmd.yml` and `config.yml`, and `zenmd dictionary add|remove|list` (ui/selection-menu).
 - Explain, fix or ask about selected text with a command-line agent you have installed, such as Claude Code: the answer streams into a panel beside the page, and Replace puts a fix in the editor. `agents:` in `config.yml`, Settings › Agents and `zenmd ask` (ui/selection-menu).
 - Ask a model server running on your Mac, such as mlx_lm.server, Ollama or LM Studio: `endpoint:` in `config.yml` agents (ui/selection-menu).

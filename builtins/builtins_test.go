@@ -6,7 +6,10 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/zenmark-org/zenmd/builtins/pagetemplates"
+	"github.com/zenmark-org/zenmd/engine/layouts"
 	"github.com/zenmark-org/zenmd/engine/plugins"
+	"github.com/zenmark-org/zenmd/engine/sitetemplates"
 )
 
 // TestDefaultSets pins the ids of the default plugins, layouts and site
@@ -154,5 +157,24 @@ func TestEveryBuiltinHasACategory(t *testing.T) {
 		if m.Category == "" || plugins.CategoryOf(m) != m.Category || m.Category == "other" {
 			t.Errorf("%s: category %q is not one of the listed categories", m.ID, m.Category)
 		}
+	}
+}
+
+// Every built-in layout and page template names a category of layouts.Categories.
+func TestEveryLayoutAndTemplateHasACategory(t *testing.T) {
+	check := func(kind, id, c string) {
+		if c == "" || c == "other" || layouts.CategoryOf(c) != c {
+			t.Errorf("%s %s: category %q is not one of the listed categories", kind, id, c)
+		}
+	}
+	for _, l := range Layouts("test").All() {
+		check("layout", l.Manifest().ID, l.Manifest().Category)
+	}
+	pages, _ := sitetemplates.ListPages("", pagetemplates.FS, "")
+	if len(pages) == 0 {
+		t.Fatal("no built-in page templates")
+	}
+	for _, p := range pages {
+		check("page template", p.ID, p.Category)
 	}
 }

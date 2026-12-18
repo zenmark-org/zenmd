@@ -145,6 +145,24 @@ version: 0.1.0
 date: 2026-11-22
 name: First release        # optional
 ---
+### Category
+
+`category: <id>` in `layout.yml` says which group the layout is listed under in
+Settings › Layouts and `zenmd layouts`. Page templates take the same key and
+the same list (`engine/layouts/category.go`):
+
+| id | Shown as |
+|---|---|
+| `pages` | General pages |
+| `docs` | Technical documentation |
+| `reference` | Reference and glossary |
+| `project` | Specs and releases |
+| `present` | Presentations and courses |
+| `other` | Other: none named, or an unknown one |
+
+It is only a label. Zenmark before 0.10.0 refuses a `layout.yml` that has the
+key, so leave it out of a layout that older versions must load.
+
 ## Added
 - …
 ```
