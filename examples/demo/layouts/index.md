@@ -56,6 +56,7 @@ has these layouts, grouped by what they are for.
 | [course](course.md) | a page shown as steps, unlocked by checklists |
 | [handout](handout.md) | a one-pager on a paper sheet |
 | [slides](slides.md) | a page shown as slides, one at a time |
+
 ## In Settings
 
 Settings has a **Layouts** section that lists the
