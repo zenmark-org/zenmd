@@ -120,6 +120,43 @@ test("an editor window without a folder shows the error view", async () => {
   expect(log).toEqual([]);
 });
 
+const GLOBAL = "?window=editor&path=zen%3Aconfig%2Fglobal";
+
+test("the global config opens in an editor window without a folder", async () => {
+  const s = boot(createFakeApi(), GLOBAL);
+  await s.start();
+  expect(root.querySelector('[role="alert"]')).toBeNull();
+  expect(log).toEqual(["mount editor zen:config/global"]);
+  expect(root.querySelector(".zen-editor-window-title")?.textContent).toBe("config.yml");
+  expect(s.store.get().workspace).toBeNull();
+  expect(s.store.get().path).toBe("zen:config/global");
+});
+
+test("the global config opens although the launch folder failed", async () => {
+  const s = boot(createFakeApi({ startup: { workspace: null, page: "", mode: "read", error: "could not open" } as never }), GLOBAL);
+  await s.start();
+  expect(root.querySelector('[role="alert"]')).toBeNull();
+  expect(log).toEqual(["mount editor zen:config/global"]);
+});
+
+test("the workspace config without a folder still shows the error view", async () => {
+  const s = boot(createFakeApi(), "?window=editor&path=zen%3Aconfig%2Fworkspace");
+  await s.start();
+  expect(root.querySelector('[role="alert"]')?.textContent).toContain("No folder is open");
+});
+
+test("opening a folder later does not replace the global config window", async () => {
+  const api = createFakeApi();
+  const s = boot(api, GLOBAL);
+  await s.start();
+  api.emit("workspace:changed", sampleWorkspace());
+  api.emit("workspace:opened", { workspace: sampleWorkspace(), page: "README.md", mode: "read" } as never);
+  await tick();
+  expect(s.store.get().workspace).toBeNull();
+  expect(root.querySelector(".zen-editor-window-title")?.textContent).toBe("config.yml");
+  expect(log).toEqual(["mount editor zen:config/global"]);
+});
+
 test("destroy unmounts the editor", async () => {
   const s = boot(withWorkspace());
   await s.start();
