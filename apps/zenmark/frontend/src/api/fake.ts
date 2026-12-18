@@ -31,7 +31,7 @@ const plugin = (p: PluginSeed): PluginInfo => ({
 export type LayoutSeed = Pick<LayoutInfo, "id" | "version" | "description" | "source" | "status"> & Partial<Omit<LayoutInfo, "kind">>;
 
 const layoutInfo = (l: LayoutSeed): LayoutInfo => ({
-  hasTemplate: false, hasScript: false, problem: "",
+  hasTemplate: false, hasScript: false, problem: "", category: "other", categoryLabel: "Other",
   ...l,
   kind: "layout",
   fields: (l.fields ?? []).map((f) => ({ ...f })),
@@ -80,21 +80,21 @@ export type FakeOptions = {
 
 const SAMPLE_PAGE_TEMPLATES: PageTemplate[] = [
   {
-    id: "how-to", name: "How-to guide", description: "Steps that get the reader to one result", version: "1.0.0", layout: "docs", source: "builtin", edited: false, path: "/Users/me/Library/Application Support/zenmark/templates/pages/how-to.yml",
+    id: "how-to", name: "How-to guide", description: "Steps that get the reader to one result", version: "1.0.0", layout: "docs", category: "docs", categoryLabel: "Technical documentation", source: "builtin", edited: false, path: "/Users/me/Library/Application Support/zenmark/templates/pages/how-to.yml",
     fields: [{ name: "title", type: "string", required: true, default: "" }],
     outline: [],
     skeleton: "# {{title}}\n\nOne paragraph that names the task.\n\n## Steps\n\n1. The first step\n2. The second step\n",
     update: "", error: "", rules: [],
   },
   {
-    id: "release-notes", name: "Release notes", description: "What changed in one release: Added, Changed, Fixed", version: "1.1.0", layout: "release", source: "builtin", edited: true, path: "/Users/me/Library/Application Support/zenmark/templates/pages/release-notes.yml",
+    id: "release-notes", name: "Release notes", description: "What changed in one release: Added, Changed, Fixed", version: "1.1.0", layout: "release", category: "project", categoryLabel: "Specs and releases", source: "builtin", edited: true, path: "/Users/me/Library/Application Support/zenmark/templates/pages/release-notes.yml",
     fields: [{ name: "title", type: "string", required: true, default: "" }, { name: "version", type: "string", required: true, default: "" }, { name: "date", type: "date", required: true, default: "{{today}}" }],
     outline: [],
     skeleton: "# {{title}} {{version}}\n\n## Added\n\n- A new thing\n",
     update: "", error: "", rules: [],
   },
   {
-    id: "term", name: "Glossary term", description: "One term and its definition, one file per term", version: "1.0.0", layout: "term", source: "builtin", edited: false, path: "/Users/me/Library/Application Support/zenmark/templates/pages/term.yml",
+    id: "term", name: "Glossary term", description: "One term and its definition, one file per term", version: "1.0.0", layout: "term", category: "reference", categoryLabel: "Reference and glossary", source: "builtin", edited: false, path: "/Users/me/Library/Application Support/zenmark/templates/pages/term.yml",
     fields: [{ name: "title", type: "string", required: true, default: "" }, { name: "aliases", type: "list", required: false, default: "" }],
     outline: [],
     skeleton: "The definition in one or two sentences.\n\n## Examples\n\nAn example of the term in use.\n",

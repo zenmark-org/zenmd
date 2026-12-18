@@ -39,8 +39,10 @@ export type LayoutInfo = {
   hasTemplate: boolean; hasScript: boolean;
   fields: LayoutField[]; options: PluginOption[];
   help: { summary: string; snippets: PluginSnippet[] };
-  /** Why an invalid layout was rejected, "" otherwise. */
+  /** Why an invalid layout was rejected, or a note about a valid one (an unknown category); "" otherwise. */
   problem: string;
+  /** The group Settings lists it under: an id of the engine's fixed list ("other" for none) and its label. */
+  category: string; categoryLabel: string;
 };
 /** error: the folder given at launch did not open (workspace is then null). */
 export type Startup = { workspace: Workspace | null; page: string; mode: "read" | "edit"; error?: string; addons?: AddonInfo[]; build?: BuildInfo };
@@ -53,6 +55,8 @@ export type SiteTemplate = {
 /** A page template (Settings › Templates): where it comes from, its fields, structure outline and skeleton. */
 export type PageTemplate = {
   id: string; name: string; description: string; version: string; layout: string;
+  /** The group Settings lists it under: an id of the engine's fixed list ("other" for none) and its label. */
+  category: string; categoryLabel: string;
   /** builtin: Zenmark's own (no copy on this Mac, or an installed copy in templates/pages); custom: a file you added to templates/pages; folder: the open folder's .zen/templates. */
   source: "builtin" | "custom" | "folder";
   /** An installed copy of a built-in template that you edited. */
@@ -366,20 +370,20 @@ function devOptions(): FakeOptions {
     return { available: true, alerts };
   };
   const layout = (id: string, source: "builtin" | "folder" | "user", status: LayoutInfo["status"], description: string, more: Partial<LayoutInfo> = {}): LayoutInfo => ({
-    id, version: "1.0.0", description, source, status, kind: "layout", hasTemplate: false, hasScript: false, problem: "", fields: [], options: [],
+    id, version: "1.0.0", description, source, status, kind: "layout", hasTemplate: false, hasScript: false, problem: "", category: "other", categoryLabel: "Other", fields: [], options: [],
     help: { summary: "", snippets: [] }, ...more,
   });
   const frontmatter = (id: string, extra = "") => `---\nlayout: ${id}\n${extra}---\n# Title\n\nText.`;
   const layouts: LayoutInfo[] = [
-    layout("article", "builtin", "on", "The reading view: a single column.", { help: { summary: "The default look: a reading column.", snippets: [{ title: "A plain page", markdown: frontmatter("article") }] } }),
-    layout("docs", "builtin", "on", "Documentation: contents rail, Prev / Next.", { hasTemplate: true, help: { summary: "A docs page with an on-page contents rail.", snippets: [{ title: "A docs page", markdown: frontmatter("docs") }] } }),
-    layout("post", "builtin", "on", "A blog post with cover, date and author.", {
+    layout("article", "builtin", "on", "The reading view: a single column.", { category: "pages", categoryLabel: "General pages", help: { summary: "The default look: a reading column.", snippets: [{ title: "A plain page", markdown: frontmatter("article") }] } }),
+    layout("post", "builtin", "on", "A blog post with cover, date and author.", { category: "pages", categoryLabel: "General pages",
       hasTemplate: true,
       fields: [{ name: "date", type: "date", description: "Publication date" }, { name: "author", type: "string", description: "" }, { name: "cover", type: "image", description: "Workspace image shown on top" }, { name: "tags", type: "list", description: "" }],
       options: [{ name: "toc", type: "bool", default: true, description: "Show an on-page contents list." }],
       help: { summary: "Cover, title, byline and tags above the text.", snippets: [{ title: "A post", markdown: frontmatter("post", "date: 2026-11-17\nauthor: Ada\n") }] },
     }),
-    layout("slides", "builtin", "on", "A presentation: --- starts the next slide.", { hasScript: true, help: { summary: "Turns a page into slides.", snippets: [{ title: "A deck", markdown: frontmatter("slides") }] } }),
+    layout("docs", "builtin", "on", "Documentation: contents rail, Prev / Next.", { category: "docs", categoryLabel: "Technical documentation", hasTemplate: true, help: { summary: "A docs page with an on-page contents rail.", snippets: [{ title: "A docs page", markdown: frontmatter("docs") }] } }),
+    layout("slides", "builtin", "on", "A presentation: --- starts the next slide.", { category: "present", categoryLabel: "Presentations and courses", hasScript: true, help: { summary: "Turns a page into slides.", snippets: [{ title: "A deck", markdown: frontmatter("slides") }] } }),
     layout("memo", "folder", "undecided", "A memo with to, from and date.", {
       hasTemplate: true, fields: [{ name: "to", type: "string", description: "Recipient" }, { name: "from", type: "string", description: "" }, { name: "date", type: "date", description: "" }],
       help: { summary: "A short memo.", snippets: [{ title: "A memo", markdown: frontmatter("memo", "to: Ann\nfrom: Bo\n") }] },

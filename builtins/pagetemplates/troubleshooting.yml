@@ -1,6 +1,7 @@
 id: troubleshooting
 name: Troubleshooting
 description: "One problem per page: what the reader sees, why it happens, and how to fix it"
+category: docs
 version: 1.0.0
 layout: troubleshooting
 fields:

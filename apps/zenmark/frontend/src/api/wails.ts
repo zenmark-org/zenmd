@@ -108,6 +108,8 @@ function layoutInfo(l: Record<string, any>): LayoutInfo {
     hasTemplate: l.hasTemplate === true,
     hasScript: l.hasScript === true,
     problem: String(l.problem ?? ""),
+    category: String(l.category || "other"),
+    categoryLabel: String(l.categoryLabel || "Other"),
     fields: fields(l.fields),
     options: options(l.options),
     help: { summary: String(l.help?.summary ?? ""), snippets: snippets(l.help?.snippets) },
@@ -313,6 +315,7 @@ const api: Api = {
     const list = ((await call(Zen.PageTemplates())) ?? []) as Raw[];
     return list.map((t) => ({
       id: String(t?.id ?? ""), name: String(t?.name ?? ""), description: String(t?.description ?? ""), version: String(t?.version ?? ""), layout: String(t?.layout ?? ""),
+      category: String(t?.category || "other"), categoryLabel: String(t?.categoryLabel || "Other"),
       source: (t?.source === "folder" || t?.source === "custom" ? t.source : "builtin") as "builtin" | "custom" | "folder",
       edited: t?.edited === true,
       path: String(t?.path ?? ""),

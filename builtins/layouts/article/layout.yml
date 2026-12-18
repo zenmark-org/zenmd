@@ -1,6 +1,7 @@
 id: article
 version: 0.1.0
 description: The reading view (the default)
+category: pages
 structure:
   body:
     - heading: { level: 1, count: 1, severity: suggestion }

@@ -1,6 +1,7 @@
 id: post
 version: 0.1.0
 description: Blog post with cover, date, author and tags
+category: pages
 template: layout.html
 css: [post.css]
 fields:

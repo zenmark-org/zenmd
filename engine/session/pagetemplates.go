@@ -11,6 +11,7 @@ import (
 	"strings"
 
 	"github.com/zenmark-org/zenmd/engine/config"
+	"github.com/zenmark-org/zenmd/engine/layouts"
 	"github.com/zenmark-org/zenmd/engine/sitetemplates"
 )
 
@@ -30,20 +31,24 @@ type PageTemplateLine struct {
 
 // PageTemplateInfo is a page template as Settings › Templates shows it.
 type PageTemplateInfo struct {
-	ID          string              `json:"id"`
-	Name        string              `json:"name"`
-	Description string              `json:"description"`
-	Version     string              `json:"version"`
-	Layout      string              `json:"layout"`
-	Source      string              `json:"source"` // "builtin" (also an installed copy), "custom" (your file in templates/pages) or "folder" (.zen/templates)
-	Edited      bool                `json:"edited"` // an installed copy of a built-in one that you changed
-	Path        string              `json:"path"`   // the file, "" for a built-in one
-	Fields      []PageTemplateField `json:"fields"`
-	Outline     []PageTemplateLine  `json:"outline"`
-	Skeleton    string              `json:"skeleton"`
-	Update      string              `json:"update"` // a newer built-in version, "" for none
-	Error       string              `json:"error"`
-	Rules       []string            `json:"rules"` // the open folder's path rules that use it
+	ID          string `json:"id"`
+	Name        string `json:"name"`
+	Description string `json:"description"`
+	Version     string `json:"version"`
+	Layout      string `json:"layout"`
+	// Category is one of layouts.Categories (the id, "other" when none is named) and CategoryLabel its label;
+	// Settings groups the list by them.
+	Category      string              `json:"category"`
+	CategoryLabel string              `json:"categoryLabel"`
+	Source        string              `json:"source"` // "builtin" (also an installed copy), "custom" (your file in templates/pages) or "folder" (.zen/templates)
+	Edited        bool                `json:"edited"` // an installed copy of a built-in one that you changed
+	Path          string              `json:"path"`   // the file, "" for a built-in one
+	Fields        []PageTemplateField `json:"fields"`
+	Outline       []PageTemplateLine  `json:"outline"`
+	Skeleton      string              `json:"skeleton"`
+	Update        string              `json:"update"` // a newer built-in version, "" for none
+	Error         string              `json:"error"`
+	Rules         []string            `json:"rules"` // the open folder's path rules that use it
 }
 
 // PageListing is the page templates for the open folder (or none), with what went wrong.
@@ -94,6 +99,7 @@ func (t TemplatesAPI) pagesIn(root string, rules []config.TemplateRule) PageList
 	for _, p := range list {
 		info := PageTemplateInfo{
 			ID: p.ID, Name: p.Name, Description: p.Description, Version: p.Version, Layout: p.Layout,
+			Category: layouts.CategoryOf(p.Category), CategoryLabel: layouts.CategoryLabel(layouts.CategoryOf(p.Category)),
 			Source: p.Source, Edited: p.Edited, Path: p.Path, Skeleton: p.Skeleton, Update: p.Update, Error: p.Err,
 			Fields: []PageTemplateField{}, Outline: []PageTemplateLine{}, Rules: []string{},
 		}

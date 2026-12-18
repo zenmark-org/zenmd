@@ -13,6 +13,7 @@ const howTo = `id: how-to
 name: How-to guide
 description: Steps to one result
 version: VER
+category: docs
 layout: docs
 fields:
   title: { required: true }
@@ -35,7 +36,7 @@ skeleton: |
 func pagesFS(ver string) fstest.MapFS {
 	return fstest.MapFS{
 		"how-to.yml": {Data: []byte(strings.Replace(howTo, "VER", ver, 1))},
-		"term.yml":   {Data: []byte("id: term\nname: Term\ndescription: A term\nversion: " + ver + "\nlayout: term\nfields:\n  title: { required: true }\nskeleton: |\n  A definition.\n")},
+		"term.yml":   {Data: []byte("id: term\nname: Term\ndescription: A term\nversion: " + ver + "\ncategory: reference\nlayout: term\nfields:\n  title: { required: true }\nskeleton: |\n  A definition.\n")},
 	}
 }
 
@@ -114,8 +115,8 @@ func TestListPagesSources(t *testing.T) {
 	if len(list) != 3 {
 		t.Fatalf("list: %+v", list)
 	}
-	// The order on the left: this folder's own, then the copies in templates/pages, then the built-ins, each by name.
-	if list[0].ID != "term" || list[1].ID != "how-to" || list[2].ID != "lesson" {
+	// The order: by category (how-to is docs; the folder's term and your lesson name none: Other), then name.
+	if list[0].ID != "how-to" || list[1].ID != "lesson" || list[2].ID != "term" {
 		t.Errorf("order: %v %v %v", list[0].ID, list[1].ID, list[2].ID)
 	}
 	if by["term"].Source != SourceFolder || by["term"].Name != "Term here" || by["term"].Path != filepath.Join(root, ".zen", "templates", "term.yml") {
@@ -454,4 +455,88 @@ func TestRecordHeaderSaysZenmark(t *testing.T) {
 func realBuiltins(t *testing.T) fs.FS {
 	t.Helper()
 	return os.DirFS("../../builtins/pagetemplates")
+}
+
+func TestPageCategory(t *testing.T) {
+	dir, root := t.TempDir(), t.TempDir()
+	b := pagesFS("1.0.0")
+	if err := InstallPages(dir, b); err != nil {
+		t.Fatal(err)
+	}
+	by := func(root string) map[string]PageTemplate {
+		list, _ := ListPages(dir, b, root)
+		m := map[string]PageTemplate{}
+		for _, p := range list {
+			m[p.ID] = p
+		}
+		return m
+	}
+	// built-in and an unedited installed copy
+	m := by("")
+	if m["how-to"].Category != "docs" || m["term"].Category != "reference" {
+		t.Errorf("categories: %q %q", m["how-to"].Category, m["term"].Category)
+	}
+	// an installed copy that names none takes the built-in's, edited or not; no update is shown
+	put(t, dir, map[string]string{"pages/term.yml": "id: term\nname: My term\nversion: 1.0.0\nlayout: term\nfields:\n  title: {}\nskeleton: x\n"})
+	m = by("")
+	if p := m["term"]; p.Category != "reference" || !p.Edited || p.Update != "" {
+		t.Errorf("edited copy without a category: %+v", p)
+	}
+	// a category the copy names itself wins (case and spaces ignored)
+	put(t, dir, map[string]string{"pages/term.yml": "id: term\nname: My term\nversion: 1.0.0\ncategory: \" Project \"\nlayout: term\nfields:\n  title: {}\nskeleton: x\n"})
+	if got := by("")["term"].Category; got != "project" {
+		t.Errorf("own category: %q", got)
+	}
+	// an unknown one is Other
+	put(t, dir, map[string]string{"pages/term.yml": "id: term\nname: My term\nversion: 1.0.0\ncategory: <b>\nlayout: term\nfields:\n  title: {}\nskeleton: x\n"})
+	if got := by("")["term"].Category; got != "other" {
+		t.Errorf("unknown category: %q", got)
+	}
+	// your own file (not recorded) that names none is Other
+	put(t, dir, map[string]string{"pages/lesson.yml": "id: lesson\nname: Lesson\nskeleton: x\n"})
+	if got := by("")["lesson"].Category; got != "other" {
+		t.Errorf("custom: %q", got)
+	}
+	// a folder template that replaces a built-in id and names none is Other: it is the folder's own file
+	put(t, root, map[string]string{".zen/templates/how-to.yml": "id: how-to\nname: Ours\nskeleton: x\n"})
+	if p := by(root)["how-to"]; p.Source != SourceFolder || p.Category != "other" {
+		t.Errorf("folder how-to: %+v", p)
+	}
+	// an unreadable installed copy keeps its error and takes the built-in's category; an unreadable custom file is Other
+	put(t, dir, map[string]string{"pages/how-to.yml": "id: [broken\n", "pages/odd.yml": "id: [broken\n"})
+	m = by("")
+	if p := m["how-to"]; p.Err == "" || p.Category != "docs" {
+		t.Errorf("unreadable copy: %+v", p)
+	}
+	if p := m["odd"]; p.Err == "" || p.Category != "other" {
+		t.Errorf("unreadable custom: %+v", p)
+	}
+}
+
+func TestPageCategoryKeyIsLoose(t *testing.T) {
+	// older versions ignore the key: parsePage never refuses it
+	p := parsePage("x", []byte("id: x\ncategory: [1, 2]\n"))
+	if p.Err != "" || p.Category != "other" {
+		t.Errorf("%+v", p)
+	}
+}
+
+func TestListPagesSortedByCategoryThenName(t *testing.T) {
+	dir := t.TempDir()
+	b := fstest.MapFS{
+		"a-ref.yml":  {Data: []byte("id: a-ref\nname: Zed ref\nversion: 1.0.0\ncategory: reference\nskeleton: x\n")},
+		"b-ref.yml":  {Data: []byte("id: b-ref\nname: Alpha ref\nversion: 1.0.0\ncategory: reference\nskeleton: x\n")},
+		"c-docs.yml": {Data: []byte("id: c-docs\nname: Docs\nversion: 1.0.0\ncategory: docs\nskeleton: x\n")},
+		"d-none.yml": {Data: []byte("id: d-none\nname: Aaa\nversion: 1.0.0\nskeleton: x\n")},
+		"e-same.yml": {Data: []byte("id: e-same\nname: Same\nversion: 1.0.0\ncategory: pages\nskeleton: x\n")},
+		"f-same.yml": {Data: []byte("id: f-same\nname: Same\nversion: 1.0.0\ncategory: pages\nskeleton: x\n")},
+	}
+	list, _ := ListPages(dir, b, "")
+	var ids []string
+	for _, p := range list {
+		ids = append(ids, p.ID)
+	}
+	if got := strings.Join(ids, " "); got != "e-same f-same c-docs b-ref a-ref d-none" {
+		t.Errorf("order: %s", got)
+	}
 }

@@ -1,6 +1,7 @@
 id: term
 name: Glossary term
 description: "One term and its definition, one file per term"
+category: reference
 version: 1.0.0
 layout: term
 fields:

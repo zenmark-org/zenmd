@@ -1,6 +1,7 @@
 id: term
 version: 0.1.0
 description: A glossary term with its definition, see-also links and neighbours
+category: reference
 template: layout.html
 css: [term.css]
 fields:

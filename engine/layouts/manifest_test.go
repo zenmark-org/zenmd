@@ -249,3 +249,51 @@ func TestManifestTitlePattern(t *testing.T) {
 		t.Errorf("a pattern that names no field must be refused, got %v", err)
 	}
 }
+
+func layoutWith(t *testing.T, extra string) (*Layout, error) {
+	t.Helper()
+	return Load(write(t, "cat", map[string]string{
+		"layout.yml": "id: cat\nversion: 1.0.0\ncss: [a.css]\n" + extra,
+		"a.css":      "p{}",
+	}), SourceFolder)
+}
+
+func TestManifestCategory(t *testing.T) {
+	for extra, want := range map[string]string{
+		"category: present\n":       "present",
+		"category: \" Present \"\n": "present", // case and spaces are ignored
+		"category: DOCS\n":          "docs",
+		"category: \"\"\n":          "",
+		"":                          "",
+	} {
+		l, err := layoutWith(t, extra)
+		if err != nil {
+			t.Fatalf("%q: %v", extra, err)
+		}
+		if got := l.Manifest().Category; got != want {
+			t.Errorf("%q: category %q, want %q", extra, got, want)
+		}
+		if len(l.Notes()) != 0 {
+			t.Errorf("%q: notes %v", extra, l.Notes())
+		}
+	}
+}
+
+func TestManifestUnknownCategory(t *testing.T) {
+	l, err := layoutWith(t, "category: \"<b>x</b>\"\n")
+	if err != nil {
+		t.Fatalf("an unknown category is not an error: %v", err)
+	}
+	if got := l.Manifest().Category; got != "other" {
+		t.Errorf("category %q, want other", got)
+	}
+	notes := l.Notes()
+	if len(notes) != 1 || notes[0] != `unknown category "<b>x</b>"; it is listed under Other` {
+		t.Errorf("notes %q", notes)
+	}
+	// "other" itself is fine and says nothing.
+	l, err = layoutWith(t, "category: other\n")
+	if err != nil || len(l.Notes()) != 0 || l.Manifest().Category != "other" {
+		t.Errorf("category other: %v %v", err, l.Notes())
+	}
+}

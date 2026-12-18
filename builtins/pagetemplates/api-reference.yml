@@ -1,6 +1,7 @@
 id: api-reference
 name: API reference
 description: "An API from its OpenAPI file: every endpoint, parameter and response"
+category: reference
 version: 1.0.0
 layout: docs
 fields:

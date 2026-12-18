@@ -1,6 +1,7 @@
 id: spec
 version: 1.0.0
 description: "A spec page: a header with its status, wave, target, branch, dependencies and owned paths, a Copy Prompt button, and the sections a spec has"
+category: project
 template: layout.html
 css: [spec.css]
 js: [spec.js]

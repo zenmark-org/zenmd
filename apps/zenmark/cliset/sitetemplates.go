@@ -1,6 +1,7 @@
 package cliset
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -197,16 +198,32 @@ func initPages(tpls session.TemplatesAPI, i cli.Init, stdout, stderr io.Writer) 
 		fmt.Fprintln(stderr, "zenmd: "+l.Note)
 	}
 	if i.List {
+		if i.JSON {
+			b, err := json.MarshalIndent(l.Templates, "", "  ")
+			if err != nil {
+				return err
+			}
+			fmt.Fprintln(stdout, string(b))
+			return nil
+		}
 		width := 0
 		for _, p := range l.Templates {
 			width = max(width, len(p.ID))
 		}
-		for _, p := range l.Templates {
+		label := ""
+		for _, p := range l.Templates { // already by category, then name
+			if p.CategoryLabel != label {
+				if label != "" {
+					fmt.Fprintln(stdout)
+				}
+				label = p.CategoryLabel
+				fmt.Fprintln(stdout, label)
+			}
 			if p.Error != "" {
-				fmt.Fprintf(stdout, "%-*s  (invalid: %s)  %s\n", width, p.ID, p.Error, p.Path)
+				fmt.Fprintf(stdout, "  %-*s  (invalid: %s)  %s\n", width, p.ID, p.Error, p.Path)
 				continue
 			}
-			line := fmt.Sprintf("%-*s  %-9s", width, p.ID, SourceLabel(p.Source, p.Edited))
+			line := fmt.Sprintf("  %-*s  %-9s", width, p.ID, SourceLabel(p.Source, p.Edited))
 			if p.Version != "" {
 				line += "  " + p.Version
 			}

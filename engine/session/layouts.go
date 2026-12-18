@@ -39,6 +39,10 @@ type LayoutInfo struct {
 	Options     []LayoutOption `json:"options"`
 	Help        PluginHelp     `json:"help"`
 	Problem     string         `json:"problem"`
+	// Category is one of layouts.Categories (the id, "other" for a layout that names none) and
+	// CategoryLabel is its label; Settings groups the list by them.
+	Category      string `json:"category"`
+	CategoryLabel string `json:"categoryLabel"`
 }
 
 // LayoutField is a frontmatter field a layout reads.
@@ -62,8 +66,10 @@ func layoutInfo(l *layouts.Layout) LayoutInfo {
 		ID: m.ID, Version: m.Version, Description: m.Description, Source: l.Source(), Kind: "layout",
 		HasTemplate: l.HasTemplate(), HasScript: l.HasScript(),
 		Fields: []LayoutField{}, Options: []LayoutOption{},
-		Help: PluginHelp{Summary: m.Help.Summary, Snippets: []PluginSnippet{}},
+		Help:     PluginHelp{Summary: m.Help.Summary, Snippets: []PluginSnippet{}},
+		Category: layouts.CategoryOf(m.Category), Problem: strings.Join(l.Notes(), "; "),
 	}
+	info.CategoryLabel = layouts.CategoryLabel(info.Category)
 	for _, f := range m.Fields {
 		info.Fields = append(info.Fields, LayoutField{Name: f.Name, Type: f.Type, Description: f.Description})
 	}
@@ -79,6 +85,7 @@ func layoutInfo(l *layouts.Layout) LayoutInfo {
 func invalidLayoutInfo(id, source, problem string) LayoutInfo {
 	return LayoutInfo{
 		ID: id, Source: source, Status: "invalid", Kind: "layout", Problem: problem,
+		Category: "other", CategoryLabel: layouts.CategoryLabel("other"),
 		Fields: []LayoutField{}, Options: []LayoutOption{}, Help: PluginHelp{Snippets: []PluginSnippet{}},
 	}
 }
@@ -252,18 +259,27 @@ func (s *Session) Layouts() []LayoutInfo {
 		info.Status = "on"
 		out = append(out, info)
 	}
-	if s.lay == nil {
-		return out
-	}
-	for _, c := range s.lay.cands {
-		info := layoutInfo(c.l)
-		info.Status = c.status
-		if c.status == "allowed" {
-			info.Status = "on"
+	if s.lay != nil {
+		for _, c := range s.lay.cands {
+			info := layoutInfo(c.l)
+			info.Status = c.status
+			if c.status == "allowed" {
+				info.Status = "on"
+			}
+			out = append(out, info)
 		}
-		out = append(out, info)
+		out = append(out, s.lay.invalid...)
 	}
-	return append(out, s.lay.invalid...)
+	// By category, then id; invalid layouts are under Other, in their id order. This is for every
+	// path, a folder open or not: the app and the CLI never sort for themselves.
+	sort.SliceStable(out, func(i, j int) bool {
+		a, b := out[i], out[j]
+		if ca, cb := layouts.CategoryIndex(a.Category), layouts.CategoryIndex(b.Category); ca != cb {
+			return ca < cb
+		}
+		return a.ID < b.ID
+	})
+	return out
 }
 
 // LayoutTrust records the user's decision about a folder or user layout and

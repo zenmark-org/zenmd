@@ -39,7 +39,7 @@ export function createLayoutsSection(opts: { api: Api }): LayoutsSection {
       failure = `Could not list layouts: ${message(err)}`;
       return [];
     }
-    return layouts.map((l): SettingsItem => ({ id: l.id, label: l.id, note: exceptionNote(l.status, l.source === "builtin", SOURCE_LABEL[l.source]) || undefined }));
+    return layouts.map((l): SettingsItem => ({ id: l.id, label: l.id, group: l.categoryLabel || undefined, note: exceptionNote(l.status, l.source === "builtin", SOURCE_LABEL[l.source]) || undefined }));
   }
 
   async function trust(btn: HTMLElement, id: string, allow: boolean): Promise<void> {
@@ -126,6 +126,7 @@ export function createLayoutsSection(opts: { api: Api }): LayoutsSection {
     const head = el("div", "zen-plugin-help-head");
     if (l.version) head.append(el("span", "zen-settings-plugin-version", l.version));
     head.append(el("span", "zen-settings-plugin-kind", SOURCE_LABEL[l.source]), el("span", "zen-settings-plugin-state", STATUS_LABEL[l.status]));
+    if (l.categoryLabel) head.append(el("span", "zen-settings-plugin-category", l.categoryLabel));
     const status = el("p", "zen-settings-status zen-settings-plugins-status", trustError);
     status.setAttribute("role", "status");
     trustError = "";

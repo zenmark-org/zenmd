@@ -1,6 +1,7 @@
 id: handout
 version: 0.1.0
 description: Printable one-pager on a paper sheet
+category: present
 template: layout.html
 css: [handout.css]
 fields:

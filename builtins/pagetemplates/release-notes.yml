@@ -1,6 +1,7 @@
 id: release-notes
 name: Release notes
 description: "What changed in one release: Added, Changed, Fixed. The version is the title"
+category: project
 version: 1.1.0
 layout: release
 fields:

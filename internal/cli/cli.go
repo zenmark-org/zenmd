@@ -167,6 +167,7 @@ type Init struct {
 	// (print the template Template) and Update (bring Template to its newer version) say what to do,
 	// and ShowDir prints the whole templates folder.
 	Pages, Show bool
+	JSON        bool // zenmd templates list --json: the same list as JSON, with each template's category
 }
 
 // Initer does what `zenmd init` asks. It writes its result to stdout and notes
@@ -625,6 +626,8 @@ func runTemplates(args []string, cwd string, stdout, stderr io.Writer, initer In
 			return 0
 		case arg == "--dir":
 			in.ShowDir = true
+		case arg == "--json":
+			in.JSON = true
 		case strings.HasPrefix(arg, "-") && arg != "-":
 			return fail(stderr, usageError("unknown option "+arg))
 		default:
@@ -632,6 +635,8 @@ func runTemplates(args []string, cwd string, stdout, stderr io.Writer, initer In
 		}
 	}
 	switch {
+	case in.JSON && !(len(rest) == 1 && rest[0] == "list"):
+		return fail(stderr, usageError("--json goes with zenmd templates list"))
 	case in.ShowDir && len(rest) == 0:
 	case in.ShowDir:
 		return fail(stderr, usageError("zenmd templates --dir takes nothing else"))
