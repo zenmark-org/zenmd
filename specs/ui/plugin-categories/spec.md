@@ -57,6 +57,9 @@ reference docs and the demo group them by category, so a reader looking for
    the style Reader's "Markdown" heading already uses.
    - `SettingsItem` gains `group?: string`, and the frame draws a heading
      before the first row of each new group.
+   - The frame gathers the rows of a group under one heading, also when the
+     section lists them apart. A heading is `600 13px` in `--fg`, its count
+     stays quiet, and its rows are indented under the name.
    - Headings are `role="presentation"` and are skipped by ↑/↓, as Reader's
      is.
    - This is a change to the shared frame, so Layouts or Templates can group
