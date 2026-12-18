@@ -24,6 +24,7 @@ follows [Semantic Versioning](https://semver.org) (see docs/wiki/VERSIONING.md).
 - Go API: `NativePrint` and `PrintFromContext` in `kit/desktop` take the name of the paper to print on as a last argument; pass `""` for the system's default paper.
 
 ### Fixed
+- A model server (`endpoint:` agent) is asked for up to 8192 tokens, or the agent's `max_tokens:` in `config.yml`, so `mlx_lm.server` no longer stops a reasoning model such as Qwen3 at 512 tokens, all spent thinking. When a model still runs out while thinking, the failure says so instead of "The server answered with nothing."
 - Portable websites play step-by-step figures: `steps` loads with its helper file, and Lini figures are drawn by the lini tool even with `lini: browser`, which a page opened from disk cannot use; that note is one build warning (plugins/portable-scripts).
 - The spec layout's header card lines up with the text and the rail below it: both share one column measured in the page's font (layouts/spec).
 - The spec layout's header no longer stretches into tall, gappy rows on a page that has a card: it no longer uses the cards plugin's class (layouts/spec).
