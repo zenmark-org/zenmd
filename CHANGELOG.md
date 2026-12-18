@@ -6,6 +6,10 @@ follows [Semantic Versioning](https://semver.org) (see docs/wiki/VERSIONING.md).
 
 ## [Unreleased]
 
+## [0.10.0] - 2026-12-18
+
+Ask an agent about your pages: select text, or use the Agent panel beside the page, with a command-line agent such as Claude Code or a model running on your Mac. Answers can edit the page, and you see the changes before you accept them.
+
 ### Added
 - Right-click selected text in a page or the editor (or Edit › Selection Actions…, ⇧⌘A) to add a word to the dictionary, make a glossary term, copy it as a quote or search for it; hold ⇧ for the system's menu. `dictionary:` in `.zenmd.yml` and `config.yml`, and `zenmd dictionary add|remove|list` (ui/selection-menu).
 - Explain, fix or ask about selected text with a command-line agent you have installed, such as Claude Code: the answer streams into a panel beside the page, and Replace puts a fix in the editor. `agents:` in `config.yml`, Settings › Agents and `zenmd ask` (ui/selection-menu).
@@ -19,11 +23,16 @@ follows [Semantic Versioning](https://semver.org) (see docs/wiki/VERSIONING.md).
 - MyST `toctree` now shapes the sidebar: listed pages sit under the page in the toctree's order, `:hidden:` toctrees too; it also takes `:glob:`, `:reversed:`, `:numbered:`, `:maxdepth:`, `self` and paths from the folder's root, and a ```{toctree} in a folder without MyST says how to turn it on (engine/myst-toctree).
 
 ### Changed
+- New Site and `zenmd init` start Author and Owner with the full name of the account on this computer, not "the team"; a blueprint's `default:` can use `{{user}}` (core/init).
+- Category headings in Settings lists are bold and full contrast, with a quiet count and their rows indented beneath (ui/plugin-categories).
 - A built site reads at the app's width: 94ch of text on screen (about GitHub's column) instead of 68ch; print and PDF are unchanged.
 - The editor window is less crowded: problems are listed once, in the Inspector, with a count in the toolbar that opens them; a new editor window opens with no panels, the buttons follow the main window's order, and Split stacks when the Agent panel leaves too little room (#66).
 - Go API: `NativePrint` and `PrintFromContext` in `kit/desktop` take the name of the paper to print on as a last argument; pass `""` for the system's default paper.
 
 ### Fixed
+- New Site shows its yes/no options (Include example pages, Add an API reference) as check boxes again, not as text boxes holding "true" and "false"; Settings › Agents shows a model server's token limit.
+- `config.yml` opens in the editor with no folder open; it said "Zenmark could not start".
+- Settings › Plugins lists each category once; with no folder open the categories repeated.
 - A model server (`endpoint:` agent) is asked for up to 8192 tokens, or the agent's `max_tokens:` in `config.yml`, so `mlx_lm.server` no longer stops a reasoning model such as Qwen3 at 512 tokens, all spent thinking. When a model still runs out while thinking, the failure says so instead of "The server answered with nothing."
 - Portable websites play step-by-step figures: `steps` loads with its helper file, and Lini figures are drawn by the lini tool even with `lini: browser`, which a page opened from disk cannot use; that note is one build warning (plugins/portable-scripts).
 - The spec layout's header card lines up with the text and the rail below it: both share one column measured in the page's font (layouts/spec).
