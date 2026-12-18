@@ -174,13 +174,13 @@ describe("wails api", () => {
   it("maps the page template calls", async () => {
     const api = (await import("./wails")).default;
     results.PageTemplates = [
-      { id: "how-to", name: "How-to", description: "d", version: "1.0.0", layout: "docs", source: "custom", edited: true, path: "/p/how-to.yml", fields: [{ name: "title", type: "string", required: true, default: "", extra: 1 }], outline: [{ depth: 1, text: "list: ordered" }], skeleton: "# x", update: "1.1.0", error: "", rules: ["a/**", 3], extra: 1 },
+      { id: "how-to", name: "How-to", description: "d", version: "1.0.0", layout: "docs", category: "docs", categoryLabel: "Technical documentation", source: "custom", edited: true, path: "/p/how-to.yml", fields: [{ name: "title", type: "string", required: true, default: "", extra: 1 }], outline: [{ depth: 1, text: "list: ordered" }], skeleton: "# x", update: "1.1.0", error: "", rules: ["a/**", 3], extra: 1 },
       { id: "x", source: "weird" }, null,
     ];
     expect(await api.pageTemplates()).toEqual([
-      { id: "how-to", name: "How-to", description: "d", version: "1.0.0", layout: "docs", source: "custom", edited: true, path: "/p/how-to.yml", fields: [{ name: "title", type: "string", required: true, default: "" }], outline: [{ depth: 1, text: "list: ordered" }], skeleton: "# x", update: "1.1.0", error: "", rules: ["a/**", "3"] },
-      { id: "x", name: "", description: "", version: "", layout: "", source: "builtin", edited: false, path: "", fields: [], outline: [], skeleton: "", update: "", error: "", rules: [] },
-      { id: "", name: "", description: "", version: "", layout: "", source: "builtin", edited: false, path: "", fields: [], outline: [], skeleton: "", update: "", error: "", rules: [] },
+      { id: "how-to", name: "How-to", description: "d", version: "1.0.0", layout: "docs", category: "docs", categoryLabel: "Technical documentation", source: "custom", edited: true, path: "/p/how-to.yml", fields: [{ name: "title", type: "string", required: true, default: "" }], outline: [{ depth: 1, text: "list: ordered" }], skeleton: "# x", update: "1.1.0", error: "", rules: ["a/**", "3"] },
+      { id: "x", name: "", description: "", version: "", layout: "", category: "other", categoryLabel: "Other", source: "builtin", edited: false, path: "", fields: [], outline: [], skeleton: "", update: "", error: "", rules: [] },
+      { id: "", name: "", description: "", version: "", layout: "", category: "other", categoryLabel: "Other", source: "builtin", edited: false, path: "", fields: [], outline: [], skeleton: "", update: "", error: "", rules: [] },
     ]);
     results.PageTemplates = null;
     expect(await api.pageTemplates()).toEqual([]);
@@ -590,7 +590,7 @@ describe("wails api", () => {
     const api = (await import("./wails")).default;
     results.Layouts = [
       {
-        id: "memo", version: "0.1.0", description: "A memo", source: "folder", status: "undecided", kind: "layout", hasTemplate: true, hasScript: false, problem: "",
+        id: "memo", version: "0.1.0", description: "A memo", source: "folder", status: "undecided", kind: "layout", hasTemplate: true, hasScript: false, problem: "", category: "present", categoryLabel: "Presentations and courses",
         fields: [{ name: "to", type: "string", description: "Who" }, { name: "x" }, null],
         options: [{ name: "toc", type: "bool", default: true, description: "Rail" }, null],
         help: { summary: "S", snippets: [{ title: "A memo", markdown: "---\nlayout: memo\n---" }, null] },
@@ -599,10 +599,10 @@ describe("wails api", () => {
       { id: "article", source: "builtin", status: "on" },
       null,
     ];
-    const rest = { kind: "layout", hasTemplate: false, hasScript: false, problem: "", fields: [], options: [], help: { summary: "", snippets: [] } };
+    const rest = { kind: "layout", hasTemplate: false, hasScript: false, problem: "", category: "other", categoryLabel: "Other", fields: [], options: [], help: { summary: "", snippets: [] } };
     expect(await api.layouts()).toEqual([
       {
-        id: "memo", version: "0.1.0", description: "A memo", source: "folder", status: "undecided", kind: "layout", hasTemplate: true, hasScript: false, problem: "",
+        id: "memo", version: "0.1.0", description: "A memo", source: "folder", status: "undecided", kind: "layout", hasTemplate: true, hasScript: false, problem: "", category: "present", categoryLabel: "Presentations and courses",
         fields: [{ name: "to", type: "string", description: "Who" }, { name: "x", type: "", description: "" }],
         options: [{ name: "toc", type: "bool", default: true, description: "Rail" }],
         help: { summary: "S", snippets: [{ title: "A memo", markdown: "---\nlayout: memo\n---" }] },

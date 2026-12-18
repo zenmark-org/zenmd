@@ -382,12 +382,15 @@ func TestInitCommand(t *testing.T) {
 	}
 	// zenmd templates list, show, update and --dir: the page templates.
 	initd(run(t, h, nil, "templates", "list"), Init{Dir: h, Pages: true, List: true, Values: vals()})
+	initd(run(t, h, nil, "templates", "list", "--json"), Init{Dir: h, Pages: true, List: true, JSON: true, Values: vals()})
+	initd(run(t, h, nil, "templates", "--json", "list"), Init{Dir: h, Pages: true, List: true, JSON: true, Values: vals()})
 	initd(run(t, h, nil, "templates", "show", "how-to"), Init{Dir: h, Pages: true, Show: true, Template: "how-to", Values: vals()})
 	initd(run(t, h, nil, "templates", "update", "how-to"), Init{Dir: h, Pages: true, Update: true, Template: "how-to", Values: vals()})
 	initd(run(t, h, nil, "templates", "--dir"), Init{Dir: h, Pages: true, ShowDir: true, Values: vals()})
 	for _, a := range [][]string{
 		{"templates"}, {"templates", "show"}, {"templates", "update"}, {"templates", "show", "a", "b"}, {"templates", "list", "x"},
 		{"templates", "--dir", "list"}, {"templates", "new"}, {"templates", "list", "--nope"},
+		{"templates", "show", "how-to", "--json"}, {"templates", "update", "how-to", "--json"}, {"templates", "--dir", "--json"},
 	} {
 		r := run(t, h, nil, a...)
 		if r.code != 2 || r.inited || !strings.Contains(r.stderr, usageHint) {

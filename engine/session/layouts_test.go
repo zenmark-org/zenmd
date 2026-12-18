@@ -47,12 +47,12 @@ func TestLayoutsListJSON(t *testing.T) {
 	}
 	by := map[string]map[string]any{}
 	for _, it := range shape {
-		for _, k := range []string{"id", "version", "description", "source", "status", "kind", "hasTemplate", "hasScript", "fields", "options", "help", "problem"} {
+		for _, k := range []string{"id", "version", "description", "source", "status", "kind", "hasTemplate", "hasScript", "fields", "options", "help", "problem", "category", "categoryLabel"} {
 			if _, ok := it[k]; !ok {
 				t.Fatalf("JSON lacks %q: %s", k, raw)
 			}
 		}
-		if len(it) != 12 || it["kind"] != "layout" {
+		if len(it) != 14 || it["kind"] != "layout" {
 			t.Fatalf("JSON shape: %s", raw)
 		}
 		for _, k := range []string{"fields", "options"} {
@@ -500,5 +500,78 @@ func TestReleasePagesTitleIsTheVersion(t *testing.T) {
 	}
 	if strings.Index(idx.HTML, "0.10.0") > strings.Index(idx.HTML, "0.2.0") || strings.Index(idx.HTML, "0.2.0") > strings.Index(idx.HTML, "0.1.0<") {
 		t.Errorf("cards are not newest first:\n%s", idx.HTML)
+	}
+}
+
+func TestLayoutsSortedByCategory(t *testing.T) {
+	files := map[string]string{
+		"README.md":                      "# Home\n",
+		".zen/layouts/zdeck/layout.yml":  "id: zdeck\nversion: 1.0.0\ncategory: Present\ncss: [a.css]\n",
+		".zen/layouts/zdeck/a.css":       "p {}",
+		".zen/layouts/aplain/layout.yml": "id: aplain\nversion: 1.0.0\ncss: [a.css]\n",
+		".zen/layouts/aplain/a.css":      "p {}",
+		".zen/layouts/odd/layout.yml":    "id: odd\nversion: 1.0.0\ncategory: x\ncss: [a.css]\n",
+		".zen/layouts/odd/a.css":         "p {}",
+		".zen/layouts/broken/layout.yml": "id: broken\nversion: nope\ncategory: pages\ncss: [a.css]\n",
+		".zen/layouts/broken/a.css":      "",
+	}
+	z, _, _ := openWith(t, pluginTree(t, files), t.TempDir(), true)
+	list := z.Layouts()
+	rank := map[string]int{"pages": 0, "docs": 1, "reference": 2, "project": 3, "present": 4, "other": 5}
+	for i := 1; i < len(list); i++ {
+		a, b := list[i-1], list[i]
+		if (a.Status == "invalid") != (b.Status == "invalid") {
+			if b.Status != "invalid" {
+				t.Errorf("invalid %s before %s", a.ID, b.ID)
+			}
+			continue
+		}
+		ra, rb := rank[a.Category], rank[b.Category]
+		if ra > rb || (ra == rb && a.ID > b.ID) {
+			t.Errorf("%s (%s) before %s (%s)", a.ID, a.Category, b.ID, b.Category)
+		}
+	}
+	for id, want := range map[string][2]string{
+		"article": {"pages", "General pages"}, "docs": {"docs", "Technical documentation"}, "glossary": {"reference", "Reference and glossary"},
+		"release": {"project", "Specs and releases"}, "slides": {"present", "Presentations and courses"},
+		"zdeck": {"present", "Presentations and courses"}, "aplain": {"other", "Other"}, "odd": {"other", "Other"}, "broken": {"other", "Other"},
+	} {
+		if got := layoutOf(t, z, id); got.Category != want[0] || got.CategoryLabel != want[1] {
+			t.Errorf("%s: %q %q, want %v", id, got.Category, got.CategoryLabel, want)
+		}
+	}
+	if o := layoutOf(t, z, "odd"); !strings.Contains(o.Problem, `unknown category "x"; it is listed under Other`) {
+		t.Errorf("odd: %+v", o)
+	}
+	if a := layoutOf(t, z, "aplain"); a.Problem != "" {
+		t.Errorf("a layout that names none has no note: %+v", a)
+	}
+}
+
+// With no folder open the list is in the same order too.
+func TestLayoutsSortedWithNoFolder(t *testing.T) {
+	z := New(Options{GlobalPath: filepath.Join(t.TempDir(), "config.yml")})
+	defer z.Close()
+	list := z.Layouts()
+	if len(list) == 0 {
+		t.Fatal("no built-in layouts")
+	}
+	rank := map[string]int{"pages": 0, "docs": 1, "reference": 2, "project": 3, "present": 4, "other": 5}
+	seen := map[string]bool{}
+	last := ""
+	for i, l := range list {
+		if l.Category == "" || l.CategoryLabel == "" {
+			t.Errorf("%s has no category", l.ID)
+		}
+		if l.Category != last {
+			if seen[l.Category] {
+				t.Errorf("category %s is split in two runs", l.Category)
+			}
+			seen[l.Category] = true
+			last = l.Category
+		}
+		if i > 0 && (rank[list[i-1].Category] > rank[l.Category] || (list[i-1].Category == l.Category && list[i-1].ID > l.ID)) {
+			t.Errorf("%s before %s", list[i-1].ID, l.ID)
+		}
 	}
 }

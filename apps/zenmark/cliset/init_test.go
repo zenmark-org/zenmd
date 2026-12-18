@@ -2,6 +2,7 @@ package cliset
 
 import (
 	"bytes"
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"strings"
@@ -64,5 +65,47 @@ func TestNoAppAndNoPDF(t *testing.T) {
 	err = NoPDF(cli.ExportPDF{Dir: "/x"}, os.Stdout, os.Stderr)
 	if err == nil || err.Error() != "export pdf needs the Zenmark app on macOS" {
 		t.Errorf("NoPDF: %v", err)
+	}
+}
+
+// Behaviour 12: `zenmd templates list` prints its lines under the category headings, and --json
+// prints the same list with `category` and `categoryLabel`.
+func TestTemplatesListGrouped(t *testing.T) {
+	fakeHome(t)
+	var out, errOut bytes.Buffer
+	if err := InitSite(cli.Init{Pages: true, List: true, Values: map[string]string{}}, &out, &errOut); err != nil {
+		t.Fatal(err)
+	}
+	text := out.String()
+	last := -1
+	for _, h := range []string{"Technical documentation\n", "Reference and glossary\n", "Specs and releases\n"} {
+		i := strings.Index(text, h)
+		if i < 0 || i <= last {
+			t.Fatalf("heading %q missing or out of order:\n%s", h, text)
+		}
+		last = i
+	}
+	if strings.Index(text, "how-to") < strings.Index(text, "Technical documentation\n") || strings.Index(text, "how-to") > strings.Index(text, "Reference and glossary\n") {
+		t.Errorf("how-to is not under Technical documentation:\n%s", text)
+	}
+	if !strings.Contains(text, "release-notes") || strings.Index(text, "release-notes") < strings.Index(text, "Specs and releases\n") {
+		t.Errorf("release-notes is not under Specs and releases:\n%s", text)
+	}
+
+	out.Reset()
+	if err := InitSite(cli.Init{Pages: true, List: true, JSON: true, Values: map[string]string{}}, &out, &errOut); err != nil {
+		t.Fatal(err)
+	}
+	var list []map[string]any
+	if err := json.Unmarshal(out.Bytes(), &list); err != nil || len(list) == 0 {
+		t.Fatalf("%v: %s", err, out.String())
+	}
+	for _, p := range list {
+		if c, _ := p["category"].(string); c == "" {
+			t.Errorf("no category: %v", p)
+		}
+		if c, _ := p["categoryLabel"].(string); c == "" {
+			t.Errorf("no categoryLabel: %v", p)
+		}
 	}
 }

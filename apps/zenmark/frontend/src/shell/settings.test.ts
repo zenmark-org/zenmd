@@ -53,20 +53,20 @@ const TEMPLATES: SiteTemplate[] = [
 
 const PAGES: PageTemplate[] = [
   {
-    id: "lesson", name: "Lesson <b>plan</b>", description: "A lesson with <i>steps</i>", version: "", layout: "course", source: "folder", edited: false, path: "/Users/me/site/.zen/templates/lesson.yml",
+    id: "lesson", name: "Lesson <b>plan</b>", description: "A lesson with <i>steps</i>", version: "", layout: "course", category: "docs", categoryLabel: "Technical documentation", source: "folder", edited: false, path: "/Users/me/site/.zen/templates/lesson.yml",
     fields: [{ name: "title", type: "string", required: true, default: "" }, { name: "level", type: "string", required: false, default: "beginner" }],
     outline: [{ depth: 0, text: "heading: level 1, count 1" }, { depth: 0, text: "section: Steps" }, { depth: 1, text: "list: ordered, min-items 2" }, { depth: 0, text: "end" }],
     skeleton: "# {{title}}\n\n## Steps\n\n1. One\n", update: "", error: "", rules: ["lessons/**", "course/**"],
   },
   {
-    id: "how-to", name: "How-to guide", description: "Steps to one result", version: "1.0.0", layout: "docs", source: "builtin", edited: true, path: "/Users/me/Library/Application Support/zenmark/templates/pages/how-to.yml",
+    id: "how-to", name: "How-to guide", description: "Steps to one result", version: "1.0.0", layout: "docs", category: "docs", categoryLabel: "Technical documentation", source: "builtin", edited: true, path: "/Users/me/Library/Application Support/zenmark/templates/pages/how-to.yml",
     fields: [{ name: "title", type: "string", required: true, default: "" }], outline: [], skeleton: "# {{title}}\n\nText\n", update: "1.1.0", error: "", rules: [],
   },
   {
-    id: "term", name: "Glossary term", description: "One term", version: "", layout: "term", source: "builtin", edited: false, path: "",
+    id: "term", name: "Glossary term", description: "One term", version: "", layout: "term", category: "reference", categoryLabel: "Reference and glossary", source: "builtin", edited: false, path: "",
     fields: [], outline: [], skeleton: "The definition.\n", update: "", error: "", rules: [],
   },
-  { id: "broken", name: "broken", description: "", version: "", layout: "", source: "custom", edited: false, path: "/x/pages/broken.yml", fields: [], outline: [], skeleton: "", update: "", error: "did not find expected <u>key</u>", rules: [] },
+  { id: "broken", name: "broken", description: "", version: "", layout: "", category: "other", categoryLabel: "Other", source: "custom", edited: false, path: "/x/pages/broken.yml", fields: [], outline: [], skeleton: "", update: "", error: "did not find expected <u>key</u>", rules: [] },
 ];
 
 type Opts = {
@@ -603,28 +603,28 @@ test("All plugins: the main snippet of every plugin on one page", async () => {
 
 const LAYOUTS: LayoutInfo[] = [
   {
-    id: "article", version: "1.0.0", description: "The reading view", source: "builtin", status: "on", kind: "layout", hasTemplate: false, hasScript: false, problem: "",
+    id: "article", version: "1.0.0", description: "The reading view", source: "builtin", status: "on", kind: "layout", hasTemplate: false, hasScript: false, category: "pages", categoryLabel: "General pages", problem: "",
     fields: [], options: [],
     help: { summary: "The default <b>reading</b> column.", snippets: [{ title: "Plain page", markdown: "---\nlayout: article\n---\n# Title" }] },
   },
   {
-    id: "post", version: "1.0.0", description: "A blog post", source: "builtin", status: "on", kind: "layout", hasTemplate: true, hasScript: false, problem: "",
+    id: "post", version: "1.0.0", description: "A blog post", source: "builtin", status: "on", kind: "layout", hasTemplate: true, hasScript: false, category: "pages", categoryLabel: "General pages", problem: "",
     fields: [{ name: "date", type: "date", description: "Publication date" }, { name: "author", type: "string", description: "" }],
     options: [{ name: "toc", type: "bool", default: true, description: "Show a rail." }],
     help: { summary: "Cover, title, byline.", snippets: [{ title: "A post", markdown: "---\nlayout: post\ndate: 2026-11-17\n---\n# Title" }, { title: "Without a cover", markdown: "---\nlayout: { name: post, cover: false }\n---\n# T" }] },
   },
   {
-    id: "slides", version: "1.0.0", description: "A presentation", source: "builtin", status: "on", kind: "layout", hasTemplate: false, hasScript: true, problem: "",
+    id: "slides", version: "1.0.0", description: "A presentation", source: "builtin", status: "on", kind: "layout", hasTemplate: false, hasScript: true, category: "present", categoryLabel: "Presentations and courses", problem: "",
     fields: [], options: [], help: { summary: "", snippets: [{ title: "A deck", markdown: "---\nlayout: slides\n---\n# A\n\n---\n\n# B" }] },
   },
   {
-    id: "memo", version: "0.1.0", description: "A memo", source: "folder", status: "undecided", kind: "layout", hasTemplate: true, hasScript: true, problem: "",
+    id: "memo", version: "0.1.0", description: "A memo", source: "folder", status: "undecided", kind: "layout", hasTemplate: true, hasScript: true, category: "other", categoryLabel: "Other", problem: "",
     fields: [{ name: "to", type: "string", description: "Recipient" }], options: [],
     help: { summary: "A memo.", snippets: [{ title: "A memo", markdown: "---\nlayout: memo\nto: Ann\n---\n# Memo" }] },
   },
-  { id: "mine", version: "0.1.0", description: "", source: "user", status: "on", kind: "layout", hasTemplate: false, hasScript: false, problem: "", fields: [], options: [], help: { summary: "", snippets: [] } },
-  { id: "old", version: "0.1.0", description: "", source: "folder", status: "blocked", kind: "layout", hasTemplate: false, hasScript: false, problem: "", fields: [], options: [], help: { summary: "", snippets: [] } },
-  { id: "broken", version: "", description: "", source: "folder", status: "invalid", kind: "layout", hasTemplate: false, hasScript: false, problem: "layout.yml: template <b>x</b> not found", fields: [], options: [], help: { summary: "", snippets: [] } },
+  { id: "mine", version: "0.1.0", description: "", source: "user", status: "on", kind: "layout", hasTemplate: false, hasScript: false, category: "other", categoryLabel: "Other", problem: "", fields: [], options: [], help: { summary: "", snippets: [] } },
+  { id: "old", version: "0.1.0", description: "", source: "folder", status: "blocked", kind: "layout", hasTemplate: false, hasScript: false, category: "other", categoryLabel: "Other", problem: "", fields: [], options: [], help: { summary: "", snippets: [] } },
+  { id: "broken", version: "", description: "", source: "folder", status: "invalid", kind: "layout", hasTemplate: false, hasScript: false, category: "other", categoryLabel: "Other", problem: "layout.yml: template <b>x</b> not found", fields: [], options: [], help: { summary: "", snippets: [] } },
 ];
 
 const lHelp = (s: SettingsView) => detail(s, "layouts").querySelector<HTMLElement>(".zen-layout-help")!;
@@ -1141,3 +1141,40 @@ describe("Accessibility section", () => {
   });
 });
 
+
+const gl = (s: SettingsView, id: string) => Array.from(leftCol(s, id).querySelectorAll<HTMLElement>("[role=option], .zen-settings-list-heading")).map((e) => (e.classList.contains("zen-settings-list-heading") ? `#${e.textContent}` : e.dataset.item));
+
+test("layouts grouped by category", async () => {
+  const { s } = await layoutView();
+  // a heading with a count per category; the first group is open, the rest are folded but their rows are in the list;
+  // yours and the folder's sit in their category, with their notes, not in a group of their own
+  expect(gl(s, "layouts")).toEqual(["#General pages (2)", "article", "post", "#Presentations and courses (1)", "slides", "#Other (4)", "memo", "mine", "old", "broken"]);
+  expect(row(s, "layouts", "memo").querySelector(".zen-settings-item-note")!.textContent).toBe("Not allowed yet · This folder");
+  expect(row(s, "layouts", "mine").querySelector(".zen-settings-item-note")!.textContent).toBe("Your layouts");
+  // the category is in the meta line, last, beside the version and the source
+  row(s, "layouts", "slides").click();
+  const head = lHelp(s).querySelector<HTMLElement>(".zen-plugin-help-head")!;
+  expect(head.querySelector(".zen-settings-plugin-category")!.textContent).toBe("Presentations and courses");
+  expect(head.lastElementChild).toBe(head.querySelector(".zen-settings-plugin-category"));
+  // a category with no layout has no heading
+  expect(gl(s, "layouts").filter((x) => x?.startsWith("#")).join()).not.toContain("Technical documentation");
+});
+
+test("templates grouped by category", async () => {
+  const { s } = setup({ pageTemplates: PAGES });
+  await go(s, "templates");
+  expect(gl(s, "templates")).toEqual(["#Technical documentation (2)", "lesson", "how-to", "#Reference and glossary (1)", "term", "#Other (1)", "broken"]);
+  // the folder's and your own keep their notes
+  expect(row(s, "templates", "lesson").querySelector(".zen-settings-item-note")!.textContent).toBe("This folder");
+  expect(row(s, "templates", "broken").querySelector(".zen-settings-item-note")!.textContent).toBe("Invalid · Custom");
+  row(s, "templates", "term").click();
+  const head = detail(s, "templates").querySelector<HTMLElement>(".zen-plugin-help-head")!;
+  expect(head.querySelector(".zen-settings-plugin-category")!.textContent).toBe("Reference and glossary");
+  expect(head.lastElementChild).toBe(head.querySelector(".zen-settings-plugin-category"));
+});
+
+test("blueprints are not grouped", async () => {
+  const { s } = setup({ templates: TEMPLATES });
+  await go(s, "blueprints");
+  expect(gl(s, "blueprints").some((x) => x?.startsWith("#"))).toBe(false);
+});
