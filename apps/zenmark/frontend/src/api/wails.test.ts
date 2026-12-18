@@ -20,6 +20,7 @@ vi.mock("../../bindings/github.com/zenmark-org/zenmd/apps/zenmark/index.js", () 
     BuildOptions: binding("BuildOptions"),
     PickFolder: binding("PickFolder"),
     SiteTemplates: binding("SiteTemplates"),
+    Agents: binding("Agents"),
     OpenEnclosingFolder: binding("OpenEnclosingFolder"),
     Page: binding("Page"),
     Source: binding("Source"),
@@ -679,5 +680,18 @@ describe("wails api", () => {
       { key: "x", label: "X", default: "" },
     ]);
     expect("type" in t.ask[1]).toBe(false);
+  });
+
+  it("agents keeps maxTokens of a model server when it is a positive number", async () => {
+    const api = (await import("./wails")).default;
+    results.Agents = [
+      { id: "a", command: "", kind: "endpoint", endpoint: "http://x/v1", model: "m", maxTokens: 4096 },
+      { id: "b", command: "", kind: "endpoint", endpoint: "http://x/v1" },
+      { id: "c", command: "x", maxTokens: "9" },
+    ];
+    const l = await api.agents();
+    expect(l[0].maxTokens).toBe(4096);
+    expect("maxTokens" in l[1]).toBe(false);
+    expect("maxTokens" in l[2]).toBe(false);
   });
 });
