@@ -34,6 +34,11 @@ that you can edit, copy or add to. Use them from the command line
    ```
    Only `template.yml` is required. Every other file is copied as it is, except for the placeholders below.
 2. **Placeholders**: in `.md`, `.yml`, `.yaml`, `.txt` and `.css` files and in file names, `{{title}}`, `{{author}}`, `{{date}}` (YYYY-MM-DD) and `{{folder}}` (the target folder's name) are replaced by their values. Any `ask:` key is replaced too. This is plain text replacement, not a template language: nothing is executed. An unknown `{{name}}` is left as it is. Other files (images) are copied byte for byte.
+   An ask's `default:` may also be `{{user}}`: the full name of the account on this computer, in New Site and in
+   `zenmd init` alike; without one it is "the team". The engine fills it in when it lists and when it uses a blueprint,
+   so the app's form shows the name, to keep or change, before anything is written. The built-in blueprints use it for
+   Author and Owner. `user` cannot be an ask's key. Tests: `engine/sitetemplates/user_test.go`,
+   `engine/session/sitetemplates_test.go`, `internal/cli/init_test.go`.
 3. **Where templates live**: in `<templates dir>/sites/<id>/`. The default templates dir is `<zen config dir>/templates`, the folder next to `config.yml`. It can be changed in the global `config.yml` only:
    ```yaml
    templates:
