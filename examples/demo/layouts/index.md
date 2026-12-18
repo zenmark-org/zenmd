@@ -17,21 +17,47 @@ layout: article
 ```
 
 Every page uses [article](article.md) unless it names another. This build
-has these layouts:
+has these layouts, grouped by what they are for.
+
+## General pages
 
 | Layout | For |
 |---|---|
 | [article](article.md) | the reading view, the default |
-| [docs](docs.md) | documentation, with a contents rail and previous and next links |
-| [post](post.md) | blog posts, with a cover, date, author and tags |
 | [landing](landing.md) | the home page of a folder, with cards for its pages; this page uses it |
+| [post](post.md) | blog posts, with a cover, date, author and tags |
 | [wide](wide.md) | the whole pane, for wide tables and diagrams |
+
+## Technical documentation
+
+| Layout | For |
+|---|---|
+| [docs](docs.md) | documentation, with a contents rail and previous and next links |
+| troubleshooting | one problem and its fix: the problem as the heading, the exact error message under it, and the versions it affects; Technical documentation's Troubleshooting pages use it |
+
+## Reference and glossary
+
+| Layout | For |
+|---|---|
+| [glossary](glossary/index.md) | the A to Z index of a folder of terms, built from its pages |
+| term | one entry of a glossary: the definition, see also and neighbouring terms; each term in the [glossary](glossary/index.md) uses it |
+
+## Specs and releases
+
+| Layout | For |
+|---|---|
+| release | one release: the version is the title, with the date and an optional name |
+| spec | one spec: a header with its status, wave and dependencies, and the sections a spec has |
+
+## Presentations and courses
+
+| Layout | For |
+|---|---|
+| [course](course.md) | a page shown as steps, unlocked by checklists |
 | [handout](handout.md) | a one-pager on a paper sheet |
 | [slides](slides.md) | a page shown as slides, one at a time |
-| [course](course.md) | a page shown as steps, unlocked by checklists |
-| [glossary](glossary/index.md) | the A to Z index of a folder of terms, built from its pages |
-| troubleshooting | one problem and its fix: the problem as the heading, the exact error message under it, and the versions it affects; Technical documentation's Troubleshooting pages use it |
-| term | one entry of a glossary: the definition, see also and neighbouring terms; each term in the [glossary](glossary/index.md) uses it |
- Settings has a **Layouts** section that lists the
+## In Settings
+
+Settings has a **Layouts** section that lists the
 layouts with help and snippets to copy; see
 [Settings](../configuration/settings.md).

@@ -2,23 +2,45 @@
 
 One page for each built-in layout: what it is for, how to turn it on, the
 frontmatter fields and options it reads, and the sections it expects.
-[Built-in plugins and layouts](../builtins.md) lists them in one table.
+[Built-in plugins and layouts](../builtins.md) lists them with the plugins.
+
+## General pages
 
 | Layout | For |
 |---|---|
 | [article](article.md) | The reading view, the default. |
-| [docs](docs.md) | Documentation, with a contents rail and previous and next links. |
-| [post](post.md) | Blog posts, with a cover, date, author and tags. |
 | [landing](landing.md) | A folder's home, with cards for its pages. |
+| [post](post.md) | Blog posts, with a cover, date, author and tags. |
 | [wide](wide.md) | The whole pane, for wide tables and diagrams. |
+
+## Technical documentation
+
+| Layout | For |
+|---|---|
+| [docs](docs.md) | Documentation, with a contents rail and previous and next links. |
+| [troubleshooting](troubleshooting.md) | One problem and its fix, with the error message under the title. |
+
+## Reference and glossary
+
+| Layout | For |
+|---|---|
+| [glossary](glossary.md) | A glossary index, A to Z, built from the term pages. |
+| [term](term.md) | One glossary term. |
+
+## Specs and releases
+
+| Layout | For |
+|---|---|
+| [release](release.md) | One release; its title is its version. |
+| [spec](spec.md) | One spec, with a header for its status, wave and dependencies. |
+
+## Presentations and courses
+
+| Layout | For |
+|---|---|
+| [course](course.md) | Steps with progress, for a course. |
 | [handout](handout.md) | A one-pager on a paper sheet. |
 | [slides](slides.md) | A page shown as slides. |
-| [course](course.md) | Steps with progress, for a course. |
-| [term](term.md) | One glossary term. |
-| [glossary](glossary.md) | A glossary index, A to Z, built from the term pages. |
-| [release](release.md) | One release; its title is its version. |
-| [troubleshooting](troubleshooting.md) | One problem and its fix, with the error message under the title. |
-| [spec](spec.md) | One spec, with a header for its status, wave and dependencies. |
 
 ## Turn a layout on
 
