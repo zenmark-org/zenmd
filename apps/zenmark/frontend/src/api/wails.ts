@@ -292,7 +292,7 @@ const api: Api = {
     const list = ((await call(Zen.SiteTemplates())) ?? []) as Raw[];
     return list.map((t) => ({
       id: String(t?.id ?? ""), name: String(t?.name ?? ""), description: String(t?.description ?? ""), version: String(t?.version ?? ""),
-      ask: (Array.isArray(t?.ask) ? t.ask : []).map((a: Raw) => ({ key: String(a?.key ?? ""), label: String(a?.label ?? ""), default: String(a?.default ?? "") })),
+      ask: (Array.isArray(t?.ask) ? t.ask : []).map((a: Raw) => ({ key: String(a?.key ?? ""), label: String(a?.label ?? ""), default: String(a?.default ?? ""), ...(a?.type === "boolean" ? { type: "boolean" } : {}) })),
       builtin: t?.builtin === true, update: String(t?.update ?? ""), error: String(t?.error ?? ""),
     }));
   },
