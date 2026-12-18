@@ -145,3 +145,26 @@ func TestConfigInEditorWindow(t *testing.T) {
 		t.Fatal("OpenEditor accepted a config path")
 	}
 }
+
+func TestOpenGlobalConfigWithoutFolder(t *testing.T) {
+	global := filepath.Join(t.TempDir(), "zen", "config.yml")
+	z, err := newZen(zenOptions{Registry: plugins.NewRegistry(), GlobalPath: global, Events: &sink{}, Dialogs: &fakeDialogs{}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(z.close)
+	rig := newWindowRig(t)
+	z.windows = rig.m
+	if err := z.OpenConfig("global"); err != nil {
+		t.Fatal(err)
+	}
+	if len(rig.specs) != 1 || rig.specs[0].Name != desktop.EditorName("zen:config/global") || !strings.HasPrefix(rig.specs[0].Title, "config.yml") {
+		t.Fatalf("specs = %+v", rig.specs)
+	}
+	if err := z.Save("zen:config/global", "limits:\n  files: 2\n"); err != nil {
+		t.Fatal(err)
+	}
+	if b, _ := os.ReadFile(global); string(b) != "limits:\n  files: 2\n" {
+		t.Fatalf("saved: %q", b)
+	}
+}

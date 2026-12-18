@@ -61,6 +61,7 @@ export function windowKind(search: string): WindowKind {
   return q.get("window") === "editor" && path ? { kind: "editor", path } : { kind: "main" };
 }
 
+const GLOBAL_CONFIG = "zen:config/global";
 /** Editor-window titles for the settings files (see editor CONFIG_PREFIX). */
 const CONFIG_TITLES: Record<string, string> = {
   "zen:config/global": "config.yml — settings for all folders",
@@ -492,14 +493,14 @@ export function createShell(root: HTMLElement, { api, features, search, random =
     });
   }
 
-  function titleEditor(workspace: Workspace, path: string): void {
-    const title = CONFIG_TITLES[path] || findTitle(workspace.tree, path) || path.split("/").pop() || path;
+  function titleEditor(workspace: Workspace | null, path: string): void {
+    const title = CONFIG_TITLES[path] || (workspace ? findTitle(workspace.tree, path) : "") || path.split("/").pop() || path;
     if (editorTitle) editorTitle.textContent = title;
     doc.title = `${title} — Edit — ${BRAND}`;
   }
 
   /** The editor window: header (title + editor actions) over the editor. */
-  function showEditor(workspace: Workspace, path: string): void {
+  function showEditor(workspace: Workspace | null, path: string): void {
     closeFrame();
     store.set({ workspace, path, anchor: "", mode: "edit", page: undefined, dirty: false });
     const frame = el("div", "zen-editor-window");
@@ -663,6 +664,7 @@ export function createShell(root: HTMLElement, { api, features, search, random =
     if (kind.kind === "editor") {
       if (!hasFeature(api, "editor")) showError(new Error("This app is read-only"));
       else if (startup.workspace) showEditor(startup.workspace, kind.path);
+      else if (kind.path === GLOBAL_CONFIG) showEditor(null, kind.path); // the global config needs no folder
       else showError(new Error("No folder is open"));
     } else if (startup.workspace) {
       const last = has("reader") ? lastPage(startup.workspace) : null;
