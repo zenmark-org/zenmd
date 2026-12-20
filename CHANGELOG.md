@@ -6,6 +6,9 @@ follows [Semantic Versioning](https://semver.org) (see docs/wiki/VERSIONING.md).
 
 ## [Unreleased]
 
+### Changed
+- The techdocs blueprint puts the API reference in Reference (`reference/api.md`, `reference/openapi.yaml`) instead of its own API section; a blueprint page can name its own `template:` and the `files:` that come with it (engine/blueprint-page-template).
+
 ## [0.10.0] - 2026-12-18
 
 Ask an agent about your pages: select text, or use the Agent panel beside the page, with a command-line agent such as Claude Code or a model running on your Mac. Answers can edit the page, and you see the changes before you accept them.
