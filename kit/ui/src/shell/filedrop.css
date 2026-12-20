@@ -1,6 +1,6 @@
 /* Dropping a folder or file on the window (app/file-drop): while a file drag hovers the body, the Wails runtime adds
-   .file-drop-target-active to it. A thin dashed outline inset from the edge and a centred label; no hue, no
-   animation. Tokens only (docs/wiki/UI.md). */
+   .file-drop-target-active to it. A thin dashed outline inset from the edge and a centred label; no hue, and
+   nothing that moves. Tokens only (docs/wiki/UI.md). */
 
 .zen-file-drop {
   display: none;
