@@ -22,8 +22,14 @@ file in a large folder such as Downloads.
 In a terminal, a file inside a project, with a `.zenmd.yml` or a `.git` in a
 folder above it (below your home folder), opens that folder at the page. To
 open the file alone anyway: `zenmd notes.md --file`. Zenmark itself (File ›
-Open…, Open With, a double-click, the Dock) has no such rule: a file opens
-alone, and **Open Enclosing Folder** (⇧⌘O) opens its project.
+Open…, Open With, a double-click, the Dock, a drop on the window) has no
+such rule: a file opens alone, and **Open Enclosing Folder** (⇧⌘O) opens its project.
+
+:::tip{title="Drag and drop"}
+Drag a markdown file from Finder onto the Zenmark window to open it alone, or
+drag a folder to open it as the workspace. If you drop several items, the first
+folder or markdown file opens. Anything else shows *Could not open*.
+:::
 
 ## What is not there
 

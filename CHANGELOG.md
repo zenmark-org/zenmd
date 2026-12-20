@@ -6,6 +6,9 @@ follows [Semantic Versioning](https://semver.org) (see docs/wiki/VERSIONING.md).
 
 ## [Unreleased]
 
+### Added
+- Drag a folder or a markdown file onto the Zenmark window to open it, as File › Open… does: a folder opens as the workspace, a file opens alone (app/file-drop).
+
 ### Changed
 - The techdocs blueprint puts the API reference in Reference (`reference/api.md`, `reference/openapi.yaml`) instead of its own API section; a blueprint page can name its own `template:` and the `files:` that come with it (engine/blueprint-page-template).
 

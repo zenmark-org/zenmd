@@ -118,6 +118,8 @@ func Run(o Options) error {
 		Width:  1100, // replaced by the screen's work area at start (ApplicationStarted)
 		Height: 720,
 		URL:    "/",
+		// Files dragged from Finder open like Open With does (app/file-drop).
+		EnableFileDrop: o.OpenWith != nil,
 		// Hidden until the frontend drew its first screen (eventAppReady), so
 		// the launch shows no blank or half-drawn window.
 		Hidden: true,
@@ -182,6 +184,16 @@ func Run(o Options) error {
 	if o.OpenWith != nil {
 		a.Event.OnApplicationEvent(events.Common.ApplicationOpenedWithFile, func(e *application.ApplicationEvent) {
 			go handleOpenWith(e.Context().Filename(), os.Args[1:], o, windows.CloseEditorsWait, o.Sink.Emit, func(title, msg string) {
+				a.Dialog.Warning().SetTitle(title).SetMessage(msg).Show()
+			})
+		})
+	}
+
+	// Files dropped on the main window (the page marks the body as the drop target).
+	if o.OpenWith != nil {
+		win.OnWindowEvent(events.Common.WindowFilesDropped, func(e *application.WindowEvent) {
+			files := e.Context().DroppedFiles()
+			go handleDrop(files, o, windows.CloseEditorsWait, o.Sink.Emit, func(title, msg string) {
 				a.Dialog.Warning().SetTitle(title).SetMessage(msg).Show()
 			})
 		})
