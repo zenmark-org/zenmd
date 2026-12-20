@@ -43,9 +43,11 @@ type Index struct {
 // Page is a starting page of a section.
 type Page struct {
 	File, Title, Layout string
-	Set                 []KV   // frontmatter fields, in file order
-	When                string // the key of a boolean ask: the page is made, and linked, only when it is true
-	Example             bool   // an example page: example: true in its frontmatter and a first line that says so
+	Template            string   // page template id: the page's skeleton, and template: in its frontmatter
+	Files               []string // blueprint files in the section's folder made only with this page
+	Set                 []KV     // frontmatter fields, in file order
+	When                string   // the key of a boolean ask: the page is made, and linked, only when it is true
+	Example             bool     // an example page: example: true in its frontmatter and a first line that says so
 }
 
 // ExampleNote is the first line of an example page: a comment in its frontmatter.
@@ -215,6 +217,18 @@ func parsePages(what string, v *yaml.Node) ([]Page, error) {
 				p.Title, err = text("page title", x)
 			case "layout":
 				p.Layout, err = text("page layout", x)
+			case "template":
+				p.Template, err = text("page template", x)
+				if err == nil && !idRE.MatchString(p.Template) {
+					err = fmt.Errorf("%s page template: %q must be a page template id such as how-to", what, p.Template)
+				}
+			case "files":
+				p.Files, err = parseNames("page files", x)
+				for _, f := range p.Files {
+					if err == nil && !safeRel(f) {
+						err = fmt.Errorf("%s page files: %q must be a plain path inside the section folder", what, f)
+					}
+				}
 			case "when":
 				p.When, err = text("page when", x)
 				if err == nil && !askKeyRE.MatchString(p.When) {
@@ -244,6 +258,9 @@ func parsePages(what string, v *yaml.Node) ([]Page, error) {
 		}
 		if p.File == "" {
 			return nil, fmt.Errorf("%s: a page needs a file", what)
+		}
+		if p.Layout != "" && p.Template != "" {
+			return nil, fmt.Errorf("%s: page %s has both layout: and template:", what, p.File)
 		}
 		if p.Title == "" {
 			p.Title = strings.TrimSuffix(path.Base(p.File), ".md")
@@ -346,6 +363,18 @@ func (t Template) inactive(dest string, vals map[string]string) bool {
 	}
 	for _, s := range t.Sections {
 		if on[s.ID] {
+			if f := replace(s.Folder, vals); f != "" { // the files of a page that is not made
+				for _, p := range s.Pages {
+					if len(activePages([]Page{p}, vals)) > 0 {
+						continue
+					}
+					for _, pf := range p.Files {
+						if dest == f+"/"+replace(pf, vals) {
+							return true
+						}
+					}
+				}
+			}
 			continue
 		}
 		if s.File != "" && dest == replace(s.File, vals) {
@@ -689,6 +718,14 @@ func (t Template) generate(vals map[string]string) ([]generated, string, error) 
 			for _, kv := range p.Set {
 				set = append(set, KV{kv.Key, replace(kv.Value, vals)})
 			}
+			for _, f := range p.Files {
+				if t.fsys == nil {
+					break
+				}
+				if st, err := fs.Stat(t.fsys, path.Join(s.Folder, f)); err != nil || !st.Mode().IsRegular() {
+					return nil, "", fmt.Errorf("section %s: page %s: the file %q is not in the blueprint", s.ID, p.File, f)
+				}
+			}
 			var content string
 			if p.Layout != "" { // its own layout: no skeleton, and it follows no template
 				fm := []KV{{"layout", scalar(p.Layout)}, {"template", "false"}}
@@ -696,6 +733,17 @@ func (t Template) generate(vals map[string]string) ([]generated, string, error) 
 					fm = append(fm, KV{kv.Key, scalar(kv.Value)})
 				}
 				content = frontmatter(fm) + layoutBody(p.Layout, ptitle)
+			} else if p.Template != "" { // its own page template, named in its frontmatter
+				b, kvs, layout, err := body(p.Template, folder, "", ptitle, set)
+				if err != nil {
+					return nil, "", fmt.Errorf("section %s: page %s: %w", s.ID, p.File, err)
+				}
+				var fm []KV
+				if layout != "" && layout != t.Layout {
+					fm = append(fm, KV{"layout", layout})
+				}
+				fm = append(fm, KV{"template", scalar(p.Template)})
+				content = frontmatter(append(fm, kvs...)) + b
 			} else {
 				var err error
 				if content, err = t.sectionPage(s.Template, folder, ptitle, set, body); err != nil {

@@ -13,6 +13,7 @@ import (
 	"fmt"
 	"io/fs"
 	"regexp"
+	"slices"
 	"strings"
 
 	"gopkg.in/yaml.v3"
@@ -183,6 +184,9 @@ func ParseManifest(data []byte) (Template, error) {
 			return Template{}, fmt.Errorf("blueprint.yml: section %s: when: %q must name a boolean ask (type: boolean)", sec.ID, sec.When)
 		}
 		for _, p := range sec.Pages {
+			if p.Template != "" && !slices.Contains(t.PageTemplates, p.Template) {
+				return Template{}, fmt.Errorf("blueprint.yml: section %s: page %s: template %q must be listed in templates:", sec.ID, p.File, p.Template)
+			}
 			if p.When != "" && !boolean(p.When) {
 				return Template{}, fmt.Errorf("blueprint.yml: section %s: page %s: when: %q must name a boolean ask (type: boolean)", sec.ID, p.File, p.When)
 			}
@@ -190,6 +194,9 @@ func ParseManifest(data []byte) (Template, error) {
 	}
 	if t.Home != nil {
 		for _, p := range t.Home.Pages {
+			if p.Template != "" || len(p.Files) > 0 {
+				return Template{}, fmt.Errorf("blueprint.yml: home: page %s: template: and files: are for section pages only", p.File)
+			}
 			if p.When != "" && !boolean(p.When) {
 				return Template{}, fmt.Errorf("blueprint.yml: home: page %s: when: %q must name a boolean ask (type: boolean)", p.File, p.When)
 			}

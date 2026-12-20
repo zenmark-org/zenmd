@@ -1,7 +1,7 @@
 id: techdocs
 name: Technical documentation
 description: Overview, getting started, how-tos, explanation, reference, troubleshooting, releases and glossary
-version: 2.10.0
+version: 2.11.0
 order: 10
 requires: { layouts: [docs, landing, term, glossary, release, troubleshooting], plugins: [codeblock, diagram, openapi] }
 ask:
@@ -45,14 +45,7 @@ sections:
     index: { layout: landing, tagline: "Exact facts to look up" }
     pages:
       - { file: configuration.md, title: Configuration }
-  - id: api
-    title: API
-    folder: api
-    template: api-reference
-    when: api
-    index: { layout: landing, tagline: "Every endpoint, from the OpenAPI file" }
-    pages:
-      - { file: reference.md, title: API reference }
+      - { file: api.md, title: API reference, template: api-reference, when: api, files: [openapi.yaml] }
   - id: troubleshooting
     title: Troubleshooting
     folder: troubleshooting
