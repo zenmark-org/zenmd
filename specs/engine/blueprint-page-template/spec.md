@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | in progress |
+| Status | done |
 | Target version | 0.11.0 (MINOR: two new keys on a blueprint page, techdocs 2.11.0, api-reference 1.1.0) |
 | Branch | `feature/engine-blueprint-page-template` |
 | Wave | 90 |
