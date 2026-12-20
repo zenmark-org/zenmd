@@ -194,6 +194,9 @@ func ParseManifest(data []byte) (Template, error) {
 	}
 	if t.Home != nil {
 		for _, p := range t.Home.Pages {
+			if p.Template != "" || len(p.Files) > 0 {
+				return Template{}, fmt.Errorf("blueprint.yml: home: page %s: template: and files: are for section pages only", p.File)
+			}
 			if p.When != "" && !boolean(p.When) {
 				return Template{}, fmt.Errorf("blueprint.yml: home: page %s: when: %q must name a boolean ask (type: boolean)", p.File, p.When)
 			}

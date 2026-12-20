@@ -671,3 +671,15 @@ func TestPageFilesMissing(t *testing.T) {
 		}
 	}
 }
+
+// template: and files: on a home page are refused rather than ignored.
+func TestHomePageTemplateRefused(t *testing.T) {
+	for _, m := range []string{
+		"id: x\nname: X\nhome:\n  title: T\n  pages:\n    - { file: a.md, template: how-to }\ntemplates: [how-to]\n",
+		"id: x\nname: X\nhome:\n  title: T\n  pages:\n    - { file: a.md, files: [b.txt] }\n",
+	} {
+		if _, err := ParseManifest([]byte(m)); err == nil || !strings.Contains(err.Error(), "section pages only") {
+			t.Errorf("%q: err = %v", m, err)
+		}
+	}
+}
