@@ -552,3 +552,122 @@ func TestPageWhenParse(t *testing.T) {
 		}
 	}
 }
+
+const pageTemplateManifest = `id: docs
+name: Docs
+version: 1.0.0
+ask:
+  title: { label: Site title, default: "{{folder}}" }
+  api:   { label: API, type: boolean, default: false }
+layout: docs
+sections:
+  - id: reference
+    title: Reference
+    folder: reference
+    template: how-to
+    pages:
+      - { file: config.md, title: Configuration }
+      - { file: api.md, title: API reference, template: tutorial, when: api, files: [openapi.yaml] }
+templates: [how-to, tutorial]
+`
+
+func buildPageTemplate(t *testing.T, manifest string, vals map[string]string) (string, error) {
+	t.Helper()
+	fixedDate(t)
+	dir := t.TempDir()
+	root := filepath.Join(dir, "blueprints", "docs")
+	put(t, root, map[string]string{"blueprint.yml": manifest, "reference/openapi.yaml": "openapi: 3.0.0\n"})
+	list, _ := List(dir)
+	if len(list) != 1 {
+		t.Fatalf("%v", list)
+	}
+	tp := list[0]
+	tp.PageSource = pageTemplates()
+	if tp.Err != "" {
+		return "", errString(tp.Err)
+	}
+	target := filepath.Join(t.TempDir(), "My Docs")
+	v := map[string]string{"title": "My Docs", "author": "Ana", "product": "Zed"}
+	for k, x := range vals {
+		v[k] = x
+	}
+	_, err := Create(tp, target, v)
+	return target, err
+}
+
+type errString string
+
+func (e errString) Error() string { return string(e) }
+
+func TestPageTemplate(t *testing.T) {
+	target, err := buildPageTemplate(t, pageTemplateManifest, map[string]string{"api": "true"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	api := read(t, target, "reference/api.md")
+	if !strings.Contains(api, "template: tutorial") || !strings.Contains(api, "## Steps") || !strings.Contains(api, "By Ana for Zed") {
+		t.Errorf("api.md:\n%s", api)
+	}
+	if cfg := read(t, target, "reference/config.md"); strings.Contains(cfg, "template:") || strings.Contains(cfg, "## Steps") {
+		t.Errorf("config.md follows the section's template, not the page's:\n%s", cfg)
+	}
+	if idx := read(t, target, "reference/index.md"); !strings.Contains(idx, "(api.md)") {
+		t.Errorf("index:\n%s", idx)
+	}
+}
+
+func TestPageTemplateAndLayout(t *testing.T) {
+	m := strings.Replace(pageTemplateManifest, "template: tutorial, when", "template: tutorial, layout: slides, when", 1)
+	if _, err := buildPageTemplate(t, m, nil); err == nil {
+		t.Error("layout and template together were accepted")
+	}
+}
+
+func TestPageTemplateUnknown(t *testing.T) {
+	m := strings.Replace(pageTemplateManifest, "template: tutorial, when", "template: nosuch, when", 1)
+	m = strings.Replace(m, "templates: [how-to, tutorial]", "templates: [how-to, tutorial, nosuch]", 1)
+	_, err := buildPageTemplate(t, m, map[string]string{"api": "true"})
+	if err == nil || !strings.Contains(err.Error(), "nosuch") {
+		t.Errorf("err = %v", err)
+	}
+}
+
+func TestPageTemplateNotCopied(t *testing.T) {
+	m := strings.Replace(pageTemplateManifest, "templates: [how-to, tutorial]", "templates: [how-to]", 1)
+	_, err := buildPageTemplate(t, m, nil)
+	if err == nil || !strings.Contains(err.Error(), "api.md") || !strings.Contains(err.Error(), "tutorial") {
+		t.Errorf("err = %v", err)
+	}
+}
+
+func TestPageFiles(t *testing.T) {
+	on, err := buildPageTemplate(t, pageTemplateManifest, map[string]string{"api": "true"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := read(t, on, "reference/openapi.yaml"); !strings.Contains(got, "openapi: 3.0.0") {
+		t.Errorf("openapi.yaml:\n%s", got)
+	}
+	off, err := buildPageTemplate(t, pageTemplateManifest, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := "\n" + strings.Join(walk(t, off), "\n") + "\n"
+	for _, gone := range []string{"reference/api.md", "reference/openapi.yaml"} {
+		if strings.Contains(got, "\n"+gone+"\n") {
+			t.Errorf("%s made without the page:%s", gone, got)
+		}
+	}
+	if !strings.Contains(got, "\nreference/config.md\n") {
+		t.Errorf("config.md missing:%s", got)
+	}
+}
+
+func TestPageFilesMissing(t *testing.T) {
+	for _, f := range []string{"nosuch.yaml", "../x", "/etc/passwd"} {
+		m := strings.Replace(pageTemplateManifest, "files: [openapi.yaml]", "files: ["+f+"]", 1)
+		if _, err := buildPageTemplate(t, m, map[string]string{"api": "true"}); err == nil {
+			t.Errorf("files: [%s] accepted", f)
+		}
+	}
+}
