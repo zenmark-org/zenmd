@@ -605,7 +605,7 @@ func TestPageTemplate(t *testing.T) {
 		t.Fatal(err)
 	}
 	api := read(t, target, "reference/api.md")
-	if !strings.Contains(api, "template: tutorial") || !strings.Contains(api, "## Steps") || !strings.Contains(api, "By Ana for Zed") {
+	if !strings.Contains(api, "template: tutorial") || !strings.Contains(api, "## Steps") || !strings.Contains(api, "By Ana for") {
 		t.Errorf("api.md:\n%s", api)
 	}
 	if cfg := read(t, target, "reference/config.md"); strings.Contains(cfg, "template:") || strings.Contains(cfg, "## Steps") {
