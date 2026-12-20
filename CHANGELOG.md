@@ -6,6 +6,9 @@ follows [Semantic Versioning](https://semver.org) (see docs/wiki/VERSIONING.md).
 
 ## [Unreleased]
 
+### Added
+- Drag a folder or a markdown file onto the Zenmark window to open it, as File › Open… does: a folder opens as the workspace, a file opens alone (app/file-drop).
+
 ## [0.10.0] - 2026-12-18
 
 Ask an agent about your pages: select text, or use the Agent panel beside the page, with a command-line agent such as Claude Code or a model running on your Mac. Answers can edit the page, and you see the changes before you accept them.
