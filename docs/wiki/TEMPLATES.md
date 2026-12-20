@@ -126,6 +126,9 @@ sections:
     order: newest-first      # nav: { sort: newest-first } on the index
     pages:                   # starting pages, from the page template's skeleton
       - { file: v0.1.0.md, title: v0.1.0, set: { version: 0.1.0, name: First release } }
+      # template: the page follows another page template than the section's (written as template: in its frontmatter);
+      # files: blueprint files in the section's folder that are made only with this page (with its when:)
+      - { file: api.md, title: API reference, template: api-reference, when: api, files: [openapi.yaml] }
   - id: about
     title: About
     file: about.md           # a file section: one page
@@ -136,6 +139,8 @@ files: [CONTRIBUTING.md]     # other files, copied as they are
 - A folder's home is its `index.md` (any case), with `README.md` as the fallback when there is none; `index.md` wins when both exist. This holds for the root and for every folder. Blueprints write `index.md`.
 - `index: { layout: landing, tagline: "..." }`, `{ template: overview }` or `{ layout: glossary }` change the index page.
 - A starting page with its own `layout:` keeps it and follows no template.
+- A starting page can name its own `template:` (a page template id): it is made from that template's skeleton and defaults, and `template: <id>` is written in its frontmatter, so it follows that template and not the section's path rule. The template must be in the blueprint's `templates:`. `layout:` and `template:` together are an error.
+- A starting page can list `files:` (blueprint files, relative to the section's folder). They are made only when the page is (its `when:`); a listed file the blueprint does not have is an error. The techdocs blueprint uses both for its API reference: `reference/api.md` (the `api-reference` template) and `reference/openapi.yaml`, made with the `api` ask.
 - The `release-notes` page template is a release page: layout `release`, the fields `version` (required), `date` (required, today by default) and `name` (optional), and a skeleton of just Added, Changed and Fixed. It has no `title` and no H1: the version is the page's title (see `title:` in docs/wiki/LAYOUTS.md), and the file is named after it, `releases/v0.1.0.md`, titled v0.1.0 (the layout's `title: "v{{version}}"`). The releases index shows each release as a card with its version, date and name.
 - The `troubleshooting` page template is one problem per page, in the `troubleshooting` layout: the H1 is the problem in the reader's words, then a paragraph on when it happens, Symptoms (a list), Cause, Solution (numbered steps), and optional Check that it's fixed and Related. Its optional fields are `error` (the exact message, shown as code under the title), `versions`, `fixed-in` and `tags`. techdocs has a Troubleshooting section (`troubleshooting/`) between Reference and Releases.
 - In skeletons and titles: `{{title}}`, `{{author}}`, `{{today}}`, any `ask:` key and the `set:` fields. `{{sections}}` in a template is a link to every section.

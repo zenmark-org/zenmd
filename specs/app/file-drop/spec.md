@@ -5,7 +5,7 @@
 | Status | done |
 | Target version | 0.11.0 (MINOR: a new way to open; nothing changes for pages) |
 | Branch | `feature/app-file-drop` |
-| Wave | 90 |
+| Wave | 91 |
 | Depends on | app/single-file (Open With and File › Open… open a folder or one file) |
 | Owns | `kit/desktop/filedrop.go` (new) + `filedrop_test.go`, the main window's options and the drop listener in `kit/desktop/run.go`, `kit/ui/src/shell/filedrop.ts` (new) + `filedrop.test.ts` + `filedrop.css` (new), the call in `apps/zenmark/frontend/src/main.ts`, `examples/demo/features/open-a-file.md`, `docs/public/zenmd/how-tos/open-one-file.md` |
 

@@ -84,7 +84,7 @@ func TestAPIReferenceTemplate(t *testing.T) {
 		t.Fatal(err)
 	}
 	src := string(data)
-	for _, w := range []string{"id: api-reference", "layout: docs", "title: { required: true }", ":::openapi{file=/api/openapi.yaml}", "block:", "name: openapi", "severity: warning"} {
+	for _, w := range []string{"id: api-reference", "layout: docs", "title: { required: true }", "version: 1.1.0\n", ":::openapi{file=/reference/openapi.yaml}", "reference/openapi.yaml", "block:", "name: openapi", "severity: warning"} {
 		if !strings.Contains(src, w) {
 			t.Errorf("api-reference lacks %q", w)
 		}

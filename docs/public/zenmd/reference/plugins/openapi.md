@@ -16,14 +16,14 @@ all, Copy buttons and links to each operation.
 ## Written as
 
 ````markdown
-:::openapi{file=/api/openapi.yaml}
+:::openapi{file=/reference/openapi.yaml}
 :::
 ````
 
 The MyST form, with the file after the name and options as lines:
 
 ````markdown
-```{openapi} /api/openapi.yaml
+```{openapi} /reference/openapi.yaml
 :tag: pets
 ```
 ````
@@ -101,7 +101,7 @@ At most 2,000 operations are shown. The page never calls your API: there is no
 
 ## In a blueprint
 
-The techdocs blueprint can add an API section with an example file to replace:
+The techdocs blueprint can add an API reference to its Reference section (`reference/api.md`), with an example file to replace (`reference/openapi.yaml`):
 
 ````sh
 zenmd init --blueprint techdocs --set api=true
