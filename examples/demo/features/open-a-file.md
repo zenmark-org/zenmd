@@ -9,6 +9,7 @@ scanned, so a file in `~/Downloads` does not make Zenmark read all of Downloads.
 - Choose **File › Open…** (<kbd>⌘O</kbd>) and pick a `.md` or `.markdown` file.
 - In Finder, use **Open With › Zenmark**, double-click the file when Zenmark is
   the default app for it, or drop it on the Dock icon.
+- Drag a `.md` or `.markdown` file, or a folder, from Finder onto the window.
 - In a terminal: `zenmd notes.md`.
 
 In the app a file always opens alone, even inside a project folder (one with a

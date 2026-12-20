@@ -4,13 +4,14 @@ import "@zenmd/kit/styles/shell.css";
 import { getApi } from "./api";
 import { features } from "./shell/features";
 import { createShell } from "./shell/shell";
-import { followTheme, installConsoleCapture, SEARCH_OPEN } from "@zenmd/kit";
+import { followTheme, installConsoleCapture, installFileDrop, SEARCH_OPEN } from "@zenmd/kit";
 import { followAccessibility, stepZoom } from "@zenmd/kit/shell/a11y";
 import { zoomKey } from "@zenmd/kit/shell/keys";
 import { Events, Window } from "@wailsio/runtime";
 
 installConsoleCapture(); // the Developer panel shows what happened before it was opened
 followTheme();
+installFileDrop(document.body); // drag a folder or a markdown file onto the window to open it (app/file-drop)
 
 // Zoom (Settings › Accessibility, View › Zoom In / Zoom Out / Actual Size): the whole window scales (Window.SetZoom), and
 // Go is told the value so the menu items can be greyed at the ends. Outside the app (the browser preview) there is no

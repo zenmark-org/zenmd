@@ -2,9 +2,10 @@
 // Dropping a folder or file on the window (app/file-drop): the root is the drop target and shows "Drop to open".
 import { afterEach, expect, test } from "vitest";
 import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { DROP_ACTIVE_CLASS, DROP_TARGET_ATTR, installFileDrop } from "./filedrop";
 
-const css = readFileSync(new URL("./filedrop.css", import.meta.url), "utf8");
+const css = readFileSync(resolve(__dirname, "filedrop.css"), "utf8");
 afterEach(() => { document.body.innerHTML = ""; });
 
 test("installFileDrop sets the attribute and adds one hidden label; uninstall removes both", () => {

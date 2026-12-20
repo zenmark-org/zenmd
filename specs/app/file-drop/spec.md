@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | specified |
+| Status | done |
 | Target version | 0.11.0 (MINOR: a new way to open; nothing changes for pages) |
 | Branch | `feature/app-file-drop` |
 | Wave | 90 |
