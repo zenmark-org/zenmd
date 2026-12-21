@@ -5,7 +5,7 @@
 // vale add-on (kit/addons). The page feature owns one and feeds it after every render; this file knows
 // nothing about loading pages. All text goes in through textContent.
 import "./inspector.css";
-import { hasAddon, hasFeature, type Alert, type CheckInfo, type KitHost, type Page, type PageInfo } from "../host";
+import { hasAddon, hasFeature, type Alert, type CheckInfo, type KitHost, type Page, type PageInfo, type TemplateWhy } from "../host";
 import { installConsoleCapture } from "../shell/console";
 import { copyText } from "../shell/clipboard";
 import { developerEnabled, developerKey, followDeveloper } from "../shell/developer";
@@ -93,6 +93,18 @@ export function inspectorKey(e: KeyboardEvent): boolean {
 }
 
 const SOURCE_LABEL: Record<string, string> = { builtin: "built-in", folder: "folder", user: "user" };
+/** Which template a page follows and why, as Page Info says it (the engine decides: Page.template). */
+export function templateLabel(t: TemplateWhy | undefined): string {
+  switch (t?.source) {
+    case "frontmatter": return `${t.id} · template: in the page`;
+    case "rule": return `${t.id} · path rule ${t.rule}`;
+    case "option": return `${t.id} · chosen with --template`;
+    case "layout": return `none · the ${t.layout} layout's structure`;
+    case "opt-out": return "none · template: false";
+    default: return "none";
+  }
+}
+
 const KIND_LABEL: Record<Problem["kind"], string> = { link: "Link", image: "Image", spelling: "Spelling", warning: "Warning", structure: "Structure" };
 
 type FileState =
@@ -455,6 +467,7 @@ export function createInspector(o: InspectorOptions): InspectorPanel {
     pageBody.replaceChildren(heading("Page"), rows([
       ["Title", "title", page.title],
       ["Layout", "layout", source ? `${layout} · ${source}` : layout],
+      ["Template", "template", templateLabel(page.template)],
       ["Words", "words", String(s.words)],
       ["Reading time", "reading", readingLabel(s.minutes)],
       ["Headings", "headings", String(s.headings)],
