@@ -71,12 +71,18 @@ type Index struct {
 type State string
 
 const (
-	StateUpToDate  State = "up-to-date"
-	StateUpdate    State = "update"
-	StateEdited    State = "edited"
+	// StateUpToDate: installed, and nothing newer fits.
+	StateUpToDate State = "up-to-date"
+	// StateUpdate: a newer fitting version exists.
+	StateUpdate State = "update"
+	// StateEdited: you changed the copy, so it is never replaced.
+	StateEdited State = "edited"
+	// StateAvailable: listed, not installed.
 	StateAvailable State = "available"
-	StateNeeds     State = "needs"
-	StateDeleted   State = "deleted"
+	// StateNeeds: only newer versions exist, and they need more than this build has.
+	StateNeeds State = "needs"
+	// StateDeleted: you deleted it, so an update does not bring it back.
+	StateDeleted State = "deleted"
 )
 
 // Item is one line of a list.

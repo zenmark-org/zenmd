@@ -294,6 +294,7 @@ type Origin struct {
 // UpToDateError is returned when the installed version is the one offered.
 type UpToDateError struct{ ID, Version string }
 
+// Error says which template is up to date, and at which version.
 func (e UpToDateError) Error() string {
 	return fmt.Sprintf("%s is up to date (version %s)", e.ID, e.Version)
 }
