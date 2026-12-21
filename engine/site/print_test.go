@@ -309,3 +309,38 @@ func TestPrintScriptsNeedingImportsAreLeftOut(t *testing.T) {
 		t.Errorf("warnings %v", rep.Warnings)
 	}
 }
+
+// The PDF and print.html use the theme's fonts and accent (engine/export-theme), always on white: no colours of
+// the page, no dark values; the cover shows the logo.
+func TestPrintTheme(t *testing.T) {
+	css := PrintThemeCSS(map[string]string{"accent": "#0b5fff", "font-body": "Georgia, serif", "font-ui": "Inter, sans-serif", "bg": "#000", "fg": "#fff", "nope": "x", "font-mono": "x;y"})
+	for _, w := range []string{"--accent: #0b5fff;", "--font-body: Georgia, serif;", "--font-ui: Inter, sans-serif;", "color: var(--accent)"} {
+		if !strings.Contains(css, w) {
+			t.Errorf("lacks %s:\n%s", w, css)
+		}
+	}
+	for _, bad := range []string{"#000", "#fff", "nope", "x;y", "dark"} {
+		if strings.Contains(css, bad) {
+			t.Errorf("has %s:\n%s", bad, css)
+		}
+	}
+	if PrintThemeCSS(nil) != "" || PrintThemeCSS(map[string]string{"bg": "#000"}) != "" {
+		t.Error("no fonts or accent: no stylesheet")
+	}
+
+	f := newFake()
+	f.home = "README.md"
+	f.page("README.md", "Home", "<p>x</p>")
+	doc, _, err := PrintDocument(f, PrintOptions{ThemeCSS: css, Logo: "/_ws/images/logo.svg"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	contains(t, "doc", doc, "--accent: #0b5fff;", `<img class="zen-print-logo" src="/_ws/images/logo.svg" alt="">`)
+	plain, _, _ := PrintDocument(f, PrintOptions{})
+	lacks(t, "plain", plain, "zen-print-logo", "--accent")
+
+	// print.html of a build with a theme gets them too.
+	f.files["images/logo.svg"] = "<svg/>"
+	_, out := build(t, f, Options{Theme: &Theme{Tokens: map[string]string{"accent": "#0b5fff"}, Logo: "images/logo.svg"}})
+	contains(t, "print.html", read(t, out, "print.html"), "--accent: #0b5fff;", `src="images/logo.svg"`)
+}
