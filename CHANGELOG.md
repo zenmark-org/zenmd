@@ -7,6 +7,7 @@ follows [Semantic Versioning](https://semver.org) (see docs/wiki/VERSIONING.md).
 ## [Unreleased]
 
 ### Added
+- Settings › Templates shows available templates and updates, with Install, Update and Use the New Version; New from Blueprint can download a blueprint (engine/template-catalog, phase 3).
 - `zenmd catalog install|pack|index`: install a blueprint or page template from a checked archive, and publish your own (engine/template-catalog, phase 1).
 - Template updates without an app update: `zenmd catalog check|update|use-new|keep-mine`, from the signed official catalog or your own sources (engine/template-catalog, phase 2).
 - New Page has a Template picker (⌘N), and `zenmd new page <path> [--template id] [--title text] [--set key=value]` writes a page from a page template; new built-in page templates post, lesson, adr, meeting and readme; a path rule no longer applies to a folder's `index.md` or `README.md` (engine/templates-blueprints).

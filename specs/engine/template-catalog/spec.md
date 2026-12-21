@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | in progress (phases 1–2 done) |
+| Status | in progress (phases 1–3 done) |
 | Target version | 0.8.0 |
 | Branch | `feature/engine-template-catalog` (phase 1), then one branch per phase |
 | Wave | 53–56 (after engine/blueprint-hierarchy) |
