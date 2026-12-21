@@ -7,7 +7,7 @@
 // Api satisfies this type once it has siteTemplates, pickSiteFolder,
 // createSite, revealTemplates and the "menu:new-site" event.
 import type { Api, SiteTemplate, Startup } from "../api";
-import { button, developerEnabled, el } from "@zenmd/kit";
+import { button, developerEnabled, el, type CatalogItem } from "@zenmd/kit";
 
 /** A blueprint (a site template before) as the Go service lists it. An invalid one has `error` set. */
 export type { SiteTemplate } from "../api";
@@ -22,6 +22,10 @@ export type SiteApi = Pick<Api, "on"> & {
   createSite(id: string, dir: string, values: Record<string, string>): Promise<Startup>;
   /** Shows the templates folder in Finder. */
   revealTemplates(): Promise<void>;
+  /** The template catalog (optional for older apis): what the sources list, from the cache. */
+  catalogItems?(): Promise<CatalogItem[]>;
+  /** Downloads, checks and installs a blueprint; the click on its card is the consent. */
+  catalogInstall?(id: string): Promise<unknown>;
   on(event: "menu:new-site", fn: () => void): () => void;
 };
 
@@ -35,6 +39,9 @@ export type NewSiteOptions = {
   /** The template that starts chosen (when it exists and is valid). */
   preselect?: string;
 };
+
+/** A card: an installed blueprint, or one the catalog lists that is not installed yet (`download`; `offline` when its source could not be reached). */
+type Card = SiteTemplate & { download?: boolean; offline?: boolean };
 
 export type NewSiteDialog = { el: HTMLElement; close(): void };
 
@@ -103,7 +110,7 @@ export function openNewSite(opts: NewSiteOptions): NewSiteDialog {
   const before = doc.activeElement as HTMLElement | null;
   cancel.focus();
 
-  let templates: SiteTemplate[] = [];
+  let templates: Card[] = [];
   let cards: HTMLButtonElement[] = [];
   let chosen: SiteTemplate | null = null;
   let dir = "";
@@ -113,7 +120,9 @@ export function openNewSite(opts: NewSiteOptions): NewSiteDialog {
   const touched = new Set<string>();
   const inputs = new Map<string, HTMLInputElement>();
 
-  const usable = () => templates.filter((t) => !t.error);
+  const usable = () => templates.filter((t) => !t.error && !t.download);
+  /** What the arrow keys visit: the usable cards and the Download ones (visiting installs nothing). */
+  const reachable = () => templates.filter((t) => !t.error && !t.offline);
   const folderName = () => (dir ? baseName(dir) : "");
   const refreshCreate = () => { create.disabled = busy || !chosen || dir === ""; };
   const fail = (err: unknown) => { error.textContent = message(err); };
@@ -129,7 +138,21 @@ export function openNewSite(opts: NewSiteOptions): NewSiteDialog {
         b.setAttribute("aria-disabled", "true");
         b.append(el("span", "zen-newsite-template-error", t.error));
       }
-      b.addEventListener("click", () => { if (!t.error) choose_(t, false); });
+      if (t.download) {
+        b.dataset.download = "true";
+        b.append(el("span", "zen-newsite-template-download", "Download"));
+        b.setAttribute("aria-checked", "false");
+        b.tabIndex = -1;
+        if (t.offline) {
+          b.setAttribute("aria-disabled", "true");
+          b.append(el("span", "zen-newsite-template-error", "Couldn't reach its source"));
+        }
+      }
+      b.addEventListener("click", () => {
+        if (t.error || t.offline) return;
+        if (t.download) void download(t);
+        else choose_(t, false);
+      });
       return b;
     });
     group.replaceChildren(...cards);
@@ -211,11 +234,19 @@ export function openNewSite(opts: NewSiteOptions): NewSiteDialog {
   group.addEventListener("keydown", (e) => {
     const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
     if (step === undefined) return;
-    const ok = usable();
+    const ok = reachable();
     if (ok.length === 0) return;
     e.preventDefault();
-    const i = chosen ? ok.indexOf(chosen) : -1;
-    choose_(ok[(i + step + ok.length) % ok.length], true);
+    const at = cards.findIndex((c) => c === doc.activeElement);
+    const i = at >= 0 && !templates[at].error && !templates[at].offline ? ok.indexOf(templates[at]) : chosen ? ok.indexOf(chosen) : -1;
+    const next = ok[(i + step + ok.length) % ok.length];
+    if (next.download) {
+      // A Download card is only reached; its click (or Enter) is what installs it.
+      cards.forEach((c) => { c.tabIndex = -1; });
+      const c = cards[templates.indexOf(next)];
+      c.tabIndex = 0;
+      c.focus();
+    } else choose_(next, true);
   });
 
   async function pickFolder(): Promise<void> {
@@ -241,7 +272,7 @@ export function openNewSite(opts: NewSiteOptions): NewSiteDialog {
     }
   }
 
-  function showList(all: SiteTemplate[]): void {
+  function showList(all: Card[], want = opts.preselect): void {
     templates = all;
     status.remove();
     if (all.length === 0) {
@@ -255,7 +286,7 @@ export function openNewSite(opts: NewSiteOptions): NewSiteDialog {
     group.hidden = false;
     drawTemplates();
     const first = usable()[0] ?? null;
-    const pre = usable().find((t) => t.id === opts.preselect) ?? first;
+    const pre = usable().find((t) => t.id === want) ?? first;
     choose_(pre, false);
     if (pre) {
       cards[templates.indexOf(pre)].tabIndex = 0;
@@ -263,8 +294,46 @@ export function openNewSite(opts: NewSiteOptions): NewSiteDialog {
     }
   }
 
-  api.siteTemplates().then((all) => {
-    if (!closed) showList(all);
+  /** The blueprints the catalog lists that are not installed, as Download cards. A catalog that cannot be read adds none. */
+  async function downloads(have: SiteTemplate[]): Promise<Card[]> {
+    if (!api.catalogItems || !api.catalogInstall) return [];
+    try {
+      const items = (await api.catalogItems()) ?? [];
+      return items
+        .filter((i) => i.kind === "blueprint" && !i.installed && i.state === "available" && !have.some((t) => t.id === i.id))
+        .map((i): Card => ({ id: i.id, name: i.name || i.id, description: i.description, version: i.newest, ask: [], builtin: false, update: "", error: "", download: true, offline: i.offline }));
+    } catch {
+      return [];
+    }
+  }
+
+  /** The click on a Download card is the consent: install it, list again, and choose it. */
+  async function download(t: Card): Promise<void> {
+    if (busy) return;
+    busy = true;
+    refreshCreate();
+    error.textContent = "";
+    const card = cards[templates.indexOf(t)];
+    card?.setAttribute("aria-busy", "true");
+    try {
+      await api.catalogInstall!(t.id);
+      const all = await api.siteTemplates();
+      if (closed) return;
+      busy = false;
+      showList([...all, ...(await downloads(all))], t.id);
+    } catch (err) {
+      if (!closed) fail(`Could not download ${t.name}: ${message(err)}`);
+    } finally {
+      busy = false;
+      card?.removeAttribute("aria-busy");
+      if (!closed) refreshCreate();
+    }
+  }
+
+  api.siteTemplates().then(async (all) => {
+    if (closed) return;
+    const more = await downloads(all);
+    if (!closed) showList([...all, ...more]);
   }, (err) => {
     if (closed) return;
     status.remove();
