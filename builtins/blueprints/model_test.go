@@ -16,8 +16,17 @@ import (
 )
 
 // modelBlueprints follow the blueprint model (specs/engine/blueprint-hierarchy): every page from a
-// page template, no requires:. learning and planner join in phase 3.
-var modelBlueprints = []string{"techdocs"}
+// page template, no requires:, no loose page files.
+var modelBlueprints = []string{"techdocs", "learning", "planner"}
+
+// wantNeeds is what each one's blueprint.yml used to write as requires:, now worked out (at least).
+var wantNeeds = map[string]enginetemplates.Needs{
+	"techdocs": {Layouts: []string{"glossary"}, Plugins: []string{"codeblock"}},
+	"learning": {Layouts: []string{"landing", "course", "term", "glossary"}, Plugins: []string{"quiz", "check"}},
+	"planner":  {Layouts: []string{"landing", "wide"}, Plugins: []string{"diagram"}},
+}
+
+var wantVersion = map[string]string{"techdocs": "2.12.0", "learning": "1.4.0", "planner": "1.4.0"}
 
 func builtinLayoutNeeds() func(string) []string {
 	reg := builtins.Layouts("test")
@@ -73,9 +82,27 @@ func TestBuiltinsFollowTheModel(t *testing.T) {
 			t.Errorf("%s: no nodes", id)
 		}
 		// Worked out, the needs are what blueprint.yml used to write.
-		if !slices.Contains(tree.Needs.Plugins, "codeblock") || !slices.Contains(tree.Needs.Layouts, "glossary") {
-			t.Errorf("%s: needs %+v", id, tree.Needs)
+		w := wantNeeds[id]
+		for _, l := range w.Layouts {
+			if !slices.Contains(tree.Needs.Layouts, l) {
+				t.Errorf("%s: needs %+v lack layout %s", id, tree.Needs, l)
+			}
 		}
+		for _, p := range w.Plugins {
+			if !slices.Contains(tree.Needs.Plugins, p) {
+				t.Errorf("%s: needs %+v lack plugin %s", id, tree.Needs, p)
+			}
+		}
+		if tp.Version != wantVersion[id] {
+			t.Errorf("%s: version %s, want %s", id, tp.Version, wantVersion[id])
+		}
+		// Every page comes from a page template: the blueprint has no page files of its own.
+		_ = fs.WalkDir(blueprints.FS, id, func(p string, d fs.DirEntry, err error) error {
+			if err == nil && !d.IsDir() && strings.HasSuffix(p, ".md") {
+				t.Errorf("%s: a loose page file: %s", id, p)
+			}
+			return nil
+		})
 	}
 }
 
