@@ -152,6 +152,18 @@ func TestServiceRefusesMissing(t *testing.T) {
 			"PageTemplates":       func(z *Zen) error { _, err := z.PageTemplates(); return err },
 			"RevealPageTemplates": func(z *Zen) error { return z.RevealPageTemplates() },
 			"UpdateTemplate/page": func(z *Zen) error { _, err := z.UpdateTemplate("page", "how-to"); return err },
+			"CatalogItems":        func(z *Zen) error { _, err := z.CatalogItems(); return err },
+			"CatalogCheck":        func(z *Zen) error { _, err := z.CatalogCheck(); return err },
+			"CatalogInstall":      func(z *Zen) error { _, err := z.CatalogInstall("x"); return err },
+			"CatalogUpdate":       func(z *Zen) error { _, err := z.CatalogUpdate([]string{"x"}); return err },
+			"CatalogUseNew":       func(z *Zen) error { return z.CatalogUseNew("x") },
+			"CatalogKeepMine":     func(z *Zen) error { return z.CatalogKeepMine("x") },
+			"CatalogDiff":         func(z *Zen) error { _, err := z.CatalogDiff("x"); return err },
+			"CatalogSources":      func(z *Zen) error { _, err := z.CatalogSources(); return err },
+			"CatalogSetSource": func(z *Zen) error {
+				_, err := z.CatalogSetSource(CatalogSourceEdit{Action: "off", Name: "official"})
+				return err
+			},
 		}},
 		{"nav", map[string]func(z *Zen) error{
 			"RevealInFinder": func(z *Zen) error { return z.RevealInFinder("README.md") },

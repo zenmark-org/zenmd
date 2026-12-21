@@ -156,6 +156,13 @@ func (m *Windows) windowLocked(name string) Window {
 	return nil
 }
 
+// AnyOpen reports whether a window is open (the main window or an editor).
+func (m *Windows) AnyOpen() bool {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return m.main != nil || len(m.editors) > 0
+}
+
 func (m *Windows) EditorCount() int {
 	m.mu.Lock()
 	defer m.mu.Unlock()
