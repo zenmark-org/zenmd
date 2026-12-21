@@ -76,6 +76,7 @@ func TestClaudePreset(t *testing.T) {
 
 	home := t.TempDir()
 	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home) // Windows reads this one
 	bin := filepath.Join(home, ".local", "bin")
 	prog := program(t, bin, "claude")
 	t.Setenv("PATH", "/usr/bin:/bin")
@@ -101,6 +102,7 @@ func TestClaudePreset(t *testing.T) {
 func TestListCustomAgents(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home) // Windows reads this one
 	t.Setenv("PATH", "/usr/bin:/bin")
 	bin := t.TempDir()
 	prog := program(t, bin, "my-agent")
@@ -342,6 +344,7 @@ func boundaryOf(t *testing.T, prompt, text string) string {
 // Behaviour 46: List gives an endpoint agent as such, with no program to find.
 func TestListEndpointAgent(t *testing.T) {
 	t.Setenv("HOME", t.TempDir())
+	t.Setenv("USERPROFILE", t.TempDir()) // Windows reads this one
 	dir := t.TempDir()
 	global := filepath.Join(dir, "config.yml")
 	writeFile(t, global, "agents:\n  commands:\n    mlx: { endpoint: 'http://127.0.0.1:8080/v1', model: m }\n    ollama: { endpoint: 'http://localhost:11434' }\n", 0o644)

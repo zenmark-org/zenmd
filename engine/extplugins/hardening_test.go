@@ -265,6 +265,7 @@ func TestL7DuplicateEnvKeys(t *testing.T) {
 // L10: tools installed for the user are found from the Finder.
 func TestL10ToolPath(t *testing.T) {
 	t.Setenv("HOME", "/home/u")
+	t.Setenv("USERPROFILE", "/home/u") // Windows reads this one
 	t.Setenv("PATH", "/usr/bin")
 	got := ":" + toolPath() + ":"
 	for _, d := range []string{"/home/u/.local/bin", "/home/u/.cargo/bin", "/opt/local/bin", "/opt/homebrew/bin"} {

@@ -62,6 +62,7 @@ func TestEnvironment(t *testing.T) {
 	t.Setenv("GITHUB_TOKEN", "ghp_secret")
 	t.Setenv("ZEN_LISTED", "yes please")
 	t.Setenv("HOME", "/tmp/some-home")
+	t.Setenv("USERPROFILE", "/tmp/some-home") // Windows reads this one
 	t.Setenv("USER", "tester")
 	t.Setenv("LANG", "en_GB.UTF-8")
 	t.Setenv("PATH", "/usr/bin:/bin")
