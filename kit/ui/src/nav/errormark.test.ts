@@ -59,9 +59,9 @@ test("the mark is asked for again when the folder changes, and goes when the err
 });
 
 test("a failing or missing structureErrors leaves the tree unmarked", async () => {
-  const api = createFakeApi() as ReturnType<typeof createFakeApi> & { structureErrors?: unknown };
+  const api = createFakeApi() as unknown as { structureErrors?: unknown };
   delete api.structureErrors;
-  const { nav } = mount(api);
+  const { nav } = mount(api as ReturnType<typeof createFakeApi>);
   await tick();
   expect(marks(nav)).toEqual([]);
   unmount?.(); document.body.replaceChildren();

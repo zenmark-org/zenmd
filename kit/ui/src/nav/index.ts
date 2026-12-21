@@ -106,7 +106,7 @@ export const navFeature: Feature = {
         (list) => {
           if (seq !== errorsSeq) return;
           const next = new Set(Array.isArray(list) ? list : []);
-          if (next.size === errorPages.size && [...next].every((x) => errorPages.has(x))) return;
+          if (next.size === errorPages.size && Array.from(next).every((x) => errorPages.has(x))) return;
           errorPages = next;
           drawTree();
           if (filesShown()) drawFiles();

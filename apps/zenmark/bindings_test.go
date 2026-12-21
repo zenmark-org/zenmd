@@ -20,6 +20,7 @@ var serviceMethods = []string{
 	"CopyPageTemplate", "OpenPageTemplate", "PageTemplates", "RevealPageTemplates", "UpdateTemplate",
 	"OpenEnclosingFolder",                    // app/single-file
 	"FileTree",                               // ui/files-view
+	"StructureErrors",                        // the sidebar's structure error mark
 	"Search",                                 // ui/folder-search
 	"SelectionInfo", "AddWord", "RemoveWord", // ui/selection-menu
 	"Agents", "AgentPrompt", "AllowAgent", "AskAgent", "CancelAgent", "ForgetAgent", "SetDefaultAgent", // ui/selection-menu, phase 2

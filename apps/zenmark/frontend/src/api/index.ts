@@ -195,6 +195,8 @@ export interface Api extends KitHost {
   revealInFinder(path: string): Promise<void>;
   /** The open folder as it is on disk, with each page's place in the Pages tree (ui/files-view). */
   fileTree(): Promise<FileTree>;
+  /** The pages with structure errors, for the sidebar's error mark. */
+  structureErrors(): Promise<string[]>;
   /** Finds text in every page of the open folder (ui/folder-search). */
   search(query: string, o: SearchOptions): Promise<SearchResult>;
   page(path: string): Promise<Page>;

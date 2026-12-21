@@ -59,6 +59,7 @@ vi.mock("../../bindings/github.com/zenmark-org/zenmd/apps/zenmark/index.js", () 
     RevealPageTemplates: binding("RevealPageTemplates"),
     CopyPageTemplate: binding("CopyPageTemplate"),
     OpenPageTemplate: binding("OpenPageTemplate"),
+    StructureErrors: binding("StructureErrors"),
   },
 }));
 
@@ -248,7 +249,16 @@ describe("wails api", () => {
 
     results.Page = page;
     const p = await api.page("a.md");
-    expect(p).toEqual({ ...page, frontmatter: {}, breadcrumb: [], assets: { css: [], js: [] }, warnings: [], structure: [], layout: { name: "article", source: "" } });
+    expect(p).toEqual({ ...page, frontmatter: {}, breadcrumb: [], assets: { css: [], js: [] }, warnings: [], structure: [], template: { source: "none" }, outline: [], layout: { name: "article", source: "" } });
+    results.Page = { ...page, template: { source: "rule", id: "guide", rule: "guides/**" }, outline: [{ text: "Steps", depth: 0, present: false, optional: false, line: 0, anchor: "" }] };
+    const withT = await api.page("a.md");
+    expect(withT.template).toEqual({ source: "rule", id: "guide", rule: "guides/**" });
+    expect(withT.outline).toHaveLength(1);
+    results.StructureErrors = ["a.md", 3, "b.md"];
+    expect(await api.structureErrors()).toEqual(["a.md", "b.md"]);
+    results.StructureErrors = null;
+    expect(await api.structureErrors()).toEqual([]);
+    results.Page = page;
     const row = { rule: "section", message: "Missing section", fix: "Add it", severity: "warning", line: 2, anchor: "", source: "layout post" };
     results.Page = { ...page, structure: [row] };
     expect((await api.page("a.md")).structure).toEqual([row]);
