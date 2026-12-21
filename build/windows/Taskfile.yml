@@ -1,0 +1,45 @@
+version: '3'
+
+# Zenmark for Windows (specs/packaging/windows, phase 2): bin/Zenmark.exe, built with the Go toolchain alone
+# (Wails' Windows backend needs no cgo), on Windows or cross-compiled from macOS and Linux.
+# The installer, signing and updates are phase 3 (build/windows/installer).
+
+includes:
+  common: ../Taskfile.yml
+
+tasks:
+  build:
+    summary: Builds bin/Zenmark.exe (ARCH=amd64|arm64; APP and ADDONS as on macOS, specs/kit/assembly)
+    deps:
+      - task: common:go:mod:tidy
+      - task: common:build:frontend
+        vars:
+          DEV:
+            ref: .DEV
+    cmds:
+      - task: common:assembly:gen
+      - task: generate:syso
+        vars:
+          ARCH: '{{.ARCH}}'
+      # Only the app is built for Windows (go run of the helpers stays on the host).
+      - GOOS=windows GOARCH={{.ARCH | default ARCH}} CGO_ENABLED=0 go build {{.BUILD_FLAGS}} -o "{{.OUTPUT}}"
+      - go run ./build/windows/rmsyso
+    vars:
+      ADDON_TAGS:
+        sh: go run ./kit/addons/cmd/check -known "{{.ADDONS_KNOWN}}" "{{.ADDONS}}"
+      TAGS: '{{without (list (.EXTRA_TAGS | default "") .ADDON_TAGS) "" | join ","}}'
+      # -H windowsgui: no console window behind the app. The command line is zenmd.exe (phase 1).
+      BUILD_FLAGS: '{{if eq .DEV "true"}}{{if .TAGS}}-tags {{.TAGS}} {{end}}-buildvcs=false -gcflags=all="-l" -ldflags="{{.VERSION_LDFLAGS}}"{{else}}-tags production{{if .TAGS}},{{.TAGS}}{{end}} -trimpath -buildvcs=false -ldflags="-w -s -H windowsgui {{.VERSION_LDFLAGS}}"{{end}}'
+      OUTPUT: '{{.OUTPUT | default (print .BIN_DIR "/Zenmark.exe")}}'
+
+  generate:syso:
+    summary: Writes the icon, the manifest (DPI, no elevation, long paths) and the version information into a .syso
+    cmds:
+      - go run ./build/windows/resinfo -out "{{.BIN_DIR}}/windows"
+      - wails3 generate syso -arch {{.ARCH | default ARCH}} -icon build/windows/icon.ico -manifest "{{.BIN_DIR}}/windows/wails.exe.manifest" -info "{{.BIN_DIR}}/windows/info.json" -out "wails_windows_{{.ARCH | default ARCH}}.syso"
+
+  run:
+    summary: Runs bin/Zenmark.exe (on Windows)
+    platforms: [windows]
+    cmds:
+      - '"{{.BIN_DIR}}/Zenmark.exe"'

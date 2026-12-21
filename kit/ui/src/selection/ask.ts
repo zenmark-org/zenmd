@@ -9,6 +9,7 @@
 import { AGENT_NOT_ALLOWED, hasFeature, type AgentInfo, type AgentOutput, type AgentRequest, type AssistCheck, type KitHost } from "../host";
 import { confirmDialog } from "../nav/menu";
 import { panelEmpty } from "../panel";
+import { keyLabel } from "../shell/platform";
 import { copyText } from "../shell/clipboard";
 import { button, el } from "../shell/dom";
 import type { Layout } from "../shell/layout";
@@ -592,7 +593,7 @@ export function createAgentPanel(o: {
   const chat = createChat({ doc, host, session, pages: o.pages });
   const fresh = button("New Conversation", () => chat.newConversation(), { className: "ghost" });
   fresh.dataset.action = "new-conversation";
-  fresh.title = "Start again with no earlier questions (⌘N in the panel)";
+  fresh.title = keyLabel("Start again with no earlier questions (⌘N in the panel)");
   const clear = button("Clear", () => session.clear("requests"), { className: "ghost" });
   clear.dataset.action = "clear";
   const sp: SidePanel = createSidePanel(doc, {

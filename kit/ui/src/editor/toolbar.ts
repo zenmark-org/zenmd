@@ -1,5 +1,6 @@
 // The formatting toolbar: grayscale text glyphs, roving tabindex, arrow keys.
 import { el } from "../shell/dom";
+import { keyLabel } from "../shell/platform";
 import type { ProblemCounts } from "../inspector";
 import type { CommandName } from "./commands";
 
@@ -28,7 +29,7 @@ export function createToolbar(run: (id: CommandName) => void): HTMLElement {
     b.type = "button";
     b.dataset.command = t.id;
     b.setAttribute("aria-label", t.label);
-    b.title = t.key ? `${t.label} (⌘${t.key.toUpperCase()})` : t.label;
+    b.title = t.key ? keyLabel(`${t.label} (⌘${t.key.toUpperCase()})`) : t.label;
     b.tabIndex = i === 0 ? 0 : -1;
     // Keep the textarea's selection: do not take focus on mouse down.
     b.addEventListener("mousedown", (e) => e.preventDefault());
@@ -78,7 +79,7 @@ export function createProblemCount(doc: Document, onActivate: () => void): { el:
     b.textContent = (errors ? "● " : "") + problemCountLabel(c);
     b.classList.toggle("is-error", errors);
     b.setAttribute("aria-label", `Problems: ${c.checking ? 0 : n}, open in Inspector`);
-    b.title = "Open the Inspector's Problems tab (⌥⌘I)";
+    b.title = keyLabel("Open the Inspector's Problems tab (⌥⌘I)");
   }
   update({ errors: 0, warnings: 0, suggestions: 0, checking: false });
   return { el: b, update };

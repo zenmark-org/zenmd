@@ -91,7 +91,15 @@ func Run(o Options) error {
 		return errors.New("desktop: Options needs Sink, Dialogs and Windows")
 	}
 	windows := o.Windows
+	platformStart()
+	// A second launch on Windows opens its path in this app (set once the main window exists).
+	var secondLaunch func(application.SecondInstanceData)
 	a := application.New(application.Options{
+		SingleInstance: singleInstance(func(d application.SecondInstanceData) {
+			if secondLaunch != nil {
+				secondLaunch(d)
+			}
+		}),
 		Name:        o.Name,
 		Description: o.Description,
 		Assets: application.AssetOptions{
@@ -123,6 +131,8 @@ func Run(o Options) error {
 		// Hidden until the frontend drew its first screen (eventAppReady), so
 		// the launch shows no blank or half-drawn window.
 		Hidden: true,
+		// Windows: the menu bar is in the window (the application menu, menu.go); macOS ignores it.
+		UseApplicationMenu: true,
 		// Element full screen, for the slides layout's full page (F).
 		Mac: application.MacWindow{
 			WebviewPreferences: application.MacWebviewPreferences{FullscreenEnabled: application.Enabled},
@@ -187,6 +197,19 @@ func Run(o Options) error {
 				a.Dialog.Warning().SetTitle(title).SetMessage(msg).Show()
 			})
 		})
+	}
+
+	// A second launch (Windows): bring the window to the front and open what it was given, like a drop.
+	if o.OpenWith != nil {
+		secondLaunch = func(d application.SecondInstanceData) {
+			win.Show()
+			win.Focus()
+			if paths := secondLaunchPaths(d.Args, d.WorkingDir); len(paths) > 0 {
+				go handleDrop(paths, o, windows.CloseEditorsWait, o.Sink.Emit, func(title, msg string) {
+					a.Dialog.Warning().SetTitle(title).SetMessage(msg).Show()
+				})
+			}
+		}
 	}
 
 	// Files dropped on the main window (the page marks the body as the drop target).
