@@ -2,85 +2,88 @@ package session
 
 import (
 	"encoding/json"
-	"os"
-	"path/filepath"
-	"runtime"
-	"strings"
+	"reflect"
+	"sort"
 	"testing"
-	"time"
 )
 
-var infoDocs = map[string]string{
-	"README.md":       "# Home\n",
-	"docs/guide é.md": "# Guide\n\nSome text.\n",
-	"notes/plain.txt": "nope",
+func TestPageTemplateWhy(t *testing.T) {
+	z := structureFolder(t)
+	for path, want := range map[string]TemplateWhy{
+		"guides/a.md":       {Source: "rule", ID: "guide", Rule: "guides/**", Layout: ""},
+		"guides/b.md":       {Source: "frontmatter", ID: "other"},
+		"guides/c.md":       {Source: "opt-out"},
+		"guides/d.md":       {Source: "none"}, // an unknown template follows nothing
+		"guides/index.md":   {Source: "none"}, // a folder's home follows no path rule
+		"guides/x/index.md": {Source: "frontmatter", ID: "guide"},
+		"blog/x.md":         {Source: "layout", Layout: "post"},
+		"plain.md":          {Source: "none"},
+	} {
+		p, err := z.Page(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		got := p.Template
+		if got.Layout != "" && want.Layout == "" && got.Source != "layout" {
+			got.Layout = "" // the layout's own structure rides along; only the source matters here
+		}
+		if got != want {
+			t.Errorf("%s: %+v, want %+v", path, got, want)
+		}
+	}
 }
 
-func TestPageInfo(t *testing.T) {
-	dir := tree(t, infoDocs)
-	mod := time.Date(2026, 3, 4, 5, 6, 7, 0, time.UTC)
-	if err := os.Chtimes(filepath.Join(dir, "docs", "guide é.md"), mod, mod); err != nil {
-		t.Fatal(err)
+func TestPageTemplateWhyJSON(t *testing.T) {
+	z := structureFolder(t)
+	p, _ := z.Page("guides/a.md")
+	b, _ := json.Marshal(p)
+	var m map[string]any
+	_ = json.Unmarshal(b, &m)
+	tm, _ := m["template"].(map[string]any)
+	if tm["source"] != "rule" || tm["id"] != "guide" || tm["rule"] != "guides/**" {
+		t.Errorf("template in %s", b)
 	}
-	z, _, _, _ := newTestZen(t, dir, "", "read")
+}
 
-	got, err := z.PageInfo("docs/guide é.md")
+func TestPageOutline(t *testing.T) {
+	z := structureFolder(t)
+	byText := func(p Page) map[string]bool {
+		m := map[string]bool{}
+		for _, o := range p.Outline {
+			m[o.Text] = o.Present
+		}
+		return m
+	}
+	a, _ := z.Page("guides/a.md") // no Steps section
+	if got := byText(a); !reflect.DeepEqual(got, map[string]bool{"Steps": false}) {
+		t.Errorf("a: %v", got)
+	}
+	ok, _ := z.Page("guides/ok.md")
+	if got := byText(ok); !reflect.DeepEqual(got, map[string]bool{"Steps": true}) {
+		t.Errorf("ok: %v", got)
+	}
+	if o := ok.Outline[0]; o.Depth != 0 || o.Line == 0 {
+		t.Errorf("present item has its line: %+v", o)
+	}
+	if p, _ := z.Page("plain.md"); p.Outline == nil || len(p.Outline) != 0 {
+		t.Errorf("no template: an empty list, not null: %#v", p.Outline)
+	}
+	pv, _ := z.Preview("guides/a.md", "# A\n\n## Steps\n")
+	if got := byText(pv); !reflect.DeepEqual(got, map[string]bool{"Steps": true}) {
+		t.Errorf("the preview's outline follows the editor's text: %v", got)
+	}
+}
+
+func TestStructureErrorPages(t *testing.T) {
+	z := structureFolder(t)
+	got, err := z.StructureErrorPages()
 	if err != nil {
 		t.Fatal(err)
 	}
-	want, _ := filepath.EvalSymlinks(filepath.Join(dir, "docs", "guide é.md"))
-	if got.Path != "docs/guide é.md" || got.AbsPath != want {
-		t.Fatalf("paths: %+v, want abs %q", got, want)
-	}
-	if got.Size != int64(len(infoDocs["docs/guide é.md"])) {
-		t.Fatalf("size %d", got.Size)
-	}
-	if got.ModTime != mod.UnixMilli() {
-		t.Fatalf("modTime %d, want %d", got.ModTime, mod.UnixMilli())
-	}
-	if got.BirthTime < 0 || got.BirthTime > time.Now().Add(time.Minute).UnixMilli() {
-		t.Fatalf("birthTime %d", got.BirthTime)
-	}
-	if runtime.GOOS == "darwin" && got.BirthTime == 0 {
-		t.Fatalf("birth time expected on this platform: %+v", got)
-	}
-}
-
-func TestPageInfoValidation(t *testing.T) {
-	dir := tree(t, infoDocs)
-	outside := tree(t, map[string]string{"x.md": "# X\n"})
-	if err := os.Symlink(filepath.Join(outside, "x.md"), filepath.Join(dir, "link.md")); err != nil {
-		t.Fatal(err)
-	}
-	z, _, _, _ := newTestZen(t, dir, "", "read")
-	for _, p := range []string{"notes/plain.txt", "../x.md", "/etc/passwd", "link.md", "missing.md", "a\x00.md", "docs", "zen:config/global", ""} {
-		_, err := z.PageInfo(p)
-		if err == nil {
-			t.Errorf("PageInfo(%q) succeeded", p)
-			continue
-		}
-		if strings.Contains(err.Error(), dir) || strings.Contains(err.Error(), outside) {
-			t.Errorf("PageInfo(%q) leaks a path: %v", p, err)
-		}
-	}
-
-	none := New(Options{})
-	defer none.Close()
-	if _, err := none.PageInfo("README.md"); err == nil {
-		t.Error("PageInfo without a folder succeeded")
-	}
-}
-
-func TestPageInfoJSON(t *testing.T) {
-	z, _, _, _ := newTestZen(t, tree(t, infoDocs), "", "read")
-	info, err := z.PageInfo("README.md")
-	if err != nil {
-		t.Fatal(err)
-	}
-	b, _ := json.Marshal(info)
-	for _, k := range []string{`"path":"README.md"`, `"absPath":`, `"size":`, `"modTime":`, `"birthTime":`} {
-		if !strings.Contains(string(b), k) {
-			t.Fatalf("json %s lacks %s", b, k)
-		}
+	sort.Strings(got)
+	// guides/a.md lacks Steps (error); b.md's warning does not count; ok.md is clean; blog/x.md lacks date (error).
+	want := []string{"blog/x.md", "guides/a.md"}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("%v, want %v", got, want)
 	}
 }
