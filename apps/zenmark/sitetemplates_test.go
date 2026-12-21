@@ -779,10 +779,10 @@ func TestTemplatesCommand(t *testing.T) {
 	if err := os.MkdirAll(filepath.Join(root, ".zen", "templates"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(root, ".zen", "templates", "lesson.yml"), []byte("id: lesson\nname: Lesson\nlayout: docs\nfields:\n  title: { required: true }\nskeleton: |\n  # {{title}}\n"), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(root, ".zen", "templates", "chapter.yml"), []byte("id: chapter\nname: Chapter\nlayout: docs\nfields:\n  title: { required: true }\nskeleton: |\n  # {{title}}\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(root, ".zenmd.yml"), []byte("templates:\n  \"lessons/**\": lesson\n"), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(root, ".zenmd.yml"), []byte("templates:\n  \"lessons/**\": chapter\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	run := func(i cli.Init) (string, string, error) {
@@ -796,17 +796,17 @@ func TestTemplatesCommand(t *testing.T) {
 		t.Fatal(err)
 	}
 	lines := strings.Split(strings.TrimSpace(out), "\n")
-	var lesson string
+	var chapter string
 	n := 0
 	for _, l := range lines { // headings and blank lines between the groups; one line per template, indented
 		if strings.HasPrefix(l, "  ") {
 			n++
-			if strings.HasPrefix(strings.TrimSpace(l), "lesson") {
-				lesson = l
+			if strings.HasPrefix(strings.TrimSpace(l), "chapter") {
+				chapter = l
 			}
 		}
 	}
-	if n != len(pagetemplates.IDs)+1 || !strings.Contains(lesson, "this folder") || !strings.Contains(out, "\nOther\n  lesson") || !strings.HasPrefix(out, "General pages\n") {
+	if n != len(pagetemplates.IDs)+1 || !strings.Contains(chapter, "this folder") || !strings.Contains(out, "\nOther\n  chapter") || !strings.HasPrefix(out, "General pages\n") {
 		t.Errorf("list:\n%s", out)
 	}
 	if !strings.Contains(out, "how-to") || !strings.Contains(out, "built-in") || strings.Contains(out, "yours") || !strings.Contains(out, "1.1.0") {
@@ -818,7 +818,7 @@ func TestTemplatesCommand(t *testing.T) {
 			t.Errorf("show lacks %q:\n%s %v", want, out, err)
 		}
 	}
-	if out, _, _ = run(cli.Init{Show: true, Template: "lesson"}); !strings.Contains(out, "Rules here: lessons/**") {
+	if out, _, _ = run(cli.Init{Show: true, Template: "chapter"}); !strings.Contains(out, "Rules here: lessons/**") {
 		t.Errorf("rules:\n%s", out)
 	}
 	if _, _, err := run(cli.Init{Show: true, Template: "nosuch"}); err == nil || !strings.Contains(err.Error(), "nosuch") {

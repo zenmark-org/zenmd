@@ -8,7 +8,7 @@ type Method = "startup" | "appReady" | "pickFolder" | "cancelOpen" | "closeFolde
   | "siteTemplates" | "pickSiteFolder" | "createSite" | "revealTemplates" | "templatesDir"
   | "pageTemplates" | "updateTemplate" | "revealPageTemplates" | "copyPageTemplate" | "openPageTemplate"
   | "buildOptions" | "buildWebsite" | "cancelBuild" | "saveBuildDefaults" | "pickBuildFolder" | "openBuiltSite" | "revealBuiltSite"
-  | "printPage" | "printSite" | "printWindow" | "exportPdf" | "revealExport" | "printReady" | "printFailed" | "pdfDefaults" | "savePdfDefaults" | "pickPdfFile" | "runPdfExport" | "previewPdf" | "openExport" | "pdfExportFailed" | "page" | "source" | "preview" | "save" | "openExternal" | "openEditor" | "lint" | "pageInfo" | "revealInFinder" | "openConfig" | "createPage" | "suggestPageName" | "newTerm" | "glossaryFolders" | "selectionInfo" | "addWord" | "removeWord" | "agents" | "agentPrompt" | "allowAgent" | "forgetAgent" | "setDefaultAgent" | "askAgent" | "cancelAgent" | "assistCheck"
+  | "printPage" | "printSite" | "printWindow" | "exportPdf" | "revealExport" | "printReady" | "printFailed" | "pdfDefaults" | "savePdfDefaults" | "pickPdfFile" | "runPdfExport" | "previewPdf" | "openExport" | "pdfExportFailed" | "page" | "source" | "preview" | "save" | "openExternal" | "openEditor" | "lint" | "pageInfo" | "revealInFinder" | "openConfig" | "createPage" | "createPageFrom" | "pageTemplateFor" | "suggestPageName" | "newTerm" | "glossaryFolders" | "selectionInfo" | "addWord" | "removeWord" | "agents" | "agentPrompt" | "allowAgent" | "forgetAgent" | "setDefaultAgent" | "askAgent" | "cancelAgent" | "assistCheck"
   | "plugins" | "pluginTrust" | "pluginStorageGet" | "pluginStorageSet" | "pluginInvoke" | "pluginStream" | "pluginCancel" | "pluginStorageKeys"
   | "reorderNav" | "setNavHidden" | "fileTree" | "search" | "dialects" | "setDialect" | "dialectHint" | "dismissDialectHint" | "checks" | "setCheck"
   | "updateStatus" | "checkForUpdates" | "downloadUpdate" | "restartToUpdate" | "openReleasePage" | "setUpdatePrefs"
@@ -74,6 +74,8 @@ export type FakeOptions = {
   templates?: SiteTemplate[];
   /** What suggestPageName(folder) answers by folder ("releases/"); other folders get "". */
   suggestedPageNames?: Record<string, string>;
+  /** The folder's path rules for pageTemplateFor(name): a folder prefix ("guides/") and the template id it gives. */
+  pageRules?: Record<string, string>;
   /** What pageTemplates() lists. Default: a few of the built-in page templates, as installed on this Mac. */
   pageTemplates?: PageTemplate[];
 };
@@ -473,6 +475,29 @@ export function createFakeApi(options: FakeOptions = {}): FakeApi {
       if (path in sources) throw new Error("a page with that name already exists");
       const title = path.split("/").pop()!.replace(/\.[^.]+$/, "").replace(/[-_]/g, " ");
       sources[path] = `---\ntitle: ${title}\n${layout ? `layout: ${layout}\n` : ""}---\n# ${title}\n`;
+      return path;
+    }),
+    pageTemplateFor: (name) => call("pageTemplateFor", [name], () => {
+      if (/(^|\/)(index|readme)(\.md)?$/i.test(name.trim())) return "";
+      return Object.entries(options.pageRules ?? {}).find(([prefix]) => name.trim().startsWith(prefix))?.[1] ?? "";
+    }),
+    createPageFrom: (name, template, title) => call("createPageFrom", [name, template, title], () => {
+      let path = name.trim().replace(/^\/+/, "");
+      if (!path || path.endsWith("/")) throw new Error("give the page a name");
+      if (!/\.(md|markdown)$/i.test(path)) path += ".md";
+      if (path.split("/").some((p) => p === ".." || p.startsWith("."))) throw new Error("the page must be inside the open folder");
+      if (path in sources) throw new Error("a page with that name already exists");
+      const stem = path.split("/").pop()!.replace(/\.md$|\.markdown$/i, "");
+      const heading = title.trim() || stem.replace(/[-_]/g, " ").replace(/^./, (c) => c.toUpperCase());
+      const id = template || Object.entries(options.pageRules ?? {}).find(([prefix]) => path.startsWith(prefix))?.[1] || "";
+      const tpl = id && id !== "none" ? (options.pageTemplates ?? SAMPLE_PAGE_TEMPLATES).find((t) => t.id === id) : undefined;
+      if (id && id !== "none" && !tpl) throw new Error(`there is no page template "${id}"`);
+      if (!tpl) {
+        sources[path] = `# ${heading}\n`;
+        return path;
+      }
+      const front = tpl.layout && tpl.layout !== "article" ? `---\nlayout: ${tpl.layout}\n---\n` : "";
+      sources[path] = front + tpl.skeleton.replace(/\{\{title\}\}/g, heading);
       return path;
     }),
     suggestPageName: (folder) => call("suggestPageName", [folder], () => options.suggestedPageNames?.[folder] ?? ""),

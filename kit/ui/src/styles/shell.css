@@ -304,14 +304,17 @@ h4.zen-plugin-help-title { font-size: 14px; }
 .zen-newpage-layout-name { font-weight: 600; }
 .zen-newpage-layout-hint { color: var(--fg-muted); font-size: 12px; line-height: 1.35; }
 .zen-newpage-name,
+.zen-newpage-template,
 .zen-newpage-glossary {
   box-sizing: border-box; width: 100%; padding: 6px 8px;
   border: 1px solid var(--rule); border-radius: var(--radius);
   background: var(--bg); color: var(--fg); font: 13px var(--font-mono);
 }
 .zen-newpage-name:focus-visible,
+.zen-newpage-template:focus-visible,
 .zen-newpage-glossary:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
-.zen-newpage-hint { margin: var(--space-1) 0 0; color: var(--fg-muted); font-size: 12px; }
+.zen-newpage-hint,
+.zen-newpage-templatehint { margin: var(--space-1) 0 0; color: var(--fg-muted); font-size: 12px; }
 .zen-newpage-error { min-height: 1.4em; margin: var(--space-2) 0 0; color: var(--lint-error, var(--fg)); }
 .zen-newpage-actions { display: flex; justify-content: flex-end; gap: var(--space-2); margin-top: var(--space-2); }
 @media (max-width: 480px) { .zen-newpage-layouts { grid-template-columns: 1fr; } }

@@ -1,0 +1,19 @@
+id: post
+name: Post
+description: "A blog post or a note: a date, an author, a summary and the text"
+category: pages
+version: 1.0.0
+layout: post
+fields:
+  title:  { required: true }
+  date:   { type: date, required: true, default: "{{today}}" }
+  author: { type: string }
+  tags:   { type: list }
+skeleton: |
+  # {{title}}
+
+  A summary in one or two sentences (at most 60 words). It shows on cards and in link previews.
+
+  ## Section
+
+  The text of the post.

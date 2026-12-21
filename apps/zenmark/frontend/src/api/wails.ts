@@ -464,6 +464,12 @@ const api: Api = {
   async createPage(name, layout) {
     return String((await call(Zen.CreatePage(name, layout))) ?? "");
   },
+  async createPageFrom(name, template, title) {
+    return String((await call(Zen.CreatePageFrom(name, template, title))) ?? "");
+  },
+  async pageTemplateFor(name) {
+    return String((await call(Zen.PageTemplateFor(name))) ?? "");
+  },
   async suggestPageName(folder) {
     return String((await call(Zen.SuggestPageName(folder))) ?? "");
   },

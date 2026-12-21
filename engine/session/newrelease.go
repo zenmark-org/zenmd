@@ -1,60 +1,22 @@
 package session
 
 import (
-	"fmt"
-	"os"
+	"github.com/zenmark-org/zenmd/builtins"
 	"path"
-	"path/filepath"
-	"regexp"
-	"strconv"
 	"strings"
 
 	"github.com/zenmark-org/zenmd/engine/config"
-	"github.com/zenmark-org/zenmd/engine/layouts"
+	"github.com/zenmark-org/zenmd/engine/sitetemplates"
 )
 
 // releaseNotes is the id of the page template whose folder suggests v<next version>.
 const releaseNotes = "release-notes"
 
 // ruleFor is the page template id the open folder's path rules give the page rel ("" for none).
+// A rule is for a folder's entries, not for its index.md or README.md.
 func (s *Session) ruleFor(rel string) string {
 	_, rules := s.templateContext()
-	for _, r := range rules {
-		if layouts.Match(r.Pattern, rel) {
-			return r.Name
-		}
-	}
-	return ""
-}
-
-// nameVersionRE is a page name that is v<semver> (the v is optional).
-var nameVersionRE = regexp.MustCompile(`^v?(\d+)\.(\d+)\.(\d+)$`)
-
-type semver [3]int
-
-func parseNameVersion(stem string) (semver, bool) {
-	m := nameVersionRE.FindStringSubmatch(stem)
-	if m == nil {
-		return semver{}, false
-	}
-	var v semver
-	for i := range v {
-		n, err := strconv.Atoi(m[i+1])
-		if err != nil {
-			return semver{}, false
-		}
-		v[i] = n
-	}
-	return v, true
-}
-
-func (a semver) less(b semver) bool {
-	for i := range a {
-		if a[i] != b[i] {
-			return a[i] < b[i]
-		}
-	}
-	return false
+	return sitetemplates.RuleTemplate(rules, rel)
 }
 
 // SuggestPageName is the name New Page offers in folder ("releases/", "" for the top):
@@ -73,100 +35,76 @@ func (s *Session) SuggestPageName(folder string) (r0 string) {
 	if root == "" {
 		return ""
 	}
-	var newest semver
-	found := false
-	entries, _ := os.ReadDir(filepath.Join(root, filepath.FromSlash(folder)))
-	for _, e := range entries {
-		name := e.Name()
-		if !e.Type().IsRegular() || !strings.HasSuffix(strings.ToLower(name), ".md") {
-			continue
-		}
-		v, ok := parseNameVersion(strings.TrimSuffix(name, name[len(name)-3:]))
-		if !ok { // a page with another name: its version: field counts
-			b, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(folder), name))
-			if err != nil {
-				continue
-			}
-			meta, _, _ := config.SplitFrontmatter(b)
-			sv, _ := meta["version"].(string)
-			if v, ok = parseNameVersion(strings.TrimSpace(sv)); !ok {
-				continue
-			}
-		}
-		if !found || newest.less(v) {
-			newest, found = v, true
-		}
-	}
-	next := fmt.Sprintf("v%d.%d.%d", newest[0], newest[1]+1, 0)
-	if !found {
-		next = "v0.1.0"
-	}
-	if folder == "" {
-		return next
-	}
-	return folder + "/" + next
+	return sitetemplates.SuggestReleaseName(root, folder)
 }
 
-// pagePlaceholderRE is one {{name}} of a page template skeleton.
-var pagePlaceholderRE = regexp.MustCompile(`\{\{([A-Za-z][A-Za-z0-9_-]*)\}\}`)
+// pageOptions is what sitetemplates.PageText needs for the open folder: its path rules, the
+// templates folder and the built-in page templates (installed first, as the listing does).
+func (s *Session) pageOptions(name, template, title string) sitetemplates.NewPageOptions {
+	root, rules := s.templateContext()
+	t := s.Templates()
+	dir, _ := t.env.dir()
+	if dir != "" {
+		_ = sitetemplates.InstallPages(dir, t.env.pages)
+	}
+	if rules == nil {
+		rules = []config.TemplateRule{}
+	}
+	return sitetemplates.NewPageOptions{Folder: root, Dir: dir, Builtins: s.pagePre, Path: name, Template: template, Title: title, Rules: rules}
+}
 
 // ruledPageText is the starting text of the new page rel when a path rule of the open folder
-// names a page template: its layout and fields as frontmatter, then its skeleton. The version
-// comes from a v<semver> name and the date defaults to today. false when no rule or template applies.
+// names a page template: its layout and fields as frontmatter, then its skeleton. false when no
+// rule or template applies.
 func (s *Session) ruledPageText(rel string) (string, bool) {
 	id := s.ruleFor(rel)
 	if id == "" {
 		return "", false
 	}
-	var tpl *PageTemplateInfo
-	list := s.Templates().Pages().Templates
-	for i := range list {
-		if list[i].ID == id && list[i].Error == "" {
-			tpl = &list[i]
-			break
-		}
-	}
-	if tpl == nil {
-		return "", false
-	}
-	title := titleOf(rel)
-	today := s.now().Format("2006-01-02")
-	vals := map[string]string{"title": title, "today": today, "date": today, "folder": path.Dir(rel)}
-	stem := strings.TrimSuffix(path.Base(rel), path.Ext(rel))
-	if v, ok := parseNameVersion(stem); ok {
-		vals["version"] = fmt.Sprintf("%d.%d.%d", v[0], v[1], v[2])
-	}
-	fill := func(t string) string {
-		return pagePlaceholderRE.ReplaceAllStringFunc(t, func(m string) string {
-			if v, ok := vals[m[2:len(m)-2]]; ok {
-				return v
-			}
-			return m
-		})
-	}
-	var fm []string
-	if tpl.Layout != "" && tpl.Layout != "article" {
-		fm = append(fm, "layout: "+tpl.Layout)
-	}
-	for _, f := range tpl.Fields {
-		v, ok := vals[f.Name]
-		if !ok || f.Name != "version" && f.Name != "date" {
-			v = fill(f.Default)
-		}
-		switch {
-		case f.Name == "version" && (v != "" || f.Required): // always quoted: 1.10 stays 1.10
-			fm = append(fm, "version: "+quoteYAML(v))
-		case v != "":
-			fm = append(fm, f.Name+": "+yamlString(v))
-		}
-	}
-	text := fill(tpl.Skeleton)
-	if len(fm) == 0 {
-		return text, true
-	}
-	return "---\n" + strings.Join(fm, "\n") + "\n---\n" + text, true
+	_, text, err := sitetemplates.PageText(s.pageOptions(rel, id, ""))
+	return text, err == nil
 }
 
-func quoteYAML(s string) string {
-	return "\"" + strings.NewReplacer(`\`, `\\`, `"`, `\"`).Replace(s) + "\""
+// PageTemplateFor is the page template a path rule of the open folder gives the page name ("" for
+// none): New Page preselects it in its Template picker.
+func (s *Session) PageTemplateFor(name string) string {
+	rel, err := sitetemplates.PagePath(name)
+	if err != nil {
+		return ""
+	}
+	return s.ruleFor(rel)
+}
+
+// CreatePageFrom creates the page name from the page template id ("" lets the folder's path rule
+// decide, as CreatePage does): the template's layout, its required fields with their defaults and
+// its skeleton, with the title (the file name's when empty). An existing file is never replaced.
+func (s *Session) CreatePageFrom(name, template, title string) (r0 string, err error) {
+	defer s.logFail("CreatePageFrom", &err)
+	if err := s.writable(); err != nil {
+		return "", err
+	}
+	if err := s.folderOnly(); err != nil {
+		return "", err
+	}
+	rel, text, err := sitetemplates.PageText(s.pageOptions(name, template, title))
+	if err != nil {
+		return "", err
+	}
+	return rel, s.create(rel, text)
+}
+
+// NewPageIn is `zenmd new page`: it writes the page o describes into the folder o.Folder, which need
+// not be open. It fills the templates folder and the built-in page templates in from the settings
+// (globalPath), reads the folder's path rules when o.Rules is nil, and returns the page's path.
+func NewPageIn(globalPath string, o sitetemplates.NewPageOptions) (string, error) {
+	env := siteEnv{globalPath: globalPath, pages: builtins.PageTemplates()}
+	if dir, _ := env.dir(); dir != "" {
+		_ = sitetemplates.InstallPages(dir, env.pages)
+		o.Dir = dir
+	}
+	o.Builtins = env.pages
+	if o.Rules == nil && o.Folder != "" {
+		o.Rules = config.Load(globalPath, o.Folder).TemplateRules()
+	}
+	return sitetemplates.NewPage(o)
 }

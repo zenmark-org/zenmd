@@ -1,0 +1,27 @@
+id: meeting
+name: Meeting notes
+description: "Meeting notes: Attendees, Agenda, Decisions and Actions as a task list"
+category: project
+version: 1.0.0
+layout: docs
+fields:
+  title: { required: true }
+  date:  { type: date, default: "{{today}}" }
+skeleton: |
+  # {{title}}
+
+  ## Attendees
+
+  - Name
+
+  ## Agenda
+
+  1. First topic
+
+  ## Decisions
+
+  - What was decided
+
+  ## Actions
+
+  - [ ] Who does what, by when

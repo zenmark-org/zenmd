@@ -133,3 +133,33 @@ func TestSkeletonsShowImageExample(t *testing.T) {
 		}
 	}
 }
+
+// The page templates of the spec's table: each starts with the H1 from the title, has no title: of its own and the sections it names.
+func TestKindsOfPageTemplates(t *testing.T) {
+	want := map[string][]string{
+		"post":    {"layout: post", "date:", "required: true"},
+		"lesson":  {"layout: course", ":::check"},
+		"adr":     {"## Context", "## Decision", "## Consequences"},
+		"meeting": {"## Attendees", "## Agenda", "## Decisions", "## Actions", "- [ ] "},
+		"readme":  {"## Summary", "## Getting started", "## Contents"},
+	}
+	for id, words := range want {
+		data, err := fs.ReadFile(FS, id+".yml")
+		if err != nil {
+			t.Errorf("missing %s", id)
+			continue
+		}
+		src := string(data)
+		for _, w := range words {
+			if !strings.Contains(src, w) {
+				t.Errorf("%s lacks %q", id, w)
+			}
+		}
+		if !strings.Contains(src, "skeleton: |\n  # {{title}}\n") || regexp.MustCompile(`(?m)^title:`).MatchString(src) {
+			t.Errorf("%s: the skeleton starts with # {{title}} and there is no title: key", id)
+		}
+		if strings.Contains(src, "plugins:") {
+			t.Errorf("%s has a plugins: key; that comes from another branch", id)
+		}
+	}
+}
