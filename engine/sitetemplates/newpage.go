@@ -28,7 +28,7 @@ type NewPageOptions struct {
 	Dir      string            // the templates folder (<config>/templates), "" for none
 	Builtins fs.FS             // the built-in page templates, one <id>.yml each
 	Path     string            // the page, as typed: "guides/deploy", "releases/v0.2.0.md"
-	Template string            // a page template id; "" lets the folder's path rule decide (none: a plain page)
+	Template string            // a page template id; "" lets the folder's path rule decide; "none" is a plain page whatever the rules say
 	Title    string            // "" takes it from the file name
 	Sets     map[string]string // key=value: a field of the template, or a {{placeholder}} of its skeleton
 	// Rules are the folder's path rules (.zenmd.yml templates:). nil reads them from Folder.
@@ -124,7 +124,9 @@ func PageText(o NewPageOptions) (rel, text string, err error) {
 		title = TitleOf(rel)
 	}
 	id := o.Template
-	if id == "" {
+	if id == "none" {
+		id = "" // opts out of the path rule, as template: false does in a page
+	} else if id == "" {
 		rules := o.Rules
 		if rules == nil && o.Folder != "" {
 			rules = config.Load("", o.Folder).TemplateRules()

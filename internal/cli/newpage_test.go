@@ -9,15 +9,26 @@ import (
 
 func newPageDir(t *testing.T) string {
 	t.Helper()
-	home(t)
-	return glossaryDir(t, map[string]string{
+	h := home(t)
+	dir := filepath.Join(h, "project") // below the home folder, so the .zenmd.yml marks the folder
+	files := map[string]string{
 		".zenmd.yml":         "templates:\n  \"guides/**\": how-to\n  \"releases/**\": release-notes\n",
 		"README.md":          "# Home\n",
 		"releases/v0.1.0.md": "---\nlayout: release\nversion: \"0.1.0\"\n---\n",
-	})
+	}
+	for rel, body := range files {
+		p := filepath.Join(dir, filepath.FromSlash(rel))
+		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(p, []byte(body), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	return dir
 }
 
-func readPage(t *testing.T, dir, rel string) string {
+func pageText(t *testing.T, dir, rel string) string {
 	t.Helper()
 	b, err := os.ReadFile(filepath.Join(dir, filepath.FromSlash(rel)))
 	if err != nil {
@@ -32,7 +43,7 @@ func TestNewPageWithATemplate(t *testing.T) {
 	if r.code != 0 || strings.TrimSpace(r.stdout) != "notes/decision-1.md" {
 		t.Fatalf("code %d out %q err %q", r.code, r.stdout, r.stderr)
 	}
-	got := readPage(t, dir, "notes/decision-1.md")
+	got := pageText(t, dir, "notes/decision-1.md")
 	if !strings.Contains(got, "# Use Postgres\n") || !strings.Contains(got, "## Consequences") || strings.Contains(got, "title:") {
 		t.Errorf("page:\n%s", got)
 	}
@@ -43,38 +54,33 @@ func TestNewPageFollowsThePathRule(t *testing.T) {
 	if r := run(t, dir, nil, "new", "page", "guides/deploy"); r.code != 0 {
 		t.Fatalf("%+v", r)
 	}
-	if got := readPage(t, dir, "guides/deploy.md"); !strings.Contains(got, "## Steps") {
+	if got := pageText(t, dir, "guides/deploy.md"); !strings.Contains(got, "## Steps") {
 		t.Errorf("how-to by rule:\n%s", got)
 	}
 	r := run(t, dir, nil, "new", "page", "releases/v0.2.0")
 	if r.code != 0 {
 		t.Fatalf("%+v", r)
 	}
-	got := readPage(t, dir, "releases/v0.2.0.md")
+	got := pageText(t, dir, "releases/v0.2.0.md")
 	if !strings.Contains(got, "version: \"0.2.0\"\n") || !strings.Contains(got, "layout: release") || !strings.Contains(got, "date: ") {
 		t.Errorf("release by rule:\n%s", got)
 	}
 	// --template none-like: an explicit template beats the rule; with the rule's folder index there is none.
-	if r := run(t, dir, nil, "new", "page", "guides/index"); r.code != 0 || strings.Contains(readPage(t, dir, "guides/index.md"), "## Steps") {
+	if r := run(t, dir, nil, "new", "page", "guides/index"); r.code != 0 || strings.Contains(pageText(t, dir, "guides/index.md"), "## Steps") {
 		t.Errorf("a rule is for entries, not the home: %+v", r)
 	}
 }
 
 func TestNewPageSetsAndRelativePath(t *testing.T) {
 	dir := newPageDir(t)
-	r := run(t, filepath.Join(dir, "blog"), nil, "new", "page", "hello", "--template", "post", "--set", "author=Ada", "--set=tags=a")
-	// blog/ does not exist yet: the working folder must; make it.
-	if r.code == 0 {
-		t.Log("a missing cwd is tolerated")
-	}
 	if err := os.MkdirAll(filepath.Join(dir, "blog"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	r = run(t, filepath.Join(dir, "blog"), nil, "new", "page", "hello", "--template", "post", "--set", "author=Ada")
+	r := run(t, filepath.Join(dir, "blog"), nil, "new", "page", "hello", "--template", "post", "--set", "author=Ada")
 	if r.code != 0 || strings.TrimSpace(r.stdout) != "blog/hello.md" {
 		t.Fatalf("code %d out %q err %q", r.code, r.stdout, r.stderr)
 	}
-	if got := readPage(t, dir, "blog/hello.md"); !strings.Contains(got, "author: Ada\n") || !strings.Contains(got, "layout: post") {
+	if got := pageText(t, dir, "blog/hello.md"); !strings.Contains(got, "author: Ada\n") || !strings.Contains(got, "layout: post") {
 		t.Errorf("page:\n%s", got)
 	}
 }
@@ -104,7 +110,7 @@ func TestNewPageErrors(t *testing.T) {
 			t.Errorf("%s: code %d (want %d), stderr %q (want %q)", name, r.code, c.code, r.stderr, c.want)
 		}
 	}
-	if readPage(t, dir, "README.md") != "# Home\n" {
+	if pageText(t, dir, "README.md") != "# Home\n" {
 		t.Error("an existing page was replaced")
 	}
 }

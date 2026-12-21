@@ -207,3 +207,16 @@ func TestSuggestReleaseName(t *testing.T) {
 		t.Errorf("top folder, none: %q", got)
 	}
 }
+
+func TestNewPageTemplateNoneIsPlainEvenWithARule(t *testing.T) {
+	fixedDate(t)
+	dir := t.TempDir()
+	put(t, dir, map[string]string{".zenmd.yml": "templates:\n  \"guides/**\": how-to\n"})
+	rel, err := newPage(t, dir, NewPageOptions{Path: "guides/plain", Template: "none"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := read(t, dir, rel); got != "# Plain\n" {
+		t.Errorf("none opts out of the rule: %q", got)
+	}
+}
