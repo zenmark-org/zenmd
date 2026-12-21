@@ -1,5 +1,5 @@
 // Package pagetemplates holds zen's built-in page templates (overview,
-// tutorial, how-to, explanation, reference, api-reference, troubleshooting, term and release-notes): one YAML
+// tutorial, how-to, explanation, reference, api-reference, troubleshooting, term, release-notes, spec, post, lesson, adr, meeting and readme): one YAML
 // file each, with the layout a new page gets, its frontmatter fields and the
 // skeleton it starts with. A blueprint copies the ones it names into the new
 // folder's .zen/templates.
@@ -13,4 +13,4 @@ import "embed"
 var FS embed.FS
 
 // IDs lists the built-in page templates.
-var IDs = []string{"overview", "tutorial", "how-to", "explanation", "reference", "api-reference", "troubleshooting", "term", "release-notes", "spec"}
+var IDs = []string{"overview", "tutorial", "how-to", "explanation", "reference", "api-reference", "troubleshooting", "term", "release-notes", "spec", "post", "lesson", "adr", "meeting", "readme"}
