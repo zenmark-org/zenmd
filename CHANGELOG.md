@@ -7,6 +7,7 @@ follows [Semantic Versioning](https://semver.org) (see docs/wiki/VERSIONING.md).
 ## [Unreleased]
 
 ### Added
+- zenmd for Windows (x64 and arm64), command line only: `zenmd_<v>_windows_<arch>.zip` on each release; plugin processes run in a Job Object (packaging/windows, phase 1).
 - Drag a folder or a markdown file onto the Zenmark window to open it, as File › Open… does: a folder opens as the workspace, a file opens alone (app/file-drop).
 
 ### Changed

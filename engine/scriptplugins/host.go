@@ -13,7 +13,6 @@ import (
 	"runtime/debug"
 	"strings"
 	"sync"
-	"syscall"
 	"time"
 
 	"github.com/d5/tengo/v2"
@@ -284,12 +283,11 @@ func HostMain(stdin, stdout, stderr *os.File) int {
 		fmt.Fprintln(stderr, "zenmd: "+HostArg+" is for zen's own use and reads from a pipe")
 		return 2
 	}
-	fd, err := syscall.Dup(int(stdout.Fd()))
+	proto, err := dupFile(stdout)
 	if err != nil {
 		fmt.Fprintln(stderr, "zenmd: cannot start the script helper")
 		return 1
 	}
-	proto := os.NewFile(uintptr(fd), "protocol")
 	_ = redirectStderr(stderr, stdout)
 	serve(stdin, proto, func() { os.Exit(0) })
 	return 0

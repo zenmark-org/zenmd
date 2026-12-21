@@ -58,7 +58,7 @@ func (c *Config) TemplatesDir(configDir string) (string, []string) {
 		return def, nil
 	}
 	switch {
-	case dir == "~" || strings.HasPrefix(dir, "~/"):
+	case dir == "~" || strings.HasPrefix(dir, "~/") || (filepath.Separator == '\\' && strings.HasPrefix(dir, `~\`)):
 		if home, err := os.UserHomeDir(); err == nil && home != "" {
 			dir = filepath.Join(home, strings.TrimPrefix(dir, "~"))
 		}

@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | specified |
+| Status | in progress (phase 1 built) |
 | Target version | Later (milestone "Later"); each phase gets a version when it's scheduled |
 | Branch | one per phase: `feature/windows-<phase>` |
 | Wave | 70–72, one phase per wave (numbers kept free until scheduled) |

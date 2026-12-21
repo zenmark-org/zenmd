@@ -10,7 +10,7 @@ import (
 
 // The upward search for .zenmd.yml and .git stops at the user's profile
 // folder: a marker in the profile itself, or above it, is not a project.
-func TestMarkerSearchStopsAtTheProfile(t *testing.T) {
+func TestWindowsMarkerSearchStopsAtTheProfile(t *testing.T) {
 	h := home(t)
 	write(t, filepath.Join(h, ".zenmd.yml")) // in the profile: not a project
 	write(t, filepath.Join(h, "Docs", "deep", "a.md"))
@@ -26,7 +26,7 @@ func TestMarkerSearchStopsAtTheProfile(t *testing.T) {
 }
 
 // The profile in another case, or by its 8.3 name, is still the profile.
-func TestMarkerSearchProfileCase(t *testing.T) {
+func TestWindowsMarkerSearchProfileCase(t *testing.T) {
 	h := home(t)
 	write(t, filepath.Join(h, "p", "a.md"))
 	write(t, filepath.Join(strings.ToLower(filepath.Dir(h)), ".git", "HEAD")) // above the profile
@@ -37,7 +37,7 @@ func TestMarkerSearchProfileCase(t *testing.T) {
 }
 
 // A folder on another drive than the profile has no search at all.
-func TestMarkerSearchOtherDrive(t *testing.T) {
+func TestWindowsMarkerSearchOtherDrive(t *testing.T) {
 	home(t)
 	other := `Z:\nowhere`
 	if r, found := findRoot(other); found || r != other {
@@ -46,7 +46,7 @@ func TestMarkerSearchOtherDrive(t *testing.T) {
 }
 
 // Paths come out with "/" as pages, whatever the OS prints.
-func TestResolvePageUsesSlashes(t *testing.T) {
+func TestWindowsResolvePageUsesSlashes(t *testing.T) {
 	h := home(t)
 	write(t, filepath.Join(h, "proj", ".zenmd.yml"))
 	write(t, filepath.Join(h, "proj", "docs", "a.md"))

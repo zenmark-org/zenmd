@@ -9,12 +9,11 @@ import (
 	"io"
 	"os"
 	"os/exec"
-	"strconv"
-	"strings"
 	"sync"
 	"sync/atomic"
-	"syscall"
 	"time"
+
+	contain "github.com/zenmark-org/zenmd/internal/proc"
 )
 
 // Pool and limits of the helper processes (see the spec, "Isolation").
@@ -58,6 +57,7 @@ type helper struct {
 	reason  atomic.Value // string: why zen killed it ("" = it died by itself)
 	dead    atomic.Bool
 	pid     int
+	grp     contain.Contained // the helper's process group (Job Object on Windows)
 }
 
 type pool struct {
@@ -174,9 +174,8 @@ func (h *helper) kill(reason string) {
 	}
 	h.reason.CompareAndSwap(nil, reason)
 	if h.cmd != nil && h.cmd.Process != nil {
-		_ = syscall.Kill(-h.pid, syscall.SIGKILL)
-		_ = h.cmd.Process.Kill()
-		go func() { _ = h.cmd.Wait() }()
+		_ = h.grp.Kill()
+		go func() { _ = h.cmd.Wait(); _ = h.grp.Close() }()
 	}
 	h.stdin.Close()
 	if h.dir != "" {
@@ -214,7 +213,7 @@ func helperEnv() []string {
 			env = append(env, k+"="+v)
 		}
 	}
-	return env
+	return append(env, extraHelperEnv()...)
 }
 
 func (p *pool) start() (*helper, error) {
@@ -229,7 +228,6 @@ func (p *pool) start() (*helper, error) {
 	cmd := exec.Command(path, args...)
 	cmd.Dir = dir
 	cmd.Env = helperEnv()
-	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
 	in, err := cmd.StdinPipe()
 	if err != nil {
 		os.RemoveAll(dir)
@@ -240,11 +238,12 @@ func (p *pool) start() (*helper, error) {
 		os.RemoveAll(dir)
 		return nil, errors.New("the script helper could not be started")
 	}
-	if err := cmd.Start(); err != nil {
+	grp, err := contain.Start(cmd)
+	if err != nil {
 		os.RemoveAll(dir)
 		return nil, errors.New("the script helper could not be started")
 	}
-	return &helper{cmd: cmd, stdin: in, stdout: bufio.NewReaderSize(out, 64<<10), dir: dir,
+	return &helper{cmd: cmd, grp: grp, stdin: in, stdout: bufio.NewReaderSize(out, 64<<10), dir: dir,
 		loaded: map[string]bool{}, pid: cmd.Process.Pid}, nil
 }
 
@@ -503,13 +502,4 @@ func watchRSS(h *helper, stop <-chan struct{}) {
 			}
 		}
 	}
-}
-
-func rssKB(pid int) int64 {
-	out, err := exec.Command("ps", "-o", "rss=", "-p", strconv.Itoa(pid)).Output()
-	if err != nil {
-		return 0
-	}
-	n, _ := strconv.ParseInt(strings.TrimSpace(string(out)), 10, 64)
-	return n
 }

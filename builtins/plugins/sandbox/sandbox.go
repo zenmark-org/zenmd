@@ -34,10 +34,10 @@ import (
 	"sort"
 	"strings"
 	"sync"
-	"syscall"
 	"time"
 
 	"github.com/zenmark-org/zenmd/engine/plugins"
+	"github.com/zenmark-org/zenmd/internal/proc"
 )
 
 //go:embed assets/sandbox.js assets/sandbox.css
@@ -362,7 +362,6 @@ func (plugin) Stream(c context.Context, ctx plugins.Context, payload []byte, emi
 
 func runContainer(parent, tc context.Context, name string, args []string, emit func([]byte)) error {
 	cmd := exec.Command(ContainerPath, args...)
-	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
 	stdout, err := cmd.StdoutPipe()
 	if err != nil {
 		return errors.New("could not start the container tool")
@@ -372,9 +371,11 @@ func runContainer(parent, tc context.Context, name string, args []string, emit f
 		return errors.New("could not start the container tool")
 	}
 	start := time.Now()
-	if err := cmd.Start(); err != nil {
+	grp, err := proc.Start(cmd)
+	if err != nil {
 		return fmt.Errorf("could not start the container tool: %w", err)
 	}
+	defer grp.Close()
 
 	var mu sync.Mutex
 	first := true // no output yet, under mu
@@ -423,7 +424,7 @@ func runContainer(parent, tc context.Context, name string, args []string, emit f
 	case waitErr = <-waited:
 	case <-tc.Done():
 		killContainer(name)
-		_ = syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL)
+		_ = grp.Kill()
 		select {
 		case waitErr = <-waited:
 		case <-time.After(5 * time.Second):

@@ -14,7 +14,7 @@ import (
 // so anything a script prints can't corrupt the protocol pipe. On Windows a
 // file handle can't be copied over another one, so it is SetStdHandle plus
 // Go's own os.Stdout.
-func TestRedirectStderrWindows(t *testing.T) {
+func TestWindowsRedirectStderr(t *testing.T) {
 	dir := t.TempDir()
 	errf, err := os.Create(filepath.Join(dir, "err"))
 	if err != nil {
@@ -56,7 +56,7 @@ func TestRedirectStderrWindows(t *testing.T) {
 
 // dupFile makes a second handle for the same file: the protocol's own copy of
 // standard output, which stays after standard output is redirected.
-func TestDupFileWindows(t *testing.T) {
+func TestWindowsDupFile(t *testing.T) {
 	f, err := os.Create(filepath.Join(t.TempDir(), "f"))
 	if err != nil {
 		t.Fatal(err)

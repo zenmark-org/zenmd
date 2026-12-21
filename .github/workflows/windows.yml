@@ -1,0 +1,100 @@
+name: windows
+
+# The command-line zenmd on Windows (specs/packaging/windows, phase 1). It runs on
+# pull requests that touch Go code, when ci.yml calls it, and by hand.
+#
+# 1. site-linux exports examples/demo with the Linux zenmd and keeps the folder.
+# 2. windows builds zenmd.exe, runs the Go tests of the engine and CLI packages,
+#    exports the same folder, and build/sitecompare_test.go (TestSiteCompare)
+#    compares the two sites file by file, byte for byte.
+on:
+  pull_request:
+    paths:
+      - '**.go'
+      - go.mod
+      - go.sum
+      - .github/workflows/windows.yml
+  workflow_call:
+  workflow_dispatch:
+
+# Nothing here needs a secret.
+permissions:
+  contents: read
+
+jobs:
+  site-linux:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - name: export the demo site
+        run: |
+          CGO_ENABLED=0 go build -o "$RUNNER_TEMP/zenmd" ./cmd/zenmd
+          mkdir -p "$RUNNER_TEMP/home"
+          HOME="$RUNNER_TEMP/home" XDG_CONFIG_HOME="$RUNNER_TEMP/home/.config" "$RUNNER_TEMP/zenmd" export site examples/demo -o "$RUNNER_TEMP/site-linux"
+          test -f "$RUNNER_TEMP/site-linux/index.html"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: site-linux
+          path: ${{ runner.temp }}/site-linux
+          if-no-files-found: error
+
+  windows:
+    needs: site-linux
+    runs-on: windows-latest
+    env:
+      CGO_ENABLED: '0'
+    steps:
+      # Byte for byte: no CRLF conversion of the checked-out files (the engine reads CRLF
+      # pages the same as LF; engine/render/lineendings_test.go checks that).
+      - run: git config --global core.autocrlf false
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      # The app embeds a built folder; the Wails-free packages below do not need it, but
+      # `go list` and vet of the module root would.
+      - name: placeholder build folders
+        shell: bash
+        run: mkdir -p apps/zenmark/frontend/dist && echo placeholder > apps/zenmark/frontend/dist/placeholder.txt
+      - name: go vet
+        run: go vet ./engine/... ./internal/... ./cmd/... ./builtins/... ./kit/updates/... ./build/...
+      # Must pass: the process containment (internal/proc), the command-line build for every
+      # target, the renderer, and every Windows-only test (TestWindows*: the
+      # H2/L2 hardening, the script helper, paths, config and the marker search).
+      - name: go test (Windows behaviour)
+        run: |
+          go test ./internal/proc/... ./engine/render/...
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          go test -run TestNoWailsNoCgo ./cmd/zenmd
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          go test -run TestWindows ./engine/... ./internal/... ./builtins/...
+      # Everything else in the engine and CLI. Many of these tests start `sh` scripts, so this
+      # step shows what still needs a Windows version, and does not fail the job until it is
+      # green. Remove continue-on-error then.
+      - name: go test (the other packages)
+        continue-on-error: true
+        run: go test ./engine/... ./builtins/... ./kit/updates/... ./internal/... ./cmd/... ./build/...
+      - name: build zenmd.exe and export the demo site
+        env:
+          HOME_DIR: ${{ runner.temp }}\home
+        run: |
+          go build -o "$env:RUNNER_TEMP\zenmd.exe" ./cmd/zenmd
+          New-Item -ItemType Directory -Force -Path $env:HOME_DIR | Out-Null
+          $env:USERPROFILE = $env:HOME_DIR
+          $env:APPDATA = "$env:HOME_DIR\AppData\Roaming"
+          & "$env:RUNNER_TEMP\zenmd.exe" version
+          & "$env:RUNNER_TEMP\zenmd.exe" export site examples/demo -o "$env:RUNNER_TEMP\site-windows"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if (-not (Test-Path "$env:RUNNER_TEMP\site-windows\index.html")) { throw "no index.html" }
+      - uses: actions/download-artifact@v7
+        with:
+          name: site-linux
+          path: ${{ runner.temp }}/site-linux
+      - name: the Windows site is the Linux site
+        env:
+          ZENMD_SITE_LINUX: ${{ runner.temp }}\site-linux
+          ZENMD_SITE_OTHER: ${{ runner.temp }}\site-windows
+        run: go test ./build -run 'TestSiteCompare|TestCompareSites' -count=1 -v

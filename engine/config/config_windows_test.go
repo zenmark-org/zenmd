@@ -9,7 +9,7 @@ import (
 
 // The global config is %AppData%\zenmark\config.yml, and the templates folder
 // is next to it.
-func TestGlobalPathIsInAppData(t *testing.T) {
+func TestWindowsGlobalPathIsInAppData(t *testing.T) {
 	appdata := filepath.Join(t.TempDir(), "AppData", "Roaming")
 	t.Setenv("APPDATA", appdata)
 	got, err := GlobalPath()
@@ -18,7 +18,7 @@ func TestGlobalPathIsInAppData(t *testing.T) {
 	}
 }
 
-func TestTemplatesFolderIsNextToTheConfig(t *testing.T) {
+func TestWindowsTemplatesFolderIsNextToTheConfig(t *testing.T) {
 	appdata := filepath.Join(t.TempDir(), "AppData", "Roaming")
 	t.Setenv("APPDATA", appdata)
 	g, err := GlobalPath()
@@ -36,15 +36,15 @@ func TestTemplatesFolderIsNextToTheConfig(t *testing.T) {
 
 // templates: dir accepts ~\ and ~/ for the profile folder, a drive path, and
 // a path relative to the config folder.
-func TestTemplatesDirForms(t *testing.T) {
+func TestWindowsTemplatesDirForms(t *testing.T) {
 	profile := t.TempDir()
 	t.Setenv("USERPROFILE", profile)
 	cfg := t.TempDir()
 	for yml, want := range map[string]string{
-		`"~\\notes\\tpl"`:             filepath.Join(profile, "notes", "tpl"),
-		`~/notes/tpl`:                    filepath.Join(profile, "notes", "tpl"),
-		`'` + profile + `\abs\tpl'`:    filepath.Join(profile, "abs", "tpl"),
-		`sub\tpl`:                       filepath.Join(cfg, "sub", "tpl"),
+		`"~\\notes\\tpl"`:           filepath.Join(profile, "notes", "tpl"),
+		`~/notes/tpl`:               filepath.Join(profile, "notes", "tpl"),
+		`'` + profile + `\abs\tpl'`: filepath.Join(profile, "abs", "tpl"),
+		`sub\tpl`:                   filepath.Join(cfg, "sub", "tpl"),
 	} {
 		g := write(t, filepath.Join(cfg, "config.yml"), "templates:\n  dir: "+yml+"\n")
 		got, warns := Load(g, "").TemplatesDir(cfg)

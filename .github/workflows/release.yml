@@ -2,7 +2,8 @@ name: release
 
 # A v* tag builds the universal Developer ID DMG, notarises and staples it, and
 # publishes it on the GitHub release of that tag (notes from CHANGELOG.md), with
-# the Linux command line (the cli job: zenmd_<v>_linux_<arch>.tar.gz, SHA256SUMS).
+# the Linux and Windows command line (the cli job: zenmd_<v>_linux_<arch>.tar.gz,
+# zenmd_<v>_windows_<arch>.zip, SHA256SUMS).
 # Run by hand (workflow_dispatch) it does the same but only keeps the DMG as a
 # workflow artifact: a dry run of signing and notarisation.
 #
@@ -37,8 +38,9 @@ jobs:
   test:
     uses: ./.github/workflows/ci.yml
 
-  # The Linux command line (specs/packaging/linux-cli): zenmd_<v>_linux_{amd64,arm64}.tar.gz
-  # and SHA256SUMS, published with the DMG.
+  # The Linux and Windows command line (specs/packaging/linux-cli, specs/packaging/windows):
+  # zenmd_<v>_linux_{amd64,arm64}.tar.gz, zenmd_<v>_windows_{amd64,arm64}.zip and SHA256SUMS,
+  # published with the DMG.
   cli:
     needs: test
     runs-on: ubuntu-24.04
@@ -58,6 +60,7 @@ jobs:
           name: zenmd-linux
           path: |
             dist/*.tar.gz
+            dist/*.zip
             dist/SHA256SUMS
 
   # This repository's own docs (docs/public/zenmd), built with the action

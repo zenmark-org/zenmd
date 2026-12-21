@@ -278,6 +278,7 @@ var execAllowed = map[string]string{
 	"kit/updates/runner.go":               "the updates feature: removed in the App Store build; runs hdiutil, ditto, codesign, spctl, plutil and open for updates",
 	"engine/lint/lint.go":                 "Vale, the helper inside Contents/Helpers",
 	"engine/scriptplugins/pool.go":        "zen's own executable as the Tengo helper (Contents/MacOS/zenmd)",
+	"engine/scriptplugins/rss_unix.go":    "/bin/ps -o rss for the Tengo helper's memory cap (moved out of pool.go); to become proc_pidinfo before submission",
 	"engine/extplugins/exec.go":           "program backends: refused by extplugins.Available(\"program\") in the App Store build",
 	"builtins/plugins/sandbox/sandbox.go": "the container plugin: refused by extplugins.Available(\"sandbox\") in the App Store build",
 	"engine/agents/run.go":                "the agents feature: removed in the App Store build (kit/assembly FeaturesFor); starts the command-line agent the user named in config.yml",

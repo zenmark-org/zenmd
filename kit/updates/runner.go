@@ -4,7 +4,6 @@ import (
 	"errors"
 	"os/exec"
 	"strings"
-	"syscall"
 )
 
 // ErrNotAvailable is what the parts that need macOS say on another system.
@@ -29,10 +28,10 @@ var Commands Runner = execRunner{}
 // for the release page).
 func Open(target string) error { return exec.Command("open", target).Run() }
 
-// Spawn starts a program in its own session and does not wait for it: the install helper must outlive the app.
+// Spawn starts a program in its own session (on Windows a detached process group) and does not wait for it: the install helper must outlive the app.
 func Spawn(name string, args ...string) error {
 	cmd := exec.Command(name, args...)
-	cmd.SysProcAttr = &syscall.SysProcAttr{Setsid: true}
+	detach(cmd)
 	if err := cmd.Start(); err != nil {
 		return err
 	}

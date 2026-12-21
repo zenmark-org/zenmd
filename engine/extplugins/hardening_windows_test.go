@@ -89,11 +89,9 @@ func pluginWithHelper(t *testing.T, hook, mode, timeout string) *Plugin {
 	return p
 }
 
-
-
 // H2/L2: a grandchild that keeps stdout open ends at the deadline with a
 // timeout error, never a truncated success, and the job ends with it.
-func TestH2L2EscapedGrandchildTimesOutWindows(t *testing.T) {
+func TestWindowsH2L2EscapedGrandchildTimesOut(t *testing.T) {
 	p := pluginWithHelper(t, "block", "escape", "1s")
 	start := time.Now()
 	out, err := p.RenderBlock(plugins.Context{}, plugins.Block{Name: "x"})
@@ -108,7 +106,7 @@ func TestH2L2EscapedGrandchildTimesOutWindows(t *testing.T) {
 
 // H2: cancelling a stream returns at once, nothing is emitted afterwards and
 // the grandchild is gone.
-func TestH2StreamCancelWithEscapedChildWindows(t *testing.T) {
+func TestWindowsH2StreamCancelWithEscapedChild(t *testing.T) {
 	p := pluginWithHelper(t, "stream", "tick", "5s")
 	c, cancel := context.WithCancel(context.Background())
 	go func() { time.Sleep(500 * time.Millisecond); cancel() }()
@@ -129,10 +127,9 @@ func TestH2StreamCancelWithEscapedChildWindows(t *testing.T) {
 }
 
 // A plugin that is a .exe in its folder runs at all (no exec bit on Windows).
-func TestExeInPluginFolderIsExecutable(t *testing.T) {
+func TestWindowsExeInPluginFolderIsExecutable(t *testing.T) {
 	p := pluginWithHelper(t, "block", "exit", "5s")
 	if _, err := p.RenderBlock(plugins.Context{}, plugins.Block{Name: "x"}); err != nil {
 		t.Fatal(err)
 	}
 }
-
