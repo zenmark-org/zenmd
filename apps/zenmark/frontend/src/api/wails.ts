@@ -52,6 +52,8 @@ function page(p: Raw): Page {
     warnings: p?.warnings ?? [],
     layout: pageLayout(p?.layout),
     structure: Array.isArray(p?.structure) ? p.structure : [],
+    template: p?.template && typeof p.template.source === "string" ? p.template : { source: "none" },
+    outline: Array.isArray(p?.outline) ? p.outline : [],
   };
 }
 
@@ -450,6 +452,10 @@ const api: Api = {
   async fileTree() {
     const t = (await call(Zen.FileTree())) as FileTree | null;
     return { nodes: t?.nodes ?? [], omitted: t?.omitted ?? 0 };
+  },
+  async structureErrors() {
+    const l = (await call(Zen.StructureErrors())) as string[] | null;
+    return Array.isArray(l) ? l.filter((x) => typeof x === "string") : [];
   },
   async search(query, o) {
     const r = (await call(Zen.Search(query, o))) as SearchResult | null;

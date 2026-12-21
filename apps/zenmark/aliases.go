@@ -14,6 +14,8 @@ type (
 	PageAssets        = session.PageAssets
 	PageLayout        = session.PageLayout
 	StructureProblem  = session.StructureProblem
+	TemplateWhy       = session.TemplateWhy
+	OutlineItem       = session.OutlineItem
 	Page              = session.Page
 	PageInfo          = session.PageInfo
 	Startup           = session.Startup
