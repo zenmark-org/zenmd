@@ -329,7 +329,7 @@ func TestCatalogSources(t *testing.T) {
 	f := newFakeCat(t)
 	work := t.TempDir()
 	gp, _ := config.GlobalPath()
-	writeTo(t, gp, "theme: dark\n")
+	writeTo(t, gp, "theme: dark\n"+readTo(t, gp))
 
 	out := mustRun(t, work, "sources")
 	if !strings.Contains(out, "official") || !strings.Contains(out, "on") {

@@ -12,22 +12,18 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
-	"text/tabwriter"
 
 	"github.com/zenmark-org/zenmd/engine/catalog"
 	"github.com/zenmark-org/zenmd/engine/config"
 	"github.com/zenmark-org/zenmd/internal/atomicfile"
 )
 
-// zenmd catalog (specs/engine/template-catalog, phase 1): install a blueprint or a page template from a
-// checked local archive or folder, publish your own (pack, index), and list what is installed. Fetching from a
-// source, update and the sources list come in the next phase and are refused here with a clear message.
+// zenmd catalog (specs/engine/template-catalog): install a blueprint or a page template from a checked local archive or
+// folder (phase 1) or from a signed catalog (phase 2: check, list, search, show, install, update, use-new, keep-mine, diff,
+// sources), and publish your own (pack, index). The commands that fetch are in catalog_remote.go.
 
 // KeyEnv is the environment variable `zenmd catalog index` reads the signing key from, when no key file is given.
 const KeyEnv = "ZEN_CATALOG_KEY"
-
-// laterCatalog are the commands of the network phase.
-var laterCatalog = map[string]bool{"search": true, "show": true, "update": true, "use-new": true, "keep-mine": true, "check": true, "sources": true, "diff": true}
 
 // keyFlagHelp is the answer to a key given as a flag value.
 const keyFlagHelp = "a signing key is never taken from a flag value (it would stay in your shell history and in the process list); use --sign-key-file <path> or the " + KeyEnv + " environment variable"
@@ -79,7 +75,7 @@ func parseCatalogFlags(args []string, valued, switch_ []string) (catalogFlags, e
 // runCatalog handles `zenmd catalog <command> …`.
 func runCatalog(args []string, cwd string, stdin io.Reader, stdout, stderr io.Writer) int {
 	if len(args) == 0 {
-		return fail(stderr, usageError("zenmd catalog what? try: zenmd catalog list --installed"))
+		return fail(stderr, usageError("zenmd catalog what? try: zenmd catalog list"))
 	}
 	if args[0] == "-h" || args[0] == "--help" {
 		fmt.Fprint(stdout, usage)
@@ -93,19 +89,35 @@ func runCatalog(args []string, cwd string, stdin io.Reader, stdout, stderr io.Wr
 		}
 	}
 	var err error
-	switch {
-	case cmd == "install":
+	switch cmd {
+	case "install":
 		err = catalogInstall(rest, cwd, stdin, stdout, stderr)
-	case cmd == "pack":
+	case "pack":
 		err = catalogPack(rest, cwd, stdout)
-	case cmd == "index":
+	case "index":
 		err = catalogIndex(rest, cwd, stdout, stderr)
-	case cmd == "list":
-		err = catalogList(rest, stdout)
-	case laterCatalog[cmd]:
-		err = usageError("zenmd catalog " + cmd + " is not available yet (this version has install <folder or .tar.gz>, pack, index and list --installed)")
+	case "list":
+		err = catalogList(rest, stdout, stderr)
+	case "check":
+		var code int
+		code, err = catalogCheck(rest, stdout, stderr)
+		if err == nil {
+			return code
+		}
+	case "search":
+		err = catalogSearch(rest, stdout, stderr)
+	case "show":
+		err = catalogShow(rest, stdout, stderr)
+	case "update":
+		err = catalogUpdate(rest, stdout, stderr)
+	case "use-new", "keep-mine":
+		err = catalogAnswer(cmd, rest, stdout)
+	case "diff":
+		err = catalogDiff(rest, stdout)
+	case "sources":
+		err = catalogSources(rest, stdout, stderr)
 	default:
-		err = usageError("unknown catalog command " + cmd + " (install, pack, index and list are there)")
+		err = usageError("unknown catalog command " + cmd + " (list, search, show, install, update, use-new, keep-mine, diff, check, sources, pack and index are there)")
 	}
 	if err != nil {
 		return fail(stderr, err)
@@ -113,7 +125,8 @@ func runCatalog(args []string, cwd string, stdin io.Reader, stdout, stderr io.Wr
 	return 0
 }
 
-// catalogEnv is the templates folder this Mac installs into (templates.dir in config.yml).
+// catalogEnv is the templates folder this Mac installs into (templates.dir in config.yml), the cache of the catalogs and
+// what this build has (its version, layouts and plugins, which a pack's requires are checked against).
 func catalogEnv(stderr io.Writer) (catalog.Env, error) {
 	gp, err := config.GlobalPath()
 	if err != nil {
@@ -123,7 +136,9 @@ func catalogEnv(stderr io.Writer) (catalog.Env, error) {
 	for _, w := range warns {
 		fmt.Fprintf(stderr, "zenmd: %s\n", w)
 	}
-	return catalog.Env{TemplatesDir: dir, AppVersion: Version}, nil
+	env := catalog.Env{TemplatesDir: dir, AppVersion: Version, CacheDir: catalogCache(), Client: catalogClient}
+	env.Layouts, env.Plugins = CatalogBuild()
+	return env, nil
 }
 
 func absPath(cwd, p string) string {
@@ -145,19 +160,22 @@ func confirm(stdin io.Reader, stderr io.Writer, question string) bool {
 }
 
 func catalogInstall(args []string, cwd string, stdin io.Reader, stdout, stderr io.Writer) error {
-	f, err := parseCatalogFlags(args, []string{"--entry"}, []string{"--yes", "-y", "--force"})
+	f, err := parseCatalogFlags(args, []string{"--entry", "--source"}, []string{"--yes", "-y", "--force"})
 	if err != nil {
 		return err
 	}
 	if len(f.rest) != 1 {
-		return usageError("zenmd catalog install needs one local folder or .tar.gz, for example: zenmd catalog install ./techdocs-2.4.0.tar.gz")
+		return usageError("zenmd catalog install needs a template id or one local folder or .tar.gz, for example: zenmd catalog install techdocs, or zenmd catalog install ./techdocs-2.4.0.tar.gz")
 	}
 	arg := f.rest[0]
+	if isCatalogID(arg) {
+		return catalogInstallID(arg, f.vals["--source"], f.switches["--force"], stdout, stderr)
+	}
+	if strings.Contains(arg, "://") {
+		return usageError("installing from an address is not available; give a template id from a catalog, or a local folder or .tar.gz")
+	}
 	src := absPath(cwd, arg)
 	if _, err := os.Stat(src); err != nil {
-		if strings.Contains(arg, "://") || !strings.ContainsAny(arg, `/\.`) {
-			return usageError("installing from a catalog or an address is not available yet; give a local folder or .tar.gz")
-		}
 		return fmt.Errorf("%s: no such file or folder", arg)
 	}
 	env, err := catalogEnv(stderr)
@@ -222,8 +240,12 @@ func printResults(w io.Writer, rs []catalog.Result) {
 			fmt.Fprintf(w, "Kept your edited %s; the new version %s is in %s\n", r.ID, r.Version, r.Path)
 		case catalog.StatusUpToDate:
 			fmt.Fprintf(w, "%s is up to date (version %s)\n", r.ID, r.Version)
+		case catalog.StatusWouldUpdate:
+			fmt.Fprintf(w, "Would update %s to %s (your copy was not edited)\n", r.ID, r.Version)
+		case catalog.StatusWouldKeep:
+			fmt.Fprintf(w, "Would keep your edited %s and write the new version %s to %s\n", r.ID, r.Version, r.Path)
 		}
-		if r.Note != "" && r.Status != catalog.StatusNewCopy && r.Status != catalog.StatusUpToDate {
+		if r.Note != "" && r.Status != catalog.StatusNewCopy && r.Status != catalog.StatusUpToDate && r.Status != catalog.StatusWouldKeep && r.Status != catalog.StatusWouldUpdate {
 			fmt.Fprintln(w, r.Note)
 		}
 	}
@@ -389,55 +411,6 @@ func signingKey(cwd, file string) (ed25519.PrivateKey, error) {
 		return ed25519.NewKeyFromSeed(raw), nil
 	}
 	return nil, errors.New("the signing key is not a base64 Ed25519 private key (64 bytes) or seed (32 bytes)")
-}
-
-func catalogList(args []string, stdout io.Writer) error {
-	f, err := parseCatalogFlags(args, nil, []string{"--installed", "--json", "--available", "--outdated"})
-	if err != nil {
-		return err
-	}
-	switch {
-	case len(f.rest) > 0:
-		return usageError("zenmd catalog list takes no names")
-	case f.switches["--available"] || f.switches["--outdated"]:
-		return usageError("zenmd catalog list --available and --outdated are not available yet; use --installed")
-	case !f.switches["--installed"]:
-		return usageError("zenmd catalog list needs --installed in this version")
-	}
-	env, err := catalogEnv(io.Discard)
-	if err != nil {
-		return err
-	}
-	items, err := catalog.Installed(env)
-	if err != nil {
-		return err
-	}
-	if f.switches["--json"] {
-		type row struct {
-			ID        string `json:"id"`
-			Kind      string `json:"kind"`
-			Installed string `json:"installed"`
-			Source    string `json:"source"`
-			State     string `json:"state"`
-		}
-		rows := []row{}
-		for _, it := range items {
-			rows = append(rows, row{it.ID, it.Kind, it.Installed, sourceName(it.Source), string(it.State)})
-		}
-		b, _ := json.MarshalIndent(rows, "", "  ")
-		fmt.Fprintln(stdout, string(b))
-		return nil
-	}
-	if len(items) == 0 {
-		fmt.Fprintln(stdout, "No templates installed from a catalog or built in.")
-		return nil
-	}
-	tw := tabwriter.NewWriter(stdout, 0, 4, 2, ' ', 0)
-	fmt.Fprintln(tw, "ID\tKIND\tVERSION\tSOURCE\tSTATE")
-	for _, it := range items {
-		fmt.Fprintf(tw, "%s\t%s\t%s\t%s\t%s\n", it.ID, it.Kind, it.Installed, sourceName(it.Source), strings.ReplaceAll(string(it.State), "-", " "))
-	}
-	return tw.Flush()
 }
 
 func sourceName(s string) string {

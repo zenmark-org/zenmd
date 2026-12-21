@@ -17,10 +17,11 @@ type CheckError struct {
 	Cached    time.Time
 }
 
+// Error names the source, why it failed, and whether the cache is used instead.
 func (e *CheckError) Error() string {
 	s := e.Source + ": " + e.Err.Error()
 	if e.UsedCache {
-		s += fmt.Sprintf(" (showing what was found on %s)", e.Cached.Local().Format("2006-01-02"))
+		s += fmt.Sprintf("; using the cached catalog from %s", e.Cached.Local().Format("2006-01-02"))
 	}
 	return s
 }

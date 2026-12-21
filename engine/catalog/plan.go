@@ -112,8 +112,9 @@ func Plan(env Env, idx map[string]*Index) ([]Item, error) {
 		it.Source, it.Unsigned = lookup, ix.Unsigned
 		edited := it.State == StateEdited
 		ch := Choose(env, ofKind(ix.Packs, it.Kind), it.ID)
+		newer := ch.Best != nil && compareVersions(ch.Best.Version, it.Installed) > 0
 		switch {
-		case ch.Best != nil && compareVersions(ch.Best.Version, it.Installed) > 0 && keep(lookup, it.Kind, it.ID) != ch.Best.Version:
+		case newer && keep(lookup, it.Kind, it.ID) != ch.Best.Version:
 			it.Newest, it.Pack = ch.Best.Version, ch.Best
 			it.deps, it.missing = deps(env, ix, *ch.Best)
 			if !edited {
@@ -126,6 +127,9 @@ func Plan(env Env, idx map[string]*Index) ([]Item, error) {
 			}
 		default:
 			it.Newest = it.Installed
+			if ch.Best != nil && !newer { // the entry of this version, for show and search
+				it.Pack = ch.Best
+			}
 		}
 		out = append(out, it)
 	}
@@ -299,7 +303,13 @@ func Install(ctx context.Context, env Env, it Item, force bool) ([]Result, error
 		}
 		main.Needs = append(main.Needs, n)
 	}
-	return main.Install(env, InstallOptions{Source: it.Source, Force: force || isDeleted(env, it.Kind, it.ID)})
+	res, err := main.Install(env, InstallOptions{Source: it.Source, Force: force || isDeleted(env, it.Kind, it.ID)})
+	var up sitetemplates.UpToDateError
+	if errors.As(err, &up) { // the version is there already: not a failure
+		first := Result{ID: it.ID, Kind: it.Kind, Version: up.Version, Status: StatusUpToDate, Note: err.Error()}
+		return append([]Result{first}, res...), nil
+	}
+	return res, err
 }
 
 // Update installs the newer version of each item that has one: an untouched copy is replaced in place, an edited
