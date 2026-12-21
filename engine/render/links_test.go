@@ -4,6 +4,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"runtime"
 	"sort"
 	"strings"
 	"testing"
@@ -116,7 +117,9 @@ func TestLinksToctreeBroken(t *testing.T) {
 
 func TestLinksToctreeEdges(t *testing.T) {
 	files := tocPagesCopy()
-	files["a <b>.md"] = "# Odd\n"
+	if runtime.GOOS != "windows" { // Windows refuses < and > in file names: there the page cannot exist at all
+		files["a <b>.md"] = "# Odd\n"
+	}
 	cases := map[string]struct {
 		src  string
 		want []string
