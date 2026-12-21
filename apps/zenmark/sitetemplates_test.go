@@ -866,3 +866,58 @@ func TestPageSourceLabel(t *testing.T) {
 		}
 	}
 }
+
+// Settings › Blueprints "Made of" and Settings › Templates "Plugins" / "Used by" (specs/engine/blueprint-hierarchy 10–11).
+func TestBlueprintTreeService(t *testing.T) {
+	z, _ := zenWith(t, t.TempDir(), map[string]string{"README.md": "# Home\n"})
+	tree, err := z.BlueprintTree("techdocs")
+	if err != nil || len(tree.Nodes) == 0 || tree.Nodes[0].Role != "home" || tree.Nodes[0].Template == "" {
+		t.Fatalf("tree: %+v %v", tree, err)
+	}
+	if !slices.Contains(tree.Needs.Layouts, "docs") {
+		t.Errorf("needs: %+v", tree.Needs)
+	}
+	b, _ := json.Marshal(tree)
+	for _, want := range []string{`"nodes":[`, `"needs":{`, `"missing":{`, `"notes":[`} {
+		if !strings.Contains(string(b), want) {
+			t.Errorf("json lacks %s: %s", want, b)
+		}
+	}
+	if _, err := z.BlueprintTree("nosuch"); err == nil {
+		t.Error("an unknown blueprint was accepted")
+	}
+	if _, err := z.BlueprintTree("../x"); err == nil {
+		t.Error("a bad id was accepted")
+	}
+	list, _ := z.PageTemplates()
+	for _, p := range list {
+		if p.Plugins == nil || p.UsedBy == nil {
+			t.Errorf("%s: plugins/usedBy are null: %+v", p.ID, p)
+		}
+		if p.ID == "section-index" && !slices.Contains(p.UsedBy, "techdocs") {
+			t.Errorf("section-index usedBy = %v", p.UsedBy)
+		}
+	}
+	by := map[string]PageTemplate{}
+	for _, p := range list {
+		by[p.ID] = p
+	}
+	if got := by["lesson"].LayoutRequires; !slices.Equal(got, []string{"check"}) { // layout course requires check
+		t.Errorf("lesson layoutRequires = %v", got)
+	}
+	if by["how-to"].LayoutRequires == nil || len(by["how-to"].LayoutRequires) != 0 {
+		t.Errorf("how-to layoutRequires = %#v, want []", by["how-to"].LayoutRequires)
+	}
+	if !strings.Contains(string(mustJSON(t, list[0])), `"usedBy":[`) || !strings.Contains(string(mustJSON(t, list[0])), `"layoutRequires":[`) {
+		t.Error("usedBy is not in the JSON")
+	}
+}
+
+func mustJSON(t *testing.T, v any) []byte {
+	t.Helper()
+	b, err := json.Marshal(v)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return b
+}

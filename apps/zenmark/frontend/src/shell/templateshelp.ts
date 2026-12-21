@@ -3,8 +3,9 @@
 // right. Blueprints are the ones of File › New from Blueprint… (templates/blueprints on this Mac); Templates are the
 // page templates (templates/pages, the open folder's .zen/templates and the built-in ones). All text goes in
 // through textContent; the only HTML mounted is what api.preview returned, through the page's own mountPage.
-import type { Api, PageTemplate, SiteTemplate, TemplateUpdate } from "../api";
+import type { Api, BlueprintNode, BlueprintTree, PageTemplate, SiteTemplate, TemplateUpdate } from "../api";
 import { button, el, hasFeature, mountPage, reloadSettings, type SettingsItem } from "@zenmd/kit";
+import "./templateshelp.css";
 
 export type TemplatesSection = {
   items(): Promise<SettingsItem[]>;
@@ -40,10 +41,91 @@ function updateRow(right: HTMLElement, api: Api, kind: "blueprint" | "page", id:
   right.append(row);
 }
 
+/** A link button asks the Settings frame to open a section and one of its items (the frame listens, see settings.ts). */
+export const SETTINGS_OPEN = "zen-settings-open";
+export type SettingsOpen = { section: string; item: string };
+const SECTION_LABEL: Record<string, string> = { blueprints: "Blueprints", templates: "Templates", layouts: "Layouts", plugins: "Plugins" };
+
+/** The quiet link button of the chain: its text is the item, its name says where it goes ("Open how-to in Templates"). */
+function settingsLink(section: keyof typeof SECTION_LABEL, item: string): HTMLButtonElement {
+  const b = button(`Open ${item} in ${SECTION_LABEL[section]}`, () => {
+    b.dispatchEvent(new CustomEvent<SettingsOpen>(SETTINGS_OPEN, { bubbles: true, detail: { section, item } }));
+  }, { className: "zen-settings-link", text: item });
+  return b;
+}
+
+/** Ids as links to a section, separated by commas (text nodes, so the line reads as plain text too). */
+function linkList(section: keyof typeof SECTION_LABEL, ids: string[], into: HTMLElement): HTMLElement {
+  ids.forEach((id, i) => {
+    if (i > 0) into.append(", ");
+    into.append(settingsLink(section, id));
+  });
+  return into;
+}
+
 function statusLine(): HTMLElement {
   const status = el("p", "zen-settings-status");
   status.setAttribute("role", "status");
   return status;
+}
+
+/** One row of the table: the name, the page template, the layout, then the plugins as a muted note. */
+function madeRow(n: BlueprintNode, child: boolean): HTMLElement {
+  const row = el("div", `zen-plugin-option zen-plugin-option-line zen-blueprint-row${child ? " zen-blueprint-child" : ""}`);
+  row.dataset.role = n.role;
+  const name = n.role === "home" ? n.title || "Home" : n.role === "index" ? "index" : n.title || n.file;
+  const tpl = el("span", "zen-blueprint-template");
+  if (n.template) tpl.append(settingsLink("templates", n.template));
+  const layout = el("span", "zen-blueprint-layout");
+  if (n.layout) layout.append(settingsLink("layouts", n.layout));
+  row.append(el("span", "zen-blueprint-name", name), tpl, layout, el("span", "zen-blueprint-plugins zen-plugin-option-default", n.plugins.join(", ")));
+  return row;
+}
+
+/** The "Needs" part: the layouts and plugins worked out, with what this build lacks, then the notes. */
+function needsPart(tree: BlueprintTree, api: Api): HTMLElement[] {
+  const { layouts, plugins } = tree.needs;
+  if (layouts.length + plugins.length === 0 && tree.notes.length === 0) return [];
+  const out: HTMLElement[] = [];
+  if (layouts.length + plugins.length > 0) {
+    const box = el("div", "zen-blueprint-needs");
+    const line = (label: string, section: "layouts" | "plugins", ids: string[], have: string[] | undefined) => {
+      if (ids.length === 0) return;
+      const p = el("p", "zen-settings-hint zen-blueprint-need");
+      p.append(`${label}: `);
+      ids.forEach((id, i) => {
+        if (i > 0) p.append(", ");
+        if (have && !have.includes(id)) {
+          const lack = el("span", "", `${id} `);
+          lack.dataset.lacking = "";
+          lack.append(el("span", "zen-plugin-option-default", "Not in this build"));
+          p.append(lack);
+        } else p.append(settingsLink(section, id));
+      });
+      box.append(p);
+    };
+    line("Layouts", "layouts", layouts, api.build?.layouts);
+    line("Plugins", "plugins", plugins, api.build?.plugins);
+    out.push(el("h4", "zen-plugin-section", "Needs"), box);
+  }
+  const notes = tree.notes.filter((n, i) => tree.notes.indexOf(n) === i);
+  if (notes.length > 0) {
+    const list = el("ul", "zen-template-asks zen-blueprint-notes");
+    for (const n of notes) list.append(el("li", "", n));
+    out.push(list);
+  }
+  return out;
+}
+
+function madeOfTree(tree: BlueprintTree, api: Api): HTMLElement[] {
+  if (tree.nodes.length === 0) return [el("h4", "zen-plugin-section", "Made of"), el("p", "zen-settings-hint", "Made of: files only"), ...needsPart(tree, api)];
+  const table = el("div", "zen-plugin-options zen-template-fields zen-blueprint-table");
+  const add = (n: BlueprintNode, child: boolean) => {
+    table.append(madeRow(n, child));
+    for (const c of n.children) add(c, true);
+  };
+  for (const n of tree.nodes) add(n, false);
+  return [el("h4", "zen-plugin-section", "Made of"), table, ...needsPart(tree, api)];
 }
 
 export function createTemplatesSection(opts: { api: Api; newsite?: boolean }): TemplatesSection {
@@ -69,9 +151,26 @@ export function createTemplatesSection(opts: { api: Api; newsite?: boolean }): T
     }));
   }
 
+  let seq = 0; // a tree that arrives for an older pane is dropped
+
+  /** "Made of" and "Needs": what the blueprint is built from, filled when its tree arrives (it is local and fast: no spinner). */
+  function madeOf(t: SiteTemplate, mySeq: number): HTMLElement {
+    const box = el("div", "zen-blueprint-made");
+    api.blueprintTree(t.id).then((tree) => {
+      if (mySeq !== seq || !box.isConnected) return;
+      t.tree = tree;
+      box.replaceChildren(...madeOfTree(tree, api));
+    }, (err) => {
+      if (mySeq !== seq || !box.isConnected) return;
+      box.replaceChildren(el("p", "zen-settings-plugin-problem", `Could not show what ${t.name || t.id} is made of: ${message(err)}`));
+    });
+    return box;
+  }
+
   function render(item: SettingsItem, right: HTMLElement): () => void {
     const t = templates.find((x) => x.id === item.id);
     if (!t) return () => {};
+    const made = ++seq;
     const status = statusLine();
     const head = el("div", "zen-plugin-help-head");
     if (t.version) head.append(el("span", "zen-settings-plugin-version", t.version));
@@ -86,6 +185,7 @@ export function createTemplatesSection(opts: { api: Api; newsite?: boolean }): T
       for (const a of t.ask) list.append(el("li", "", a.default ? `${a.label} (default ${a.default})` : a.label));
       right.append(list);
     }
+    if (!t.error) right.append(madeOf(t, made));
     const folder = button("Show Blueprints Folder", () => {
       status.textContent = "";
       api.revealTemplates().catch((err) => { status.textContent = `Could not show the blueprints folder: ${message(err)}`; });
@@ -93,7 +193,7 @@ export function createTemplatesSection(opts: { api: Api; newsite?: boolean }): T
     const actions = el("div", "zen-settings-actions");
     actions.append(folder);
     right.append(actions, status);
-    return () => {};
+    return () => { seq++; };
   }
 
   return { items, render, empty: () => failure || (inBuild ? "No blueprints." : "No blueprints in this build."), destroy() {} };
@@ -125,6 +225,14 @@ export function createPageTemplatesSection(opts: { api: Api; hasWorkspace(): boo
       id: t.id, label: t.name || t.id, group: t.categoryLabel || undefined,
       note: [t.error ? "Invalid" : "", sourceNote(t), t.update ? "Update available" : ""].filter(Boolean).join(" · "),
     }));
+  }
+
+  /** Plugins (its own, beside its layout) and Used by (the blueprints that use it): link buttons to their Settings sections. */
+  function chain(t: PageTemplate): HTMLElement[] {
+    const out: HTMLElement[] = [];
+    if (t.plugins.length > 0) out.push(el("h4", "zen-plugin-section", "Plugins"), linkList("plugins", t.plugins, el("p", "zen-template-links zen-template-plugins")));
+    if (t.usedBy.length > 0) out.push(el("h4", "zen-plugin-section", "Used by"), linkList("blueprints", t.usedBy, el("p", "zen-template-links zen-template-usedby")));
+    return out;
   }
 
   function fieldsTable(t: PageTemplate): HTMLElement[] {
@@ -197,8 +305,17 @@ export function createPageTemplatesSection(opts: { api: Api; hasWorkspace(): boo
     right.append(head);
     if (t.description) right.append(el("p", "zen-plugin-help-description", t.description));
     if (t.error) right.append(el("p", "zen-settings-plugin-problem", t.error));
-    if (t.layout) right.append(el("p", "zen-settings-hint", `Layout: ${t.layout}`));
+    if (t.layout) {
+      const line = el("p", "zen-settings-hint zen-template-layout");
+      line.append("Layout: ", settingsLink("layouts", t.layout));
+      if (t.layoutRequires.length > 0) {
+        line.append(" and the plugins it needs: ");
+        linkList("plugins", t.layoutRequires, line);
+      }
+      right.append(line);
+    }
     if (t.update) updateRow(right, api, "page", t.id, name, t.update, status);
+    right.append(...chain(t));
     right.append(...fieldsTable(t), ...outline(t), ...skeleton(t, mySeq));
     if (t.rules.length > 0) {
       const list = el("ul", "zen-template-asks");

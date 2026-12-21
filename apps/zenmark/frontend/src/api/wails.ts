@@ -10,7 +10,7 @@ import { FEATURE_IDS, type LogEntry } from "@zenmd/kit";
 const windowShown = new Promise<void>((resolve) => {
   const off = Events.On("app:shown", () => { off(); resolve(); });
 });
-import type { AddonInfo, Alert, Api, CheckInfo, FileTree, SearchResult, BuildInfo, BuildOptions, Crumb, DialectInfo, LayoutField, LayoutInfo, LintResult, NavNode, Page, PdfOptions, PluginInfo, PluginOption, PluginSnippet, Startup, Workspace } from "./index";
+import type { AddonInfo, Alert, Api, BlueprintNode, CheckInfo, FileTree, SearchResult, BuildInfo, BuildOptions, Crumb, DialectInfo, LayoutField, LayoutInfo, LintResult, NavNode, Page, PdfOptions, PluginInfo, PluginOption, PluginSnippet, Startup, Workspace } from "./index";
 import type { UpdateStatus } from "../shell/updates";
 
 type Raw = Record<string, any> | null | undefined;
@@ -298,6 +298,17 @@ const api: Api = {
       builtin: t?.builtin === true, update: String(t?.update ?? ""), error: String(t?.error ?? ""),
     }));
   },
+  async blueprintTree(id) {
+    const t = ((await call(Zen.BlueprintTree(id))) ?? {}) as Record<string, any>;
+    const list = (x: unknown): string[] => (Array.isArray(x) ? x.map(String) : []);
+    const needs = (n: Raw) => ({ layouts: list(n?.layouts), plugins: list(n?.plugins) });
+    const nodes = (xs: unknown): BlueprintNode[] => (Array.isArray(xs) ? xs : []).filter(Boolean).map((n: Record<string, any>) => ({
+      role: (["home", "section", "index"].includes(n.role) ? n.role : "page") as BlueprintNode["role"],
+      title: String(n.title ?? ""), file: String(n.file ?? ""), template: String(n.template ?? ""), layout: String(n.layout ?? ""),
+      plugins: list(n.plugins), note: String(n.note ?? ""), children: nodes(n.children),
+    }));
+    return { nodes: nodes(t.nodes), needs: needs(t.needs), written: needs(t.written), missing: needs(t.missing), notes: list(t.notes) };
+  },
   async pickSiteFolder() {
     return String((await call(Zen.PickSiteFolder())) ?? "");
   },
@@ -323,6 +334,9 @@ const api: Api = {
       outline: (Array.isArray(t?.outline) ? t.outline : []).map((o: Raw) => ({ depth: Number(o?.depth ?? 0), text: String(o?.text ?? "") })),
       skeleton: String(t?.skeleton ?? ""), update: String(t?.update ?? ""), error: String(t?.error ?? ""),
       rules: (Array.isArray(t?.rules) ? t.rules : []).map(String),
+      plugins: (Array.isArray(t?.plugins) ? t.plugins : []).map(String),
+      usedBy: (Array.isArray(t?.usedBy) ? t.usedBy : []).map(String),
+      layoutRequires: (Array.isArray(t?.layoutRequires) ? t.layoutRequires : []).map(String),
     }));
   },
   async updateTemplate(kind, id) {

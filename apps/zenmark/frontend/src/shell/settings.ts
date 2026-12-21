@@ -14,7 +14,7 @@ import { createAgentsSection } from "./agents";
 import { createChecksSection } from "./checks";
 import { createPluginsSection } from "./pluginhelp";
 import type { UpdatesSection } from "./updates";
-import { createPageTemplatesSection, createTemplatesSection } from "./templateshelp";
+import { createPageTemplatesSection, createTemplatesSection, SETTINGS_OPEN, type SettingsOpen } from "./templateshelp";
 
 export type { SettingsView };
 
@@ -263,6 +263,11 @@ export function createSettingsView(opts: {
     ...(hasFeature(api, "developer") ? [developerSection({ openConsole: opts.openConsole })] : []),
   ]);
   const view = frame;
+  // A link button of Settings › Blueprints or Templates opens another section on one of its items (templateshelp.ts).
+  view.el.addEventListener(SETTINGS_OPEN, (e) => {
+    const d = (e as CustomEvent<SettingsOpen>).detail;
+    if (d && view.el.querySelector(`.zen-settings-section[data-section="${d.section}"]`)) view.open(d.section, d.item);
+  });
   return {
     ...view,
     destroy() {

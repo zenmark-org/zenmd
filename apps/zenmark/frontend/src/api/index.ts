@@ -51,10 +51,33 @@ export type SiteTemplate = {
   id: string; name: string; description: string; version: string;
   ask: { key: string; label: string; default: string; type?: string }[];
   builtin: boolean; update: string; error: string;
+  /** What it is made of (Settings › Blueprints › Made of): filled when the tree has been asked for (blueprintTree). */
+  tree?: BlueprintTree;
 };
+/** Layouts and plugins a blueprint needs (specs/engine/blueprint-hierarchy). */
+export type BlueprintNeeds = { layouts: string[]; plugins: string[] };
+/** One page of a blueprint: the home, a section, a section's index or a page, with its page template, layout and plugins. */
+export type BlueprintNode = {
+  role: "home" | "section" | "index" | "page";
+  /** With {{…}} left as written. */
+  title: string; file: string;
+  /** The page template id; "" only for a page made from a bare layout. */
+  template: string; layout: string; plugins: string[];
+  /** "" or the advice for an old key. */
+  note: string;
+  children: BlueprintNode[];
+};
+/** What a blueprint is made of, in sidebar order, and what it needs: worked out from its page templates. */
+export type BlueprintTree = { nodes: BlueprintNode[]; needs: BlueprintNeeds; written: BlueprintNeeds; missing: BlueprintNeeds; notes: string[] };
 /** A page template (Settings › Templates): where it comes from, its fields, structure outline and skeleton. */
 export type PageTemplate = {
   id: string; name: string; description: string; version: string; layout: string;
+  /** The plugins its structure uses, beside its layout. */
+  plugins: string[];
+  /** The ids of the blueprints that use it. */
+  usedBy: string[];
+  /** The plugins its layout itself requires. */
+  layoutRequires: string[];
   /** The group Settings lists it under: an id of the engine's fixed list ("other" for none) and its label. */
   category: string; categoryLabel: string;
   /** builtin: Zenmark's own (no copy on this Mac, or an installed copy in templates/pages); custom: a file you added to templates/pages; folder: the open folder's .zen/templates. */
@@ -131,6 +154,8 @@ export interface Api extends KitHost {
   openEnclosingFolder(): Promise<void>;
   // Site templates (core/init)
   siteTemplates(): Promise<SiteTemplate[]>;
+  /** What blueprint id is made of and needs (Settings › Blueprints). */
+  blueprintTree(id: string): Promise<BlueprintTree>;
   /** The native folder panel with New Folder enabled; "" when cancelled. */
   pickSiteFolder(): Promise<string>;
   /** Creates the site in dir (nothing is overwritten) and opens it. */

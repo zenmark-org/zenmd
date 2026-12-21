@@ -220,8 +220,8 @@ test("the Template picker lists None first, then the page templates", async () =
 
 test("templates with an error are not offered, and the picker is left out when the list fails", async () => {
   api = createFakeApi({ layouts: LAYOUTS, pageTemplates: [
-    { id: "ok", name: "Fine", description: "d", version: "1.0.0", layout: "docs", category: "docs", categoryLabel: "Docs", source: "folder", edited: false, path: "", fields: [], outline: [], skeleton: "# {{title}}\n", update: "", error: "", rules: [] },
-    { id: "bad", name: "Bad", description: "", version: "", layout: "", category: "docs", categoryLabel: "Docs", source: "folder", edited: false, path: "", fields: [], outline: [], skeleton: "", update: "", error: "yaml", rules: [] },
+    { id: "ok", name: "Fine", description: "d", version: "1.0.0", layout: "docs", category: "docs", categoryLabel: "Docs", source: "folder", edited: false, path: "", fields: [], outline: [], skeleton: "# {{title}}\n", update: "", error: "", rules: [], plugins: [], usedBy: [], layoutRequires: [] },
+    { id: "bad", name: "Bad", description: "", version: "", layout: "", category: "docs", categoryLabel: "Docs", source: "folder", edited: false, path: "", fields: [], outline: [], skeleton: "", update: "", error: "yaml", rules: [], plugins: [], usedBy: [], layoutRequires: [] },
   ] });
   const a = open();
   await settle();

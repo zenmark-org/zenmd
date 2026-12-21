@@ -185,6 +185,7 @@ func TestServiceRefusesMissing(t *testing.T) {
 		}},
 		{"newsite", map[string]func(z *Zen) error{
 			"SiteTemplates":            func(z *Zen) error { _, err := z.SiteTemplates(); return err },
+			"BlueprintTree":            func(z *Zen) error { _, err := z.BlueprintTree("techdocs"); return err },
 			"PickSiteFolder":           func(z *Zen) error { _, err := z.PickSiteFolder(); return err },
 			"CreateSite":               func(z *Zen) error { _, err := z.CreateSite("learning", t.TempDir()+"/new", nil); return err },
 			"TemplatesDir":             func(z *Zen) error { _, err := z.TemplatesDir(); return err },

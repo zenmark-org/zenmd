@@ -18,7 +18,7 @@ var delegating = []string{
 	"PluginInvoke", "PluginStream", "PluginCancel",
 	"Layouts", "LayoutTrust", "LayoutStorageGet", "LayoutStorageSet", "LayoutStorageKeys",
 	"BuildOptions", "BuildWebsite", "CancelBuild", "SaveBuildDefaults", "PDFDefaults", "SavePDFDefaults",
-	"SiteTemplates", "TemplatesDir", "ReorderNav", "SetNavHidden",
+	"SiteTemplates", "BlueprintTree", "TemplatesDir", "ReorderNav", "SetNavHidden",
 	"Dialects", "SetDialect", "DismissDialectHint", "DialectHint", "Checks", "SetCheck",
 }
 

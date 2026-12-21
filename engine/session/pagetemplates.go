@@ -39,6 +39,8 @@ type PageTemplateInfo struct {
 	// Plugins are the plugins its structure uses, beside its layout; UsedBy the ids of the blueprints that use it.
 	Plugins []string `json:"plugins"`
 	UsedBy  []string `json:"usedBy"`
+	// LayoutRequires are the plugins its layout itself requires (what Settings shows after the layout).
+	LayoutRequires []string `json:"layoutRequires"`
 	// Category is one of layouts.Categories (the id, "other" when none is named) and CategoryLabel its label;
 	// Settings groups the list by them.
 	Category      string              `json:"category"`
@@ -107,6 +109,7 @@ func (t TemplatesAPI) pagesIn(root string, rules []config.TemplateRule) PageList
 			Source: p.Source, Edited: p.Edited, Path: p.Path, Skeleton: p.Skeleton, Update: p.Update, Error: p.Err,
 			Fields: []PageTemplateField{}, Outline: []PageTemplateLine{}, Rules: []string{},
 			Plugins: append([]string{}, p.Plugins...), UsedBy: append([]string{}, usedBy[p.ID]...),
+			LayoutRequires: append([]string{}, t.layoutNeeds(p.Layout)...),
 		}
 		for _, f := range p.Fields {
 			info.Fields = append(info.Fields, PageTemplateField{f.Name, f.Type, f.Required, f.Default})
