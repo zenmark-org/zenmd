@@ -75,6 +75,13 @@ export type PageTemplate = {
 };
 /** What an update did: path has the new version; inPlace when it replaced an untouched copy, else it is beside an edited one (.new). */
 export type TemplateUpdate = { path: string; inPlace: boolean };
+/** What Save This Folder as Blueprint… made (zenmd blueprint save). */
+export type BlueprintSaved = { path: string; sections: number; pages: number; templates: string[]; notes: string[] };
+export type BlueprintProblem = { page: string; line: number; severity: "error" | "warning"; rule: string; message: string; fix: string };
+/** The blueprint's preview: zenmd blueprint check, a folder made from the blueprint checked, and the notes on how it is made. */
+export type BlueprintCheck = { id: string; pages: number; errors: number; warnings: number; problems: BlueprintProblem[]; notes: string[] };
+/** What Add Section… made (the section's folder) and changed, as paths from the open folder. */
+export type SectionAdded = { folder: string; files: string[] };
 /** Build Website (ui/static-build). */
 /** The PDF form's options (apps/zenmark exportpdf.go); out is absolute from the app, and the form may send a path relative to the folder. */
 export type PdfOptions = { out: string; drafts: boolean; cover: boolean; open: boolean; pageSize?: string; margins?: string; header?: string; footer?: string };
@@ -135,6 +142,14 @@ export interface Api extends KitHost {
   pickSiteFolder(): Promise<string>;
   /** Creates the site in dir (nothing is overwritten) and opens it. */
   createSite(id: string, dir: string, values: Record<string, string>): Promise<Startup>;
+  /** Starts a blueprint in the blueprints folder (zenmd blueprint new), from the blueprint `from` when given; returns its folder. */
+  newBlueprint(id: string, from: string): Promise<string>;
+  /** Makes a blueprint of the open folder (zenmd blueprint save); keepPages is "all", "none" or a comma list of pages. */
+  saveBlueprint(id: string, keepPages: string): Promise<BlueprintSaved>;
+  /** Builds the blueprint into a temporary folder and checks it (zenmd blueprint check). */
+  checkBlueprint(id: string): Promise<BlueprintCheck>;
+  /** Adds a section to the open folder (zenmd blueprint add-section); template and folder may be "". */
+  addSection(title: string, template: string, folder: string): Promise<SectionAdded>;
   /** Shows templates/blueprints in Finder. */
   revealTemplates(): Promise<void>;
   /** The templates folder (it holds blueprints/ and pages/), "" when there is none. */

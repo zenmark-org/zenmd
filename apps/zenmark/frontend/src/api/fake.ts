@@ -1,11 +1,11 @@
 // In-memory Api for development in a browser and for tests: a three-page
 // sample workspace, emit() to simulate Go events, and a record of every call.
 import { FEATURE_IDS, findSpans, type LogEntry } from "@zenmd/kit";
-import type { AddonInfo, AgentInfo, AgentOutput, Api, CheckInfo, FileNode, FileTree, SearchOptions, SearchPage, SearchResult, BuildInfo, BuildProgress, Crumb, DialectInfo, Draft, SiteTemplate, PageTemplate, TemplateUpdate, LayoutInfo, LintResult, NavNode, OpenProgress, Page, PdfExported, PdfOptions, PluginInfo, PluginStreamEvent, Startup, Workspace } from "./index";
+import type { AddonInfo, AgentInfo, AgentOutput, Api, CheckInfo, FileNode, FileTree, SearchOptions, SearchPage, SearchResult, BuildInfo, BuildProgress, Crumb, DialectInfo, Draft, SiteTemplate, PageTemplate, TemplateUpdate, BlueprintCheck, BlueprintSaved, SectionAdded, LayoutInfo, LintResult, NavNode, OpenProgress, Page, PdfExported, PdfOptions, PluginInfo, PluginStreamEvent, Startup, Workspace } from "./index";
 import type { UpdateStatus } from "../shell/updates";
 
 type Method = "startup" | "appReady" | "pickFolder" | "cancelOpen" | "closeFolder" | "openEnclosingFolder" | "reload"
-  | "siteTemplates" | "pickSiteFolder" | "createSite" | "revealTemplates" | "templatesDir"
+  | "siteTemplates" | "newBlueprint" | "saveBlueprint" | "checkBlueprint" | "addSection" | "pickSiteFolder" | "createSite" | "revealTemplates" | "templatesDir"
   | "pageTemplates" | "updateTemplate" | "revealPageTemplates" | "copyPageTemplate" | "openPageTemplate"
   | "buildOptions" | "buildWebsite" | "cancelBuild" | "saveBuildDefaults" | "pickBuildFolder" | "openBuiltSite" | "revealBuiltSite"
   | "printPage" | "printSite" | "printWindow" | "exportPdf" | "revealExport" | "printReady" | "printFailed" | "pdfDefaults" | "savePdfDefaults" | "pickPdfFile" | "runPdfExport" | "previewPdf" | "openExport" | "pdfExportFailed" | "page" | "source" | "preview" | "save" | "openExternal" | "openEditor" | "lint" | "pageInfo" | "revealInFinder" | "openConfig" | "createPage" | "createPageFrom" | "pageTemplateFor" | "suggestPageName" | "newTerm" | "glossaryFolders" | "selectionInfo" | "addWord" | "removeWord" | "agents" | "agentPrompt" | "allowAgent" | "forgetAgent" | "setDefaultAgent" | "askAgent" | "cancelAgent" | "assistCheck"
@@ -167,6 +167,12 @@ export type FakeApi = Api & {
   layoutList: LayoutInfo[];
   /** What updateTemplate() resolves to. Default: an in-place update. */
   updateResult: TemplateUpdate;
+  /** What checkBlueprint() resolves to (a copy): a clean check by default. Assignable. */
+  blueprintCheck: BlueprintCheck;
+  /** What saveBlueprint() resolves to (path and id aside). Assignable. */
+  blueprintSaved: Omit<BlueprintSaved, "path">;
+  /** What addSection() resolves to when it has no folder given (a copy). Assignable. */
+  sectionAdded: SectionAdded;
   /** The update state updateStatus() gives (a copy); the calls below change it and send "updates:changed". Assignable. */
   updatesState: UpdateStatus;
   /** What checkForUpdates() sets on updatesState (default: up to date). */
@@ -342,6 +348,15 @@ export function createFakeApi(options: FakeOptions = {}): FakeApi {
     return new Promise((res) => res(run()));
   };
 
+  /** The blueprints made through the api, which the list shows after the built-in ones. */
+  const made: SiteTemplate[] = [];
+  const makeBlueprint = (id: string, description: string): string => {
+    if (!/^[a-z][a-z0-9-]*$/.test(id)) throw new Error(`the id "${id}" must use lower case letters, digits and -, and start with a letter`);
+    if ([...(options.templates ?? SAMPLE_TEMPLATES), ...made].some((t) => t.id === id)) throw new Error(`${id} already exists in the blueprints folder`);
+    made.push({ id, name: id.charAt(0).toUpperCase() + id.slice(1).replaceAll("-", " "), description, version: "1.0.0", ask: [], builtin: false, update: "", error: "" });
+    return `/Users/me/Library/Application Support/zenmark/templates/blueprints/${id}`;
+  };
+
   let dialectList = (options.dialects ?? [MYST_DIALECT]).map((d) => ({ ...d }));
   let hint = options.dialectHint ?? "";
   const checkList = (options.checks ?? CHECKS).map((c) => ({ ...c }));
@@ -351,6 +366,9 @@ export function createFakeApi(options: FakeOptions = {}): FakeApi {
     calls: [],
     pick: options.pick === undefined ? sampleWorkspace() : options.pick,
     confirmExternal: true,
+    blueprintCheck: { id: "", pages: 16, errors: 0, warnings: 0, problems: [], notes: [] },
+    blueprintSaved: { sections: 2, pages: 3, templates: ["how-to"], notes: [] },
+    sectionAdded: { folder: "tutorials", files: ["tutorials/index.md", "README.md", ".zenmd.yml"] },
     updateResult: { path: "/Users/me/Library/Application Support/zenmark/templates/pages/how-to.yml", inPlace: true },
     exportPath: "/Users/me/Documents/sample-docs.pdf",
     pdfDefaultsValue: { out: "/Users/me/sample-docs/exports/pdf/sample-docs.pdf", drafts: false, cover: true, open: true, pageSize: "auto", margins: "0.5in", header: "", footer: "" },
@@ -393,7 +411,21 @@ export function createFakeApi(options: FakeOptions = {}): FakeApi {
     reload: () => call("reload", [], () => (startup.workspace ? { ...base, tree: copyTree(tree) } : null)),
     closeFolder: () => call("closeFolder", [], () => { startup.workspace = null; startup.page = ""; return true; }),
     openEnclosingFolder: () => call("openEnclosingFolder", [], () => undefined),
-    siteTemplates: () => call("siteTemplates", [], () => (options.templates ?? SAMPLE_TEMPLATES).map((t) => ({ ...t, ask: t.ask.map((a) => ({ ...a })) }))),
+    siteTemplates: () => call("siteTemplates", [], () => [...(options.templates ?? SAMPLE_TEMPLATES), ...made].map((t) => ({ ...t, ask: t.ask.map((a) => ({ ...a })) }))),
+    // A blueprint made here is listed from then on, as the Go side lists the folder; an id in use is refused.
+    newBlueprint: (id, from) => call("newBlueprint", [id, from], () => makeBlueprint(id, from ? `Copy of ${from}` : "")),
+    saveBlueprint: (id, keepPages) => call("saveBlueprint", [id, keepPages], () => {
+      const path = makeBlueprint(id, "Saved from this folder");
+      return { path, ...api.blueprintSaved, pages: keepPages === "none" ? 0 : api.blueprintSaved.pages };
+    }),
+    checkBlueprint: (id) => call("checkBlueprint", [id], () => {
+      if (![...(options.templates ?? SAMPLE_TEMPLATES), ...made].some((t) => t.id === id)) throw new Error(`there is no blueprint "${id}"`);
+      return { ...api.blueprintCheck, id, problems: api.blueprintCheck.problems.map((p) => ({ ...p })), notes: [...api.blueprintCheck.notes] };
+    }),
+    addSection: (title, template, folder) => call("addSection", [title, template, folder], () => {
+      if (title.trim() === "") throw new Error("the section needs a title");
+      return { ...api.sectionAdded, ...(folder ? { folder } : {}), files: [...api.sectionAdded.files] };
+    }),
     pickSiteFolder: () => call("pickSiteFolder", [], () => "/Users/me/new-site"),
     createSite: (id, dir, values) => call("createSite", [id, dir, values], () => {
       const ws = sampleWorkspace();

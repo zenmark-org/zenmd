@@ -54,6 +54,10 @@ vi.mock("../../bindings/github.com/zenmark-org/zenmd/apps/zenmark/index.js", () 
     SetDialect: binding("SetDialect"),
     DialectHint: binding("DialectHint"),
     DismissDialectHint: binding("DismissDialectHint"),
+    NewBlueprint: binding("NewBlueprint"),
+    SaveBlueprint: binding("SaveBlueprint"),
+    CheckBlueprint: binding("CheckBlueprint"),
+    AddSection: binding("AddSection"),
     PageTemplates: binding("PageTemplates"),
     UpdateTemplate: binding("UpdateTemplate"),
     RevealPageTemplates: binding("RevealPageTemplates"),
@@ -194,6 +198,31 @@ describe("wails api", () => {
     await api.openPageTemplate("how-to");
     expect(calls.map((c) => c.name)).toEqual(["PageTemplates", "PageTemplates", "UpdateTemplate", "UpdateTemplate", "CopyPageTemplate", "RevealPageTemplates", "OpenPageTemplate"]);
     expect(calls[2].args).toEqual(["page", "how-to"]);
+  });
+
+  it("maps the blueprint calls", async () => {
+    const api = (await import("./wails")).default;
+    results.NewBlueprint = "/t/blueprints/mine";
+    expect(await api.newBlueprint("mine", "techdocs")).toBe("/t/blueprints/mine");
+    results.SaveBlueprint = { path: "/t/blueprints/mine", sections: 2, pages: "3", templates: ["how-to", 5], notes: null, extra: 1 };
+    expect(await api.saveBlueprint("mine", "all")).toEqual({ path: "/t/blueprints/mine", sections: 2, pages: 3, templates: ["how-to", "5"], notes: [] });
+    results.SaveBlueprint = null;
+    expect(await api.saveBlueprint("x", "none")).toEqual({ path: "", sections: 0, pages: 0, templates: [], notes: [] });
+    results.CheckBlueprint = { id: "mine", pages: 4, errors: 1, warnings: 0, problems: [{ page: "a.md", line: 3, severity: "error", rule: "r", message: "m", fix: "f", extra: 1 }, { severity: "suggestion" }, null], notes: ["n"] };
+    expect(await api.checkBlueprint("mine")).toEqual({
+      id: "mine", pages: 4, errors: 1, warnings: 0, notes: ["n"],
+      problems: [
+        { page: "a.md", line: 3, severity: "error", rule: "r", message: "m", fix: "f" },
+        { page: "", line: 0, severity: "warning", rule: "", message: "", fix: "" },
+        { page: "", line: 0, severity: "warning", rule: "", message: "", fix: "" },
+      ],
+    });
+    results.CheckBlueprint = new Error("there is no blueprint");
+    await expect(api.checkBlueprint("nope")).rejects.toThrow("there is no blueprint");
+    results.AddSection = { folder: "tutorials", files: ["tutorials/index.md", "README.md"] };
+    expect(await api.addSection("Tutorials", "tutorial", "")).toEqual({ folder: "tutorials", files: ["tutorials/index.md", "README.md"] });
+    expect(calls.map((c) => c.name).slice(-6)).toEqual(["NewBlueprint", "SaveBlueprint", "SaveBlueprint", "CheckBlueprint", "CheckBlueprint", "AddSection"]);
+    expect(calls[calls.length - 1].args).toEqual(["Tutorials", "tutorial", ""]);
   });
 
   it("maps the dialect calls and keeps only well-formed dialects", async () => {
