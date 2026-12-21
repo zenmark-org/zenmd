@@ -7,6 +7,8 @@ follows [Semantic Versioning](https://semver.org) (see docs/wiki/VERSIONING.md).
 ## [Unreleased]
 
 ### Added
+- `zenmd catalog install|pack|index`: install a blueprint or page template from a checked archive, and publish your own (engine/template-catalog, phase 1).
+- Template updates without an app update: `zenmd catalog check|update|use-new|keep-mine`, from the signed official catalog or your own sources (engine/template-catalog, phase 2).
 - Drag a folder or a markdown file onto the Zenmark window to open it, as File › Open… does: a folder opens as the workspace, a file opens alone (app/file-drop).
 
 ### Changed

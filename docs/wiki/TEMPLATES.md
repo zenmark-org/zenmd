@@ -146,3 +146,7 @@ files: [CONTRIBUTING.md]     # other files, copied as they are
 - In skeletons and titles: `{{title}}`, `{{author}}`, `{{today}}`, any `ask:` key and the `set:` fields. `{{sections}}` in a template is a link to every section.
 - The built-in page templates are in `builtins/pagetemplates/`. A blueprint's own `.zen/templates/<id>.yml` wins.
 - `nav.sort` is written and accepted in frontmatter, but the sidebar does not sort by it yet. Checking pages against their template comes later.
+
+## Getting more templates
+
+Blueprints and page templates can also come from a signed catalog, apart from the app: `zenmd catalog check`, `install`, `update`, `use-new` and `keep-mine`. See docs/wiki/CATALOG.md.
