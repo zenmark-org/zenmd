@@ -95,7 +95,7 @@ func TestCatalogProblems(t *testing.T) {
 				t.Errorf("warnings %v, want %q", cfg.Warnings(), c.warn)
 			}
 			for _, s := range cfg.Catalog().Sources {
-				if s.Name == "a" && name != "unknown field" && name != "key and unsigned" {
+				if s.Name == "a" && name != "unknown field" && name != "duplicate" {
 					t.Errorf("the source was kept: %+v", s)
 				}
 			}
