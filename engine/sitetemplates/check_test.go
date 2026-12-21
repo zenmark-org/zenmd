@@ -10,7 +10,7 @@ import (
 func TestBuildTemp(t *testing.T) {
 	fixedDate(t)
 	dir := t.TempDir()
-	b := tmpl(t, dir, "docs", sectionsManifest, nil)
+	b := tmpl(t, dir, "docs", sectionsManifest, map[string]string{"CONTRIBUTING.md": "# Contributing\n"})
 	b.PageSource = pageTemplates()
 	folder, cleanup, err := BuildTemp(b, nil)
 	if err != nil {
