@@ -489,7 +489,7 @@ test("scheme switch: no button, nothing changes; a stored value that is not a sc
 
 test("theme css: the accent colours links and the current page; brand, footer and switch use tokens only", () => {
   const c = css();
-  expect(rule(c, ".zen-site .zen-page a")).toMatch(/color:\s*var\(--accent\)/);
+  expect(rule(c, ":where(.zen-site) .zen-page a")).toMatch(/color:\s*var\(--accent\)/);
   expect(c).toMatch(/\.zen-site-nav a\[aria-current="page"\][^{]*\{[^}]*color:\s*var\(--accent\)/);
   expect(rule(c, ".zen-site-footer")).toMatch(/border-top:\s*1px solid var\(--rule\)/);
   expect(rule(c, ".zen-site-brand img")).toMatch(/max-height/);
