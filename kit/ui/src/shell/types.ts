@@ -17,6 +17,8 @@ export type Ctx = {
   brand: string;
   /** Shows the New Page dialog for a new page in `folder` ("" or ending in "/"); the sidebar menu's New Page Here… is left out without it. */
   newPage?(folder: string): void;
+  /** Shows the Add Section dialog for the open folder; the sidebar menu of the home page has Add Section… only with it. */
+  addSection?(): void;
   /** Shows the New Term dialog for a glossary folder ("" for the top level); the glossary page's button and the sidebar menu's New Term… are left out without it.
    * With `term` (the selection menu's New Glossary Term…) the dialog starts with that text and offers the other glossaries. */
   newTerm?(folder: string, term?: string): void;

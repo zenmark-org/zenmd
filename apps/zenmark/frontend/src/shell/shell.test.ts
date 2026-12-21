@@ -434,7 +434,7 @@ test("Add Section… is offered with the editor feature and a folder: not read-o
   offered = undefined;
   const s3 = boot(one, [probe, recorder("reader"), recorder("editor")]);
   await s3.start();
-  offered?.();
+  (offered as (() => void) | undefined)?.();
   expect(document.querySelector(".zen-newpage-backdrop")).toBeNull();
   s3.destroy();
 });
