@@ -78,7 +78,8 @@ it("collapses with its toggle (aria-expanded), remembers it, and keeps the toggl
 
 it("has no animation, so prefers-reduced-motion has nothing to turn off", async () => {
   const { readFileSync } = await import("node:fs");
-  const css = readFileSync(new URL("./editor.css", import.meta.url), "utf8");
+  const { resolve } = await import("node:path");
+  const css = readFileSync(resolve(__dirname, "editor.css"), "utf8");
   const block = css.slice(css.indexOf(".zen-editor-outline"));
   expect(block).not.toMatch(/transition|animation/);
 });
@@ -88,6 +89,8 @@ async function setup(outline: OutlineItem[] | undefined) {
   const api = createFakeApi();
   const real = api.preview;
   api.preview = vi.fn(async (path: string, content: string) => ({ ...(await real(path, content)), outline }) as Page);
+  const realPage = api.page;
+  api.page = vi.fn(async (path: string) => ({ ...(await realPage(path)), outline }) as Page);
   const store = createStore({ path: "README.md", mode: "edit" });
   const slots: Slots = { nav: document.createElement("nav"), breadcrumb: document.createElement("div"), actions: document.createElement("div"), main: document.createElement("main") };
   document.body.append(slots.actions, slots.main);
@@ -131,5 +134,21 @@ it("the outline follows the unsaved text", async () => {
   await new Promise((r) => setTimeout(r, 700));
   expect(s.strip().querySelectorAll("li")).toHaveLength(1);
   expect(s.strip().querySelector("li")!.textContent).toContain("✓");
+  s.unmount();
+});
+
+it("a page without a template asks again only when its frontmatter changes", async () => {
+  const s = await setup([]);
+  const ta = s.slots.main.querySelector("textarea")!;
+  const calls = () => (s.api.preview as ReturnType<typeof vi.fn>).mock.calls.length;
+  const before = calls();
+  ta.value = "# plain text typing\n";
+  ta.dispatchEvent(new Event("input", { bubbles: true }));
+  await new Promise((r) => setTimeout(r, 700));
+  expect(calls()).toBe(before);
+  ta.value = "---\ntemplate: how-to\n---\n# x\n";
+  ta.dispatchEvent(new Event("input", { bubbles: true }));
+  await new Promise((r) => setTimeout(r, 700));
+  expect(calls()).toBe(before + 1);
   s.unmount();
 });
