@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
+import type { CatalogItem } from "@zenmd/kit";
 import type { LayoutInfo, PageTemplate, SiteTemplate } from "../api";
 import type { PluginSeed } from "../api/fake";
 import { createFakeApi, MYST_DIALECT, ZENMARK_BUILD } from "../api/fake";
@@ -71,12 +72,12 @@ const PAGES: PageTemplate[] = [
 
 type Opts = {
   hasWorkspace?: boolean; pageTemplates?: PageTemplate[]; plugins?: PluginSeed[]; layouts?: LayoutInfo[]; templates?: SiteTemplate[];
-  features?: string[]; sources?: Record<string, string>; dialects?: DialectInfo[];
+  features?: string[]; sources?: Record<string, string>; dialects?: DialectInfo[]; catalog?: { items?: CatalogItem[] };
   view?: Partial<Parameters<typeof createSettingsView>[0]>;
 };
 function setup(o: Opts = {}) {
   const api = createFakeApi({
-    plugins: o.plugins ?? [], layouts: o.layouts ?? [], templates: o.templates, pageTemplates: o.pageTemplates, sources: o.sources,
+    plugins: o.plugins ?? [], layouts: o.layouts ?? [], templates: o.templates, pageTemplates: o.pageTemplates, sources: o.sources, catalog: o.catalog,
     ...(o.dialects ? { dialects: o.dialects } : {}),
     ...(o.features ? { build: { features: o.features } } : {}),
   });
@@ -760,6 +761,58 @@ test("blueprints: Update available on the item, an Update button that says what 
 });
 
 // ---- Templates (page templates): the Settings frame, items left and details right
+
+// ---- Templates: the catalog (specs/engine/template-catalog, behaviours 15-18)
+
+const CAT = (p: Partial<CatalogItem> & Pick<CatalogItem, "id">): CatalogItem => ({
+  kind: "page", name: p.id, description: "", installed: "", newest: "1.0.0", source: "official", state: "available", needs: "", changes: "",
+  layouts: [], plugins: [], templates: [], unsigned: false, outdated: false, hasNew: false, offline: false, ...p,
+});
+const CATALOG = [
+  CAT({ id: "how-to", name: "How-to guide", installed: "1.0.0", newest: "1.1.0", state: "update", outdated: true, changes: "Adds a recap." }),
+  CAT({ id: "glossary", name: "Glossary", description: "Terms.", state: "available" }),
+];
+const catSetup = (o: Opts = {}) => setup({ pageTemplates: PAGES, ...o, catalog: { items: CATALOG } } as Opts);
+
+test("templates catalog: Check for Updates on top, the groups Installed, Available and Sources, and the update count beside Templates", async () => {
+  const { s, api } = catSetup();
+  await go(s, "templates");
+  expect(btn(panel(s, "templates"), "Check for Updates")).toBeDefined();
+  const groups = Array.from(panel(s, "templates").querySelectorAll(".zen-settings-group-name")).map((g) => g.textContent);
+  expect(groups).toEqual(["Installed", "Available", "Sources"]);
+  expect(rows(s, "templates").map((r) => r.dataset.item)).toContain("available:page:glossary");
+  expect(tab(s, "templates").querySelector(".zen-settings-section-note")?.textContent).toBe("1");
+  expect(tab(s, "templates").getAttribute("aria-label")).toBe("Templates, 1 update");
+  expect(api.callsTo("catalogItems").length).toBeGreaterThan(0);
+});
+
+test("templates catalog: the installed template keeps its details (Layout, Used by) and gains the update", async () => {
+  const { s } = catSetup();
+  await go(s, "templates", "how-to");
+  const d = detail(s, "templates");
+  expect(d.textContent).toContain("Layout:");
+  expect(d.textContent).toContain("Adds a recap.");
+  expect(btn(d, "Update")).toBeDefined();
+});
+
+test("templates catalog: an available template installs from its details; catalog:changed reads the catalog again", async () => {
+  const { s, api } = catSetup();
+  await go(s, "templates", "available:page:glossary");
+  btn(detail(s, "templates"), "Install").click();
+  await settle();
+  expect(api.callsTo("catalogInstall")).toEqual([["glossary"]]);
+  const before = api.callsTo("catalogItems").length;
+  api.emit("catalog:changed", undefined);
+  await settle();
+  expect(api.callsTo("catalogItems").length).toBeGreaterThan(before);
+});
+
+test("templates catalog: a build without the reader has no Templates section, so no catalog call", async () => {
+  const { api } = setup({ features: ["nav"], pageTemplates: PAGES });
+  await settle();
+  expect(api.callsTo("catalogItems")).toHaveLength(0);
+});
+
 
 test("templates: items marked Built-in, Built-in · Edited, Custom or This folder, with Update available; the empty text stands in the left column", async () => {
   const { s, api } = setup({ pageTemplates: PAGES });
