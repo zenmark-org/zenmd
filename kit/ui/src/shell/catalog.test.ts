@@ -66,11 +66,12 @@ function setup(api: Fake, now = () => new Date("2026-12-02T10:00:00Z")) {
         if (mine) return mine;
         right.append(Object.assign(document.createElement("p"), { className: "own", textContent: `own ${it.id}` }));
         catalog.installed("page", it.id, right);
+        return undefined;
       },
       empty: () => "No templates.",
     },
   ]);
-  catalog.onChange(() => view.setNote("templates", catalog.updateCount() > 0 ? String(catalog.updateCount()) : ""));
+  catalog.onChange(() => { const b = catalog.badge(); view.setNote("templates", b?.text ?? "", b?.spoken); });
   document.body.append(view.el);
   view.show();
   return { catalog, view };
@@ -100,7 +101,7 @@ test("the left column has three groups, Installed, Available and Sources, and a 
   expect(note("tutorial")).toBe("Edited");
   const ids = (g: string) => Array.from(panel(view).querySelectorAll<HTMLElement>(`[role=option]`)).map((r) => r.dataset.item!).filter((i) => i.startsWith(g));
   expect(ids("available:")).toEqual(["available:page:glossary", "available:blueprint:course", "available:page:future", "available:page:theirs"]);
-  expect(ids("source:")).toEqual(["source:official", "source:acme", "source:empty"]);
+  expect(ids("source:")).toEqual(["source:official", "source:acme", "source:empty", "source:add"]);
   // An installed blueprint with a newer version is listed with the installed ones; one that is up to date is Settings › Blueprints'.
   expect(rowOf(view, "blueprint:techdocs")).toBeTruthy();
   expect(rowOf(view, "blueprint:techdocs").textContent).toContain("Update");
@@ -319,7 +320,7 @@ test("the update count stands beside Templates in the Settings list, and goes wh
   await settle();
   expect(tab.querySelector(".zen-settings-section-note")!.textContent).toBe("3"); // lesson, tutorial, techdocs
   expect(tab.getAttribute("aria-label")).toBe("Templates, 3 updates");
-  api.items = api.items.map((i) => ({ ...i, outdated: false, state: i.state === "update" ? "up-to-date" : i.state }));
+  api.items = api.items.map((i) => ({ ...i, outdated: false, hasNew: false, state: i.state === "update" ? "up-to-date" : i.state }));
   btn(top(view), "Check for Updates")!.click();
   await settle();
   expect(tab.querySelector(".zen-settings-section-note")).toBeNull();

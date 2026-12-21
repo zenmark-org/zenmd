@@ -16,6 +16,8 @@ export type SettingsView = {
   show(): void;
   /** Chooses a section, and an item of it when given (File › Export › Website… opens Settings › Export › Website). */
   open(sectionId: string, itemId?: string): void;
+  /** Puts a short mark beside a section's name in the list of sections (the update count of Templates); "" takes it off. `spoken` is what a screen reader adds to the name. */
+  setNote(sectionId: string, note: string, spoken?: string): void;
   /** The id of the section that shows. The page also fires a `zen-settings-section` event ({ detail: { section } }) when it changes. */
   current(): string;
   destroy(): void;
@@ -45,6 +47,8 @@ export type SettingsSection = {
   render?: (item: SettingsItem, right: HTMLElement) => void | (() => void);
   /** A small heading over the rows of the left column (a group name); not shown when the list is empty. */
   heading?: string;
+  /** Something over the rows of the left column, outside the list (Settings › Templates: Check for Updates). It stays; the section changes it. */
+  top?: HTMLElement;
   /** What the right column says when the list has no rows. */
   empty?: string | (() => string);
   /** What the right column holds when the list has no rows (the empty text itself is in the left column): how to add the first one. */
@@ -395,7 +399,16 @@ export function createSettingsFrame(sections: SettingsSection[]): SettingsView {
       list.setAttribute("role", "listbox");
       list.setAttribute("aria-label", section.label);
       const detail = el("div", "zen-settings-detail");
-      cols.append(list, detail);
+      if (section.top) {
+        // A section with something over its rows has a left column of its own: the top, then the list.
+        const left = el("div", "zen-settings-left");
+        const topBox = el("div", "zen-settings-top");
+        topBox.append(section.top);
+        left.append(topBox, list);
+        cols.append(left, detail);
+      } else {
+        cols.append(list, detail);
+      }
       p.append(cols);
       const pane: Pane = { section, list, detail, items: [], open: null, reveal: false, selected: "", cleanup: null, seq: 0 };
       panes.set(section.id, pane);
@@ -671,6 +684,19 @@ export function createSettingsFrame(sections: SettingsSection[]): SettingsView {
       (tabs.find((t) => t.getAttribute("aria-current") === "true") ?? tabs[0])?.focus();
     },
     current: () => current,
+    setNote(sectionId, note, spoken) {
+      const i = sections.findIndex((s) => s.id === sectionId);
+      if (i < 0) return;
+      const tab = tabs[i];
+      const label = sections[i].label;
+      if (!note) {
+        tab.replaceChildren(label);
+        tab.removeAttribute("aria-label");
+        return;
+      }
+      tab.replaceChildren(label, el("span", "zen-settings-section-note", note));
+      tab.setAttribute("aria-label", `${label}, ${spoken ?? note}`);
+    },
     open(sectionId, itemId) {
       const pane = panes.get(sectionId);
       if (pane && itemId !== undefined) { pane.selected = itemId; pane.reveal = true; }

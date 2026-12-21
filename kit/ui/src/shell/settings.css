@@ -2,6 +2,13 @@
 .zen-settings-cols { display: grid; grid-template-columns: 240px minmax(0, 1fr); align-items: start; }
 .zen-settings-cols.zen-settings-single { display: block; }
 .zen-settings-list { display: flex; flex-direction: column; gap: 2px; padding-right: var(--space-3); border-right: 1px solid var(--rule); min-height: 120px; }
+/* A section with something over its rows (Settings › Templates): the top, then the list, in one column. */
+.zen-settings-left { display: flex; flex-direction: column; min-width: 0; }
+.zen-settings-left > .zen-settings-list { flex: 1; }
+.zen-settings-top { padding: 0 var(--space-3) var(--space-2) 0; border-right: 1px solid var(--rule); }
+.zen-settings-narrow .zen-settings-top { padding-right: 0; border-right: 0; }
+/* The mark beside a section's name (the update count): the small muted note of the rows. */
+.zen-settings-section-note { margin-left: var(--space-2); font-size: 11px; font-weight: 400; color: var(--fg-muted); }
 .zen-settings-detail { min-width: 0; padding-left: var(--space-5); font-size: 13px; line-height: 1.5; }
 .zen-settings-single .zen-settings-detail { padding-left: 0; }
 .zen-settings-detail-title { margin: 0 0 var(--space-3); font: 600 15px var(--font-ui); }
