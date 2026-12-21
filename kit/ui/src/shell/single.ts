@@ -2,6 +2,7 @@
 // in the rows the tree uses (nav.css), and a quiet Open Enclosing Folder button. What needs a folder is greyed
 // out in the places that already grey things (the Settings rows), with one tooltip.
 import type { Workspace } from "../host";
+import { outlineOf, outlineRows, type OutlineItem } from "../nav/outline";
 import { button, el } from "./dom";
 import type { AppState, Ctx } from "./types";
 import "./single.css";
@@ -18,26 +19,7 @@ export const fileName = (path: string): string => path.slice(path.lastIndexOf("/
 /** The window title of a one-file window: the page's title (its H1), then the file's name. */
 export const windowTitle = (pageTitle: string, path: string): string => `${pageTitle} — ${fileName(path)}`;
 
-/** One heading of a page. */
-export type OutlineItem = { level: number; text: string; id: string };
-
-/**
- * The headings of a rendered page, in order. The html is read into an inert document, so nothing in it runs or
- * loads. A heading without an id cannot be scrolled to and is left out.
- */
-export function outlineOf(html: string): OutlineItem[] {
-  if (!html) return [];
-  const parsed = new DOMParser().parseFromString(html, "text/html");
-  const out: OutlineItem[] = [];
-  for (const h of Array.from(parsed.querySelectorAll<HTMLElement>("h1, h2, h3, h4, h5, h6"))) {
-    const id = h.id;
-    const text = (h.textContent ?? "").trim();
-    if (id && text) out.push({ level: Number(h.tagName.slice(1)), text, id });
-  }
-  return out;
-}
-
-const INDENT = 14; // px per level, as the tree's
+export { outlineOf, type OutlineItem };
 
 /**
  * Fills `host` (the sidebar's body) with the outline of the page shown and the Open Enclosing Folder button, and
@@ -75,26 +57,12 @@ export function mountSingleSidebar(host: HTMLElement, o: { ctx: Ctx; openEnclosi
       outline.replaceChildren(el("p", "zen-nav-empty", "No headings"));
       return;
     }
-    const min = Math.min(...items.map((i) => i.level));
-    const ul = el("ul", "zen-nav-list");
-    ul.setAttribute("aria-label", "Outline");
-    items.forEach((it, i) => {
-      const li = el("li", "zen-nav-item");
-      li.dataset.id = it.id;
-      const row = el("button", "zen-nav-row zen-single-row");
-      row.type = "button";
-      row.title = it.text;
-      row.dataset.id = it.id;
-      row.tabIndex = i === 0 ? 0 : -1;
-      row.style.paddingLeft = `calc(var(--space-2) + ${(it.level - min) * INDENT}px)`;
-      row.append(el("span", "zen-nav-label", it.text));
-      row.addEventListener("click", () => {
-        ctx.navigate(s.path, it.id);
+    const ul = outlineRows(items, {
+      onPick: (id) => {
+        ctx.navigate(s.path, id);
         // The same heading again: the store does not change, so the page is told to scroll here.
-        doc.getElementById(it.id)?.scrollIntoView?.({ block: "start" });
-      });
-      li.append(row);
-      ul.append(li);
+        doc.getElementById(id)?.scrollIntoView?.({ block: "start" });
+      },
     });
     outline.replaceChildren(ul);
     mark(s.anchor);

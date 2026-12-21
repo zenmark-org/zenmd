@@ -3,11 +3,15 @@ import { hasFeature, type NavNode, type Workspace } from "../host";
 import { copyText } from "../shell/clipboard";
 import { el } from "../shell/dom";
 import type { AppState, Feature } from "../shell/types";
+import { reducedMotion } from "../shell/a11y";
 import { renderBreadcrumb } from "./breadcrumb";
 import { menuEntries, type EntryEnv } from "./entries";
 import { decorateFiles, folderChain, imageSrc, toNavNodes, type FileTree } from "./files";
 import { confirmDialog, openMenu, type MenuHandle } from "./menu";
+import { outlineOf, type OutlineItem } from "./outline";
+import { RAIL_ENABLED, SIDEBAR_STATE, mountRail, railEnabled } from "./rail";
 import { createSearchView, SEARCH_AVAILABLE, SEARCH_OPEN } from "./search";
+import { trackSections } from "./sections";
 import { findNode, movedOrder, siblingGroup } from "./siblings";
 import { focusPath, renderTree } from "./tree";
 import { loadView, renderViewSwitch, saveView, type NavView } from "./viewswitch";
@@ -332,6 +336,86 @@ export const navFeature: Feature = {
       renderBreadcrumb(crumbHost, crumbs, { onOpen: (p) => ctx.navigate(p), dirty: mode === "edit" && !!dirty });
     };
 
+
+    // The heading rail (ui/heading-rail): the sidebar folded, while it is closed. The frame announces the sidebar
+    // (SIDEBAR_STATE); the sidebar element's `hidden` is read at the start and followed in case the event is missed.
+    const frameEl = slots.main.closest<HTMLElement>(".zen-frame");
+    const sidebarEl = slots.nav.closest<HTMLElement>(".zen-sidebar");
+    const railHost = el("div", "zen-rail-host");
+    railHost.hidden = true;
+    slots.main.after(railHost);
+    let sidebarHidden = sidebarEl?.hidden ?? false;
+    let railItems: OutlineItem[] = [];
+    let railPage: unknown;
+    let railOn = false;
+    let railCurrent = "";
+    let railKey = "";
+    let railAnchor = "";
+    let stopTracking: (() => void) | null = null;
+    const rail = mountRail(railHost, {
+      jump: (id) => {
+        const { path } = ctx.store.get();
+        ctx.navigate(path, id);
+        // The same heading again: the store does not change, so the page is told to scroll here.
+        doc.getElementById(id)?.scrollIntoView?.({ behavior: reducedMotion(doc) ? "auto" : "smooth", block: "start" });
+      },
+      showSidebar: () => frameEl?.querySelector<HTMLButtonElement>('button[aria-label="Toggle sidebar"]')?.click(),
+    });
+    const railSide = () => (frameEl?.dataset.navSide === "right" ? "right" : "left");
+    const placeRail = () => {
+      railHost.dataset.side = railSide();
+      railHost.style.top = `${slots.main.offsetTop}px`;
+      railHost.style.height = `${slots.main.offsetHeight}px`;
+    };
+    const pushRail = () => rail.update({ items: railItems, current: railCurrent, side: railSide(), page: ctx.store.get().path });
+    const syncRail = () => {
+      const s = ctx.store.get();
+      const page = s.page && s.page.path === s.path ? s.page : undefined;
+      if (page !== railPage) {
+        railPage = page;
+        railItems = page ? outlineOf(page.html) : [];
+      }
+      const want = hasFeature(api, "reader") && railEnabled() && sidebarHidden && !!s.workspace && s.mode === "read" && !!page
+        && railItems.length >= 2 && !slots.main.hidden && !searchView.shown();
+      if (!want) {
+        if (railOn) { railOn = false; rail.show(false); }
+        railHost.hidden = true;
+        frameEl?.classList.remove("zen-frame-rail");
+        stopTracking?.();
+        stopTracking = null;
+        railKey = "";
+        return;
+      }
+      const key = `${s.path}|${railItems.map((i) => i.id).join(",")}`;
+      if (key !== railKey) {
+        stopTracking?.();
+        stopTracking = null;
+        railKey = key;
+        railCurrent = railItems.some((i) => i.id === s.anchor) ? s.anchor : railItems[0].id;
+      } else if (s.anchor !== railAnchor && railItems.some((i) => i.id === s.anchor)) railCurrent = s.anchor;
+      railAnchor = s.anchor;
+      railHost.hidden = false;
+      placeRail();
+      frameEl?.classList.add("zen-frame-rail");
+      pushRail();
+      if (!railOn) { railOn = true; rail.show(true); }
+      if (!stopTracking) {
+        stopTracking = trackSections(slots.main, railItems.map((i) => i.id), (id) => { railCurrent = id; pushRail(); });
+      }
+    };
+    const onSidebarState = (e: Event) => { sidebarHidden = (e as CustomEvent<{ visible: boolean }>).detail?.visible === false; syncRail(); };
+    doc.addEventListener(SIDEBAR_STATE, onSidebarState);
+    doc.addEventListener(RAIL_ENABLED, syncRail);
+    const railWatch = typeof MutationObserver === "function" ? new MutationObserver(() => {
+      if (sidebarEl) sidebarHidden = sidebarEl.hidden;
+      syncRail();
+    }) : null;
+    if (sidebarEl) railWatch?.observe(sidebarEl, { attributes: true, attributeFilter: ["hidden"] });
+    railWatch?.observe(slots.main, { attributes: true, attributeFilter: ["hidden"] });
+    if (frameEl) railWatch?.observe(frameEl, { attributes: true, attributeFilter: ["data-nav-side"] });
+    const railResize = typeof ResizeObserver === "function" ? new ResizeObserver(() => { if (railOn) placeRail(); }) : null;
+    railResize?.observe(slots.main);
+
     const render = (s: AppState) => {
       if (s.workspace !== last.workspace || s.path !== last.path || s.badges !== last.badges) {
         const r = s.workspace?.root ?? null;
@@ -363,6 +447,7 @@ export const navFeature: Feature = {
         }
       }
       if (s.page !== last.page || s.path !== last.path || s.mode !== last.mode || s.dirty !== last.dirty) drawCrumbs();
+      syncRail();
       last = { ...s };
     };
     render(ctx.store.get());
@@ -376,6 +461,14 @@ export const navFeature: Feature = {
       searchView.destroy();
       if (announced) doc.dispatchEvent(new CustomEvent(SEARCH_AVAILABLE, { detail: false }));
       ro?.disconnect();
+      doc.removeEventListener(SIDEBAR_STATE, onSidebarState);
+      doc.removeEventListener(RAIL_ENABLED, syncRail);
+      railWatch?.disconnect();
+      railResize?.disconnect();
+      stopTracking?.();
+      rail.destroy();
+      railHost.remove();
+      frameEl?.classList.remove("zen-frame-rail");
       menu?.close();
       clearTimeout(statusTimer);
       clearTimeout(focusTimer);
