@@ -38,6 +38,8 @@ export type SelectionActions = {
   edit?(): void;
   ask?(): void;
   setUpAgent?(): void;
+  /** Share with Agents (phase 3): the selection goes to the agents that read this folder through zenmd mcp. */
+  share?(): void;
   /** The agents of config.yml: null until the list comes (the items are there, disabled); an empty list has only Set Up an Agent…. */
   agents?: AgentInfo[] | null;
 };
@@ -124,25 +126,31 @@ export function selectionEntries(c: SelectionContext, host: KitHost, info: Selec
     !editor && act.folder && !!act.searchFolder && !!host.search && hasFeature(host, "nav") && { label: "Search in Folder", run: () => act.searchFolder!() },
   );
 
-  // Agent: a build without the feature, or a host that cannot ask, has no such items.
-  if (hasFeature(host, "agents") && !!host.askAgent && (hasAgentActions(act) || !!act.setUpAgent)) {
-    if (act.agents === null) {
-      add(
-        { label: "Explain", run: () => {}, disabled: true },
-        { label: "Fix…", run: () => {}, disabled: true },
-        editor && !!act.edit && { label: "Edit…", run: () => {}, disabled: true },
-        { label: "Ask…", run: () => {}, disabled: true },
-      );
-    } else if (act.agents && act.agents.length === 0) {
-      add(!!act.setUpAgent && { label: "Set Up an Agent…", run: () => act.setUpAgent!() });
-    } else if (act.agents) {
-      add(
-        !!act.explain && { label: "Explain", run: () => act.explain!() },
-        !!act.fix && { label: "Fix…", run: () => act.fix!() },
-        editor && !!act.edit && { label: "Edit…", run: () => act.edit!() },
-        !!act.ask && { label: "Ask…", run: () => act.ask!() },
-      );
+  // Agent: a build without the feature, or a host that cannot ask, has no such items. Share with Agents (phase 3) needs
+  // no agent of config.yml, only the feature and the host's shareSelection.
+  if (hasFeature(host, "agents")) {
+    const items: (Item | false | undefined)[] = [];
+    if (!!host.askAgent && (hasAgentActions(act) || !!act.setUpAgent)) {
+      if (act.agents === null) {
+        items.push(
+          { label: "Explain", run: () => {}, disabled: true },
+          { label: "Fix…", run: () => {}, disabled: true },
+          editor && !!act.edit && { label: "Edit…", run: () => {}, disabled: true },
+          { label: "Ask…", run: () => {}, disabled: true },
+        );
+      } else if (act.agents && act.agents.length === 0) {
+        items.push(!!act.setUpAgent && { label: "Set Up an Agent…", run: () => act.setUpAgent!() });
+      } else if (act.agents) {
+        items.push(
+          !!act.explain && { label: "Explain", run: () => act.explain!() },
+          !!act.fix && { label: "Fix…", run: () => act.fix!() },
+          editor && !!act.edit && { label: "Edit…", run: () => act.edit!() },
+          !!act.ask && { label: "Ask…", run: () => act.ask!() },
+        );
+      }
     }
+    items.push(!!host.shareSelection && !!act.share && { label: "Share with Agents", run: () => act.share!() });
+    add(...items);
   }
 
   return groups.flatMap((g, i) => (i ? ["separator" as const, ...g] : g));

@@ -197,6 +197,14 @@ export function mountSelectionMenu(o: SelectionMenuOptions): SelectionMenu {
       fix: () => askAgent(c, { action: "fix" }),
       edit: editor ? () => void askQuestion(doc, text, EDIT_WORDS).then((q) => { if (q) askAgent(c, { action: "edit", instruction: q }); }) : undefined,
       ask: () => void askQuestion(doc, text).then((q) => { if (q) askAgent(c, { action: "ask", question: q }); }),
+      share: host.shareSelection ? () => {
+        const { path, title } = c.ctx;
+        void host.shareSelection!(path, title, text).then(() => {
+          showStatus(doc, "Shared with agents", {
+            action: { label: "Stop Sharing", run: () => void host.shareSelection!(path, "", "").catch(failed) },
+          });
+        }, failed);
+      } : undefined,
       setUpAgent: () => {
         const handled = !doc.dispatchEvent(new CustomEvent(OPEN_AGENT_SETTINGS, { detail: { section: "agents" }, cancelable: true }));
         if (!handled) showStatus(doc, "Add an agent under agents: in config.yml, then choose it in Settings › Agents.");
