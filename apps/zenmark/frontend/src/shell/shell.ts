@@ -7,7 +7,7 @@ import {
   AGENT_BUTTON, AGENT_PANEL, applyAppTheme, button, closeWindowKey, createAgentPanel, createSidePanelHost, icon, OPEN_AGENT_SETTINGS, createHistory, createInspector, fileName, FIND_ON_PAGE, INSPECTOR_CONSOLE, createLayout, createOpening, createStore, developerEnabled, el, followDeveloper, hasFeature, isSingle, mountPreview, mountSingleSidebar, reloadKey, shellAction, windowTitle,
   type AgentPanel, type Ctx, type Feature, type Inspector, type Layout, type SidePanelHost, type Store,
 } from "@zenmd/kit";
-import { navSideRow } from "@zenmd/kit/shell/layout";
+import { navSideRow, railSwitchRow } from "@zenmd/kit/shell/layout";
 import { applyAccessibility, storedAccessibility } from "@zenmd/kit/shell/a11y";
 import { BRAND } from "../brand";
 // ?no-inline: a file of the app, not a data: URL (the CSP allows images from 'self' only).
@@ -346,7 +346,7 @@ export function createShell(root: HTMLElement, { api, features, search, random =
       api, hasWorkspace: () => store.get().workspace !== null,
       single: () => isSingle(store.get().workspace),
       build: api, root: () => store.get().workspace?.root ?? "", configFile: () => store.get().workspace?.configFile ?? "", ...settingsWiring,
-      appearanceExtra: has("nav") ? [navSideRow(doc)] : [],
+      appearanceExtra: has("nav") ? [navSideRow(doc), railSwitchRow(doc)] : [],
     });
     layout.showView(settings.el);
     layout.setSettingsOpen(true);
@@ -363,7 +363,7 @@ export function createShell(root: HTMLElement, { api, features, search, random =
       api, hasWorkspace: () => false,
       build: api, root: () => "", ...settingsWiring,
       // The sidebar's side is a setting of this Mac, chosen here too and applied when a folder opens.
-      appearanceExtra: has("nav") ? [navSideRow(doc)] : [],
+      appearanceExtra: has("nav") ? [navSideRow(doc), railSwitchRow(doc)] : [],
     });
     homeSettings = true;
     const view = el("main", "zen-home-settings");

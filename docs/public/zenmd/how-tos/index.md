@@ -9,6 +9,7 @@ tagline: Steps for one real task
 - [Export a website](export-a-website.md)
 - [Export a PDF](export-a-pdf.md)
 - [Open one file](open-one-file.md)
+- [Move through a page](move-through-a-page.md)
 - [Add a glossary term](add-a-glossary-term.md)
 - [Act on selected text](act-on-selected-text.md)
 - [Ask an agent about selected text](ask-an-agent.md)

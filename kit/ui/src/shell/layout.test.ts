@@ -6,7 +6,8 @@ import { INSPECTOR_CLOSE, INSPECTOR_STATE, INSPECTOR_TOGGLE } from "../inspector
 import { SEARCH_AVAILABLE, SEARCH_OPEN } from "../nav/search";
 import { icon } from "./icons";
 import { createSidePanel, type SidePanel } from "./sidepanel";
-import { createLayout, navSideRow, setNavSide, SIDEBAR_DEFAULT, SIDEBAR_MAX, SIDEBAR_MIN, storedNavSide, WIDTH_KEY } from "./layout";
+import { RAIL_KEY, SIDEBAR_STATE } from "../nav/rail";
+import { createLayout, navSideRow, railSwitchRow, setNavSide, SIDEBAR_DEFAULT, SIDEBAR_MAX, SIDEBAR_MIN, storedNavSide, WIDTH_KEY } from "./layout";
 
 beforeEach(() => localStorage.clear());
 
@@ -673,4 +674,31 @@ test("a top button with a side panel id has aria-expanded that follows the panel
   l.setNotice("agent", null);
   expect(b.querySelector(".zen-notice-dot")).toBeNull();
   l.el.remove();
+});
+
+test("ui/heading-rail: the frame announces the sidebar showing and hiding with SIDEBAR_STATE, once per change", () => {
+  const l = createLayout();
+  document.body.append(l.el);
+  const seen: boolean[] = [];
+  const on = (e: Event) => seen.push((e as CustomEvent<{ visible: boolean }>).detail.visible);
+  document.addEventListener(SIDEBAR_STATE, on);
+  l.toggleSidebar();
+  l.toggleSidebar();
+  expect(seen).toEqual([false, true]);
+  document.removeEventListener(SIDEBAR_STATE, on);
+  l.el.remove();
+  l.destroy();
+});
+
+test("ui/heading-rail: the Navigation switch, on by default, keeps its choice in zen.nav.rail", () => {
+  const row = railSwitchRow(document);
+  document.body.append(row);
+  const box = row.querySelector<HTMLInputElement>('input[type="checkbox"]')!;
+  expect(row.textContent).toBe("Show headings when the sidebar is closed");
+  expect(box.checked).toBe(true);
+  box.click();
+  expect(localStorage.getItem(RAIL_KEY)).toBe("off");
+  box.click();
+  expect(localStorage.getItem(RAIL_KEY)).toBeNull();
+  row.remove();
 });
