@@ -358,3 +358,34 @@ test("newTerm writes <folder>/<slug>.md from the term template and says when it 
   await expect(api.newTerm("g", "???")).rejects.toThrow();
   expect(await api.newTerm("", "Top")).toEqual({ path: "top.md", existed: false });
 });
+
+test("the fake catalog: check, install, update, use the new version, keep mine and the sources", async () => {
+  const item = (id: string, over: Record<string, unknown> = {}) => ({
+    id, kind: "page", name: id, description: "", installed: "", newest: "1.0.0", source: "official", state: "available", needs: "", changes: "",
+    layouts: [], plugins: [], templates: [], unsigned: false, outdated: false, hasNew: false, offline: false, ...over,
+  });
+  const api = createFakeApi({ catalog: { items: [item("glossary"), item("lesson", { installed: "1.0.0", newest: "1.1.0", state: "update", outdated: true }), item("tutorial", { installed: "1.0.0", newest: "1.2.0", state: "edited", outdated: true, hasNew: true })] } });
+  const changed = vi.fn();
+  api.on("catalog:changed", changed);
+  expect((await api.catalogSources()).map((s) => s.name)).toEqual(["official"]);
+  expect((await api.catalogSources())[0].lastChecked).toBe("");
+  await api.catalogCheck();
+  expect((await api.catalogSources())[0].lastChecked).not.toBe("");
+  expect(changed).toHaveBeenCalledTimes(1);
+  await api.catalogInstall("glossary");
+  expect((await api.catalogItems()).find((i) => i.id === "glossary")).toMatchObject({ installed: "1.0.0", state: "up-to-date" });
+  await expect(api.catalogInstall("nosuch")).rejects.toThrow("nosuch");
+  await api.catalogUpdate(["lesson"]);
+  expect((await api.catalogItems()).find((i) => i.id === "lesson")).toMatchObject({ installed: "1.1.0", outdated: false, state: "up-to-date" });
+  expect(await api.catalogDiff("tutorial")).toEqual([]);
+  await api.catalogKeepMine("tutorial");
+  expect((await api.catalogItems()).find((i) => i.id === "tutorial")).toMatchObject({ hasNew: false, outdated: false });
+  await api.catalogSetSource({ action: "add", name: "acme", url: "https://acme.example/", key: "ed25519:x", unsigned: false, confirmed: false });
+  expect((await api.catalogSources()).map((s) => s.name)).toEqual(["official", "acme"]);
+  await expect(api.catalogSetSource({ action: "add", name: "mine", url: "https://m.example/", key: "", unsigned: true, confirmed: false })).rejects.toThrow(/confirm/i);
+  await expect(api.catalogSetSource({ action: "remove", name: "official", url: "", key: "", unsigned: false, confirmed: false })).rejects.toThrow();
+  await api.catalogSetSource({ action: "off", name: "acme", url: "", key: "", unsigned: false, confirmed: false });
+  expect((await api.catalogSources()).find((s) => s.name === "acme")?.off).toBe(true);
+  await api.catalogSetSource({ action: "remove", name: "acme", url: "", key: "", unsigned: false, confirmed: false });
+  expect((await api.catalogSources()).map((s) => s.name)).toEqual(["official"]);
+});
