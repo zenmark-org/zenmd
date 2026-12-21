@@ -1,5 +1,7 @@
 # Ask an agent about selected text
 
+To let an agent you run yourself read the folder instead, see [Let an agent read a folder](let-an-agent-read-a-folder.md).
+
 Zenmark can hand the text you select, or a question about the page you are reading, to an agent and show its answer in a panel beside the page. An agent is either a command-line program you have installed, such as Claude Code, or a model server running on this Mac, such as `mlx_lm.server`, Ollama or LM Studio. Zenmark keeps no key and does not talk to a provider itself: it starts the program you name in `config.yml`, or asks the server, sends the text, and shows what comes back.
 
 Nothing is sent until you have allowed that agent, and nothing is changed in a page until you press **Replace**.

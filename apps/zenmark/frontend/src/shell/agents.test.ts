@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { AGENT_NOT_ALLOWED, createSettingsFrame, type AgentInfo, type AgentOutput, type AgentRequest, type SettingsView } from "@zenmd/kit";
-import { createAgentsSection, type AgentsApi } from "./agents";
+import { createAgentsSection, setupCommand, type AgentsApi } from "./agents";
 
 const CLAUDE: AgentInfo = { id: "claude", command: "/opt/homebrew/bin/claude -p --restricted --tools", found: true, default: true, allowed: true, preset: true, kind: "preset" };
 const LOCAL: AgentInfo = { id: "local", command: "/opt/my-agent --stdin (env: MY_AGENT_HOME)", found: true, default: false, allowed: false, preset: false, kind: "run" };
@@ -43,8 +43,8 @@ beforeEach(() => {
 afterEach(() => { views.forEach((v) => v.destroy()); views = []; document.body.replaceChildren(); });
 
 const settle = async () => { for (let i = 0; i < 8; i++) await new Promise((r) => setTimeout(r, 0)); };
-async function make(o: { editor?: boolean } = {}) {
-  const s = createSettingsFrame([createAgentsSection({ api, canOpenConfig: () => o.editor ?? true })]);
+async function make(o: { editor?: boolean; folder?: string } = {}) {
+  const s = createSettingsFrame([createAgentsSection({ api, canOpenConfig: () => o.editor ?? true, folder: () => o.folder ?? "" })]);
   views.push(s);
   document.body.append(s.el);
   s.show();
@@ -252,4 +252,69 @@ test("a model server shows its token limit", async () => {
   expect(detail(s).querySelector(".zen-agent-command")!.textContent).toBe("http://127.0.0.1:8080 · model qwen · up to 8192 tokens");
   rows(s).find((r) => r.dataset.item === "down")!.click();
   expect(detail(s).querySelector(".zen-agent-command")!.textContent).toBe("http://localhost:11434 · up to 4096 tokens");
+});
+
+// ---- the Connect row (behaviour 37): let an agent read this folder
+
+const connect = (s: SettingsView) => detail(s).querySelector<HTMLElement>(".zen-agent-connect");
+let copied: string[];
+beforeEach(() => {
+  copied = [];
+  Object.defineProperty(navigator, "clipboard", { value: { writeText: async (t: string) => { copied.push(t); } }, configurable: true });
+});
+
+const BASE = "claude mcp add zenmark -- zenmd mcp ";
+
+// Row 24
+test("the setup command quotes the folder's path for a shell: spaces, quotes and the characters a shell reads", () => {
+  expect(setupCommand("/Users/me/Docs")).toBe(BASE + "'/Users/me/Docs'");
+  expect(setupCommand("/Users/me/My Docs")).toBe(BASE + "'/Users/me/My Docs'");
+  expect(setupCommand("/tmp/it's")).toBe(BASE + "'/tmp/it'\\''s'");
+  expect(setupCommand("/tmp/''")).toBe(BASE + "'/tmp/'\\'''\\'''");
+  expect(setupCommand('/tmp/a "b" $HOME `x` \\ ;&|')).toBe(BASE + "'/tmp/a \"b\" $HOME `x` \\ ;&|'");
+  expect(setupCommand("/tmp/é 文档")).toBe(BASE + "'/tmp/é 文档'");
+});
+
+test("the row names the folder's command and has a Copy button that copies exactly it", async () => {
+  const s = await make({ folder: "/Users/me/My Docs's" });
+  const row = connect(s)!;
+  expect(row.querySelector("h4")!.textContent).toBe("Let an agent read this folder");
+  const command = row.querySelector<HTMLElement>(".zen-agent-command")!;
+  expect(command.textContent).toBe(BASE + "'/Users/me/My Docs'\\''s'");
+  const copy = row.querySelector<HTMLButtonElement>('button[data-action="copy-setup"]')!;
+  expect(copy.textContent).toBe("Copy");
+  copy.click();
+  await settle();
+  expect(copied).toEqual([command.textContent]);
+  expect(row.querySelector('[role="status"]')!.textContent).toBe("Copied");
+});
+
+test("the row is in the right column of every agent, and when there are none", async () => {
+  const s = await make({ folder: "/Users/me/Docs" });
+  rows(s).find((r) => r.dataset.item === "local")!.click();
+  expect(connect(s)!.textContent).toContain("zenmd mcp '/Users/me/Docs'");
+  list = [];
+  const s2 = await make({ folder: "/Users/me/Docs" });
+  expect(panel(s2).textContent).toContain("No agents");
+  expect(panel(s2).querySelector(".zen-agent-connect")!.textContent).toContain("zenmd mcp '/Users/me/Docs'");
+});
+
+test("with no folder open the row says so and has no command and no Copy", async () => {
+  const s = await make({ folder: "" });
+  const row = connect(s)!;
+  expect(row.textContent).toContain("Open a folder");
+  expect(row.querySelector(".zen-agent-command")).toBeNull();
+  expect(row.querySelector("button")).toBeNull();
+  expect(row.textContent).not.toContain("claude mcp add");
+});
+
+test("a failed copy says so", async () => {
+  Object.defineProperty(navigator, "clipboard", { value: { writeText: async () => { throw new Error("denied"); } }, configurable: true });
+  const s = await make({ folder: "/Users/me/Docs" });
+  const orig = document.execCommand;
+  document.execCommand = () => false;
+  connect(s)!.querySelector<HTMLButtonElement>('button[data-action="copy-setup"]')!.click();
+  await settle();
+  document.execCommand = orig;
+  expect(connect(s)!.querySelector('[role="status"]')!.textContent).toBe("Could not copy to the clipboard");
 });

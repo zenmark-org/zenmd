@@ -23,7 +23,8 @@ var serviceMethods = []string{
 	"Search",                                 // ui/folder-search
 	"SelectionInfo", "AddWord", "RemoveWord", // ui/selection-menu
 	"Agents", "AgentPrompt", "AllowAgent", "AskAgent", "CancelAgent", "ForgetAgent", "SetDefaultAgent", // ui/selection-menu, phase 2
-	"AssistCheck", // ui/selection-menu, phase 2f
+	"AssistCheck",    // ui/selection-menu, phase 2f
+	"ShareSelection", // ui/selection-menu, phase 3
 }
 
 func TestServiceMethodsUnchanged(t *testing.T) {

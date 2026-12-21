@@ -252,6 +252,8 @@ export interface Api extends KitHost {
   askAgent(agent: string, r: AgentRequest): Promise<string>;
   /** Stops the request and the programs the agent started. */
   cancelAgent(id: string): Promise<void>;
+  /** Share with Agents: the text, its page and title go to `zenmd mcp` for this folder; "" stops sharing. */
+  shareSelection(path: string, title: string, text: string): Promise<void>;
   /** Checks an answer before it is accepted (phase 2f): the problems the page would have with it, against the ones it has now. */
   assistCheck(path: string, before: string, after: string): Promise<AssistCheck>;
   /** Every built-in and external plugin, for Settings › Plugins (ui/plugins). */

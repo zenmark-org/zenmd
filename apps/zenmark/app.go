@@ -100,7 +100,7 @@ func Run(opts Options) error {
 			wails = a
 		},
 		// An update that is ready installs once the app has settled its quit; a cancelled quit cancels it.
-		OnShutdown:      func() { up.BeforeQuit(); up.Stop() },
+		OnShutdown:      func() { z.unshare(); up.BeforeQuit(); up.Stop() },
 		OnQuitCancelled: up.QuitCancelled,
 		OnStarted: func(*application.App, *application.WebviewWindow) error {
 			up.Start()

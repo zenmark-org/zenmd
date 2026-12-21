@@ -245,6 +245,11 @@ export interface KitHost extends RuntimeHost {
   allowAgent?(id: string): Promise<void>;
   askAgent?(agent: string, r: AgentRequest): Promise<string>;
   cancelAgent?(id: string): Promise<void>;
+  /**
+   * Share with Agents (phase 3): shares the selected text of a page, with its path and title, with the agents that read this folder
+   * through `zenmd mcp`, for an hour or until the app quits. An empty text stops sharing. Sharing again replaces what was shared.
+   */
+  shareSelection?(path: string, title: string, text: string): Promise<void>;
   /** Reload (the sidebar button): the folder is scanned again, so files the watcher missed show up; the fresh workspace, null with no folder open. */
   reload?(): Promise<Workspace | null>;
   /** Also delivered when another window saved the page ("editor:saved"). */

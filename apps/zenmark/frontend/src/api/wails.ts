@@ -506,6 +506,9 @@ const api: Api = {
   async cancelAgent(id) {
     await call(Zen.CancelAgent(id));
   },
+  async shareSelection(path, title, text) {
+    await call(Zen.ShareSelection(path, title, text));
+  },
   async assistCheck(path, before, after) {
     const r = ((await call(Zen.AssistCheck(path, before, after))) ?? {}) as Record<string, any>;
     const list = (Array.isArray(r.New) ? r.New : Array.isArray(r.new) ? r.new : []) as Record<string, any>[];
