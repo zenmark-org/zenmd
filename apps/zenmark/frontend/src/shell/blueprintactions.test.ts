@@ -3,7 +3,7 @@
 // Add Section… (the sidebar's menu on the home page), through the fake api.
 import { beforeEach, expect, test, vi } from "vitest";
 import { createFakeApi, type FakeApi } from "../api/fake";
-import { SETTINGS_RELOAD } from "@zenmd/kit";
+const SETTINGS_RELOAD = "zen-settings-reload"; // kit/ui settings.ts
 import { blueprintActions, blueprintCheck, openAddSection, openNewBlueprint, openSaveBlueprint } from "./blueprintactions";
 import { createTemplatesSection } from "./templateshelp";
 
@@ -57,7 +57,7 @@ test("Save This Folder as Blueprint… keeps the pages unless told not to", asyn
   const onDone = vi.fn();
   const d = openSaveBlueprint({ api, doc: document, folder: "docs", onDone, onClose: () => {} });
   expect(q(d.el, "h2").textContent).toBe("Save as blueprint");
-  expect(q(d.el, ".zen-newpage-hint").textContent).toContain("docs");
+  expect(Array.from(d.el.querySelectorAll(".zen-newpage-hint")).map((h) => h.textContent).join(" ")).toContain("docs");
   const box = q<HTMLInputElement>(d.el, "input[type=checkbox]");
   expect(box.checked).toBe(true);
   q<HTMLInputElement>(d.el, "input.zen-newpage-name").value = "mine";

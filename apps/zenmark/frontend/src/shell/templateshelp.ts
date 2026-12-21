@@ -5,6 +5,7 @@
 // through textContent; the only HTML mounted is what api.preview returned, through the page's own mountPage.
 import type { Api, PageTemplate, SiteTemplate, TemplateUpdate } from "../api";
 import { button, el, hasFeature, mountPage, reloadSettings, type SettingsItem } from "@zenmd/kit";
+import { blueprintActions, blueprintCheck } from "./blueprintactions";
 
 export type TemplatesSection = {
   items(): Promise<SettingsItem[]>;
@@ -91,7 +92,8 @@ export function createTemplatesSection(opts: { api: Api; newsite?: boolean }): T
       api.revealTemplates().catch((err) => { status.textContent = `Could not show the blueprints folder: ${message(err)}`; });
     });
     const actions = el("div", "zen-settings-actions");
-    actions.append(folder);
+    actions.append(folder, ...blueprintActions({ api, right, status }));
+    if (!t.error) right.append(blueprintCheck(api, t.id));
     right.append(actions, status);
     return () => {};
   }
