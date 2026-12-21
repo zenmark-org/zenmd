@@ -1,7 +1,6 @@
 package site
 
 import (
-	"html/template"
 	"strings"
 	"testing"
 )
@@ -59,9 +58,9 @@ func TestThemeStylesheetOrder(t *testing.T) {
 	f.with("guide/a.md", func(p *Page) { p.CSS = []string{"/_plugins/tabs/tabs.css?v=1"} })
 	f.assets["/_plugins/tabs/tabs.css"] = ".t{}"
 	th := &Theme{
-		Tokens: map[string]string{"accent": "blue"},
-		Files:  map[string][]byte{"paper.css": []byte(".p{}"), "fonts/a.woff2": []byte("font")},
-		CSS:    []string{"paper.css"},
+		Tokens:  map[string]string{"accent": "blue"},
+		Files:   map[string][]byte{"paper.css": []byte(".p{}"), "fonts/a.woff2": []byte("font")},
+		CSS:     []string{"paper.css"},
 		UserCSS: []string{"theme/site.css"},
 	}
 	_, out := build(t, f, Options{Theme: th})

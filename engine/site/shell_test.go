@@ -286,7 +286,7 @@ func TestShellBranding(t *testing.T) {
 // The scheme switch is in the top bar only with scheme auto and switch: true.
 func TestShellSchemeSwitch(t *testing.T) {
 	for _, c := range []struct {
-		scheme string
+		scheme   string
 		sw, want bool
 	}{{"", true, true}, {"auto", true, true}, {"light", true, false}, {"dark", true, false}, {"auto", false, false}} {
 		_, out := build(t, themeFake(), Options{Scheme: c.scheme, Theme: &Theme{Switch: c.sw}})

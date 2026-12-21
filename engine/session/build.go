@@ -36,6 +36,9 @@ type SiteOptions struct {
 	Scheme string
 	// Lini says how Lini figures are drawn: "auto", "static" or "browser"; "" = export.lini (auto without it).
 	Lini string
+	// Theme is the website's theme: a built-in (default, paper, docs, mono) or an allowed folder theme; "" =
+	// export.theme.name.
+	Theme string
 }
 
 // SiteEnv is what a build needs from outside; the CLI fills in the real ones
@@ -123,6 +126,21 @@ func WriteSite(env SiteEnv, b SiteOptions, stdout, stderr io.Writer) error {
 	for _, w := range bwarn {
 		add("%s", w)
 	}
+	// The site's theme (engine/export-theme); --theme names another one.
+	th, twarn := cfg.Theme()
+	if b.Theme != "" {
+		if !config.ThemeName(b.Theme) {
+			return fmt.Errorf("theme must be a theme name such as default or paper, not %q", b.Theme)
+		}
+		th.Name = b.Theme
+	}
+	for _, w := range twarn {
+		add("%s", w)
+	}
+	stheme, twarn := siteTheme(root, st.trust, th)
+	for _, w := range twarn {
+		add("%s", w)
+	}
 	global := config.Load(env.GlobalPath, "")
 	in := newBuildInput(st, global, js, css)
 	for _, w := range in.statusWarnings(global) {
@@ -150,7 +168,7 @@ func WriteSite(env SiteEnv, b SiteOptions, stdout, stderr io.Writer) error {
 	rep, err := site.Build(input, site.Options{
 		Out: filepath.Clean(out), SiteID: id, EditURL: bc.EditURL,
 		Drafts: drafts, Portable: portable, NoPrint: b.NoPrint,
-		Clean: b.Clean, Exclude: bc.Exclude, Scheme: scheme,
+		Clean: b.Clean, Exclude: bc.Exclude, Scheme: scheme, Theme: stheme,
 	})
 	if err != nil {
 		return err
@@ -374,6 +392,48 @@ func (in *buildInput) WorkspaceFile(path string) (fs.File, error) {
 	f, err := ws.Asset(path) // root-confined, no symlinks out, images only
 	if err != nil {
 		return nil, err
+	}
+	return f, nil
+}
+
+// ThemeFile opens a file named by export.theme (engine/export-theme): an image as WorkspaceFile does, or a
+// stylesheet or favicon. It is confined to the folder (no "..", no symlink out, nothing hidden) and must be a
+// regular file whose real name has the same kind of extension.
+func (in *buildInput) ThemeFile(rel string) (fs.File, error) {
+	themeKind := func(name string) string {
+		switch strings.ToLower(path.Ext(filepath.ToSlash(name))) {
+		case ".css":
+			return "css"
+		case ".ico":
+			return "ico"
+		}
+		return ""
+	}
+	if themeKind(rel) == "" {
+		return in.WorkspaceFile(rel)
+	}
+	for _, seg := range strings.Split(rel, "/") {
+		if strings.HasPrefix(seg, ".") {
+			return nil, errors.New("hidden file")
+		}
+	}
+	in.s.mu.Lock()
+	ws := in.s.ws
+	in.s.mu.Unlock()
+	real, err := ws.Resolve(rel)
+	if err != nil {
+		return nil, err
+	}
+	if themeKind(real) != themeKind(rel) {
+		return nil, errors.New("not a stylesheet or favicon")
+	}
+	f, err := os.Open(real)
+	if err != nil {
+		return nil, err
+	}
+	if fi, err := f.Stat(); err != nil || !fi.Mode().IsRegular() {
+		f.Close()
+		return nil, errors.New("not a regular file")
 	}
 	return f, nil
 }
