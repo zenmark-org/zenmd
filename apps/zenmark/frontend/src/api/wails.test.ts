@@ -20,6 +20,7 @@ vi.mock("../../bindings/github.com/zenmark-org/zenmd/apps/zenmark/index.js", () 
     BuildOptions: binding("BuildOptions"),
     PickFolder: binding("PickFolder"),
     SiteTemplates: binding("SiteTemplates"),
+    BlueprintTree: binding("BlueprintTree"),
     Agents: binding("Agents"),
     OpenEnclosingFolder: binding("OpenEnclosingFolder"),
     Page: binding("Page"),
@@ -171,16 +172,33 @@ describe("wails api", () => {
     expect((await api.startup()).build?.features).toEqual([]);
   });
 
+  it("maps the blueprint tree: every list is a list, text is text", async () => {
+    const api = (await import("./wails")).default;
+    results.BlueprintTree = {
+      nodes: [{ role: "section", title: "S", file: "s", template: "tutorial", layout: "docs", plugins: ["codeblock", 1], note: "n", children: [{ role: "index", title: "S", file: "s/index.md", template: "section-index", layout: "landing", extra: 1 }, null] }, null],
+      needs: { layouts: ["docs"], plugins: ["codeblock"] }, written: null, missing: { layouts: [], plugins: ["quiz"] }, notes: ["a", 2], extra: 1,
+    };
+    expect(await api.blueprintTree("techdocs")).toEqual({
+      nodes: [
+        { role: "section", title: "S", file: "s", template: "tutorial", layout: "docs", plugins: ["codeblock", "1"], note: "n", children: [{ role: "index", title: "S", file: "s/index.md", template: "section-index", layout: "landing", plugins: [], note: "", children: [] }] },
+      ],
+      needs: { layouts: ["docs"], plugins: ["codeblock"] }, written: { layouts: [], plugins: [] }, missing: { layouts: [], plugins: ["quiz"] }, notes: ["a", "2"],
+    });
+    expect(calls.at(-1)).toEqual({ name: "BlueprintTree", args: ["techdocs"] });
+    results.BlueprintTree = null;
+    expect(await api.blueprintTree("x")).toEqual({ nodes: [], needs: { layouts: [], plugins: [] }, written: { layouts: [], plugins: [] }, missing: { layouts: [], plugins: [] }, notes: [] });
+  });
+
   it("maps the page template calls", async () => {
     const api = (await import("./wails")).default;
     results.PageTemplates = [
-      { id: "how-to", name: "How-to", description: "d", version: "1.0.0", layout: "docs", category: "docs", categoryLabel: "Technical documentation", source: "custom", edited: true, path: "/p/how-to.yml", fields: [{ name: "title", type: "string", required: true, default: "", extra: 1 }], outline: [{ depth: 1, text: "list: ordered" }], skeleton: "# x", update: "1.1.0", error: "", rules: ["a/**", 3], extra: 1 },
+      { id: "how-to", name: "How-to", description: "d", version: "1.0.0", layout: "docs", category: "docs", categoryLabel: "Technical documentation", source: "custom", edited: true, path: "/p/how-to.yml", fields: [{ name: "title", type: "string", required: true, default: "", extra: 1 }], outline: [{ depth: 1, text: "list: ordered" }], skeleton: "# x", update: "1.1.0", error: "", rules: ["a/**", 3], plugins: ["quiz", 2], usedBy: ["techdocs"], layoutRequires: ["check"], extra: 1 },
       { id: "x", source: "weird" }, null,
     ];
     expect(await api.pageTemplates()).toEqual([
-      { id: "how-to", name: "How-to", description: "d", version: "1.0.0", layout: "docs", category: "docs", categoryLabel: "Technical documentation", source: "custom", edited: true, path: "/p/how-to.yml", fields: [{ name: "title", type: "string", required: true, default: "" }], outline: [{ depth: 1, text: "list: ordered" }], skeleton: "# x", update: "1.1.0", error: "", rules: ["a/**", "3"] },
-      { id: "x", name: "", description: "", version: "", layout: "", category: "other", categoryLabel: "Other", source: "builtin", edited: false, path: "", fields: [], outline: [], skeleton: "", update: "", error: "", rules: [] },
-      { id: "", name: "", description: "", version: "", layout: "", category: "other", categoryLabel: "Other", source: "builtin", edited: false, path: "", fields: [], outline: [], skeleton: "", update: "", error: "", rules: [] },
+      { id: "how-to", name: "How-to", description: "d", version: "1.0.0", layout: "docs", category: "docs", categoryLabel: "Technical documentation", source: "custom", edited: true, path: "/p/how-to.yml", fields: [{ name: "title", type: "string", required: true, default: "" }], outline: [{ depth: 1, text: "list: ordered" }], skeleton: "# x", update: "1.1.0", error: "", rules: ["a/**", "3"], plugins: ["quiz", "2"], usedBy: ["techdocs"], layoutRequires: ["check"] },
+      { id: "x", name: "", description: "", version: "", layout: "", category: "other", categoryLabel: "Other", source: "builtin", edited: false, path: "", fields: [], outline: [], skeleton: "", update: "", error: "", rules: [], plugins: [], usedBy: [], layoutRequires: [] },
+      { id: "", name: "", description: "", version: "", layout: "", category: "other", categoryLabel: "Other", source: "builtin", edited: false, path: "", fields: [], outline: [], skeleton: "", update: "", error: "", rules: [], plugins: [], usedBy: [], layoutRequires: [] },
     ]);
     results.PageTemplates = null;
     expect(await api.pageTemplates()).toEqual([]);
