@@ -12,6 +12,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"net/http"
 	"net/url"
 	"regexp"
 	"sort"
@@ -32,7 +33,8 @@ const (
 // Source is where a catalog lives.
 type Source struct {
 	Name, URL string
-	Key       []ed25519.PublicKey // nil: unsigned (confirmed)
+	Key       []ed25519.PublicKey // nil: no key, so the source is used only when Unsigned is set
+	Unsigned  bool                // the user confirmed a source without a key
 	Off       bool
 	Official  bool
 }
@@ -65,6 +67,9 @@ type Index struct {
 	Source    string    `json:"source"`
 	Generated time.Time `json:"generated"`
 	Packs     []Pack    `json:"packs"`
+
+	// Unsigned is set by Check and LoadCached for a catalog of a source with no key; it is not part of the file.
+	Unsigned bool `json:"-"`
 }
 
 // State of a template as the lists show it.
@@ -91,15 +96,27 @@ type Item struct {
 	State                                      State
 	Unsigned                                   bool
 	Pack                                       *Pack
+
+	deps    []Pack   // the page templates a blueprint names, chosen from the same source
+	missing []string // the ones the source does not list (or none of whose versions fits)
 }
 
-// Env is what the catalog works with. Client, CacheDir and Now are for the
-// network phase.
+// Env is what the catalog works with. CacheDir holds one folder per source
+// (<CacheDir>/<source>/); Client is what the requests go through (tests pass an
+// httptest client; nil is a plain client); Now is the clock (nil is time.Now).
 type Env struct {
 	TemplatesDir, CacheDir, AppVersion string
 	Layouts, Plugins                   []string
 	TempDir                            string // where checked packs are unpacked first; "" is the system's
+	Client                             *http.Client
 	Now                                func() time.Time
+}
+
+func (e Env) now() time.Time {
+	if e.Now != nil {
+		return e.Now()
+	}
+	return time.Now()
 }
 
 var (

@@ -721,4 +721,3 @@ func TestBundledAndDownloaded(t *testing.T) {
 		t.Errorf("offline plan: %v %+v", errs, item(items2, "techdocs"))
 	}
 }
-

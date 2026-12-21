@@ -33,11 +33,11 @@ type remote struct {
 	packs     []Pack
 	archives  map[string][]byte // by file name under /packs/
 	generated time.Time
-	down      bool                 // answer 503
-	badSig    bool                 // sign with another key
-	tamper    map[string][]byte    // a file name to the bytes served instead of the archive
-	redirect  map[string]string    // a path to the Location it answers with
-	unsigned  bool                 // serve no .sig
+	down      bool              // answer 503
+	badSig    bool              // sign with another key
+	tamper    map[string][]byte // a file name to the bytes served instead of the archive
+	redirect  map[string]string // a path to the Location it answers with
+	unsigned  bool              // serve no .sig
 }
 
 func newRemote(t *testing.T) *remote {
