@@ -111,7 +111,7 @@ func TestShareNotLogged(t *testing.T) {
 	if err := z.ShareSelection("", "", ""); err != nil {
 		t.Fatal(err)
 	}
-	if strings.Contains(logs.String(), secret) {
-		t.Errorf("the share is in the log:\n%s", logs.String())
+	if strings.Contains(logs.all(), secret) {
+		t.Errorf("the share is in the log:\n%s", logs.all())
 	}
 }
