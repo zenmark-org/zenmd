@@ -514,3 +514,16 @@ test("onIssues reports errors, warnings, suggestions and checking, and can be st
   i.setIssues([]);
   expect(seen.length).toBe(n);
 });
+
+test("page: the template the page follows, and why", () => {
+  const i = make();
+  i.open();
+  const show = (template: Page["template"]) => { i.setPage("docs/a.md", page({ template }), article("<p>x</p>")); return field(i, "template"); };
+  expect(show({ source: "frontmatter", id: "how-to", layout: "article" })).toBe("how-to · template: in the page");
+  expect(show({ source: "rule", id: "guide", rule: "guides/**", layout: "article" })).toBe("guide · path rule guides/**");
+  expect(show({ source: "layout", layout: "post" })).toBe("none · the post layout's structure");
+  expect(show({ source: "opt-out", layout: "post" })).toBe("none · template: false");
+  expect(show({ source: "none" })).toBe("none");
+  expect(show(undefined)).toBe("none"); // a Go side that sends nothing
+  expect(show({ source: "option", id: "x" })).toBe("x · chosen with --template");
+});
