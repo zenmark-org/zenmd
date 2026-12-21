@@ -409,6 +409,36 @@ test("read-only: no new page", async () => {
   expect(document.querySelector(".zen-newpage-backdrop")).toBeNull();
 });
 
+test("Add Section… is offered with the editor feature and a folder: not read-only, not a file opened alone", async () => {
+  let offered: (() => void) | undefined;
+  const probe: Feature = { id: "nav", mount(_s: Slots, ctx: Ctx) { offered = ctx.addSection ? () => ctx.addSection!() : undefined; return () => {}; } };
+  const api = withWorkspace("guides/install.md");
+  const s = boot(api, [probe, recorder("reader"), recorder("editor")]);
+  await s.start();
+  expect(offered).toBeDefined();
+  offered!();
+  expect(document.querySelector(".zen-newpage-title")!.textContent).toBe("Add section");
+  s.destroy();
+  document.body.replaceChildren();
+
+  const ro = createFakeApi({ startup: { workspace: sampleWorkspace(), page: "guides/install.md", mode: "read" }, build: { features: without("editor") } });
+  offered = undefined;
+  const s2 = boot(ro, [probe, recorder("reader"), recorder("editor")]);
+  await s2.start();
+  expect(offered).toBeUndefined(); // read-only: no Add Section…
+  s2.destroy();
+  document.body.replaceChildren();
+
+  // A file opened alone has no folder to add a section to: the item is offered, the dialog is not shown.
+  const one = createFakeApi({ startup: { workspace: { ...sampleWorkspace(), single: true }, page: "guides/install.md", mode: "read" } });
+  offered = undefined;
+  const s3 = boot(one, [probe, recorder("reader"), recorder("editor")]);
+  await s3.start();
+  offered?.();
+  expect(document.querySelector(".zen-newpage-backdrop")).toBeNull();
+  s3.destroy();
+});
+
 test("no New Page dialog on the welcome screen", async () => {
   const api = createFakeApi();
   const s = boot(api);
