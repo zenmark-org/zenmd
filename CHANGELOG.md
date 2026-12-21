@@ -7,6 +7,7 @@ follows [Semantic Versioning](https://semver.org) (see docs/wiki/VERSIONING.md).
 ## [Unreleased]
 
 ### Added
+- `zenmd mcp` lets agents read a folder's pages, search, problems and glossary, and the selection you share with them: Share with Agents in the selection menu, and Settings › Agents › Let an agent read this folder (ui/selection-menu).
 - Drag a folder or a markdown file onto the Zenmark window to open it, as File › Open… does: a folder opens as the workspace, a file opens alone (app/file-drop).
 
 ### Changed
