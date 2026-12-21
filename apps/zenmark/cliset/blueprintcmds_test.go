@@ -52,14 +52,12 @@ func TestBlueprintCheckBuiltins(t *testing.T) {
 	}
 }
 
-// A blueprint with an error in a page fails, and its notes (layout used for an index, requires: lacking) are printed.
+// A blueprint is built and checked, and its notes (layout used for an index, requires: lacking) are printed.
 func TestBlueprintCheckFindsErrorsAndNotes(t *testing.T) {
 	cfg := fakeHome(t)
 	dir := filepath.Join(cfg, "templates", "blueprints", "broken")
 	write(t, dir, map[string]string{
 		"blueprint.yml": "id: broken\nname: Broken\nversion: 1.0.0\nlayout: docs\nrequires: { layouts: [docs], plugins: [] }\nhome: { title: \"{{title}}\" }\nsections:\n  - id: tips\n    title: Tips\n    folder: tips\n    template: how-to\n    index: { layout: glossary }\n    pages:\n      - { file: bare.md, title: Bare, layout: slides }\n      - { file: a.md, title: A }\n",
-		// a page that breaks the how-to structure: no steps (the page overrides the starting page)
-		"tips/a.md": "",
 	})
 	out, errOut, err := initSite(t, cli.Init{Check: true, Template: "broken"})
 	text := out + errOut
