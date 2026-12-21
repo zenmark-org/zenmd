@@ -2,9 +2,9 @@
 // website through the build services, in place in the page (no modal), with progress, Cancel and a
 // result. File › Export › Website… (⇧⌘B) opens Settings there (registerBuildSite). All text goes in
 // through textContent.
-import type { BuildOptions, BuildProgress, BuildResult, LiniMode, Scheme } from "../api";
+import type { BuildOptions, BuildProgress, BuildResult, LiniMode, Scheme, ThemeForm, ThemeInfo } from "../api";
 import { button, el, hasFeature, type BuildInfo } from "@zenmd/kit";
-import { WORKSPACE_CONFIG, actionButton, check, createShell, message, nextId, pathField, plural, radioGroup, saveDefaultsFlow, setBar, shownOut } from "./exportform";
+import { WORKSPACE_CONFIG, actionButton, check, createShell, message, nextId, pathField, plural, radioGroup, saveDefaultsFlow, setBar, shownOut, themeField } from "./exportform";
 
 export { shownOut };
 
@@ -23,6 +23,11 @@ export interface BuildApi {
   pickBuildFolder(): Promise<string>;
   openBuiltSite(out: string): Promise<void>;
   revealBuiltSite(out: string): Promise<void>;
+  // The Theme part (engine/export-theme). Without themes the picker shows the built-ins; without previewTheme there is no Preview.
+  themes?(): Promise<ThemeInfo[]>;
+  themeTrust?(id: string, allow: boolean): Promise<void>;
+  pickThemeFile?(kind: "logo" | "favicon" | "css"): Promise<string>;
+  previewTheme?(o: BuildOptions): Promise<void>;
   on(event: "build:progress", fn: (p: BuildProgress) => void): () => void;
   on(event: "menu:build-website", fn: () => void): () => void;
 }
@@ -38,6 +43,16 @@ export function lastBuild(root: string): { result: BuildResult; at: number } | u
 
 /** What the form shows before the folder's options arrive; the defaults of the table in apps/zenmark/export-options.json. */
 const DEFAULTS = { portable: true, drafts: false, clean: false, print: true, scheme: "auto" as Scheme, lini: "auto" as LiniMode };
+
+/** The built-in site themes, shown until the service lists them (builtins/themes). */
+const BUILTIN_THEMES: ThemeInfo[] = [
+  { id: "default", description: "The app's own look, black and white.", source: "builtin", status: "on", problem: "" },
+  { id: "paper", description: "A warm off-white page and a serif interface.", source: "builtin", status: "on", problem: "" },
+  { id: "docs", description: "A blue accent, sans-serif throughout and a wider measure.", source: "builtin", status: "on", problem: "" },
+  { id: "mono", description: "A monospace interface.", source: "builtin", status: "on", problem: "" },
+];
+const THEME_FIELDS = ["accent", "text", "background", "fontBody", "fontUI", "logo", "favicon", "footer", "css"] as const;
+type ThemeFieldName = (typeof THEME_FIELDS)[number];
 
 function absoluteOut(root: string, text: string): string {
   let t = text.trim().replace(/^\.\//, "");
@@ -72,8 +87,11 @@ export type BuildForm = {
 export function createBuildForm(opts: BuildFormOptions): BuildForm {
   const { api, doc } = opts;
   const id = nextId();
+  // Preview (the Theme part) builds into a temporary folder and opens the home page; only with the service.
+  const previewBtn = api.previewTheme ? button("Preview", () => void previewTheme()) : null;
   const shell = createShell({
     progressLabel: "Building the website", progressText: "Building…", primary: "Export",
+    secondary: previewBtn ? [previewBtn] : [],
     canSave: hasFeature(api, "editor"), onSave: () => void saveDefaults(), onCancel: () => stop(),
   });
   const { form, options, note, none, last, progress, progressText, cancel, preview, result, error, status, primary: build, saveLink } = shell;
@@ -87,7 +105,7 @@ export function createBuildForm(opts: BuildFormOptions): BuildForm {
   ]);
   const portable = { i: opens.radios[0] };
   const hosted = { i: opens.radios[1] };
-  const theme = radioGroup(id, "scheme", "Theme", [
+  const theme = radioGroup(id, "scheme", "Scheme", [
     { value: "auto", label: "Auto", hint: "Follows the reader's system." },
     { value: "light", label: "Light (white)", hint: "Black on white." },
     { value: "dark", label: "Dark (black)", hint: "White on black." },
@@ -104,9 +122,56 @@ export function createBuildForm(opts: BuildFormOptions): BuildForm {
   const drafts = check("drafts", "Include drafts");
   const clean = check("clean", "Start clean (empties the output folder first)");
   const print = check("print", "Also write print.html");
-  options.append(field.label, field.row, opens.label, opens.group, theme.label, theme.group, ...(lini ? [lini.label, lini.group] : []), drafts.l, clean.l, print.l);
 
-  const inputs = [out, portable.i, hosted.i, ...theme.radios, ...(lini?.radios ?? []), drafts.i, clean.i, print.i];
+  // ---- the Theme part (engine/export-theme): the website's own look; the app stays black and white.
+  const themeBox = el("div", "zen-buildsite-theme");
+  let themePick = radioGroup(id, "theme", "Theme", []);
+  let themeName = "default";
+  let themeList: ThemeInfo[] = BUILTIN_THEMES;
+  let allowButtons: HTMLButtonElement[] = [];
+  const looks = {
+    accent: themeField(id, "accent", "Accent", { placeholder: "#0b5fff", swatch: true }),
+    text: themeField(id, "text", "Text", { placeholder: "the theme's", swatch: true }),
+    background: themeField(id, "background", "Background", { placeholder: "the theme's", swatch: true }),
+    fontBody: themeField(id, "fontBody", "Body font", { placeholder: "Georgia, serif" }),
+    fontUI: themeField(id, "fontUI", "Interface font", { placeholder: "Inter, system-ui, sans-serif" }),
+    logo: themeField(id, "logo", "Logo", { placeholder: "images/logo.svg", choose: () => void pickFile("logo") }),
+    favicon: themeField(id, "favicon", "Favicon", { placeholder: "images/icon.png", choose: () => void pickFile("favicon") }),
+    footer: themeField(id, "footer", "Footer", { placeholder: "© 2026 Ada Lovelace · [Source](https://example.com)" }),
+    css: themeField(id, "css", "Your stylesheet", { placeholder: "theme/site.css", choose: () => void pickFile("css") }),
+  } satisfies Record<ThemeFieldName, ReturnType<typeof themeField>>;
+  const themeNote = el("p", "zen-buildsite-theme-note", "The theme changes only the exported website; Zenmark itself stays black and white.");
+  let themeFilled = false; // the folder's options had a theme: the form sends one, so an emptied field empties it
+  function showThemes(list: ThemeInfo[]): void {
+    themeList = list;
+    const was = themePick;
+    themePick = radioGroup(id, "theme", "Theme", list.map((t) => ({
+      value: t.id, label: t.id,
+      hint: t.status === "invalid" ? t.problem : t.status === "undecided" ? `${t.description} Not allowed yet.`.trim() : t.status === "blocked" ? "Blocked in this folder." : t.description,
+    })));
+    allowButtons = [];
+    themePick.radios.forEach((r, i) => {
+      const t = list[i];
+      r.checked = t.id === themeName;
+      r.disabled = t.status !== "on";
+      r.addEventListener("change", () => { if (r.checked) themeName = t.id; });
+      if (t.source === "folder" && (t.status === "undecided" || t.status === "blocked") && api.themeTrust) {
+        const allow = button("Allow…", () => void allowTheme(t.id), { className: "zen-buildsite-theme-allow" });
+        r.parentElement!.append(allow);
+        allowButtons.push(allow);
+      }
+    });
+    was.label.replaceWith(themePick.label);
+    was.group.replaceWith(themePick.group);
+  }
+  themeBox.append(themePick.label, themePick.group);
+  for (const f of THEME_FIELDS) themeBox.append(looks[f].label, looks[f].row);
+  themeBox.append(themeNote);
+  showThemes(BUILTIN_THEMES);
+  options.append(field.label, field.row, opens.label, opens.group, theme.label, theme.group, ...(lini ? [lini.label, lini.group] : []), drafts.l, clean.l, print.l, themeBox);
+
+  const inputs = () => [out, portable.i, hosted.i, ...theme.radios, ...(lini?.radios ?? []), drafts.i, clean.i, print.i];
+  const themeControls = () => [...THEME_FIELDS.map((f) => looks[f].input), ...THEME_FIELDS.flatMap((f) => (looks[f].choose ? [looks[f].choose!] : [])), ...allowButtons, ...(previewBtn ? [previewBtn] : [])];
   let state: "form" | "building" | "result" = "form";
   let destroyed = false;
   let cancelling = false;
@@ -116,13 +181,32 @@ export function createBuildForm(opts: BuildFormOptions): BuildForm {
   const rootNow = () => opts.root();
 
   function lock(on: boolean): void {
-    for (const i of inputs) i.disabled = on;
+    for (const i of inputs()) i.disabled = on;
+    for (const c of themeControls()) c.disabled = on;
+    themePick.radios.forEach((r, i) => { r.disabled = on || themeList[i]?.status !== "on"; });
     choose.disabled = saveLink.disabled = on;
+  }
+  function readTheme(): ThemeForm | undefined {
+    const t = { name: themeName === "default" ? "" : themeName } as ThemeForm;
+    for (const f of THEME_FIELDS) t[f] = looks[f].input.value.trim();
+    const any = t.name !== "" || THEME_FIELDS.some((f) => t[f] !== "");
+    return any || themeFilled ? t : undefined;
+  }
+  function fillTheme(t: ThemeForm | undefined): void {
+    themeFilled = t !== undefined;
+    themeName = t?.name || "default";
+    for (const r of themePick.radios) r.checked = r.value === themeName;
+    for (const f of THEME_FIELDS) {
+      looks[f].input.value = t?.[f] ?? "";
+      looks[f].update();
+    }
   }
   function read(): BuildOptions {
     const scheme = (theme.radios.find((r) => r.checked)?.value ?? DEFAULTS.scheme) as Scheme;
     const o: BuildOptions = { out: absoluteOut(rootNow(), out.value), portable: portable.i.checked, drafts: drafts.i.checked, clean: clean.i.checked, print: print.i.checked, scheme };
     if (lini) o.lini = (lini.radios.find((r) => r.checked)?.value ?? DEFAULTS.lini) as LiniMode;
+    const t = readTheme();
+    if (t) o.theme = t;
     return o;
   }
   function fill_(o: BuildOptions): void {
@@ -134,6 +218,7 @@ export function createBuildForm(opts: BuildFormOptions): BuildForm {
     print.i.checked = o.print;
     for (const r of theme.radios) r.checked = r.value === o.scheme;
     if (lini) for (const r of lini.radios) r.checked = r.value === (o.lini ?? DEFAULTS.lini);
+    fillTheme(o.theme);
   }
   function showUnsaved(): void {
     const pages = (opts.unsaved?.() ?? []).filter((p) => p !== WORKSPACE_CONFIG && !p.startsWith("zen:"));
@@ -174,7 +259,55 @@ export function createBuildForm(opts: BuildFormOptions): BuildForm {
     filledFor = root;
     fill_({ out: `${root}/exports/html`, ...DEFAULTS });
     ready = api.buildOptions().then(fill_, (err) => { if (!destroyed) error.textContent = message(err); });
+    void loadThemes();
     await ready;
+  }
+
+  async function loadThemes(): Promise<void> {
+    if (!api.themes) return;
+    try {
+      const list = await api.themes();
+      if (!destroyed && list.length > 0) showThemes(list);
+    } catch (err) {
+      if (!destroyed) error.textContent = message(err);
+    }
+  }
+  async function allowTheme(theme: string): Promise<void> {
+    error.textContent = "";
+    try {
+      await api.themeTrust!(theme, true);
+      await loadThemes();
+    } catch (err) {
+      error.textContent = message(err);
+    }
+  }
+  async function pickFile(kind: "logo" | "favicon" | "css"): Promise<void> {
+    if (!api.pickThemeFile) return;
+    error.textContent = "";
+    try {
+      const p = await api.pickThemeFile(kind);
+      if (p && !destroyed) looks[kind].input.value = p;
+    } catch (err) {
+      error.textContent = message(err);
+    }
+  }
+  async function previewTheme(): Promise<void> {
+    if (!api.previewTheme || state !== "form" || rootNow() === "") return;
+    error.textContent = status.textContent = "";
+    await ready;
+    previewBtn!.disabled = true;
+    status.textContent = "Building a preview…";
+    try {
+      await api.previewTheme(read());
+      if (!destroyed) status.textContent = "";
+    } catch (err) {
+      if (!destroyed) {
+        status.textContent = "";
+        error.textContent = message(err);
+      }
+    } finally {
+      if (!destroyed && state === "form") previewBtn!.disabled = false;
+    }
   }
 
   async function pick(): Promise<void> {
