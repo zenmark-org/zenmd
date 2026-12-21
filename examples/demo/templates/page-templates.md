@@ -146,7 +146,10 @@ in its frontmatter, or `template: false` to follow none.
 | `post` | a blog post or a note, with a date, an author and tags |
 | `lesson` | one course step, with a checklist that unlocks the next |
 | `adr` | an architecture decision: Context, Decision, Consequences |
-| `meeting` | meeting notes: Attendees, Agenda, Decisions and Actions as a task list |
+| `meeting` | meeting notes: Goal, Attendees, Agenda, Notes, Decisions and Actions as a task list |
+| `course` | a whole course in one file, read one step at a time, with a quiz and checklists (the Learning path blueprint) |
+| `roadmap`, `week`, `decision`, `ideas` | the pages of the Planner blueprint: a Gantt chart with milestones, a week's goals and to-do list, one decision, and a parking lot for ideas |
+| `authoring` | a short guide for the people who add courses to a learning path |
 | `release-notes` | Added, Changed, Fixed |
 | `readme` | a folder's home: Summary, Getting started, Contents |
 

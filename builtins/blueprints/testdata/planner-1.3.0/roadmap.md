@@ -1,15 +1,15 @@
 # Roadmap
 
-What happens when, as a chart and as a table. The dates start on {{date}}.
+What happens when, as a chart and as a table. The dates start on DATE.
 Change the chart and the table together, so they never disagree.
 
 ```mermaid
 gantt
-  title {{title}}
+  title My Docs
   dateFormat YYYY-MM-DD
   axisFormat %d %b
   section Plan
-  Define the goal       :done, goal, {{date}}, 7d
+  Define the goal       :done, goal, DATE, 7d
   Agree the scope       :active, scope, after goal, 7d
   section Build
   First version         :first, after scope, 21d
@@ -23,10 +23,10 @@ gantt
 
 | Milestone | Target | Owner | Status |
 |---|---|---|---|
-| Goal defined | {{date}} plus 1 week | {{author}} | done |
-| Scope agreed | {{date}} plus 2 weeks | {{author}} | in progress |
-| First version | {{date}} plus 5 weeks | | not started |
-| Release | {{date}} plus 8 weeks | | not started |
+| Goal defined | DATE plus 1 week | Ana | done |
+| Scope agreed | DATE plus 2 weeks | Ana | in progress |
+| First version | DATE plus 5 weeks | | not started |
+| Release | DATE plus 8 weeks | | not started |
 
 ## How to read this page
 

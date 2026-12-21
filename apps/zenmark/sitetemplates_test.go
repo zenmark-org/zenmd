@@ -323,7 +323,7 @@ func TestInitSite(t *testing.T) {
 	// A folder with a space is quoted in the hint, and one outside the current folder is shown in full.
 	spaced := filepath.Join(t.TempDir(), "my docs")
 	out, _, err = run(cli.Init{Dir: spaced, Template: "planner"})
-	if err != nil || !strings.Contains(out, "Created 12 files in "+spaced+" (Planner). Open it with: zenmd '"+spaced+"'") {
+	if err != nil || !strings.Contains(out, "Created 20 files in "+spaced+" (Planner). Open it with: zenmd '"+spaced+"'") {
 		t.Errorf("spaced: %q %v", out, err)
 	}
 	// An unknown template is a usage error naming the choices; the templates folder is not a target.
@@ -391,8 +391,9 @@ func presetFiles(id, date string) []string {
 			"explanation/architecture.md", "explanation/index.md", "getting-started/first-steps.md", "getting-started/index.md", "getting-started/installation.md",
 			"glossary/example-term.md", "glossary/index.md", "how-tos/example-task.md", "how-tos/index.md",
 			"reference/configuration.md", "reference/index.md", "troubleshooting/example-problem.md", "troubleshooting/index.md", "releases/index.md", "releases/v0.1.0.md"},
-		"learning": {".zenmd.yml", "index.md", "authoring.md", "glossary.md", "paths/first-path/index.md"},
-		"planner": {".zenmd.yml", "index.md", "decisions/0001-record-decisions.md", "decisions/template.md", "ideas.md", "meetings/template.md", "roadmap.md",
+		"learning": {".zen/templates/authoring.yml", ".zen/templates/course.yml", ".zen/templates/term.yml", ".zenmd.yml", "index.md", "authoring.md", "glossary/index.md", "glossary/example-term.md", "paths/index.md", "paths/first-path/index.md"},
+		"planner": {".zen/templates/decision.yml", ".zen/templates/ideas.yml", ".zen/templates/meeting.yml", ".zen/templates/roadmap.yml", ".zen/templates/week.yml", ".zenmd.yml", "index.md",
+			"decisions/0001-record-decisions.md", "decisions/index.md", "decisions/template.md", "ideas.md", "meetings/index.md", "meetings/template.md", "roadmap.md", "weeks/index.md",
 			"weeks/" + date + ".md"},
 	}[id]
 	// Every blueprint has an assets/ folder: a note in it and in each of its subfolders (text files, not pages).
@@ -418,8 +419,8 @@ func TestPresets(t *testing.T) {
 	date := time.Now().Format("2006-01-02")
 	layoutsWant := map[string]map[string]string{
 		"techdocs": {"index.md": "docs", "getting-started/index.md": "landing", "getting-started/installation.md": "docs", "explanation/architecture.md": "docs"},
-		"learning": {"index.md": "landing", "paths/first-path/index.md": "course", "glossary.md": "article", "authoring.md": "article"},
-		"planner":  {"index.md": "landing", "roadmap.md": "wide", "weeks/" + date + ".md": "article", "decisions/0001-record-decisions.md": "article"},
+		"learning": {"index.md": "landing", "paths/first-path/index.md": "course", "glossary/index.md": "glossary", "authoring.md": "docs"},
+		"planner":  {"index.md": "landing", "roadmap.md": "wide", "weeks/" + date + ".md": "docs", "decisions/0001-record-decisions.md": "docs"},
 	}
 	cards := map[string]int{"techdocs": -1, "learning": 3, "planner": 5}
 	for _, id := range []string{"techdocs", "learning", "planner"} {
@@ -480,7 +481,7 @@ func TestPresets(t *testing.T) {
 				}
 				return nil
 			})
-			if want := len(presetFiles(id, date)) - map[string]int{"techdocs": 14, "learning": 5, "planner": 5}[id]; len(files) != want { // the .zenmd.yml and the page templates are not pages
+			if want := len(presetFiles(id, date)) - map[string]int{"techdocs": 14, "learning": 8, "planner": 10}[id]; len(files) != want { // the .zenmd.yml and the page templates are not pages
 				t.Errorf("pages: %v", files)
 			}
 			for _, p := range files {

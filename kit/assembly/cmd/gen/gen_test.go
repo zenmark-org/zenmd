@@ -34,7 +34,7 @@ func appDir(t *testing.T, yml string) string {
 const full = `app: demo
 addons: [vale]
 plugins: [codeblock, quiz, check]
-layouts: [docs, landing, course]
+layouts: [docs, landing, course, term, glossary]
 templates: [learning]
 theme: default
 `

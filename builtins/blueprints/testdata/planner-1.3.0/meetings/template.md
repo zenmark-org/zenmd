@@ -1,6 +1,6 @@
 # Meeting: topic
 
-- **Date:** {{date}}
+- **Date:** DATE
 - **People:**
 - **Goal of the meeting:**
 

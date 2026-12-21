@@ -1,4 +1,4 @@
-# Week of {{date}}
+# Week of DATE
 
 Plan for the week. Keep it small: three goals is plenty.
 

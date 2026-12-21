@@ -18,6 +18,7 @@ import (
 // pages, such as a slides deck, linked from it.
 type Home struct {
 	Title, Template string
+	Tagline         string // {{tagline}} of the home template, as index.tagline is for an index
 	Pages           []Page
 }
 
@@ -96,6 +97,8 @@ func parseHome(v *yaml.Node) (*Home, error) {
 			if h.Template, err = text("home template", x); err == nil && !idRE.MatchString(h.Template) {
 				err = errors.New("home: template must be a page template id such as overview")
 			}
+		case "tagline":
+			h.Tagline, err = text("home tagline", x)
 		case "pages":
 			if h.Pages, err = parsePages("home", x); err == nil {
 				for _, p := range h.Pages {
@@ -595,7 +598,12 @@ func (t Template) generate(vals map[string]string) ([]generated, string, error) 
 			kvs = append(kvs, KV{d.key, scalar(val)})
 		}
 		for _, kv := range set {
-			kvs = setKV(kvs, kv.Key, scalar(replace(kv.Value, pv)))
+			val := replace(kv.Value, pv)
+			if strings.HasPrefix(val, "{ ") && strings.HasSuffix(val, " }") { // a flow mapping, such as layoutOptions: { id: first-path }
+				kvs = setKV(kvs, kv.Key, val)
+				continue
+			}
+			kvs = setKV(kvs, kv.Key, scalar(val))
 		}
 		for _, kv := range kvs { // fields can be used as {{version}}
 			pv[kv.Key] = strings.Trim(kv.Value, `"`)
@@ -616,7 +624,11 @@ func (t Template) generate(vals map[string]string) ([]generated, string, error) 
 		}
 		title := replace(ht, vals)
 		var fm []KV // the H1 of the page is its title: no title: here
+		if t.Home != nil {
+			tagline = replace(t.Home.Tagline, vals)
+		}
 		b, kvs, layout, err := body(htemplate, "", "", title, nil)
+		tagline = ""
 		if err != nil {
 			return nil, "", fmt.Errorf("home: %w", err)
 		}

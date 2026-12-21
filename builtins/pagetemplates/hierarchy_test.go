@@ -98,13 +98,13 @@ func TestNewIndexTemplates(t *testing.T) {
 		if err := yaml.Unmarshal(data, &p); err != nil {
 			t.Fatalf("%s: %v", id, err)
 		}
-		if p.ID != id || p.Name == "" || p.Description == "" || p.Layout != w.layout || p.Skeleton != w.skeleton || p.Version != "1.0.0" {
+		if p.ID != id || p.Name == "" || p.Description == "" || p.Layout != w.layout || p.Skeleton != w.skeleton || p.Version != wantVersion(id) {
 			t.Errorf("%s: %+v", id, p)
 		}
 		if _, ok := p.Fields["title"]; !ok {
 			t.Errorf("%s: no title field", id)
 		}
-		if tag := p.Fields["tagline"].Default; (id == "section-index" || id == "releases-index") != (tag == "{{tagline}}") {
+		if tag := p.Fields["tagline"].Default; (id == "section-index" || id == "releases-index" || id == "home") != (tag == "{{tagline}}") {
 			t.Errorf("%s: tagline default %q (an index with a tagline gets it in its frontmatter, which the landing layout reads)", id, tag)
 		}
 		if p.Fields["nav"].Default != w.nav {
@@ -114,4 +114,12 @@ func TestNewIndexTemplates(t *testing.T) {
 			t.Errorf("%s: structure: %v", id, err)
 		}
 	}
+}
+
+// home gained a tagline field in 1.1.0 (home: { tagline: … } of a blueprint); the other three are as they were.
+func wantVersion(id string) string {
+	if id == "home" {
+		return "1.1.0"
+	}
+	return "1.0.0"
 }

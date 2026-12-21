@@ -20,6 +20,7 @@ import { installPagePrint } from "@zenmd/runtime/print/page";
 import { installImageZoom, type ImageZoom } from "@zenmd/runtime/zoom/zoom";
 import { openNewPage, type NewPageDialog } from "./newpage";
 import { openNewTerm, type NewTermDialog } from "./newterm";
+import { openAddSection, type BlueprintDialog } from "./blueprintactions";
 import { openNewSite, type NewSiteDialog, type SiteApi } from "./newsite";
 import { createSettingsView, type SettingsView } from "./settings";
 import { createUpdatesSection, UPDATE_DOT_DESCRIPTION, type UpdatesSection } from "./updates";
@@ -162,6 +163,7 @@ export function createShell(root: HTMLElement, { api, features, search, random =
   const ctx: Ctx = {
     api, store, navigate, brand: BRAND,
     get newPage() { return hasFeature(api, "editor") ? (folder: string) => showNewPage(folder) : undefined; },
+    get addSection() { return hasFeature(api, "editor") ? () => showAddSection() : undefined; },
     get newTerm() { return hasFeature(api, "editor") ? (folder: string, term?: string) => showNewTerm(folder, term) : undefined; },
     zoomImage,
     // Folder search opens a match in the page's Find bar (ui/folder-search); the page acts once it shows that page.
@@ -253,6 +255,7 @@ export function createShell(root: HTMLElement, { api, features, search, random =
     settings = null;
     homeSettings = false;
     newPage?.close();
+    addSection?.close();
     newTerm?.close();
     agentPanel?.destroy();
     agentPanel = null;
@@ -276,6 +279,17 @@ export function createShell(root: HTMLElement, { api, features, search, random =
         void api.openEditor(created).catch((err) => console.error("zen: opening the editor failed", err));
       },
       onClose: () => { newPage = null; },
+    });
+  }
+
+  let addSection: BlueprintDialog | null = null;
+  /** Add Section… (the home page's menu in the sidebar): ask for the title, then show the new section's index in the sidebar. */
+  function showAddSection(): void {
+    if (kind.kind !== "main" || !layout || addSection || !hasFeature(api, "editor") || isSingle(store.get().workspace)) return; // one file has no folder to add a section to
+    addSection = openAddSection({
+      api, doc,
+      onDone: () => { void reload(); },
+      onClose: () => { addSection = null; },
     });
   }
 

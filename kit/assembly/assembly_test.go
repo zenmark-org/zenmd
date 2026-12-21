@@ -214,11 +214,13 @@ func TestBuiltinCatalog(t *testing.T) {
 	if got := c.LayoutNeeds["course"].Plugins; !reflect.DeepEqual(got, []string{"check"}) {
 		t.Errorf("course needs %v", got)
 	}
-	if n := c.TemplateNeeds["learning"]; !reflect.DeepEqual(n.Layouts, []string{"landing", "course"}) || !reflect.DeepEqual(n.Plugins, []string{"quiz", "check"}) {
-		// order is not significant; compare as sets below
-		if !sameSet(n.Layouts, []string{"landing", "course"}) || !sameSet(n.Plugins, []string{"quiz", "check"}) {
-			t.Errorf("learning needs %+v", n)
-		}
+	// What a blueprint needs is worked out from its page templates (blueprint-hierarchy): learning's course, term,
+	// glossary-index and authoring pages, and its landing home; planner's roadmap, week, decision and meeting pages.
+	if n := c.TemplateNeeds["learning"]; !sameSet(n.Layouts, []string{"landing", "course", "term", "glossary", "docs"}) || !sameSet(n.Plugins, []string{"quiz", "check"}) {
+		t.Errorf("learning needs %+v", n)
+	}
+	if n := c.TemplateNeeds["planner"]; !sameSet(n.Layouts, []string{"landing", "wide", "docs"}) || !sameSet(n.Plugins, []string{"diagram"}) {
+		t.Errorf("planner needs %+v", n)
 	}
 	// Zenmark's own file passes against it: everything it lists exists.
 	if _, err := Load(filepath.Join("..", "..", "apps", "zenmark", "app-assembly.yml"), c); err != nil {

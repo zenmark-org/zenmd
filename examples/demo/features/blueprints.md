@@ -8,8 +8,8 @@ questions (the title, the author) and pick an empty folder.
 | Blueprint | Gives you |
 |---|---|
 | Technical documentation | An overview home page, Getting started, How-tos, Explanation, Reference, Troubleshooting, Releases and Glossary |
-| Learning path | courses with steps, quizzes and checklists, and a glossary |
-| Planner | a roadmap, meeting notes and decisions |
+| Learning path | courses with steps, quizzes and checklists, a glossary and a guide to writing a path |
+| Planner | a roadmap, weekly plans, decision records, meeting notes and an ideas list |
 
 ## What a blueprint is made of
 

@@ -1,15 +1,15 @@
 ---
 tagline: Where we are going, and what we do this week
 ---
-# {{title}}
+# My Docs
 
-The dashboard for {{title}}. Owner: {{author}}. Start here, then open the page
+The dashboard for My Docs. Owner: Ana. Start here, then open the page
 you need.
 
 ## Plan
 
 - [Roadmap](roadmap.md): the big picture, as a chart and a list of milestones.
-- [This week](weeks/{{date}}.md): goals and a checklist for the week of {{date}}.
+- [This week](weeks/DATE.md): goals and a checklist for the week of DATE.
 - [Ideas](ideas.md): a parking lot for things that are not planned yet.
 
 ## Record

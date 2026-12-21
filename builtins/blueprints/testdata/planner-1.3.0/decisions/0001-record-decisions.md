@@ -1,8 +1,8 @@
 # 0001. Record decisions
 
 - **Status:** accepted
-- **Date:** {{date}}
-- **Deciders:** {{author}}
+- **Date:** DATE
+- **Deciders:** Ana
 
 ## Context
 

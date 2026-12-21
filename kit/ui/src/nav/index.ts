@@ -166,6 +166,8 @@ export const navFeature: Feature = {
         open: (p) => (filesImages.has(p) ? openImage(p) : ctx.navigate(p)),
         editor: editable && api.openEditor ? (p) => { api.openEditor(p).catch(fail); } : undefined,
         newPage: editable && ctx.newPage ? (folder) => ctx.newPage!(folder) : undefined,
+        addSection: editable && !files && ctx.addSection ? () => ctx.addSection!() : undefined,
+        home: workspace.home,
         newTerm: editable && ctx.newTerm ? (folder) => ctx.newTerm!(folder) : undefined,
         glossary: (p) => /(^|\/)(index|readme)\.md$/i.test(p) && glossaries.has(p.includes("/") ? p.slice(0, p.lastIndexOf("/")) : ""),
         move: !files && editable && api.reorderNav ? move : undefined,

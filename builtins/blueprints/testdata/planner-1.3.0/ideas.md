@@ -5,7 +5,7 @@ until you decide. Nothing on this page is planned.
 
 ## New
 
-- {{date}}: an idea that came up and is worth a second look.
+- DATE: an idea that came up and is worth a second look.
 
 ## Maybe later
 

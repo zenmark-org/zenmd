@@ -1,13 +1,13 @@
 ---
 tagline: Small steps, checked as you go
 ---
-# {{title}}
+# My Docs
 
 A place to learn one thing at a time. Each path is a short course: you read a
 step, try what it says, tick the boxes, and move on. Your progress stays on your
 own computer, so you can stop and come back.
 
-Made by {{author}}.
+Made by Ana.
 
 ## Paths
 

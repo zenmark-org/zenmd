@@ -1,10 +1,34 @@
 id: learning
 name: Learning path
 description: Courses with steps, quizzes and checklists, and a glossary
-version: 1.3.0
+version: 1.4.0
 order: 20
-requires: { layouts: [landing, course], plugins: [quiz, check] }
 ask:
   title: { label: Site title, default: "{{folder}}" }
   author: { label: Author, default: "{{user}}" }
 ignore: [".DS_Store"]
+layout: landing
+home:
+  title: "{{title}}"
+  template: home
+  tagline: "Small steps, checked as you go"
+sections:
+  - id: paths
+    title: Paths
+    folder: paths
+    template: course
+    index: { template: section-index, tagline: "Short courses, one step at a time" }
+    pages:
+      - { file: first-path/index.md, title: Your first path, set: { layoutOptions: "{ id: first-path }" } }
+  - id: glossary
+    title: Glossary
+    folder: glossary
+    template: term
+    index: { template: glossary-index }
+    pages:
+      - { file: example-term.md, title: Example term, example: true }
+  - id: authoring
+    title: How to write a path
+    file: authoring.md
+    template: authoring
+templates: [course, term, authoring]
