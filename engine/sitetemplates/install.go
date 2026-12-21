@@ -8,7 +8,6 @@ import (
 	"io/fs"
 	"log/slog"
 	"os"
-	"path"
 	"path/filepath"
 	"slices"
 	"sort"
@@ -28,6 +27,7 @@ const RecordFile = ".zen-templates.yml"
 type record struct {
 	Installed    map[string]string `yaml:"installed"`
 	Fingerprints map[string]string `yaml:"fingerprints,omitempty"`
+	Sources      map[string]string `yaml:"sources,omitempty"` // where an id came from (a catalog source); none for the built-in ones
 }
 
 func readRecord(folder string) record {
@@ -40,6 +40,9 @@ func readRecord(folder string) record {
 	}
 	if r.Fingerprints == nil {
 		r.Fingerprints = map[string]string{}
+	}
+	if r.Sources == nil {
+		r.Sources = map[string]string{}
 	}
 	return r
 }
@@ -211,34 +214,9 @@ func Update(dir string, builtins fs.FS, id string) (UpdateResult, error) {
 		return UpdateResult{}, fmt.Errorf("this zen has no built-in blueprint %q", id)
 	}
 	if !newer(t.Version, have) {
-		return UpdateResult{}, fmt.Errorf("%s is up to date (version %s)", id, have)
+		return UpdateResult{}, UpToDateError{id, have}
 	}
-	fp, err := fingerprintFS(t.fsys)
-	if err != nil {
-		return UpdateResult{}, err
-	}
-	copyPath := filepath.Join(sites, id)
-	if want, ok := rec.Fingerprints[id]; ok {
-		if cur, err := fingerprintDir(copyPath); err == nil && cur == want {
-			if err := replaceTree(t.fsys, copyPath); err != nil {
-				return UpdateResult{}, fmt.Errorf("updating %s: %w", id, err)
-			}
-			rec.Installed[id], rec.Fingerprints[id] = t.Version, fp
-			return UpdateResult{Path: copyPath, InPlace: true}, writeRecord(sites, rec)
-		}
-	}
-	dest := filepath.Join(sites, id+".new")
-	if fileExists(dest) {
-		return UpdateResult{}, fmt.Errorf("%s already exists; compare it with your copy and delete it first", path.Base(dest))
-	}
-	if err := copyTree(t.fsys, dest); err != nil {
-		return UpdateResult{}, err
-	}
-	rec.Installed[id] = t.Version
-	if err := writeRecord(sites, rec); err != nil {
-		return UpdateResult{Path: dest}, err
-	}
-	return UpdateResult{Path: dest}, nil
+	return InstallFrom(dir, t.fsys, id, Origin{Kind: KindBlueprint, Version: t.Version})
 }
 
 // replaceTree replaces the folder dest with a copy of src. The new copy is
@@ -297,4 +275,188 @@ func copyTree(src fs.FS, dest string) error {
 		return err
 	}
 	return os.Rename(tmp, dest)
+}
+
+// The two kinds of template an install can bring.
+const (
+	KindBlueprint = "blueprint"
+	KindPage      = "page"
+)
+
+// Origin says where a copy comes from: its Kind, the Source it was found in
+// ("" for a built-in one) and its Version. Force allows the same or an older
+// version over the installed one.
+type Origin struct {
+	Kind, Source, Version string
+	Force                 bool
+}
+
+// UpToDateError is returned when the installed version is the one offered.
+type UpToDateError struct{ ID, Version string }
+
+// Error says which template is up to date, and at which version.
+func (e UpToDateError) Error() string {
+	return fmt.Sprintf("%s is up to date (version %s)", e.ID, e.Version)
+}
+
+// InstallFrom installs one template from fsys, the folder of a blueprint
+// (blueprint.yml and its files) or of a page template (template.yml), as the
+// template id of <dir>/blueprints or <dir>/pages, and records its source and
+// version. It is what Update does for a built-in one:
+//   - a copy that was never installed (or that was deleted: the record forgives
+//     an explicit install) is written;
+//   - a copy that still matches the fingerprint of its install is replaced in place;
+//   - an edited copy, one without a fingerprint and a folder of the same name that
+//     you made are never touched: the new version is written to <id>.new
+//     (<id>.yml.new for a page template) beside it.
+//
+// The same or an older version than the recorded one is an error, unless
+// o.Force is set. The caller has checked fsys; nothing is written before this
+// function has read it.
+func InstallFrom(dir string, fsys fs.FS, id string, o Origin) (UpdateResult, error) {
+	if !idRE.MatchString(id) {
+		return UpdateResult{}, fmt.Errorf("%q is not a template id", id)
+	}
+	if !versionRE.MatchString(o.Version) {
+		return UpdateResult{}, fmt.Errorf("%q is not a version such as 1.0.0", o.Version)
+	}
+	var folder, dest string
+	var fp string
+	var data []byte // a page template's file
+	var cur func() (string, bool)
+	switch o.Kind {
+	case KindBlueprint:
+		folder = BlueprintsDir(dir)
+		dest = filepath.Join(folder, id)
+		var err error
+		if fp, err = fingerprintFS(fsys); err != nil {
+			return UpdateResult{}, err
+		}
+		cur = func() (string, bool) { c, err := fingerprintDir(dest); return c, err == nil }
+	case KindPage:
+		folder = PagesDir(dir)
+		dest = filepath.Join(folder, id+".yml")
+		b, err := fs.ReadFile(fsys, "template.yml")
+		if err != nil {
+			return UpdateResult{}, fmt.Errorf("%s: template.yml is missing", id)
+		}
+		if len(b) > maxPageTemplate {
+			return UpdateResult{}, fmt.Errorf("%s: template.yml is too large (more than %d KB)", id, maxPageTemplate/1024)
+		}
+		data, fp = b, fingerprintBytes(b)
+		cur = func() (string, bool) {
+			c, ok := readPageFile(dest)
+			return fingerprintBytes(c), ok
+		}
+	default:
+		return UpdateResult{}, fmt.Errorf("%q is not a kind of template (blueprint or page)", o.Kind)
+	}
+	if err := os.MkdirAll(folder, 0o755); err != nil {
+		return UpdateResult{}, err
+	}
+	rec := readRecord(folder)
+	have, recorded := rec.Installed[id]
+	if recorded && !o.Force {
+		switch {
+		case have == o.Version:
+			return UpdateResult{}, UpToDateError{id, have}
+		case newer(have, o.Version):
+			return UpdateResult{}, fmt.Errorf("%s %s is older than the installed %s (an older version needs --force)", id, o.Version, have)
+		}
+	}
+	put := func(to string) error { // writes the new version at to
+		if o.Kind == KindPage {
+			return atomicfile.Write(to, data)
+		}
+		return copyTree(fsys, to)
+	}
+	finish := func(res UpdateResult) (UpdateResult, error) {
+		rec.Installed[id], rec.Fingerprints[id] = o.Version, fp
+		if o.Source != "" {
+			rec.Sources[id] = o.Source
+		} else {
+			delete(rec.Sources, id)
+		}
+		return res, writeRecord(folder, rec)
+	}
+	if !fileExists(dest) { // new, or deleted (an explicit install brings it back)
+		if err := put(dest); err != nil {
+			return UpdateResult{}, fmt.Errorf("installing %s: %w", id, err)
+		}
+		return finish(UpdateResult{Path: dest})
+	}
+	if want, ok := rec.Fingerprints[id]; ok && recorded {
+		if c, ok := cur(); ok && c == want {
+			if o.Kind == KindPage {
+				err := atomicfile.Write(dest, data)
+				if err != nil {
+					return UpdateResult{}, fmt.Errorf("updating %s: %w", id, err)
+				}
+			} else if err := replaceTree(fsys, dest); err != nil {
+				return UpdateResult{}, fmt.Errorf("updating %s: %w", id, err)
+			}
+			return finish(UpdateResult{Path: dest, InPlace: true})
+		}
+	}
+	newDest := dest + ".new"
+	if fileExists(newDest) {
+		return UpdateResult{}, fmt.Errorf("%s already exists; compare it with your copy and delete it first", filepath.Base(newDest))
+	}
+	if err := put(newDest); err != nil {
+		return UpdateResult{}, err
+	}
+	if !recorded { // the user's own: it stays theirs and unrecorded
+		return UpdateResult{Path: newDest}, nil
+	}
+	// The record moves on to the new version, and keeps the fingerprint of the
+	// copy the user edited (it matches nothing, so it stays "edited").
+	rec.Installed[id] = o.Version
+	if o.Source != "" {
+		rec.Sources[id] = o.Source
+	}
+	return UpdateResult{Path: newDest}, writeRecord(folder, rec)
+}
+
+// InstalledItem is one id of an install record, as zenmd catalog list shows it.
+type InstalledItem struct {
+	ID, Kind, Version string
+	Source            string // "" for a built-in install
+	Edited            bool   // the copy no longer matches its install (or none was recorded)
+	HasNew            bool   // an <id>.new is waiting beside it
+}
+
+// InstalledItems lists what the records of <dir>/blueprints and <dir>/pages
+// say was installed and still has its copy, blueprints first, each sorted by id.
+func InstalledItems(dir string) []InstalledItem {
+	var out []InstalledItem
+	for _, kind := range []string{KindBlueprint, KindPage} {
+		folder, ext := BlueprintsDir(dir), ""
+		if kind == KindPage {
+			folder, ext = PagesDir(dir), ".yml"
+		}
+		rec := readRecord(folder)
+		ids := make([]string, 0, len(rec.Installed))
+		for id := range rec.Installed {
+			ids = append(ids, id)
+		}
+		sort.Strings(ids)
+		for _, id := range ids {
+			dest := filepath.Join(folder, id+ext)
+			if !fileExists(dest) {
+				continue // deleted
+			}
+			it := InstalledItem{ID: id, Kind: kind, Version: rec.Installed[id], Source: rec.Sources[id], HasNew: fileExists(dest + ".new")}
+			want, ok := rec.Fingerprints[id]
+			var cur string
+			if kind == KindPage {
+				b, _ := readPageFile(dest)
+				cur = fingerprintBytes(b)
+			} else {
+				cur, _ = fingerprintDir(dest)
+			}
+			it.Edited = !ok || cur != want
+			out = append(out, it)
+		}
+	}
+	return out
 }
