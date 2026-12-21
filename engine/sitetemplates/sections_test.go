@@ -10,10 +10,14 @@ import (
 // pageTemplates is a fake set of page templates.
 func pageTemplates() fstest.MapFS {
 	return fstest.MapFS{
-		"tutorial.yml":      {Data: []byte("id: tutorial\nname: Tutorial\ndescription: Learn by doing\nlayout: docs\nfields:\n  title: { required: true }\nskeleton: |\n  # {{title}}\n\n  By {{author}} for {{product}} on {{today}}.\n\n  ## Steps\n\n  1. First\n")},
-		"how-to.yml":        {Data: []byte("id: how-to\nname: How-to\nlayout: docs\nfields:\n  title: { required: true }\nskeleton: |\n  # {{title}}\n\n  Steps.\n")},
-		"overview.yml":      {Data: []byte("id: overview\nname: Overview\nlayout: docs\nfields:\n  title: { required: true }\nskeleton: |\n  # {{title}}\n\n  {{product}} is a thing.\n\n  ## Where to go next\n\n  {{sections}}\n")},
-		"release-notes.yml": {Data: []byte("id: release-notes\nname: Release notes\nlayout: release\nfields:\n  version: { required: true }\n  date: { type: date, required: true, default: \"{{today}}\" }\n  name: {}\nskeleton: |\n  ## Added\n\n  - Everything\n")},
+		"tutorial.yml":       {Data: []byte("id: tutorial\nname: Tutorial\ndescription: Learn by doing\nlayout: docs\nfields:\n  title: { required: true }\nskeleton: |\n  # {{title}}\n\n  By {{author}} for {{product}} on {{today}}.\n\n  ## Steps\n\n  1. First\n")},
+		"how-to.yml":         {Data: []byte("id: how-to\nname: How-to\nlayout: docs\nfields:\n  title: { required: true }\nskeleton: |\n  # {{title}}\n\n  Steps.\n")},
+		"overview.yml":       {Data: []byte("id: overview\nname: Overview\nlayout: docs\nfields:\n  title: { required: true }\nskeleton: |\n  # {{title}}\n\n  {{product}} is a thing.\n\n  ## Where to go next\n\n  {{sections}}\n")},
+		"section-index.yml":  {Data: []byte("id: section-index\nname: Section index\nlayout: landing\nplugins: []\nfields:\n  title: { required: true }\nskeleton: |\n  # {{title}}\n\n  {{tagline}}\n")},
+		"glossary-index.yml": {Data: []byte("id: glossary-index\nname: Glossary index\nlayout: glossary\nfields:\n  title: { required: true }\n  nav: { default: \"{ children: folder, sort: title }\" }\nskeleton: |\n  # {{title}}\n\n  The terms of {{site}}, from the pages in this folder.\n")},
+		"releases-index.yml": {Data: []byte("id: releases-index\nname: Releases index\nlayout: landing\nfields:\n  title: { required: true }\n  nav: { default: \"{ children: folder, sort: newest-first }\" }\nskeleton: |\n  # {{title}}\n\n  {{tagline}}\n")},
+		"home.yml":           {Data: []byte("id: home\nname: Home\nfields:\n  title: { required: true }\nskeleton: |\n  # {{title}}\n\n  Start here. Each section below has its own folder.\n\n  {{sections}}\n")},
+		"release-notes.yml":  {Data: []byte("id: release-notes\nname: Release notes\nlayout: release\nfields:\n  version: { required: true }\n  date: { type: date, required: true, default: \"{{today}}\" }\n  name: {}\nskeleton: |\n  ## Added\n\n  - Everything\n")},
 	}
 }
 
@@ -65,7 +69,7 @@ func buildSections(t *testing.T, manifest string, files map[string]string) (stri
 		files["CONTRIBUTING.md"] = "Contribute to {{title}}.\n"
 	}
 	tp := tmpl(t, t.TempDir(), "docs", manifest, files)
-	tp.PageSource = pageTemplates()
+	tp.PageSource = hierarchyPages()
 	target := filepath.Join(t.TempDir(), "My Docs")
 	res, err := Create(tp, target, map[string]string{"title": "My Docs", "author": "Ana", "product": "Zed"})
 	if err != nil {
@@ -117,7 +121,7 @@ func TestSectionsIndexPages(t *testing.T) {
 	target, _ := buildSections(t, sectionsManifest, nil)
 	// A landing index with a tagline.
 	gs := read(t, target, "getting-started/index.md")
-	if !strings.Contains(gs, "layout: landing") || !strings.Contains(gs, "tagline: From nothing to a result") || !strings.Contains(gs, "# Getting started") {
+	if !strings.Contains(gs, "layout: landing") || !strings.Contains(gs, "\n\nFrom nothing to a result\n") || strings.Contains(gs, "tagline:") || !strings.Contains(gs, "# Getting started") {
 		t.Errorf("landing index:\n%s", gs)
 	}
 	// No index: setting means a landing page with cards.

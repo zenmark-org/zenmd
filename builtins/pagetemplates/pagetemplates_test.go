@@ -27,7 +27,7 @@ func TestBuiltinPageTemplates(t *testing.T) {
 		if err := yaml.Unmarshal(data, &p); err != nil {
 			t.Fatalf("%s: %v", e.Name(), err)
 		}
-		if p.ID != id || p.Name == "" || p.Description == "" || p.Layout == "" || len(p.Fields) == 0 || strings.TrimSpace(p.Skeleton) == "" {
+		if p.ID != id || p.Name == "" || p.Description == "" || (p.Layout == "" && id != "home") || len(p.Fields) == 0 || strings.TrimSpace(p.Skeleton) == "" {
 			t.Errorf("%s: id, name, description, layout, fields and skeleton are all needed: %+v", e.Name(), p)
 		}
 		if !regexp.MustCompile(`^\d+\.\d+\.\d+$`).MatchString(p.Version) {
