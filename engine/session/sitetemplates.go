@@ -279,14 +279,17 @@ func (t TemplatesAPI) Tree(id string) (sitetemplates.Tree, error) {
 	if tp.Err != "" {
 		return sitetemplates.Tree{}, fmt.Errorf("blueprint %s is not valid: %s", id, tp.Err)
 	}
+	return sitetemplates.Resolve(tp, t.layoutNeeds)
+}
+
+// layoutNeeds are the plugin ids layout id itself requires (none for a layout this build lacks).
+func (t TemplatesAPI) layoutNeeds(id string) []string {
 	reg := builtins.Layouts("")
 	if t.s != nil {
 		reg = t.s.lbase
 	}
-	return sitetemplates.Resolve(tp, func(layout string) []string {
-		if l := reg.Get(layout); l != nil {
-			return l.Manifest().Requires
-		}
-		return nil
-	})
+	if l := reg.Get(id); l != nil {
+		return l.Manifest().Requires
+	}
+	return nil
 }

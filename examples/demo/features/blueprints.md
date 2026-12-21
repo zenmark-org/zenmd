@@ -11,6 +11,31 @@ questions (the title, the author) and pick an empty folder.
 | Learning path | courses with steps, quizzes and checklists, and a glossary |
 | Planner | a roadmap, meeting notes and decisions |
 
+## What a blueprint is made of
+
+Four things build on each other, from the top down, and each builds only on
+the one below it:
+
+- A **blueprint** is a named collection of page structures: a folder's
+  sections.
+- A **page template** is the structure of one kind of page, for one layout,
+  with the plugins it uses.
+- A **layout** is how a page looks.
+- A **plugin** is what a block does.
+
+**Settings › Blueprints** shows the chain for the blueprint you pick.
+**Made of** lists its home, each section with its index and its page
+template, and its root pages, one row each, as `section → page template → layout`, with the
+plugins after it. A page template's name opens it in **Settings › Templates**,
+and a layout's name opens it in **Settings › Layouts**. **Needs** lists the
+layouts and plugins the blueprint relies on, worked out from its page
+templates, and says "Not in this build" for any this copy of Zenmark lacks.
+
+**Settings › Templates** shows the other way up: each page template's layout,
+its plugins, and the blueprints that use it. In a terminal,
+`zenmd blueprint show techdocs` and `zenmd templates show how-to` print the
+same.
+
 ## Technical documentation
 
 A fresh folder from this blueprint looks like this:

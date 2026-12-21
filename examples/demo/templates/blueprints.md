@@ -1,7 +1,10 @@
 # Blueprints
 
-A **blueprint** is a collection of [page templates](page-templates.md),
-arranged as a folder's sections. Every blueprint is a folder in
+A **blueprint** is a named collection of [page templates](page-templates.md)
+(the structures of its pages), arranged as a folder's sections. Each page
+template names a [layout](../layouts/index.md), and may list the plugins it
+uses, so the chain runs Blueprint, Page template, Layout, Plugin, each built
+on the one below it. Every blueprint is a folder in
 `templates/blueprints/`, with a `blueprint.yml` at its top. That file says
 what a new folder gets: the questions asked when the folder is made, its home
 page, its sections and the page templates they use. Every other file in the
@@ -24,7 +27,7 @@ description: Guides and reference for one product
 version: 1.0.0                   # SemVer; default 0.0.0
 order: 20                        # where it shows in the list, lower first; default 100
 
-requires:                        # the layouts and plugins the pages use
+requires:                        # optional: worked out from the page templates
   layouts: [docs, landing, glossary, term]
   plugins: [codeblock]
 
@@ -46,9 +49,10 @@ sections:                        # in sidebar order
     title: Guides
     folder: guides
     template: how-to
-    index: { layout: landing, tagline: "Steps for one real task" }
+    index: { template: section-index, tagline: "Steps for one real task" }
     pages:
       - { file: first-guide.md, title: Your first guide }
+      - { file: first-steps.md, title: First steps, template: tutorial }
   - id: releases
     title: Releases
     folder: releases
@@ -60,7 +64,7 @@ sections:                        # in sidebar order
     title: Glossary
     folder: glossary
     template: term
-    index: { layout: glossary }
+    index: { template: glossary-index }
   - id: about
     title: About
     file: about.md               # a section can be one page instead of a folder
@@ -79,7 +83,7 @@ ignore: [".DS_Store", drafts]    # names or paths that are not copied
 | `description` | One line under the name. |
 | `version` | A version such as `1.0.0`. Zenmark uses it to update the built-in blueprints. |
 | `order` | A number: lower ones are listed first. The default is 100. |
-| `requires` | `layouts:` and `plugins:` the blueprint's pages use. Each build of Zenmark is checked to include everything its built-in blueprints need; in your own, it tells readers what the pages rely on. |
+| `requires` | Optional. The `layouts:` and `plugins:` the blueprint needs are **worked out** from its page templates (each one's layout, the layout's own `requires` and the template's `plugins:`), plus the folder's `layout`, so you need not write them. A `requires:` you write is still read: when it lists less than what is worked out, `zenmd blueprint check` and Settings › Blueprints say what is missing; when it lists more, they say nothing. Each build of Zenmark is checked to include everything its built-in blueprints need. |
 | `ask` | The questions asked when a folder is made (see below). |
 | `layout` | The new folder's default layout, written to its `.zenmd.yml`. |
 | `home` | The `index.md` start page (see below). |
@@ -115,8 +119,8 @@ order. Those links make the sidebar order.
 | Key | What it does |
 |---|---|
 | `title` | The home page's H1. |
-| `template` | A page template, such as `overview`: the home has its sections (what it is, key features, where to go next). |
-| `pages` | Other pages at the top of the folder, linked from the home after the sections. Each is a `.md` file name with a `title`, and optionally a `layout` and `set` (as for section pages). |
+| `template` | A page template, such as `overview`: the home has its sections (what it is, key features, where to go next). Without it, the home is made from the built-in `home` template: a plain start page with a link to each section. |
+| `pages` | Other pages at the top of the folder, linked from the home after the sections. Each is a `.md` file name with a `title`, and optionally a `template` and `set` (as for section pages). |
 
 ## `sections`
 
@@ -137,10 +141,10 @@ Each section is a folder with an `index.md`, or a single page.
 
 | Key | What it does |
 |---|---|
-| `layout` | The index's layout. `landing` (the default) shows a card for each page; `glossary` builds an A–Z index of the term pages. |
-| `tagline` | The line under the title of a landing index. |
-| `template` | Use the body of this page template for the index instead. |
+| `template` | The page template the index is made from. Without `index:`, it is **`section-index`** (layout `landing`, a card for each page). **`glossary-index`** builds an A–Z index of the term pages; **`releases-index`** lists a releases folder, newest first. |
+| `tagline` | The line under the title: `section-index` and `releases-index` fill it in, and drop the line when it is not given. |
 | `title` | The index's H1, when it should differ from the section's title. |
+| `layout` | The old way. `layout: landing` reads as `section-index` and `layout: glossary` as `glossary-index`; any other layout still works, with a note: "Use a page template for the index: index: { template: … }". |
 
 ### `pages`
 
@@ -148,7 +152,8 @@ Each section is a folder with an `index.md`, or a single page.
 |---|---|
 | `file` | **Required.** A `.md` file name inside the section folder. |
 | `title` | The page's H1. |
-| `layout` | The page's layout, when it differs from the folder's. |
+| `template` | The page template the page's skeleton comes from, when it differs from the section's. |
+| `layout` | The old way, still read, with a note to use a page template (`template: …`). |
 | `set` | Frontmatter fields to fill in, such as `{ version: 0.1.0, name: First release }`. Versions are written quoted. |
 
 ## Try it
@@ -156,7 +161,12 @@ Each section is a folder with an `index.md`, or a single page.
 ```sh
 zenmd blueprint new my-docs --from techdocs
 zenmd blueprint list
+zenmd blueprint show my-docs         # what it is made of and what it needs (--json too)
 zenmd init --blueprint my-docs ~/Docs/try-it
 ```
+
+`zenmd blueprint show` prints the same **Made of** rows and **Needs** as
+Settings › Blueprints: each section, its index and page templates, the layout
+of each and the plugins they use.
 
 Back to [Templates](index.md).

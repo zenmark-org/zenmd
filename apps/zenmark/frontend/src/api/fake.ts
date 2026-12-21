@@ -1,11 +1,11 @@
 // In-memory Api for development in a browser and for tests: a three-page
 // sample workspace, emit() to simulate Go events, and a record of every call.
 import { FEATURE_IDS, findSpans, type LogEntry } from "@zenmd/kit";
-import type { AddonInfo, AgentInfo, AgentOutput, Api, CheckInfo, FileNode, FileTree, SearchOptions, SearchPage, SearchResult, BuildInfo, BuildProgress, Crumb, DialectInfo, Draft, SiteTemplate, PageTemplate, TemplateUpdate, LayoutInfo, LintResult, NavNode, OpenProgress, Page, PdfExported, PdfOptions, PluginInfo, PluginStreamEvent, Startup, Workspace } from "./index";
+import type { AddonInfo, AgentInfo, AgentOutput, Api, CheckInfo, FileNode, FileTree, SearchOptions, SearchPage, SearchResult, BuildInfo, BuildProgress, Crumb, DialectInfo, Draft, SiteTemplate, BlueprintTree, PageTemplate, TemplateUpdate, LayoutInfo, LintResult, NavNode, OpenProgress, Page, PdfExported, PdfOptions, PluginInfo, PluginStreamEvent, Startup, Workspace } from "./index";
 import type { UpdateStatus } from "../shell/updates";
 
 type Method = "startup" | "appReady" | "pickFolder" | "cancelOpen" | "closeFolder" | "openEnclosingFolder" | "reload"
-  | "siteTemplates" | "pickSiteFolder" | "createSite" | "revealTemplates" | "templatesDir"
+  | "siteTemplates" | "blueprintTree" | "pickSiteFolder" | "createSite" | "revealTemplates" | "templatesDir"
   | "pageTemplates" | "updateTemplate" | "revealPageTemplates" | "copyPageTemplate" | "openPageTemplate"
   | "buildOptions" | "buildWebsite" | "cancelBuild" | "saveBuildDefaults" | "pickBuildFolder" | "openBuiltSite" | "revealBuiltSite"
   | "printPage" | "printSite" | "printWindow" | "exportPdf" | "revealExport" | "printReady" | "printFailed" | "pdfDefaults" | "savePdfDefaults" | "pickPdfFile" | "runPdfExport" | "previewPdf" | "openExport" | "pdfExportFailed" | "page" | "source" | "preview" | "save" | "openExternal" | "openEditor" | "lint" | "pageInfo" | "revealInFinder" | "openConfig" | "createPage" | "createPageFrom" | "pageTemplateFor" | "suggestPageName" | "newTerm" | "glossaryFolders" | "selectionInfo" | "addWord" | "removeWord" | "agents" | "agentPrompt" | "allowAgent" | "forgetAgent" | "setDefaultAgent" | "askAgent" | "cancelAgent" | "assistCheck"
@@ -72,6 +72,8 @@ export type FakeOptions = {
   layouts?: LayoutSeed[];
   /** What siteTemplates() lists. Default: the three built-in presets. */
   templates?: SiteTemplate[];
+  /** What blueprintTree(id) answers by blueprint id (an id with none is an error). Default: techdocs, as the built-in blueprint is made. */
+  trees?: Record<string, BlueprintTree>;
   /** What suggestPageName(folder) answers by folder ("releases/"); other folders get "". */
   suggestedPageNames?: Record<string, string>;
   /** The folder's path rules for pageTemplateFor(name): a folder prefix ("guides/") and the template id it gives. */
@@ -86,23 +88,41 @@ const SAMPLE_PAGE_TEMPLATES: PageTemplate[] = [
     fields: [{ name: "title", type: "string", required: true, default: "" }],
     outline: [],
     skeleton: "# {{title}}\n\nOne paragraph that names the task.\n\n## Steps\n\n1. The first step\n2. The second step\n",
-    update: "", error: "", rules: [],
+    update: "", error: "", rules: [], plugins: [], usedBy: [], layoutRequires: [],
   },
   {
     id: "release-notes", name: "Release notes", description: "What changed in one release: Added, Changed, Fixed", version: "1.1.0", layout: "release", category: "project", categoryLabel: "Specs and releases", source: "builtin", edited: true, path: "/Users/me/Library/Application Support/zenmark/templates/pages/release-notes.yml",
     fields: [{ name: "title", type: "string", required: true, default: "" }, { name: "version", type: "string", required: true, default: "" }, { name: "date", type: "date", required: true, default: "{{today}}" }],
     outline: [],
     skeleton: "# {{title}} {{version}}\n\n## Added\n\n- A new thing\n",
-    update: "", error: "", rules: [],
+    update: "", error: "", rules: [], plugins: [], usedBy: [], layoutRequires: [],
   },
   {
     id: "term", name: "Glossary term", description: "One term and its definition, one file per term", version: "1.0.0", layout: "term", category: "reference", categoryLabel: "Reference and glossary", source: "builtin", edited: false, path: "/Users/me/Library/Application Support/zenmark/templates/pages/term.yml",
     fields: [{ name: "title", type: "string", required: true, default: "" }, { name: "aliases", type: "list", required: false, default: "" }],
     outline: [],
     skeleton: "The definition in one or two sentences.\n\n## Examples\n\nAn example of the term in use.\n",
-    update: "", error: "", rules: [],
+    update: "", error: "", rules: [], plugins: [], usedBy: [], layoutRequires: [],
   },
 ];
+
+const node = (n: Partial<BlueprintTree["nodes"][number]> & Pick<BlueprintTree["nodes"][number], "role" | "title" | "file">): BlueprintTree["nodes"][number] =>
+  ({ template: "", layout: "", plugins: [], note: "", children: [], ...n });
+const SAMPLE_TREES: Record<string, BlueprintTree> = {
+  techdocs: {
+    nodes: [
+      node({ role: "home", title: "", file: "index.md", template: "home", layout: "docs" }),
+      node({ role: "section", title: "Getting started", file: "getting-started", template: "how-to", layout: "docs", plugins: ["codeblock"], children: [
+        node({ role: "index", title: "Getting started", file: "getting-started/index.md", template: "section-index", layout: "landing" }),
+      ] }),
+      node({ role: "section", title: "Glossary", file: "glossary", template: "term", layout: "term", children: [
+        node({ role: "index", title: "Glossary", file: "glossary/index.md", template: "glossary-index", layout: "glossary" }),
+      ] }),
+    ],
+    needs: { layouts: ["docs", "glossary", "landing", "term"], plugins: ["codeblock"] },
+    written: { layouts: [], plugins: [] }, missing: { layouts: [], plugins: [] }, notes: [],
+  },
+};
 
 const SAMPLE_TEMPLATES: SiteTemplate[] = [
   { id: "techdocs", name: "Technical documentation", description: "Tutorials, how-to guides, reference and explanation", version: "1.0.0", ask: [{ key: "title", label: "Site title", default: "{{folder}}" }, { key: "author", label: "Author", default: "the team" }, { key: "api", label: "Add an API reference (OpenAPI)", default: "false", type: "boolean" }], builtin: true, update: "", error: "" },
@@ -403,7 +423,12 @@ export function createFakeApi(options: FakeOptions = {}): FakeApi {
     }),
     revealTemplates: () => call("revealTemplates", [], () => undefined),
     templatesDir: () => call("templatesDir", [], () => "/Users/me/Library/Application Support/zenmark/templates"),
-    pageTemplates: () => call("pageTemplates", [], () => (options.pageTemplates ?? SAMPLE_PAGE_TEMPLATES).map((t) => ({ ...t, fields: t.fields.map((f) => ({ ...f })), outline: t.outline.map((o) => ({ ...o })), rules: [...t.rules] }))),
+    pageTemplates: () => call("pageTemplates", [], () => (options.pageTemplates ?? SAMPLE_PAGE_TEMPLATES).map((t) => ({ ...t, fields: t.fields.map((f) => ({ ...f })), outline: t.outline.map((o) => ({ ...o })), rules: [...t.rules], plugins: [...t.plugins], usedBy: [...t.usedBy], layoutRequires: [...t.layoutRequires] }))),
+    blueprintTree: (id) => call("blueprintTree", [id], () => {
+      const tree = (options.trees ?? SAMPLE_TREES)[id];
+      if (!tree) throw new Error(`there is no blueprint "${id}"`);
+      return structuredClone(tree);
+    }),
     updateTemplate: (kind, id) => call("updateTemplate", [kind, id], () => ({ ...api.updateResult })),
     revealPageTemplates: () => call("revealPageTemplates", [], () => undefined),
     copyPageTemplate: (id) => call("copyPageTemplate", [id], () => `.zen/templates/${id}.yml`),

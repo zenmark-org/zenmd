@@ -1,9 +1,10 @@
 # Page templates
 
 A **page template** is the structure of one kind of page: a how-to, a
-release, a glossary term. It names the layout the page uses, the frontmatter
-fields it needs, and the text a new page starts with, with the plugins that
-text uses.
+release, a glossary term. It names the layout the page uses and the plugins
+it uses, the frontmatter fields it needs, and the text a new page starts
+with. It sits between a [blueprint](blueprints.md), which is made of page
+templates, and the [layout](../layouts/index.md) and plugins it builds on.
 
 Page templates are YAML files, one `<id>.yml` each, found in three places:
 the open folder's `.zen/templates/`, then `templates/pages/` in Zenmark's
@@ -22,6 +23,7 @@ name: How-to guide               # shown in Settings and New Page
 description: Steps that get the reader to one result
 version: 1.0.0                   # SemVer; used to update the built-in ones
 layout: docs                     # the layout a new page gets
+plugins: [codeblock]             # the plugins its structure uses
 
 fields:                          # the page's frontmatter
   title:   { required: true }
@@ -56,6 +58,7 @@ structure:                       # the shape of the page, top to bottom
 | `description` | One line under the name. |
 | `version` | A version such as `1.0.0`. Zenmark uses it to update the built-in ones. |
 | `layout` | The [layout](../layouts/index.md) a new page gets, written to its frontmatter when it differs from the folder's. Without it, the page uses the folder's layout. |
+| `plugins` | The plugins the template's structure uses, beside its `layout`: a list of ids such as `[codeblock, quiz]`, written the same way as `requires: plugins:`. Together with the layout's own `requires`, they are what the template needs, and a blueprint that uses it needs the same. A directive or fence in the skeleton (`:::quiz`, a `mermaid` block) belongs here. Settings › Templates shows them under Plugins. |
 | `fields` | The frontmatter fields a page of this kind has (see below). |
 | `skeleton` | The text a new page starts with. Start it with `# {{title}}`: the H1 is the page's title. |
 | `structure` | The shape of the page, top to bottom. Settings › Templates shows it as an outline. |
