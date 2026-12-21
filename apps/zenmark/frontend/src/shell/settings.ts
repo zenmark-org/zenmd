@@ -4,7 +4,7 @@
 // Lini: on or off), Layouts,
 // Plugins, Blueprints, Templates (the page templates), Export (the website and the PDF, in place) and Developer. What the build contains is in
 // Zenmark › About. A section whose feature the build leaves out is not there. All text through textContent.
-import { appearanceSection, button, createSettingsFrame, developerSection, el, FOLDER_ONLY_TIP, hasFeature, mountPage, reloadSettings, type DialectInfo, type SettingsItem, type SettingsSection, type SettingsView } from "@zenmd/kit";
+import { appearanceSection, button, createCatalog, createSettingsFrame, developerSection, el, FOLDER_ONLY_TIP, hasFeature, mountPage, reloadSettings, type DialectInfo, type SettingsItem, type SettingsSection, type SettingsView } from "@zenmd/kit";
 import { accessibilitySection } from "@zenmd/kit/shell/settings";
 import type { Api } from "../api";
 import { createBuildForm, type BuildApi } from "./buildsite";
@@ -200,6 +200,33 @@ export function createSettingsView(opts: {
   const layouts = createLayoutsSection({ api });
   const templates = createTemplatesSection({ api, newsite: hasFeature(api, "newsite") });
   const pageTemplates = createPageTemplatesSection({ api, hasWorkspace: opts.hasWorkspace });
+  // The template catalog (specs/engine/template-catalog): Installed (the page templates above), Available and Sources.
+  const catalog = createCatalog(api);
+  const offCatalog = api.on("catalog:changed", () => { void catalog.load().catch(() => {}); });
+  const templatesSection: SettingsSection = {
+    id: "templates", label: "Templates",
+    top: catalog.top,
+    items: async () => {
+      await catalog.load().catch(() => {});
+      const own = await pageTemplates.items!();
+      const failed = own.length === 0 ? pageTemplates.empty : undefined;
+      const text = typeof failed === "function" ? failed() : failed;
+      const rows = text && text.startsWith("Could not") ? [{ id: "failure", label: text, disabled: true }] : own;
+      return catalog.groups(rows).map((r) => (r.group === "Installed" ? { ...r, note: [r.note, catalog.note("page", r.id)].filter(Boolean).join(" · ") || undefined } : r));
+    },
+    render: (item, right) => {
+      const mine = catalog.render(item, right);
+      if (mine) return mine;
+      const done = pageTemplates.render!(item, right);
+      catalog.installed("page", item.id, right);
+      return done;
+    },
+    show: () => { void catalog.load().catch(() => {}); },
+  };
+  const unmark = catalog.onChange(() => {
+    const b = catalog.badge();
+    frame?.setNote("templates", b?.text ?? "", b?.spoken);
+  });
 
   // ---- Export: the website (its form, in place) and the PDF (the preview, and the last file)
 
@@ -251,7 +278,7 @@ export function createSettingsView(opts: {
     ...(hasFeature(api, "reader") || hasFeature(api, "newsite") ? [
       ...(hasFeature(api, "reader") ? [reader, checks] : []),
       { id: "blueprints", label: "Blueprints", ...templates },
-      ...(hasFeature(api, "reader") ? [{ id: "templates", label: "Templates", ...pageTemplates }] : []),
+      ...(hasFeature(api, "reader") ? [templatesSection] : []),
       ...(hasFeature(api, "reader") ? [
         { id: "layouts", label: "Layouts", ...layouts },
         { id: "plugins", label: "Plugins", ...plugins },
@@ -275,6 +302,9 @@ export function createSettingsView(opts: {
       layouts.destroy();
       templates.destroy();
       pageTemplates.destroy();
+      offCatalog();
+      unmark();
+      catalog.destroy();
       view.destroy();
     },
   };

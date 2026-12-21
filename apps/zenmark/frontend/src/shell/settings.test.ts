@@ -818,13 +818,13 @@ test("templates: items marked Built-in, Built-in · Edited, Custom or This folde
   const { s, api } = setup({ pageTemplates: PAGES });
   await go(s, "templates");
   expect(api.callsTo("pageTemplates")).toHaveLength(1);
-  expect(rows(s, "templates").map((r) => r.dataset.item)).toEqual(["lesson", "how-to", "term", "broken"]);
+  expect(rows(s, "templates").map((r) => r.dataset.item)).toEqual(["lesson", "how-to", "term", "broken", "source:official", "source:add"]);
   const note = (id: string) => row(s, "templates", id).querySelector(".zen-settings-item-note")?.textContent ?? null;
   expect([note("lesson"), note("how-to"), note("term"), note("broken")]).toEqual(["This folder", "Built-in · Edited · Update available", "Built-in", "Invalid · Custom"]);
   expect(row(s, "templates", "lesson").querySelector(".zen-settings-item-label")!.textContent).toBe("Lesson <b>plan</b>");
   const e = setup({ pageTemplates: [] });
   await go(e.s, "templates");
-  expect(leftCol(e.s, "templates").textContent).toBe("No page templates.");
+  expect(leftCol(e.s, "templates").textContent).not.toContain("Installed"); // the catalog's Available and Sources groups stay
   const f = setup({});
   f.api.failNext("pageTemplates", new Error("down"));
   await go(f.s, "templates");
@@ -1222,10 +1222,10 @@ test("layouts grouped by category", async () => {
   expect(gl(s, "layouts").filter((x) => x?.startsWith("#")).join()).not.toContain("Technical documentation");
 });
 
-test("templates grouped by category", async () => {
+test("templates: grouped Installed, Available and Sources (the catalog); the category stays in the meta line", async () => {
   const { s } = setup({ pageTemplates: PAGES });
   await go(s, "templates");
-  expect(gl(s, "templates")).toEqual(["#Technical documentation (2)", "lesson", "how-to", "#Reference and glossary (1)", "term", "#Other (1)", "broken"]);
+  expect(gl(s, "templates")).toEqual(["#Installed (4)", "lesson", "how-to", "term", "broken", "#Sources (2)", "source:official", "source:add"]);
   // the folder's and your own keep their notes
   expect(row(s, "templates", "lesson").querySelector(".zen-settings-item-note")!.textContent).toBe("This folder");
   expect(row(s, "templates", "broken").querySelector(".zen-settings-item-note")!.textContent).toBe("Invalid · Custom");
