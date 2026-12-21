@@ -260,16 +260,12 @@ func TestCatalogUsage(t *testing.T) {
 	home(t)
 	work := t.TempDir()
 	for _, args := range [][]string{
-		nil, {"bogus"}, {"list"}, {"list", "--available"}, {"install"}, {"install", "a", "b"}, {"pack"}, {"pack", "x"}, {"index"},
-		{"install", "--nope", "x"}, {"list", "--installed", "extra"},
-		{"update"}, {"check"}, {"sources"}, {"use-new", "x"}, {"keep-mine", "x"}, {"search", "x"}, {"show", "x"},
+		nil, {"bogus"}, {"install"}, {"install", "a", "b"}, {"pack"}, {"pack", "x"}, {"index"},
+		{"install", "--nope", "x"}, {"list", "--installed", "extra"}, {"list", "--nope"},
 	} {
 		if code, _, stderr := runCat(t, work, "", args...); code != 2 {
 			t.Errorf("%v: code %d %s", args, code, stderr)
 		}
-	}
-	if _, _, stderr := runCat(t, work, "", "update"); !strings.Contains(stderr, "not available") {
-		t.Errorf("update: %s", stderr)
 	}
 	// Through the real entry point; it never opens the app.
 	r := run(t, work, nil, "catalog", "list", "--installed")
