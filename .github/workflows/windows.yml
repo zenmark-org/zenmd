@@ -40,6 +40,8 @@ jobs:
           name: site-linux
           path: ${{ runner.temp }}/site-linux
           if-no-files-found: error
+          # The site has a .zen-build folder; upload-artifact leaves hidden files out unless told.
+          include-hidden-files: true
 
   windows:
     needs: site-linux
