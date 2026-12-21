@@ -156,6 +156,21 @@ describe("wails api", () => {
     expect((await api.startup()).build?.pageTemplates).toBeUndefined();
   });
 
+  it("page carries the template and its outline, and structureErrors keeps the paths", async () => {
+    const api = (await import("./wails")).default;
+    results.Page = { path: "a.md", title: "A", html: "", template: { source: "rule", id: "guide", rule: "guides/**" }, outline: [{ text: "Steps", depth: 0, present: false, optional: false, line: 0, anchor: "" }] };
+    const p = await api.page("a.md");
+    expect(p.template).toEqual({ source: "rule", id: "guide", rule: "guides/**" });
+    expect(p.outline).toHaveLength(1);
+    results.Page = { path: "a.md", title: "A", html: "", outline: null };
+    expect((await api.page("a.md")).template).toEqual({ source: "none" });
+    expect((await api.page("a.md")).outline).toEqual([]);
+    results.StructureErrors = ["a.md", 3, "b.md"];
+    expect(await api.structureErrors()).toEqual(["a.md", "b.md"]);
+    results.StructureErrors = null;
+    expect(await api.structureErrors()).toEqual([]);
+  });
+
   it("startup carries the version of the build, when it is text", async () => {
     const api = (await import("./wails")).default;
     results.Startup = { workspace: null, page: "", mode: "read", build: { app: "zenmark", features: [], version: "0.7.0" } };
@@ -250,15 +265,6 @@ describe("wails api", () => {
     results.Page = page;
     const p = await api.page("a.md");
     expect(p).toEqual({ ...page, frontmatter: {}, breadcrumb: [], assets: { css: [], js: [] }, warnings: [], structure: [], template: { source: "none" }, outline: [], layout: { name: "article", source: "" } });
-    results.Page = { ...page, template: { source: "rule", id: "guide", rule: "guides/**" }, outline: [{ text: "Steps", depth: 0, present: false, optional: false, line: 0, anchor: "" }] };
-    const withT = await api.page("a.md");
-    expect(withT.template).toEqual({ source: "rule", id: "guide", rule: "guides/**" });
-    expect(withT.outline).toHaveLength(1);
-    results.StructureErrors = ["a.md", 3, "b.md"];
-    expect(await api.structureErrors()).toEqual(["a.md", "b.md"]);
-    results.StructureErrors = null;
-    expect(await api.structureErrors()).toEqual([]);
-    results.Page = page;
     const row = { rule: "section", message: "Missing section", fix: "Add it", severity: "warning", line: 2, anchor: "", source: "layout post" };
     results.Page = { ...page, structure: [row] };
     expect((await api.page("a.md")).structure).toEqual([row]);
