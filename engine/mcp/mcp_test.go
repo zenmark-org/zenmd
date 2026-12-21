@@ -348,19 +348,22 @@ func TestTools(t *testing.T) {
 	}
 
 	// search
-	r = c.call("search", obj{"query": "install"})
+	r = c.call("search", obj{"query": "Installer"})
 	pages := r["structuredContent"].(obj)["pages"].([]any)
 	if len(pages) != 1 || pages[0].(obj)["path"] != "guides/install.md" {
 		t.Fatalf("search %v", r["structuredContent"])
 	}
-	if ms := pages[0].(obj)["matches"].([]any); len(ms) != 2 || ms[0].(obj)["line"] != float64(3) {
+	if ms := pages[0].(obj)["matches"].([]any); len(ms) != 1 || ms[0].(obj)["line"] != float64(3) {
 		t.Errorf("matches %v", ms)
 	}
-	if r := c.call("search", obj{"query": "install", "case": true}); r["structuredContent"].(obj)["total"] != float64(1) {
+	if r := c.call("search", obj{"query": "installer", "case": true}); r["structuredContent"].(obj)["total"] != float64(0) {
 		t.Errorf("case: %v", r["structuredContent"])
 	}
-	if r := c.call("search", obj{"query": "install", "word": true}); r["structuredContent"].(obj)["total"] != float64(1) {
+	if r := c.call("search", obj{"query": "install", "word": true}); r["structuredContent"].(obj)["total"] != float64(3) {
 		t.Errorf("word: %v", r["structuredContent"])
+	}
+	if r := c.call("search", obj{"query": "install"}); r["structuredContent"].(obj)["total"] != float64(4) {
+		t.Errorf("plain: %v", r["structuredContent"])
 	}
 	if r := c.call("search", obj{"query": "zzzz"}); isErr(r) || r["structuredContent"].(obj)["total"] != float64(0) {
 		t.Errorf("no match: %v", r)
@@ -482,7 +485,7 @@ func TestCapped(t *testing.T) {
 	}
 
 	// a list is cut by items, and stays valid JSON that says so
-	items := make([]int, 100000)
+	items := make([]int, 400000)
 	body, cut := fit(len(items), func(n int) any { return obj{"items": items[:n], "truncated": n < len(items)} })
 	if !cut || len(body) > MaxAnswer || !json.Valid(body) || !bytes.Contains(body, []byte(`"truncated":true`)) {
 		t.Errorf("fit: cut=%v len=%d", cut, len(body))
@@ -606,6 +609,7 @@ func TestStopsOnEOFAndContext(t *testing.T) {
 	c.in.Close()
 	select {
 	case err := <-c.done:
+		c.done <- err // the cleanup waits for it too
 		if err != nil {
 			t.Errorf("EOF: %v", err)
 		}
@@ -615,7 +619,8 @@ func TestStopsOnEOFAndContext(t *testing.T) {
 	c2, _ := serve(t, site, nil)
 	c2.stop()
 	select {
-	case <-c2.done:
+	case err := <-c2.done:
+		c2.done <- err
 	case <-time.After(5 * time.Second):
 		t.Fatal("Serve did not stop with its context")
 	}
