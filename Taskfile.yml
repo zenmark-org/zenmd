@@ -246,6 +246,8 @@ tasks:
       - if [ -f "{{.BIN_DIR}}/update.json" ] && [ -f "{{.BIN_DIR}}/update.json.sig" ]; then gh release upload "v{{.VERSION}}" "{{.BIN_DIR}}/update.json" "{{.BIN_DIR}}/update.json.sig" --clobber; fi
       # The Linux and Windows command line (task release:cli, the release workflow's cli job), when it was built.
       - if [ -f dist/SHA256SUMS ]; then gh release upload "v{{.VERSION}}" dist/zenmd_{{.VERSION}}_linux_*.tar.gz dist/zenmd_{{.VERSION}}_windows_*.zip dist/SHA256SUMS --clobber; fi
+      # Zenmark for Windows (the release workflow's windows job): the signed MSIX bundle and the App Installer file.
+      - if [ -f dist/SHA256SUMS-windows ]; then gh release upload "v{{.VERSION}}" dist/Zenmark-{{.VERSION}}.msixbundle dist/Zenmark.appinstaller dist/SHA256SUMS-windows --clobber; fi
       # This repository's docs as a website (the release workflow's docs job).
       - if [ -f "dist/zenmd-docs-{{.VERSION}}.zip" ]; then gh release upload "v{{.VERSION}}" "dist/zenmd-docs-{{.VERSION}}.zip" --clobber; fi
 

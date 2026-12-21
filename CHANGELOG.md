@@ -7,6 +7,7 @@ follows [Semantic Versioning](https://semver.org) (see docs/wiki/VERSIONING.md).
 ## [Unreleased]
 
 ### Added
+- A signed Windows installer with updates: an MSIX bundle (x64, arm64) with Open with for markdown files and `zenmd` on the PATH, kept up to date by App Installer (packaging/windows, phase 3).
 - Zenmark for Windows: the app on WebView2, with the menu bar in the window, Ctrl shortcuts and labels, and one running app that opens what a second launch is given (packaging/windows, phase 2).
 - zenmd for Windows (x64 and arm64), command line only: `zenmd_<v>_windows_<arch>.zip` on each release; plugin processes run in a Job Object (packaging/windows, phase 1).
 - Drag a folder or a markdown file onto the Zenmark window to open it, as File › Open… does: a folder opens as the workspace, a file opens alone (app/file-drop).

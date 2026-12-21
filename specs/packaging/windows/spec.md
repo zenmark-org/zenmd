@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | in progress (phases 1 and 2 built) |
+| Status | in progress (phases 1 to 3 built; signing certificate to provide) |
 | Target version | Later (milestone "Later"); each phase gets a version when it's scheduled |
 | Branch | one per phase: `feature/windows-<phase>` |
 | Wave | 70–72, one phase per wave (numbers kept free until scheduled) |
@@ -201,7 +201,10 @@ VoiceOver does today (checked by hand in phase 2).
     in `docs/wiki/DISTRIBUTION.md`.
 - **Phase 2 as built:** PDF export on Windows says to print to "Microsoft Print to PDF": Wails v3.1 keeps the
   WebView2 object (`ICoreWebView2_7.PrintToPdf`) internal, so item 12's native PDF waits for Wails to expose it.
-  The Jump List and the `.md` registration come with the installer (phase 3).
+  The `.md` registration comes with the installer (phase 3); a Jump List of recent folders is not built yet.
+- **Phase 3 as built:** an MSIX bundle per release, signed with a `.pfx` from repository secrets (OV route);
+  updates through the App Installer file (Windows checks it at launch and in the background), and Check for
+  Updates… opens it, since Windows turned the `ms-appinstaller:` link off by default. winget in CI is not wired.
 - **Decisions before scheduling:**
   - the signing route (Azure Trusted Signing needs an organisation
     identity);

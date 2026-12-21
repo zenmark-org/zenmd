@@ -169,3 +169,82 @@ func TestWindowsWorkflow(t *testing.T) {
 		t.Error("ci.yml does not call windows.yml")
 	}
 }
+
+// The windows job builds the MSIX bundle with the signing secrets, signed only (-RequireSigned) when a tag
+// started it, and the dmg job publishes what it made (specs/packaging/windows, phase 3).
+func TestReleaseBuildsSignedMSIX(t *testing.T) {
+	b, err := os.ReadFile("../.github/workflows/release.yml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var wf struct {
+		Jobs map[string]struct {
+			RunsOn string `yaml:"runs-on"`
+			Needs  any    `yaml:"needs"`
+			Steps  []struct {
+				Run  string            `yaml:"run"`
+				Env  map[string]string `yaml:"env"`
+				With map[string]any    `yaml:"with"`
+			} `yaml:"steps"`
+		} `yaml:"jobs"`
+	}
+	if err := yaml.Unmarshal(b, &wf); err != nil {
+		t.Fatal(err)
+	}
+	win, ok := wf.Jobs["windows"]
+	if !ok || win.RunsOn != "windows-latest" {
+		t.Fatalf("no windows job on windows-latest: %+v", win)
+	}
+	built := false
+	for _, s := range win.Steps {
+		if !strings.Contains(s.Run, "package.ps1") {
+			continue
+		}
+		built = true
+		for _, k := range []string{"WINDOWS_CERT_PFX_BASE64", "WINDOWS_CERT_PASSWORD", "WINDOWS_PUBLISHER"} {
+			if !strings.Contains(s.Env[k], "secrets."+k) {
+				t.Errorf("the build step's %s is %q, want the secret", k, s.Env[k])
+			}
+		}
+		if !strings.Contains(s.Run, "-RequireSigned") || !strings.Contains(s.Env["REQUIRE_SIGNED"], "refs/tags/") {
+			t.Error("a tag does not require a signed build")
+		}
+	}
+	if !built {
+		t.Fatal("the windows job does not run package.ps1")
+	}
+	if !strings.Contains(strings.Join(anyList(wf.Jobs["dmg"].Needs), ","), "windows") {
+		t.Error("the publishing job does not wait for the windows job")
+	}
+	tf, err := os.ReadFile("../Taskfile.yml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(tf), "Zenmark.appinstaller") || !strings.Contains(string(tf), ".msixbundle") {
+		t.Error("release:publish does not upload the MSIX bundle and the App Installer file")
+	}
+	// The signing inputs are only ever read from secrets, never written in the repository.
+	ps, err := os.ReadFile("windows/installer/package.ps1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(ps), "Remove-Item -Force $pfx") {
+		t.Error("package.ps1 does not remove the certificate file")
+	}
+}
+
+func anyList(v any) []string {
+	switch x := v.(type) {
+	case string:
+		return []string{x}
+	case []any:
+		var out []string
+		for _, e := range x {
+			if s, ok := e.(string); ok {
+				out = append(out, s)
+			}
+		}
+		return out
+	}
+	return nil
+}
