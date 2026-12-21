@@ -96,6 +96,24 @@ export const navFeature: Feature = {
     let filesVersions: Record<string, string> = {}; // each image's version, for its preview URL
     let filesTitles: Record<string, string> = {}; // the pages' titles: the Files rows show file names
     let filesNav: NavNode[] = [];
+    /** Pages with structure errors, from the engine; asked again whenever the folder changes. */
+    let errorPages = new Set<string>();
+    let errorsSeq = 0;
+    const loadErrors = () => {
+      if (!api.structureErrors) return;
+      const seq = ++errorsSeq;
+      api.structureErrors().then(
+        (list) => {
+          if (seq !== errorsSeq) return;
+          const next = new Set(Array.isArray(list) ? list : []);
+          if (next.size === errorPages.size && [...next].every((x) => errorPages.has(x))) return;
+          errorPages = next;
+          drawTree();
+          if (filesShown()) drawFiles();
+        },
+        () => { /* no mark when the check fails */ },
+      );
+    };
     let filesImages = new Set<string>();
     /** The page that was just moved: it gets the focus when the new tree is drawn. */
     let pendingFocus = "";
@@ -224,6 +242,7 @@ export const navFeature: Feature = {
         current: path,
         expanded,
         badges,
+        problems: errorPages,
         onOpen: (p) => (filesImages.has(p) ? openImage(p) : ctx.navigate(p)),
         onToggle: (p, open) => {
           if (filesImages.has(p)) { openImage(p); return; } // an image row is not a folder
@@ -313,6 +332,7 @@ export const navFeature: Feature = {
         current: path,
         expanded,
         badges: ctx.store.get().badges,
+        problems: errorPages,
         onOpen: (p) => ctx.navigate(p),
         onToggle: (p, open) => {
           if (open) expanded.add(p); else expanded.delete(p);
@@ -340,6 +360,7 @@ export const navFeature: Feature = {
           expanded = s.workspace ? loadExpanded(s.workspace) : new Set();
           view = r ? loadView(r) : "pages";
           filesData = null;
+          errorPages = new Set();
           filesLoading = false;
           filesExpanded = r ? loadFilesExpanded(r) : null;
           filesSeq++;
@@ -353,7 +374,7 @@ export const navFeature: Feature = {
           if (!searchAvailable()) closeSearch(false);
           else if (searchView.shown()) searchView.refresh(); // the folder changed: search again
         }
-        if (s.workspace !== last.workspace) loadGlossaries();
+        if (s.workspace !== last.workspace) { loadGlossaries(); loadErrors(); }
         drawTree();
         showViews();
         if (filesShown()) {

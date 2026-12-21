@@ -214,6 +214,8 @@ export interface KitHost extends RuntimeHost {
   setNavHidden?(path: string, hidden: boolean): Promise<void>;
   /** The open folder as it is on disk, with the Pages tree's mark on each page (ui/files-view); without it there is no Files view. */
   fileTree?(): Promise<FileTree>;
+  /** The pages of the open folder with structure errors (not warnings or suggestions): the sidebar's error mark. */
+  structureErrors?(): Promise<string[]>;
   /** Finds text in every page of the open folder (ui/folder-search); without it there is no search view. */
   search?(query: string, o: SearchOptions): Promise<SearchResult>;
   revealInFinder?(path: string): Promise<void>;
