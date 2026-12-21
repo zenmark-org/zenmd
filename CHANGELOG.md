@@ -7,9 +7,15 @@ follows [Semantic Versioning](https://semver.org) (see docs/wiki/VERSIONING.md).
 ## [Unreleased]
 
 ### Added
+- New Page has a Template picker (⌘N), and `zenmd new page <path> [--template id] [--title text] [--set key=value]` writes a page from a page template; new built-in page templates post, lesson, adr, meeting and readme; a path rule no longer applies to a folder's `index.md` or `README.md` (engine/templates-blueprints).
+- Page Info shows which page template a page follows and why; pages with structure errors get a mark in the sidebar; the editor window has a collapsible outline of the template's sections (engine/templates-blueprints).
+- `zenmd blueprint check`, `save` and `add-section`, Settings › Blueprints › New Blueprint… and Save This Folder as Blueprint… with the check result in the preview, and Add Section… in the sidebar's menu on the home page (engine/templates-blueprints).
+- Settings › Blueprints shows what a blueprint is made of (sections, page templates, layouts, plugins); Settings › Templates shows each template's layout, plugins and the blueprints that use it (engine/blueprint-hierarchy).
 - Drag a folder or a markdown file onto the Zenmark window to open it, as File › Open… does: a folder opens as the workspace, a file opens alone (app/file-drop).
 
 ### Changed
+- Blueprints are made of page templates all the way down: section indexes and the home come from page templates (section-index, glossary-index, releases-index, home), page templates list their plugins, and a blueprint's needs are worked out from them (`zenmd blueprint show`) (engine/blueprint-hierarchy).
+- The Learning path and Planner blueprints are built from their own page templates (course, roadmap, week, decision, ideas, authoring, meeting), with a section index per folder (engine/blueprint-hierarchy).
 - The techdocs blueprint puts the API reference in Reference (`reference/api.md`, `reference/openapi.yaml`) instead of its own API section; a blueprint page can name its own `template:` and the `files:` that come with it (engine/blueprint-page-template).
 
 ## [0.10.0] - 2026-12-18
