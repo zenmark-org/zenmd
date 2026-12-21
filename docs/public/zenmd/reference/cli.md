@@ -18,6 +18,9 @@ Every `zenmd` command and what it does. `zenmd help` prints the same, and `zenmd
 | `zenmd blueprint list` | List the blueprints. |
 | `zenmd blueprint show <id> [--json]` | Print what a blueprint is made of: its pages, page templates, layouts and plugins. |
 | `zenmd blueprint new <id> [--from <id>]` | Write a new blueprint into the blueprints folder. |
+| `zenmd blueprint check <id> [--json]` | Build a blueprint into a temporary folder and check it as zenmd check does, then print the notes on how it is made (page layouts instead of page templates, requires: that lacks what is used); exits 1 on errors. |
+| `zenmd blueprint save <id> [folder] [--pages all\|none\|<list>]` | Make a blueprint of a folder in use: sections from the links of its home page (index.md, else README.md), their page templates from its .zenmd.yml path rules, its .zen/templates copied; --pages says which pages are kept as starting pages (all, the default; none; or a comma list of paths from the folder); never overwrites a blueprint. |
+| `zenmd blueprint add-section <folder> --title <text> [--template <id>]` | Add a section to a folder in use (--folder <name> names its folder, else it comes from the title): its folder and index page, a link in the home page and the path rule in .zenmd.yml, and nothing else. |
 | `zenmd templates list [--json]` | List the page templates, grouped by category, where each comes from, and its version. |
 | `zenmd templates show <id>` | Print a page template's layout, plugins, the blueprints that use it, fields, structure and skeleton [--json]. |
 | `zenmd templates update <id>` | Bring a built-in page template to its newer version (zenmd init --update <id> does it for a blueprint). |
