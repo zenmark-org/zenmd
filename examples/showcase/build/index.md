@@ -73,3 +73,25 @@ export:
   portable: true   # false = like --hosted
   exclude: ["private/**"]
 ```
+
+## A look of its own
+
+An exported site looks like the app until you give it a theme. `export.theme`
+picks a built-in theme (`default`, `paper`, `docs` or `mono`) or one of the
+folder's own, and sets your colours, fonts, logo, favicon and footer. The app
+itself stays black and white.
+
+```yaml
+export:
+  theme:
+    name: sample              # .zen/themes/sample in this folder
+    tokens:
+      accent: "#0b5fff"
+    logo: images/zen-mark.svg
+    footer: "Made with [Zenmark](https://zenmark.org)"
+```
+
+This folder has a sample theme in `.zen/themes/sample/`. A folder theme is
+trusted like a folder layout: allow it in Settings › Export › Website before an
+export uses it. The same Theme part has a **Preview** that builds into a
+temporary folder and opens the result in your browser.

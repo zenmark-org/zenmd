@@ -1,0 +1,2 @@
+/* The sample theme: the site's title in the accent colour. */
+.zen-site-brand span { color: var(--accent); }

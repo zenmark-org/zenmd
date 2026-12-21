@@ -1,0 +1,9 @@
+description: A sample folder theme, a teal accent and rounder corners.
+tokens:
+  accent: "#0f766e"
+  focus: "#0f766e"
+  radius: 10px
+dark:
+  accent: "#5eead4"
+  focus: "#5eead4"
+css: [sample.css]
