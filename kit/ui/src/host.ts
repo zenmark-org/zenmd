@@ -93,6 +93,10 @@ export type StructureProblem = {
   /** Where it comes from: "template how-to" or "layout post". */
   source: string;
 };
+/** Why a page follows a page template (engine/session.TemplateWhy). "layout": no template, only its layout's structure; "opt-out": template: false. */
+export type TemplateWhy = { source: "frontmatter" | "rule" | "option" | "layout" | "opt-out" | "none"; id?: string; rule?: string; layout?: string };
+/** One named section of the page's template and whether the page has it. depth 0 is the top level; line is 1-based, 0 when missing. */
+export type OutlineItem = { text: string; depth: number; present: boolean; optional: boolean; line: number; anchor: string };
 export type Page = {
   path: string; title: string; html: string;
   frontmatter: Record<string, unknown>; breadcrumb: Crumb[];
@@ -101,6 +105,10 @@ export type Page = {
   layout: PageLayoutRef;
   /** Structure problems of the page; a Go side that has none sends nothing. */
   structure?: StructureProblem[];
+  /** The page template the page follows and why (Page Info); absent from an older Go side. */
+  template?: TemplateWhy;
+  /** The template's named sections with what the page has (the editor's outline strip); [] when it follows none. */
+  outline?: OutlineItem[];
 };
 /** workspace:opening — progress while a folder opens; the last one has phase "done" or "failed". */
 export type OpenProgress = { name: string; phase: "reading" | "indexing" | "done" | "failed"; done: number; total: number };
@@ -214,6 +222,8 @@ export interface KitHost extends RuntimeHost {
   setNavHidden?(path: string, hidden: boolean): Promise<void>;
   /** The open folder as it is on disk, with the Pages tree's mark on each page (ui/files-view); without it there is no Files view. */
   fileTree?(): Promise<FileTree>;
+  /** The pages of the open folder with structure errors (not warnings or suggestions): the sidebar's error mark. */
+  structureErrors?(): Promise<string[]>;
   /** Finds text in every page of the open folder (ui/folder-search); without it there is no search view. */
   search?(query: string, o: SearchOptions): Promise<SearchResult>;
   revealInFinder?(path: string): Promise<void>;

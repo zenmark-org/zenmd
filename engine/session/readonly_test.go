@@ -72,11 +72,12 @@ func TestReadOnlyRefusesWrites(t *testing.T) {
 	}
 
 	calls := map[string]func() error{
-		"Save":         func() error { return s.Save("README.md", "# changed\n") },
-		"Save config":  func() error { return s.Save(".zenmd.yml", "version: 1\n") },
-		"CreatePage":   func() error { _, err := s.CreatePage("new", ""); return err },
-		"ReorderNav":   func() error { return s.ReorderNav("", paths) },
-		"SetNavHidden": func() error { return s.SetNavHidden("README.md", true) },
+		"Save":           func() error { return s.Save("README.md", "# changed\n") },
+		"Save config":    func() error { return s.Save(".zenmd.yml", "version: 1\n") },
+		"CreatePage":     func() error { _, err := s.CreatePage("new", ""); return err },
+		"CreatePageFrom": func() error { _, err := s.CreatePageFrom("new", "how-to", ""); return err },
+		"ReorderNav":     func() error { return s.ReorderNav("", paths) },
+		"SetNavHidden":   func() error { return s.SetNavHidden("README.md", true) },
 		"SaveBuildDefaults": func() error {
 			_, err := s.SaveBuildDefaults(BuildOptions{Out: filepath.Join(dir, "_site")}, true)
 			return err
@@ -123,7 +124,7 @@ func TestReadOnlyRefusesWrites(t *testing.T) {
 // The exported writers of the session: a new one must be listed here as
 // guarded (and covered by TestReadOnlyRefusesWrites) or as exempt.
 func TestEveryWriterGuarded(t *testing.T) {
-	guarded := []string{"Save", "CreatePage", "ReorderNav", "SetNavHidden", "SaveBuildDefaults", "SavePDFDefaults", "EnsureConfig", "SetDialect", "SetCheck", "AddWord", "RemoveWord"}
+	guarded := []string{"Save", "CreatePage", "CreatePageFrom", "ReorderNav", "SetNavHidden", "SaveBuildDefaults", "SavePDFDefaults", "EnsureConfig", "SetDialect", "SetCheck", "AddWord", "RemoveWord"}
 	exempt := []string{"SetOpenTimeout"} // a test and embedder knob, writes nothing to disk
 	typ := reflect.TypeOf(&Session{})
 	have := map[string]bool{}

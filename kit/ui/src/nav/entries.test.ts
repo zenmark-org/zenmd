@@ -169,3 +169,22 @@ test("read-only files menu: no editing items", () => {
   expect(labels(menuEntries(filesTree[0].children[1], fenv(ro)))).toEqual(["Open", "-", "Copy Path", "Copy Link", "Reveal in Finder"]);
   expect(labels(menuEntries(filesTree[0], fenv(ro)))).toEqual(["Copy Path", "Reveal in Finder"]);
 });
+
+// Add Section… is the home page's alone (ui/sidebar-menu): the row whose path is env.home, and only with an addSection.
+test("Add Section… is in the menu of the home row only, after New Page Here…", () => {
+  const e = env({ addSection: vi.fn(), home: "README.md" });
+  const es = menuEntries(tree[0], e);
+  expect(labels(es)).toEqual([
+    "Open", "Open in Editor", "-", "New Page Here…", "Add Section…", "Move Up", "Move Down", "-", "Copy Path", "Copy Link", "Reveal in Finder", "-", "Hide from Sidebar",
+  ]);
+  find(es, "Add Section…").run();
+  expect(e.addSection).toHaveBeenCalledTimes(1);
+  expect(labels(menuEntries(tree[0].children[0], e))).not.toContain("Add Section…"); // another page
+  expect(labels(menuEntries(tree[0].children[2], e))).not.toContain("Add Section…");
+});
+
+test("no Add Section… without addSection, without a home, or in the Files view", () => {
+  expect(labels(menuEntries(tree[0], env({ home: "README.md" })))).not.toContain("Add Section…");
+  expect(labels(menuEntries(tree[0], env({ addSection: vi.fn() })))).not.toContain("Add Section…"); // no home path: no row is the home
+  expect(labels(menuEntries(tree[0], env({ addSection: vi.fn(), home: "README.md", view: "files" })))).not.toContain("Add Section…");
+});

@@ -373,7 +373,7 @@ func TestInitCommand(t *testing.T) {
 	initd(run(t, h, nil, "blueprint", "--from=techdocs", "new", "mine"), Init{Dir: h, New: true, Template: "mine", From: "techdocs", Values: vals()})
 	for _, a := range [][]string{
 		{"blueprint"}, {"blueprint", "new"}, {"blueprint", "new", "a", "b"}, {"blueprint", "list", "x"}, {"blueprint", "list", "--from", "x"},
-		{"blueprint", "save"}, {"blueprint", "check", "x"}, {"blueprint", "new", "a", "--from"}, {"blueprint", "new", "a", "--nope"},
+		{"blueprint", "save"}, {"blueprint", "check"}, {"blueprint", "new", "a", "--from"}, {"blueprint", "new", "a", "--nope"},
 	} {
 		r := run(t, h, nil, a...)
 		if r.code != 2 || r.inited || !strings.Contains(r.stderr, usageHint) {
@@ -390,7 +390,7 @@ func TestInitCommand(t *testing.T) {
 	for _, a := range [][]string{
 		{"templates"}, {"templates", "show"}, {"templates", "update"}, {"templates", "show", "a", "b"}, {"templates", "list", "x"},
 		{"templates", "--dir", "list"}, {"templates", "new"}, {"templates", "list", "--nope"},
-		{"templates", "show", "how-to", "--json"}, {"templates", "update", "how-to", "--json"}, {"templates", "--dir", "--json"},
+		{"templates", "update", "how-to", "--json"}, {"templates", "--dir", "--json"},
 	} {
 		r := run(t, h, nil, a...)
 		if r.code != 2 || r.inited || !strings.Contains(r.stderr, usageHint) {

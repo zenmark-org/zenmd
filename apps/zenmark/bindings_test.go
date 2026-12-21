@@ -10,16 +10,17 @@ import (
 // bindings (frontend/bindings/.../zen.ts). Names and JSON payloads are a
 // contract: moving the engine out of this package must not change them.
 var serviceMethods = []string{
-	"BuildOptions", "BuildWebsite", "CancelBuild", "CancelOpen", "Checks", "CloseFolder", "CreatePage", "CreateSite", "DialectHint", "Dialects", "DismissDialectHint", "ExportPDF", "GlossaryFolders", "OpenExport", "PDFDefaults", "PDFExportFailed", "PickPDFFile", "PreviewPDF", "RunPDFExport", "SavePDFDefaults",
+	"BuildOptions", "BuildWebsite", "CancelBuild", "CancelOpen", "Checks", "CloseFolder", "CreatePage", "CreatePageFrom", "PageTemplateFor", "CreateSite", "DialectHint", "Dialects", "DismissDialectHint", "ExportPDF", "GlossaryFolders", "OpenExport", "PDFDefaults", "PDFExportFailed", "PickPDFFile", "PreviewPDF", "RunPDFExport", "SavePDFDefaults",
 	"LayoutStorageGet", "LayoutStorageKeys", "LayoutStorageSet", "LayoutTrust", "Layouts", "Lint", "Logs",
 	"NewTerm", "OpenBuiltSite", "OpenConfig", "OpenEditor", "OpenExternal", "Page", "PageInfo", "PickBuildFolder",
 	"PickFolder", "PickSiteFolder", "PluginCancel", "PluginInvoke", "PluginStorageGet",
 	"PluginStorageKeys", "PluginStorageSet", "PluginStream", "PluginTrust", "Plugins", "Preview",
 	"PrintPage", "PrintSite", "PrintWindow", "Reload", "ReorderNav", "RevealBuiltSite", "RevealExport", "RevealInFinder", "RevealTemplates", "Save", "SaveBuildDefaults", "SetCheck", "SetDialect",
 	"SetNavHidden", "SiteTemplates", "Source", "Startup", "SuggestPageName", "TemplatesDir",
-	"CopyPageTemplate", "OpenPageTemplate", "PageTemplates", "RevealPageTemplates", "UpdateTemplate",
+	"BlueprintTree", "CopyPageTemplate", "OpenPageTemplate", "NewBlueprint", "SaveBlueprint", "CheckBlueprint", "AddSection", "PageTemplates", "RevealPageTemplates", "UpdateTemplate",
 	"OpenEnclosingFolder",                    // app/single-file
 	"FileTree",                               // ui/files-view
+	"StructureErrors",                        // the sidebar's structure error mark
 	"Search",                                 // ui/folder-search
 	"SelectionInfo", "AddWord", "RemoveWord", // ui/selection-menu
 	"Agents", "AgentPrompt", "AllowAgent", "AskAgent", "CancelAgent", "ForgetAgent", "SetDefaultAgent", // ui/selection-menu, phase 2

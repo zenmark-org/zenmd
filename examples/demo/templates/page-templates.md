@@ -1,9 +1,10 @@
 # Page templates
 
 A **page template** is the structure of one kind of page: a how-to, a
-release, a glossary term. It names the layout the page uses, the frontmatter
-fields it needs, and the text a new page starts with, with the plugins that
-text uses.
+release, a glossary term. It names the layout the page uses and the plugins
+it uses, the frontmatter fields it needs, and the text a new page starts
+with. It sits between a [blueprint](blueprints.md), which is made of page
+templates, and the [layout](../layouts/index.md) and plugins it builds on.
 
 Page templates are YAML files, one `<id>.yml` each, found in three places:
 the open folder's `.zen/templates/`, then `templates/pages/` in Zenmark's
@@ -22,6 +23,7 @@ name: How-to guide               # shown in Settings and New Page
 description: Steps that get the reader to one result
 version: 1.0.0                   # SemVer; used to update the built-in ones
 layout: docs                     # the layout a new page gets
+plugins: [codeblock]             # the plugins its structure uses
 
 fields:                          # the page's frontmatter
   title:   { required: true }
@@ -56,6 +58,7 @@ structure:                       # the shape of the page, top to bottom
 | `description` | One line under the name. |
 | `version` | A version such as `1.0.0`. Zenmark uses it to update the built-in ones. |
 | `layout` | The [layout](../layouts/index.md) a new page gets, written to its frontmatter when it differs from the folder's. Without it, the page uses the folder's layout. |
+| `plugins` | The plugins the template's structure uses, beside its `layout`: a list of ids such as `[codeblock, quiz]`, written the same way as `requires: plugins:`. Together with the layout's own `requires`, they are what the template needs, and a blueprint that uses it needs the same. A directive or fence in the skeleton (`:::quiz`, a `mermaid` block) belongs here. Settings › Templates shows them under Plugins. |
 | `fields` | The frontmatter fields a page of this kind has (see below). |
 | `skeleton` | The text a new page starts with. Start it with `# {{title}}`: the H1 is the page's title. |
 | `structure` | The shape of the page, top to bottom. Settings › Templates shows it as an outline. |
@@ -130,9 +133,34 @@ templates:
   "releases/**": release-notes
 ```
 
-**New Page** in `how-tos/` then starts as a how-to. A page can say which
-template it follows with `template: how-to` in its frontmatter, or
-`template: false` to follow none.
+**New Page** in `how-tos/` then starts as a how-to. A rule is for the
+entries of a folder, so it does not apply to a folder's `index.md` or
+`README.md`. A page can say which template it follows with `template: how-to`
+in its frontmatter, or `template: false` to follow none.
+
+## The built-in templates
+
+| Id | For |
+|---|---|
+| `tutorial`, `how-to`, `reference`, `explanation` | the four kinds of documentation |
+| `post` | a blog post or a note, with a date, an author and tags |
+| `lesson` | one course step, with a checklist that unlocks the next |
+| `adr` | an architecture decision: Context, Decision, Consequences |
+| `meeting` | meeting notes: Goal, Attendees, Agenda, Notes, Decisions and Actions as a task list |
+| `course` | a whole course in one file, read one step at a time, with a quiz and checklists (the Learning path blueprint) |
+| `roadmap`, `week`, `decision`, `ideas` | the pages of the Planner blueprint: a Gantt chart with milestones, a week's goals and to-do list, one decision, and a parking lot for ideas |
+| `authoring` | a short guide for the people who add courses to a learning path |
+| `release-notes` | Added, Changed, Fixed |
+| `readme` | a folder's home: Summary, Getting started, Contents |
+
+## The Template picker in New Page
+
+<kbd>⌘N</kbd> has a **Template** field. It lists the page templates of the
+folder, with **None** first: the built-in ones, the folder's own, and the one a
+path rule gives the name you type, which is already chosen. Choosing one sets
+the page's layout and starts it from the template's required fields and
+skeleton. In a folder whose rule is `release-notes`, the name is suggested as
+the next release (`v0.2.0`), and the version comes from it.
 
 ## From a terminal
 
@@ -141,6 +169,13 @@ zenmd templates list            # every page template, where it comes from, its 
 zenmd templates show how-to     # its fields, structure and skeleton
 zenmd templates update how-to   # bring a built-in one to its newer version
 zenmd templates --dir           # the templates folder (blueprints/, pages/)
+zenmd new page guides/deploy    # a new page, from the template the folder's rule gives it
+zenmd new page notes/use-pg --template adr --title "Use Postgres"
+zenmd new page releases/v0.2.0  # version "0.2.0" from the name, today's date
 ```
+
+`zenmd new page <path>` takes `--template <id>` (or `--template none` for a
+plain page), `--title <text>` and `--set key=value` for a field. It writes the
+page, prints its path and never replaces a file.
 
 Next: [Blueprints](blueprints.md), the collections of page templates that start a folder.

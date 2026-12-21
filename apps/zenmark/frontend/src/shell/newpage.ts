@@ -1,9 +1,11 @@
-// File › New Page… (⌘N): a modal that asks for a name and a layout, then
-// creates the page through api.createPage. The layouts come from api.layouts()
+// File › New Page… (⌘N): a modal that asks for a template, a name and a layout, then
+// creates the page through api.createPage (or api.createPageFrom when a template is chosen: its
+// layout, required fields and skeleton). The Template picker lists the page templates of the
+// folder, None first; a path rule of the folder preselects its template. The layouts come from api.layouts()
 // (built-in first, then folder, then user; blocked and invalid ones are not
 // offered); choosing one fills the new page with that layout's first help
 // snippet (frontmatter and body), or `layout: <id>` and a title.
-import type { Api, LayoutInfo } from "../api";
+import type { Api, LayoutInfo, PageTemplate } from "../api";
 import { button, el } from "@zenmd/kit";
 
 /** What a card needs: the plain page is the article layout. */
@@ -43,6 +45,53 @@ export function openNewPage(opts: NewPageOptions): NewPageDialog {
   title.id = `zen-newpage-title-${id}`;
   form.setAttribute("aria-labelledby", title.id);
 
+  // Template: a select of the folder's page templates, None first. It is added when the list arrives, and stays out when it fails.
+  let template = ""; // "" is None
+  let templates: PageTemplate[] = [];
+  let picked = false; // the user chose (a template or None): a path rule no longer changes it
+  let ruled = false; // a path rule gives the name a template, so None must say so
+  const templateLabel = el("label", "zen-newpage-label", "Template");
+  const templatePick = el("select", "zen-newpage-template");
+  templatePick.id = `zen-newpage-template-${id}`;
+  templateLabel.htmlFor = templatePick.id;
+  const templateHint = el("p", "zen-newpage-templatehint");
+  function setTemplate(next: string): void {
+    template = templates.some((t) => t.id === next) ? next : "";
+    templatePick.value = template;
+    const t = templates.find((x) => x.id === template);
+    templateHint.textContent = t ? t.description : "";
+    // The template brings its layout.
+    if (t && choices.some((l) => l.id === t.layout)) choose(t.layout, false);
+  }
+  templatePick.addEventListener("change", () => {
+    picked = true;
+    setTemplate(templatePick.value);
+  });
+  /** What the folder's path rules give the name: preselects it unless the user has chosen. */
+  function applyRule(): void {
+    if (picked) return;
+    api.pageTemplateFor(name.value).then((id) => {
+      if (closed || picked) return;
+      ruled = id !== "";
+      if (templates.length > 0) setTemplate(id);
+    }, () => { /* no rule */ });
+  }
+  api.pageTemplates().then((all) => {
+    if (closed) return;
+    templates = all.filter((t) => t.error === "");
+    if (templates.length === 0) return;
+    templatePick.replaceChildren(
+      ...[{ id: "", name: "None" }, ...templates].map((t) => {
+        const o = el("option", undefined, t.name);
+        o.value = t.id;
+        return o;
+      }),
+    );
+    layoutLabel.before(templateLabel, templatePick, templateHint);
+    setTemplate(picked ? template : "");
+    applyRule();
+  }, () => { /* no picker: the layouts and the name only */ });
+
   // Layout: a radio group of cards.
   const layoutLabel = el("p", "zen-newpage-label", "Layout");
   layoutLabel.id = `zen-newpage-layout-${id}`;
@@ -55,7 +104,7 @@ export function openNewPage(opts: NewPageOptions): NewPageDialog {
   let cards: HTMLButtonElement[] = [];
   function drawCards(): void {
     cards = choices.map((l) => {
-      const b = button(l.label, () => choose(l.id, false), { className: "zen-newpage-layout" });
+      const b = button(l.label, () => byHand(l.id, false), { className: "zen-newpage-layout" });
       b.replaceChildren(el("span", "zen-newpage-layout-name", l.label), el("span", "zen-newpage-layout-hint", l.hint));
       b.setAttribute("role", "radio");
       b.dataset.layout = l.id;
@@ -69,8 +118,16 @@ export function openNewPage(opts: NewPageOptions): NewPageDialog {
     if (step === undefined) return;
     e.preventDefault();
     const i = Math.max(0, choices.findIndex((l) => l.id === layout));
-    choose(choices[(i + step + choices.length) % choices.length].id, true);
+    byHand(choices[(i + step + choices.length) % choices.length].id, true);
   });
+  /** A layout chosen by hand is not the template's: back to None. */
+  function byHand(next: string, focus: boolean): void {
+    if (template !== "") {
+      picked = true;
+      setTemplate("");
+    }
+    choose(next, focus);
+  }
   function choose(next: string, focus: boolean): void {
     layout = choices.some((l) => l.id === next) ? next : ARTICLE;
     for (const c of cards) {
@@ -116,11 +173,14 @@ export function openNewPage(opts: NewPageOptions): NewPageDialog {
   // A release-notes folder suggests v<next version>, unless the user has already typed.
   let typed = false;
   name.addEventListener("input", () => { typed = true; });
+  name.addEventListener("change", applyRule); // a rule for the new name preselects its template
   api.suggestPageName(opts.folder).then((s) => {
     if (closed || typed || !s) return;
     name.value = s;
     name.setSelectionRange(opts.folder.length, s.length);
+    applyRule();
   }, () => { /* keep untitled */ });
+  applyRule();
 
   const before = doc.activeElement as HTMLElement | null;
   name.focus();
@@ -134,9 +194,12 @@ export function openNewPage(opts: NewPageOptions): NewPageDialog {
     create.disabled = cancel.disabled = true;
     error.textContent = "";
     try {
-      // The page is made plain, then filled with the layout's starting text.
-      const path = await api.createPage(name.value, "");
-      if (layout !== ARTICLE) {
+      // A template makes the whole page; None in a folder whose rule would pick one says so ("none").
+      // Otherwise the page is made plain, then filled with the layout's starting text.
+      const path = template !== "" || (ruled && layout === ARTICLE)
+        ? await api.createPageFrom(name.value, template || "none", "")
+        : await api.createPage(name.value, "");
+      if (template === "" && layout !== ARTICLE) {
         try {
           await api.save(path, startingText(known.find((l) => l.id === layout), layout));
         } catch (err) {
@@ -160,7 +223,7 @@ export function openNewPage(opts: NewPageOptions): NewPageDialog {
       e.stopPropagation();
       if (!busy) close();
     } else if (e.key === "Tab") {
-      const items = Array.from(form.querySelectorAll<HTMLElement>("input, button:not([disabled])")).filter((x) => x.tabIndex >= 0);
+      const items = Array.from(form.querySelectorAll<HTMLElement>("input, select, button:not([disabled])")).filter((x) => x.tabIndex >= 0);
       const first = items[0];
       const last = items[items.length - 1];
       if (e.shiftKey && doc.activeElement === first) { e.preventDefault(); last.focus(); }

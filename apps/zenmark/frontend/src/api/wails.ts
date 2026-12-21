@@ -10,7 +10,7 @@ import { FEATURE_IDS, type LogEntry } from "@zenmd/kit";
 const windowShown = new Promise<void>((resolve) => {
   const off = Events.On("app:shown", () => { off(); resolve(); });
 });
-import type { AddonInfo, Alert, Api, CheckInfo, FileTree, SearchResult, BuildInfo, BuildOptions, Crumb, DialectInfo, LayoutField, LayoutInfo, LintResult, NavNode, Page, PdfOptions, PluginInfo, PluginOption, PluginSnippet, Startup, Workspace } from "./index";
+import type { AddonInfo, Alert, Api, BlueprintNode, CheckInfo, FileTree, SearchResult, BuildInfo, BuildOptions, Crumb, DialectInfo, LayoutField, LayoutInfo, LintResult, NavNode, Page, PdfOptions, PluginInfo, PluginOption, PluginSnippet, Startup, Workspace } from "./index";
 import type { UpdateStatus } from "../shell/updates";
 
 type Raw = Record<string, any> | null | undefined;
@@ -52,6 +52,8 @@ function page(p: Raw): Page {
     warnings: p?.warnings ?? [],
     layout: pageLayout(p?.layout),
     structure: Array.isArray(p?.structure) ? p.structure : [],
+    template: p?.template && typeof p.template.source === "string" ? p.template : { source: "none" },
+    outline: Array.isArray(p?.outline) ? p.outline : [],
   };
 }
 
@@ -298,12 +300,44 @@ const api: Api = {
       builtin: t?.builtin === true, update: String(t?.update ?? ""), error: String(t?.error ?? ""),
     }));
   },
+  async blueprintTree(id) {
+    const t = ((await call(Zen.BlueprintTree(id))) ?? {}) as Record<string, any>;
+    const list = (x: unknown): string[] => (Array.isArray(x) ? x.map(String) : []);
+    const needs = (n: Raw) => ({ layouts: list(n?.layouts), plugins: list(n?.plugins) });
+    const nodes = (xs: unknown): BlueprintNode[] => (Array.isArray(xs) ? xs : []).filter(Boolean).map((n: Record<string, any>) => ({
+      role: (["home", "section", "index"].includes(n.role) ? n.role : "page") as BlueprintNode["role"],
+      title: String(n.title ?? ""), file: String(n.file ?? ""), template: String(n.template ?? ""), layout: String(n.layout ?? ""),
+      plugins: list(n.plugins), note: String(n.note ?? ""), children: nodes(n.children),
+    }));
+    return { nodes: nodes(t.nodes), needs: needs(t.needs), written: needs(t.written), missing: needs(t.missing), notes: list(t.notes) };
+  },
   async pickSiteFolder() {
     return String((await call(Zen.PickSiteFolder())) ?? "");
   },
   async createSite(id, dir, values) {
     const s = (await call(Zen.CreateSite(id, dir, values))) as Raw;
     return { workspace: workspace(s?.workspace), page: s?.page ?? "", mode: s?.mode === "edit" ? "edit" : "read" };
+  },
+  async newBlueprint(id, from) {
+    return String((await call(Zen.NewBlueprint(id, from))) ?? "");
+  },
+  async saveBlueprint(id, keepPages) {
+    const r = ((await call(Zen.SaveBlueprint(id, keepPages))) as Raw | null) ?? {};
+    return { path: String(r.path ?? ""), sections: Number(r.sections ?? 0), pages: Number(r.pages ?? 0), templates: strings(r.templates), notes: strings(r.notes) };
+  },
+  async checkBlueprint(id) {
+    const r = ((await call(Zen.CheckBlueprint(id))) as Raw | null) ?? {};
+    return {
+      id: String(r.id ?? id), pages: Number(r.pages ?? 0), errors: Number(r.errors ?? 0), warnings: Number(r.warnings ?? 0), notes: strings(r.notes),
+      problems: (Array.isArray(r.problems) ? r.problems : []).map((p: Raw) => ({
+        page: String(p?.page ?? ""), line: Number(p?.line ?? 0), severity: (p?.severity === "error" ? "error" : "warning") as "error" | "warning",
+        rule: String(p?.rule ?? ""), message: String(p?.message ?? ""), fix: String(p?.fix ?? ""),
+      })),
+    };
+  },
+  async addSection(title, template, folder) {
+    const r = ((await call(Zen.AddSection(title, template, folder))) as Raw | null) ?? {};
+    return { folder: String(r.folder ?? ""), files: strings(r.files) };
   },
   async revealTemplates() {
     await call(Zen.RevealTemplates());
@@ -323,6 +357,9 @@ const api: Api = {
       outline: (Array.isArray(t?.outline) ? t.outline : []).map((o: Raw) => ({ depth: Number(o?.depth ?? 0), text: String(o?.text ?? "") })),
       skeleton: String(t?.skeleton ?? ""), update: String(t?.update ?? ""), error: String(t?.error ?? ""),
       rules: (Array.isArray(t?.rules) ? t.rules : []).map(String),
+      plugins: (Array.isArray(t?.plugins) ? t.plugins : []).map(String),
+      usedBy: (Array.isArray(t?.usedBy) ? t.usedBy : []).map(String),
+      layoutRequires: (Array.isArray(t?.layoutRequires) ? t.layoutRequires : []).map(String),
     }));
   },
   async updateTemplate(kind, id) {
@@ -437,6 +474,10 @@ const api: Api = {
     const t = (await call(Zen.FileTree())) as FileTree | null;
     return { nodes: t?.nodes ?? [], omitted: t?.omitted ?? 0 };
   },
+  async structureErrors() {
+    const l = (await call(Zen.StructureErrors())) as string[] | null;
+    return Array.isArray(l) ? l.filter((x) => typeof x === "string") : [];
+  },
   async search(query, o) {
     const r = (await call(Zen.Search(query, o))) as SearchResult | null;
     return { pages: (r?.pages ?? []).map((p) => ({ ...p, matches: p.matches ?? [] })), total: r?.total ?? 0, truncated: !!r?.truncated, skipped: r?.skipped ?? 0 };
@@ -463,6 +504,12 @@ const api: Api = {
   },
   async createPage(name, layout) {
     return String((await call(Zen.CreatePage(name, layout))) ?? "");
+  },
+  async createPageFrom(name, template, title) {
+    return String((await call(Zen.CreatePageFrom(name, template, title))) ?? "");
+  },
+  async pageTemplateFor(name) {
+    return String((await call(Zen.PageTemplateFor(name))) ?? "");
   },
   async suggestPageName(folder) {
     return String((await call(Zen.SuggestPageName(folder))) ?? "");

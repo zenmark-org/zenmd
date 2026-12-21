@@ -7,11 +7,11 @@ import (
 	"os"
 	"path"
 	"path/filepath"
-	"regexp"
 	"strings"
 	"unicode"
 
 	"github.com/zenmark-org/zenmd/engine/layouts"
+	"github.com/zenmark-org/zenmd/engine/sitetemplates"
 )
 
 // errPageExists is returned by CreatePage when the file is already there.
@@ -46,41 +46,8 @@ func (s *Session) CreatePage(name, layout string) (r0 string, err error) {
 	return rel, s.create(rel, text)
 }
 
-// digitsRE is a "dot and digits" ending, which is not an extension.
-var digitsRE = regexp.MustCompile(`^\.[0-9]+$`)
-
 // newPagePath cleans a page name typed by the user into a workspace path.
-func newPagePath(name string) (string, error) {
-	name = strings.TrimSpace(strings.ReplaceAll(name, `\`, "/"))
-	name = strings.TrimLeft(name, "/")
-	if name == "" || strings.HasSuffix(name, "/") {
-		return "", errors.New("give the page a name")
-	}
-	if strings.ContainsRune(name, 0) {
-		return "", errors.New("the name contains a NUL byte")
-	}
-	ext := strings.ToLower(path.Ext(name))
-	if digitsRE.MatchString(ext) { // v0.2.0 and 2026.11: the dot is part of the name
-		ext = ""
-	}
-	switch ext {
-	case ".md", ".markdown":
-	case "":
-		name += ".md"
-	default:
-		return "", fmt.Errorf("pages end in .md, not %s", ext)
-	}
-	clean := path.Clean(name)
-	if clean == ".." || strings.HasPrefix(clean, "../") {
-		return "", errors.New("the page must be inside the open folder")
-	}
-	for _, part := range strings.Split(clean, "/") {
-		if strings.HasPrefix(part, ".") {
-			return "", errors.New("names starting with a dot are hidden; pick another")
-		}
-	}
-	return clean, nil
-}
+func newPagePath(name string) (string, error) { return sitetemplates.PagePath(name) }
 
 // titleOf turns "notes/my-first_deck.md" into "My first deck".
 func titleOf(rel string) string {

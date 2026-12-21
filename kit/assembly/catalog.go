@@ -3,10 +3,12 @@ package assembly
 import (
 	"fmt"
 	"io/fs"
+	"slices"
 
 	"github.com/zenmark-org/zenmd/builtins"
 	"github.com/zenmark-org/zenmd/builtins/blueprints"
 	"github.com/zenmark-org/zenmd/builtins/layouts"
+	"github.com/zenmark-org/zenmd/builtins/pagetemplates"
 	enginetemplates "github.com/zenmark-org/zenmd/engine/sitetemplates"
 )
 
@@ -62,9 +64,30 @@ func BuiltinCatalog() (Catalog, error) {
 		if err != nil {
 			return Catalog{}, fmt.Errorf("site template %s: %w", id, err)
 		}
-		c.TemplateNeeds[id] = Needs{Layouts: t.Requires.Layouts, Plugins: t.Requires.Plugins}
+		// What a blueprint needs is worked out from its page templates (engine/sitetemplates Resolve), plus
+		// what its blueprint.yml still writes by hand.
+		t.PageSource = pagetemplates.FS
+		tree, err := enginetemplates.Resolve(t, func(layout string) []string { return c.LayoutNeeds[layout].Plugins })
+		if err != nil {
+			return Catalog{}, fmt.Errorf("site template %s: %w", id, err)
+		}
+		c.TemplateNeeds[id] = Needs{
+			Layouts: union(tree.Needs.Layouts, t.Requires.Layouts),
+			Plugins: union(tree.Needs.Plugins, t.Requires.Plugins),
+		}
 	}
 	return c, nil
+}
+
+// union is the ids of a, then those of b that a lacks.
+func union(a, b []string) []string {
+	out := append([]string(nil), a...)
+	for _, x := range b {
+		if !slices.Contains(out, x) {
+			out = append(out, x)
+		}
+	}
+	return out
 }
 
 func cloneNeeds(m map[string][]string) map[string][]string {

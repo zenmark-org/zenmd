@@ -1,0 +1,13 @@
+id: glossary-index
+name: Glossary index
+description: "The start page of a glossary folder: its terms, by title"
+category: reference
+version: 1.0.0
+layout: glossary
+fields:
+  title: { required: true }
+  nav: { default: "{ children: folder, sort: title }" }
+skeleton: |
+  # {{title}}
+
+  The terms of {{site}}, from the pages in this folder.

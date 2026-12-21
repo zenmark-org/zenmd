@@ -200,3 +200,131 @@ test("the hint says that a dot between digits is part of the name", () => {
   const { q } = open();
   expect(q(".zen-newpage-hint").textContent).toContain("v0.2.0");
 });
+
+// ---- the Template picker ----
+
+const picker = (d: { el: HTMLElement }) => d.el.querySelector<HTMLSelectElement>(".zen-newpage-template")!;
+const optionIds = (d: { el: HTMLElement }) => Array.from(picker(d).options).map((o) => o.value);
+
+test("the Template picker lists None first, then the page templates", async () => {
+  const { d } = open();
+  await settle();
+  expect(api.callsTo("pageTemplates")).toHaveLength(1);
+  expect(optionIds(d)).toEqual(["", "how-to", "release-notes", "term"]);
+  expect(picker(d).options[0].textContent).toBe("None");
+  expect(picker(d).value).toBe("");
+  const label = d.el.querySelector<HTMLLabelElement>("label[for]")!;
+  expect(label.htmlFor).toBe(picker(d).id);
+  expect(label.textContent).toBe("Template");
+});
+
+test("templates with an error are not offered, and the picker is left out when the list fails", async () => {
+  api = createFakeApi({ layouts: LAYOUTS, pageTemplates: [
+    { id: "ok", name: "Fine", description: "d", version: "1.0.0", layout: "docs", category: "docs", categoryLabel: "Docs", source: "folder", edited: false, path: "", fields: [], outline: [], skeleton: "# {{title}}\n", update: "", error: "", rules: [], plugins: [], usedBy: [], layoutRequires: [] },
+    { id: "bad", name: "Bad", description: "", version: "", layout: "", category: "docs", categoryLabel: "Docs", source: "folder", edited: false, path: "", fields: [], outline: [], skeleton: "", update: "", error: "yaml", rules: [], plugins: [], usedBy: [], layoutRequires: [] },
+  ] });
+  const a = open();
+  await settle();
+  expect(optionIds(a.d)).toEqual(["", "ok"]);
+  api.failNext("pageTemplates", new Error("down"));
+  const b = open();
+  await settle();
+  expect(b.d.el.querySelector(".zen-newpage-template")).toBeNull();
+  b.q<HTMLFormElement>("form").requestSubmit();
+  await settle();
+  expect(api.callsTo("createPage")).toEqual([["guides/untitled", ""]]);
+});
+
+test("a path rule preselects its template, and the layout follows", async () => {
+  api = createFakeApi({ layouts: [...LAYOUTS, seed("docs"), seed("release")], pageRules: { "guides/": "how-to" } });
+  const { d, cards } = open("guides/");
+  await settle();
+  expect(api.callsTo("pageTemplateFor")).toContainEqual(["guides/untitled"]);
+  expect(picker(d).value).toBe("how-to");
+  expect(cards().find((c) => c.getAttribute("aria-checked") === "true")!.dataset.layout).toBe("docs");
+});
+
+test("choosing a template sets its layout; the description shows under the picker", async () => {
+  api = createFakeApi({ layouts: [...LAYOUTS, seed("release")] });
+  const { d, cards } = open();
+  await settle();
+  picker(d).value = "release-notes";
+  picker(d).dispatchEvent(new Event("change"));
+  expect(cards().find((c) => c.getAttribute("aria-checked") === "true")!.dataset.layout).toBe("release");
+  expect(d.el.querySelector(".zen-newpage-templatehint")!.textContent).toBe("What changed in one release: Added, Changed, Fixed");
+});
+
+test("Create with a template calls createPageFrom and not createPage", async () => {
+  const { d, q, onCreated } = open("guides/");
+  await settle();
+  picker(d).value = "how-to";
+  picker(d).dispatchEvent(new Event("change"));
+  q<HTMLInputElement>(".zen-newpage-name").value = "guides/deploy";
+  q<HTMLFormElement>("form").requestSubmit();
+  await settle();
+  expect(api.callsTo("createPageFrom")).toEqual([["guides/deploy", "how-to", ""]]);
+  expect(api.callsTo("createPage")).toEqual([]);
+  expect(onCreated).toHaveBeenCalledWith("guides/deploy.md");
+  expect(await api.source("guides/deploy.md")).toContain("# Deploy");
+  expect(await api.source("guides/deploy.md")).toContain("layout: docs");
+});
+
+test("None in a folder with a rule makes a plain page (createPageFrom with none)", async () => {
+  api = createFakeApi({ layouts: LAYOUTS, pageRules: { "guides/": "how-to" } });
+  const { d, q } = open("guides/");
+  await settle();
+  expect(picker(d).value).toBe("how-to");
+  picker(d).value = "";
+  picker(d).dispatchEvent(new Event("change"));
+  q<HTMLFormElement>("form").requestSubmit();
+  await settle();
+  expect(api.callsTo("createPageFrom")).toEqual([["guides/untitled", "none", ""]]);
+});
+
+test("choosing a layout card by hand goes back to None", async () => {
+  const { d, cards } = open();
+  await settle();
+  picker(d).value = "how-to";
+  picker(d).dispatchEvent(new Event("change"));
+  cards().find((c) => c.dataset.layout === "slides")!.click();
+  expect(picker(d).value).toBe("");
+});
+
+test("a template chosen by hand is kept when the name changes; a rule only preselects while the user has not chosen", async () => {
+  api = createFakeApi({ layouts: LAYOUTS, pageRules: { "guides/": "how-to", "releases/": "release-notes" } });
+  const { d, q } = open("");
+  await settle();
+  expect(picker(d).value).toBe("");
+  const name = q<HTMLInputElement>(".zen-newpage-name");
+  name.value = "releases/v0.2.0";
+  name.dispatchEvent(new Event("change"));
+  await settle();
+  expect(picker(d).value).toBe("release-notes");
+  picker(d).value = "term";
+  picker(d).dispatchEvent(new Event("change"));
+  name.value = "guides/x";
+  name.dispatchEvent(new Event("change"));
+  await settle();
+  expect(picker(d).value).toBe("term");
+});
+
+test("the picker is keyboard reachable: it is inside the Tab loop and has a label", async () => {
+  const { d } = open();
+  await settle();
+  expect(picker(d).tabIndex).toBeGreaterThanOrEqual(0);
+  expect(picker(d).disabled).toBe(false);
+  const els = Array.from(d.el.querySelectorAll<HTMLElement>("input, select, button:not([disabled])")).filter((x) => x.tabIndex >= 0);
+  expect(els).toContain(picker(d));
+});
+
+test("an error from createPageFrom keeps the dialog open", async () => {
+  const { d, q, onCreated } = open("");
+  await settle();
+  picker(d).value = "how-to";
+  picker(d).dispatchEvent(new Event("change"));
+  q<HTMLInputElement>(".zen-newpage-name").value = "README";
+  q<HTMLFormElement>("form").requestSubmit();
+  await settle();
+  expect(onCreated).not.toHaveBeenCalled();
+  expect(q(".zen-newpage-error").textContent).toBe("a page with that name already exists");
+});

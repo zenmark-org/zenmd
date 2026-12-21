@@ -1,6 +1,9 @@
 package app
 
-import "github.com/zenmark-org/zenmd/engine/session"
+import (
+	"github.com/zenmark-org/zenmd/engine/session"
+	"github.com/zenmark-org/zenmd/engine/sitetemplates"
+)
 
 // The JSON types of the service are defined in engine/session; these aliases
 // keep the names the frontend bindings and the rest of the app use.
@@ -11,6 +14,8 @@ type (
 	PageAssets        = session.PageAssets
 	PageLayout        = session.PageLayout
 	StructureProblem  = session.StructureProblem
+	TemplateWhy       = session.TemplateWhy
+	OutlineItem       = session.OutlineItem
 	Page              = session.Page
 	PageInfo          = session.PageInfo
 	Startup           = session.Startup
@@ -36,6 +41,7 @@ type (
 	SiteTemplate      = session.SiteTemplate
 	PageTemplate      = session.PageTemplateInfo
 	TemplateUpdate    = session.TemplateUpdate
+	BlueprintTree     = sitetemplates.Tree
 	NewTermResult     = session.NewTermResult
 	SelectionInfo     = session.SelectionInfo
 )

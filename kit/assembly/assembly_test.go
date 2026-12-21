@@ -214,11 +214,13 @@ func TestBuiltinCatalog(t *testing.T) {
 	if got := c.LayoutNeeds["course"].Plugins; !reflect.DeepEqual(got, []string{"check"}) {
 		t.Errorf("course needs %v", got)
 	}
-	if n := c.TemplateNeeds["learning"]; !reflect.DeepEqual(n.Layouts, []string{"landing", "course"}) || !reflect.DeepEqual(n.Plugins, []string{"quiz", "check"}) {
-		// order is not significant; compare as sets below
-		if !sameSet(n.Layouts, []string{"landing", "course"}) || !sameSet(n.Plugins, []string{"quiz", "check"}) {
-			t.Errorf("learning needs %+v", n)
-		}
+	// What a blueprint needs is worked out from its page templates (blueprint-hierarchy): learning's course, term,
+	// glossary-index and authoring pages, and its landing home; planner's roadmap, week, decision and meeting pages.
+	if n := c.TemplateNeeds["learning"]; !sameSet(n.Layouts, []string{"landing", "course", "term", "glossary", "docs"}) || !sameSet(n.Plugins, []string{"quiz", "check"}) {
+		t.Errorf("learning needs %+v", n)
+	}
+	if n := c.TemplateNeeds["planner"]; !sameSet(n.Layouts, []string{"landing", "wide", "docs"}) || !sameSet(n.Plugins, []string{"diagram"}) {
+		t.Errorf("planner needs %+v", n)
 	}
 	// Zenmark's own file passes against it: everything it lists exists.
 	if _, err := Load(filepath.Join("..", "..", "apps", "zenmark", "app-assembly.yml"), c); err != nil {
@@ -493,5 +495,25 @@ func TestLegacyTemplatesKey(t *testing.T) {
 	}
 	if _, err := load(t, "app: x\ntemplates: [learning]\nblueprints: [learning]\n"); err == nil || !strings.Contains(err.Error(), "old name") {
 		t.Errorf("both keys, other order: %v", err)
+	}
+}
+
+// A blueprint's needs come from its page templates (Resolve), plus what its blueprint.yml
+// still writes: techdocs writes none and needs the same as before.
+func TestBlueprintNeedsWorkedOut(t *testing.T) {
+	c, err := BuiltinCatalog()
+	if err != nil {
+		t.Fatal(err)
+	}
+	n := c.TemplateNeeds["techdocs"]
+	if !sameSet(n.Layouts, []string{"docs", "landing", "term", "glossary", "release", "troubleshooting"}) {
+		t.Errorf("techdocs layouts %v", n.Layouts)
+	}
+	if !sameSet(n.Plugins, []string{"codeblock", "diagram", "openapi"}) {
+		t.Errorf("techdocs plugins %v", n.Plugins)
+	}
+	// What the file writes still counts: learning has no sections and lists its needs by hand.
+	if l := c.TemplateNeeds["learning"]; !slices.Contains(l.Plugins, "quiz") || !slices.Contains(l.Layouts, "course") {
+		t.Errorf("learning needs %+v", l)
 	}
 }

@@ -18,6 +18,7 @@ import (
 // pages, such as a slides deck, linked from it.
 type Home struct {
 	Title, Template string
+	Tagline         string // {{tagline}} of the home template, as index.tagline is for an index
 	Pages           []Page
 }
 
@@ -96,6 +97,8 @@ func parseHome(v *yaml.Node) (*Home, error) {
 			if h.Template, err = text("home template", x); err == nil && !idRE.MatchString(h.Template) {
 				err = errors.New("home: template must be a page template id such as overview")
 			}
+		case "tagline":
+			h.Tagline, err = text("home tagline", x)
 		case "pages":
 			if h.Pages, err = parsePages("home", x); err == nil {
 				for _, p := range h.Pages {
@@ -559,6 +562,7 @@ func (t Template) generate(vals map[string]string) ([]generated, string, error) 
 	var out []generated
 	var rules []string
 	secs := t.activeSections(vals)
+	tagline := "" // {{tagline}} of an index: the section's index.tagline
 	pageVals := func(dir, skip, title string, extra []KV) map[string]string {
 		v := make(map[string]string, len(vals)+4)
 		for k, x := range vals {
@@ -567,6 +571,7 @@ func (t Template) generate(vals map[string]string) ([]generated, string, error) 
 		v["site"] = vals["title"]
 		v["title"] = title
 		v["sections"] = sectionLinks(secs, dir, skip)
+		v["tagline"] = tagline
 		for _, kv := range extra {
 			v[kv.Key] = kv.Value
 		}
@@ -582,10 +587,23 @@ func (t Template) generate(vals map[string]string) ([]generated, string, error) 
 		var kvs []KV
 		pv := pageVals(dir, skip, title, set)
 		for _, d := range pt.defaults() {
-			kvs = append(kvs, KV{d.key, scalar(replace(d.def, pv))})
+			val := replace(d.def, pv)
+			if val == "" { // {{tagline}} of an index with none: no field
+				continue
+			}
+			if strings.HasPrefix(val, "{") && strings.HasSuffix(val, "}") { // a flow mapping, such as nav: { children: folder }
+				kvs = append(kvs, KV{d.key, val})
+				continue
+			}
+			kvs = append(kvs, KV{d.key, scalar(val)})
 		}
 		for _, kv := range set {
-			kvs = setKV(kvs, kv.Key, scalar(replace(kv.Value, pv)))
+			val := replace(kv.Value, pv)
+			if strings.HasPrefix(val, "{ ") && strings.HasSuffix(val, " }") { // a flow mapping, such as layoutOptions: { id: first-path }
+				kvs = setKV(kvs, kv.Key, val)
+				continue
+			}
+			kvs = setKV(kvs, kv.Key, scalar(val))
 		}
 		for _, kv := range kvs { // fields can be used as {{version}}
 			pv[kv.Key] = strings.Trim(kv.Value, `"`)
@@ -594,29 +612,31 @@ func (t Template) generate(vals map[string]string) ([]generated, string, error) 
 	}
 
 	if len(secs) > 0 {
-		ht, hpages, htemplate := "{{title}}", []Page(nil), ""
+		ht, hpages, htemplate := "{{title}}", []Page(nil), DefaultHomeTemplate
 		if t.Home != nil {
 			if t.Home.Title != "" {
 				ht = t.Home.Title
 			}
-			hpages, htemplate = t.Home.Pages, t.Home.Template
+			hpages = t.Home.Pages
+			if t.Home.Template != "" {
+				htemplate = t.Home.Template
+			}
 		}
 		title := replace(ht, vals)
 		var fm []KV // the H1 of the page is its title: no title: here
-		var text string
-		if htemplate != "" { // the home has the page template's structure: the overview
-			b, kvs, layout, err := body(htemplate, "", "", title, nil)
-			if err != nil {
-				return nil, "", fmt.Errorf("home: %w", err)
-			}
-			if layout != "" && layout != t.Layout {
-				fm = append(fm, KV{"layout", layout})
-			}
-			fm = append(fm, kvs...)
-			text = strings.TrimRight(b, "\n")
-		} else {
-			text = "# " + title + "\n\nStart here. Each section below has its own folder.\n\n" + sectionLinks(secs, "", "")
+		if t.Home != nil {
+			tagline = replace(t.Home.Tagline, vals)
 		}
+		b, kvs, layout, err := body(htemplate, "", "", title, nil)
+		tagline = ""
+		if err != nil {
+			return nil, "", fmt.Errorf("home: %w", err)
+		}
+		if layout != "" && layout != t.Layout {
+			fm = append(fm, KV{"layout", layout})
+		}
+		fm = append(fm, kvs...)
+		text := strings.TrimRight(b, "\n")
 		for _, p := range activePages(hpages, vals) { // extra root pages, linked after the sections
 			ptitle := replace(p.Title, vals)
 			text += fmt.Sprintf("\n- [%s](%s)", ptitle, replace(p.File, vals))
@@ -631,6 +651,12 @@ func (t Template) generate(vals map[string]string) ([]generated, string, error) 
 					pfm = append(pfm, KV{kv.Key, scalar(kv.Value)})
 				}
 				content = frontmatter(pfm) + layoutBody(p.Layout, ptitle)
+			} else if p.Template != "" { // its own page template, named in its frontmatter
+				c, err := t.templatedPage(p, "", ptitle, set, body)
+				if err != nil {
+					return nil, "", fmt.Errorf("home: page %s: %w", p.File, err)
+				}
+				content = c
 			} else {
 				content = frontmatter(append([]KV(nil), set...)) + "# " + ptitle + "\n"
 			}
@@ -660,52 +686,33 @@ func (t Template) generate(vals map[string]string) ([]generated, string, error) 
 			continue
 		}
 		folder := replace(s.Folder, vals)
-		// The index page.
-		var idx []KV
-		var text string
-		switch {
-		case s.Index.Template != "":
-			b, kvs, layout, err := body(s.Index.Template, folder, folder, stitle, nil)
-			if err != nil {
-				return nil, "", err
-			}
-			if s.Index.Layout != "" {
-				layout = s.Index.Layout
-			}
-			if layout != "" && layout != t.Layout {
-				idx = append(idx, KV{"layout", layout})
-			}
-			idx = append(idx, kvs...)
-			text = b
-		case s.Index.Layout == "glossary":
-			idx = append(idx, KV{"layout", "glossary"})
-			text = "# " + stitle + "\n\nThe terms of " + vals["title"] + ", from the pages in this folder.\n"
-		default:
-			layout := s.Index.Layout
-			if layout == "" {
-				layout = "landing"
-			}
-			idx = append(idx, KV{"layout", layout})
-			if s.Index.Tagline != "" {
-				idx = append(idx, KV{"tagline", scalar(replace(s.Index.Tagline, vals))})
-			}
-			text = "# " + stitle + "\n"
+		// The index page: a page template, section-index when none is given.
+		tid, layoutOverride, forceLayout, _ := s.indexSpec()
+		tagline = replace(s.Index.Tagline, vals)
+		b, kvs, layout, err := body(tid, folder, folder, stitle, nil)
+		tagline = ""
+		if err != nil {
+			return nil, "", fmt.Errorf("section %s: index: %w", s.ID, err)
 		}
-		if pages := activePages(s.Pages, vals); len(pages) > 0 && s.Index.Layout != "glossary" { // the sidebar is built from links
+		if layoutOverride != "" {
+			layout = layoutOverride
+		}
+		var idx []KV
+		if layout != "" && (forceLayout || layout != t.Layout) {
+			idx = append(idx, KV{"layout", layout})
+		}
+		idx = append(idx, kvs...)
+		text := strings.TrimRight(b, "\n") + "\n"
+		// the sidebar is built from links; a glossary lists its terms itself
+		if pages := activePages(s.Pages, vals); len(pages) > 0 && layout != "glossary" {
 			var links []string
 			for _, p := range pages {
 				links = append(links, fmt.Sprintf("- [%s](%s)", replace(p.Title, vals), replace(p.File, vals)))
 			}
-			if s.Index.Template != "" {
-				text = strings.TrimRight(text, "\n") + "\n" + strings.Join(links, "\n") + "\n"
-			} else {
-				text += "\n" + strings.Join(links, "\n") + "\n"
-			}
+			text += "\n" + strings.Join(links, "\n") + "\n"
 		}
 		if s.Order != "" {
-			idx = append(idx, KV{"nav", "{ children: folder, sort: " + s.Order + " }"})
-		} else if s.Index.Layout == "glossary" {
-			idx = append(idx, KV{"nav", "{ children: folder, sort: title }"})
+			idx = setKV(idx, "nav", "{ children: folder, sort: "+s.Order+" }")
 		}
 		out = append(out, generated{dest: folder + "/index.md", data: frontmatter(idx) + text})
 		if s.Template != "" {
@@ -734,16 +741,10 @@ func (t Template) generate(vals map[string]string) ([]generated, string, error) 
 				}
 				content = frontmatter(fm) + layoutBody(p.Layout, ptitle)
 			} else if p.Template != "" { // its own page template, named in its frontmatter
-				b, kvs, layout, err := body(p.Template, folder, "", ptitle, set)
-				if err != nil {
+				var err error
+				if content, err = t.templatedPage(p, folder, ptitle, set, body); err != nil {
 					return nil, "", fmt.Errorf("section %s: page %s: %w", s.ID, p.File, err)
 				}
-				var fm []KV
-				if layout != "" && layout != t.Layout {
-					fm = append(fm, KV{"layout", layout})
-				}
-				fm = append(fm, KV{"template", scalar(p.Template)})
-				content = frontmatter(append(fm, kvs...)) + b
 			} else {
 				var err error
 				if content, err = t.sectionPage(s.Template, folder, ptitle, set, body); err != nil {
@@ -781,6 +782,21 @@ func (t Template) generate(vals map[string]string) ([]generated, string, error) 
 		frag.WriteString("\n# Pages in these folders follow a page template (.zen/templates).\ntemplates:\n" + strings.Join(rules, "\n") + "\n")
 	}
 	return out, frag.String(), nil
+}
+
+// templatedPage writes a page that names its page template: template: in its frontmatter, then the
+// template's fields.
+func (t Template) templatedPage(p Page, dir, title string, set []KV, body func(id, dir, skip, title string, set []KV) (string, []KV, string, error)) (string, error) {
+	b, kvs, layout, err := body(p.Template, dir, "", title, set)
+	if err != nil {
+		return "", err
+	}
+	var fm []KV
+	if layout != "" && layout != t.Layout {
+		fm = append(fm, KV{"layout", layout})
+	}
+	fm = append(fm, KV{"template", scalar(p.Template)})
+	return frontmatter(append(fm, kvs...)) + b, nil
 }
 
 // sectionPage writes one page from a page template (or a bare one without).
