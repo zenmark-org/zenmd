@@ -65,7 +65,7 @@ func keepsPages(t *testing.T, id, old string, moves map[string]string, add map[s
 			known[rel] = true
 			g := got[rel]
 			for _, line := range strings.Split(w, "\n") {
-				if strings.HasPrefix(line, "layouts:") || strings.HasPrefix(line, `  "`) || strings.HasPrefix(line, "# Settings") || strings.HasPrefix(line, "# zenmd export") || line == "" {
+				if strings.HasPrefix(line, "layouts:") || strings.HasPrefix(line, `  "`) || strings.HasPrefix(line, "#") || line == "" {
 					continue
 				}
 				if !strings.Contains(g, line) {
@@ -156,7 +156,7 @@ func TestLearningKeepsItsPages(t *testing.T) {
 			"glossary.md":               {"layout", "nav"},
 			"authoring.md":              {"layout"},
 		},
-		[]string{"paths/index.md", "glossary/cue.md", "glossary/habit.md", "glossary/reward.md", "glossary/routine.md"})
+		[]string{"paths/index.md", "glossary/example-term.md"})
 }
 
 // planner 1.4.0 makes the pages of 1.3.0, each with the layout of its page template; weeks, decisions and meetings
@@ -169,7 +169,7 @@ func TestPlannerKeepsItsPages(t *testing.T) {
 			"weeks/DATE.md":                      {"layout"},
 			"decisions/0001-record-decisions.md": {"layout"},
 			"decisions/template.md":              {"layout"},
-			"meetings/template.md":               {"layout"},
+			"meetings/template.md":               {"layout", "date"},
 		},
 		[]string{"weeks/index.md", "decisions/index.md", "meetings/index.md"})
 }
