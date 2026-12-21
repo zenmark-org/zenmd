@@ -126,7 +126,7 @@ func OpenContext(ctx context.Context, dir string, maxFiles, maxEntries int, onEn
 	if err != nil {
 		return nil, err
 	}
-	root, err := filepath.EvalSymlinks(abs)
+	root, err := realPath(abs)
 	if err != nil {
 		return nil, err
 	}
@@ -358,7 +358,7 @@ func (w *Workspace) contains(p string) bool {
 func evalExisting(p string) (string, error) {
 	rest := ""
 	for {
-		resolved, err := filepath.EvalSymlinks(p)
+		resolved, err := realPath(p)
 		if err == nil {
 			return filepath.Join(resolved, rest), nil
 		}

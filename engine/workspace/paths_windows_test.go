@@ -210,3 +210,11 @@ func TestWindowsShortNameIsResolved(t *testing.T) {
 		t.Errorf("Resolve = %q, %v", p, err)
 	}
 }
+
+func TestWindowsPlainPath(t *testing.T) {
+	for in, want := range map[string]string{`\\?\C:\a\b`: `C:\a\b`, `\\?\UNC\srv\share\x`: `\\srv\share\x`, `C:\a`: `C:\a`} {
+		if got := plainPath(in); got != want {
+			t.Errorf("plainPath(%q) = %q, want %q", in, got, want)
+		}
+	}
+}
