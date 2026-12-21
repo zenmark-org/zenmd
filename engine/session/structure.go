@@ -60,7 +60,21 @@ func (s *Session) structEnvLocked() structEnv {
 // check reads the page's template (frontmatter template:, else the folder's path rule for it) and
 // its layout's structure, and checks the page source against both. A page with neither has none.
 func (e structEnv) check(path string, src []byte) []StructureProblem {
-	return append(append(e.templateProblems(path, src), e.exampleProblems(src)...), e.pluginProblems(path, src)...)
+	ps, _, _ := e.checkPage(path, src)
+	return ps
+}
+
+// checkPage is check with the template the page follows and the outline of its sections.
+func (e structEnv) checkPage(path string, src []byte) ([]StructureProblem, TemplateWhy, []OutlineItem) {
+	tp, tpl, _, why := e.load(path, src)
+	ps := append(append(tp, e.exampleProblems(src)...), e.pluginProblems(path, src)...)
+	outline := []OutlineItem{}
+	if tpl != nil {
+		for _, o := range structure.Outline(structure.Analyse(src), tpl) {
+			outline = append(outline, OutlineItem{Text: o.Text, Depth: o.Depth, Present: o.Present, Optional: o.Optional, Line: o.Line, Anchor: o.Anchor})
+		}
+	}
+	return ps, why, outline
 }
 
 // exampleProblems is a suggestion for a page marked example: true, which a blueprint writes into its
