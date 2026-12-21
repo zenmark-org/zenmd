@@ -17,7 +17,7 @@ var serviceMethods = []string{
 	"PluginStorageKeys", "PluginStorageSet", "PluginStream", "PluginTrust", "Plugins", "Preview",
 	"PrintPage", "PrintSite", "PrintWindow", "Reload", "ReorderNav", "RevealBuiltSite", "RevealExport", "RevealInFinder", "RevealTemplates", "Save", "SaveBuildDefaults", "SetCheck", "SetDialect",
 	"SetNavHidden", "SiteTemplates", "Source", "Startup", "SuggestPageName", "TemplatesDir",
-	"BlueprintTree", "CopyPageTemplate", "OpenPageTemplate", "PageTemplates", "RevealPageTemplates", "UpdateTemplate",
+	"BlueprintTree", "CopyPageTemplate", "OpenPageTemplate", "NewBlueprint", "SaveBlueprint", "CheckBlueprint", "AddSection", "PageTemplates", "RevealPageTemplates", "UpdateTemplate",
 	"OpenEnclosingFolder",                    // app/single-file
 	"FileTree",                               // ui/files-view
 	"StructureErrors",                        // the sidebar's structure error mark

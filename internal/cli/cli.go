@@ -167,7 +167,18 @@ type Init struct {
 	// (print the template Template) and Update (bring Template to its newer version) say what to do,
 	// and ShowDir prints the whole templates folder.
 	Pages, Show bool
-	JSON        bool // --json: zenmd templates list|show and zenmd blueprint show print JSON
+	JSON        bool // --json: zenmd templates list|show and zenmd blueprint show|check print JSON
+	// zenmd blueprint check <id>: build the blueprint into a temporary folder and check it (Check, Template).
+	// zenmd blueprint save <id> [folder]: make a blueprint of the folder Dir (Save, Template); KeepPages is
+	// --pages: "" or "all" keeps every section's pages as starting pages, "none" none, else a comma list of
+	// the pages (paths from the folder) to keep.
+	// zenmd blueprint add-section <folder> --title T: add a section to the folder Dir (AddSection, Title,
+	// SectionTemplate for --template, SectionFolder for --folder).
+	Check, Save, AddSection bool
+	KeepPages               string
+	Title                   string
+	SectionTemplate         string
+	SectionFolder           string
 	// zenmd blueprint show <id>: Show without Pages prints what the blueprint is made of (Made of, Needs).
 }
 
@@ -562,15 +573,31 @@ func runInit(args []string, cwd string, stdout, stderr io.Writer, initer Initer)
 	return 0
 }
 
-// runBlueprint parses the arguments after `zenmd blueprint`: list, show <id> [--json], or new <id>
-// [--from <id>]. The check, save and add-section commands come later.
+// runBlueprint parses the arguments after `zenmd blueprint`: list, show <id> [--json], new <id>
+// [--from <id>], check <id> [--json], save <id> [folder] [--pages all|none|<list>] and
+// add-section <folder> --title <text> [--template <id>] [--folder <name>].
 func runBlueprint(args []string, cwd string, stdout, stderr io.Writer, initer Initer) int {
 	in := Init{Values: map[string]string{}, Dir: cwd}
 	var rest []string
 	var perr error
+	given := map[string]bool{}
 	for i := 0; i < len(args) && perr == nil; i++ {
 		arg := args[i]
 		name, val, hasVal := strings.Cut(arg, "=")
+		value := func(dst *string, what string) {
+			switch {
+			case given[name]:
+				perr = usageError("more than one " + name + " given")
+			case hasVal && val != "":
+				*dst = val
+			case !hasVal && i+1 < len(args) && args[i+1] != "":
+				i++
+				*dst = args[i]
+			default:
+				perr = usageError(name + " needs " + what)
+			}
+			given[name] = true
+		}
 		switch {
 		case arg == "-h" || arg == "--help":
 			fmt.Fprint(stdout, usage)
@@ -578,21 +605,26 @@ func runBlueprint(args []string, cwd string, stdout, stderr io.Writer, initer In
 		case arg == "--json":
 			in.JSON = true
 		case name == "--from":
-			if in.From != "" {
-				perr = usageError("more than one --from given")
-			} else if hasVal && val != "" {
-				in.From = val
-			} else if !hasVal && i+1 < len(args) && args[i+1] != "" {
-				i++
-				in.From = args[i]
-			} else {
-				perr = usageError("--from needs a blueprint id")
-			}
+			value(&in.From, "a blueprint id")
+		case name == "--pages":
+			value(&in.KeepPages, "all, none or a list of pages")
+		case name == "--title":
+			value(&in.Title, "the section's title")
+		case name == "--template":
+			value(&in.SectionTemplate, "a page template id")
+		case name == "--folder":
+			value(&in.SectionFolder, "a folder name")
 		case strings.HasPrefix(arg, "-") && arg != "-":
 			perr = usageError("unknown option " + arg)
 		default:
 			rest = append(rest, arg)
 		}
+	}
+	abs := func(p string) string {
+		if filepath.IsAbs(p) {
+			return filepath.Clean(p)
+		}
+		return filepath.Join(cwd, p)
 	}
 	switch {
 	case perr != nil:
@@ -609,16 +641,38 @@ func runBlueprint(args []string, cwd string, stdout, stderr io.Writer, initer In
 		in.New, in.Template = true, rest[1]
 	case rest[0] == "new":
 		return fail(stderr, usageError("zenmd blueprint new needs one id, for example: zenmd blueprint new mine --from techdocs"))
+	case rest[0] == "check" && len(rest) == 2:
+		in.Check, in.Template = true, rest[1]
+	case rest[0] == "check":
+		return fail(stderr, usageError("zenmd blueprint check needs one id, for example: zenmd blueprint check techdocs"))
+	case rest[0] == "save" && (len(rest) == 2 || len(rest) == 3):
+		in.Save, in.Template = true, rest[1]
+		if len(rest) == 3 {
+			in.Dir = abs(rest[2])
+		}
+	case rest[0] == "save":
+		return fail(stderr, usageError("zenmd blueprint save needs an id and may take a folder, for example: zenmd blueprint save mine docs"))
+	case rest[0] == "add-section" && len(rest) == 2:
+		in.AddSection, in.Dir = true, abs(rest[1])
+		if in.Title == "" {
+			return fail(stderr, usageError("zenmd blueprint add-section needs --title, for example: zenmd blueprint add-section docs --title Tutorials --template tutorial"))
+		}
+	case rest[0] == "add-section":
+		return fail(stderr, usageError("zenmd blueprint add-section needs the folder, for example: zenmd blueprint add-section docs --title Tutorials --template tutorial"))
 	case rest[0] == "list":
 		return fail(stderr, usageError("zenmd blueprint list takes nothing else"))
 	default:
-		return fail(stderr, usageError("unknown blueprint command "+rest[0]+" (list, show and new are there; check, save and add-section come later)"))
+		return fail(stderr, usageError("unknown blueprint command "+rest[0]+" (list, show, new, check, save and add-section)"))
 	}
-	if in.From != "" && !in.New {
+	switch {
+	case in.From != "" && !in.New:
 		return fail(stderr, usageError("--from goes with zenmd blueprint new"))
-	}
-	if in.JSON && !in.Show {
-		return fail(stderr, usageError("--json goes with zenmd blueprint show"))
+	case in.JSON && !in.Show && !in.Check:
+		return fail(stderr, usageError("--json goes with zenmd blueprint show and check"))
+	case in.KeepPages != "" && !in.Save:
+		return fail(stderr, usageError("--pages goes with zenmd blueprint save"))
+	case (in.Title != "" || in.SectionTemplate != "" || in.SectionFolder != "") && !in.AddSection:
+		return fail(stderr, usageError("--title, --template and --folder go with zenmd blueprint add-section"))
 	}
 	if initer == nil {
 		return fail(stderr, errors.New("zenmd blueprint is not available in this build"))

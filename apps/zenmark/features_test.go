@@ -191,10 +191,14 @@ func TestServiceRefusesMissing(t *testing.T) {
 			"TemplatesDir":             func(z *Zen) error { _, err := z.TemplatesDir(); return err },
 			"RevealTemplates":          func(z *Zen) error { return z.RevealTemplates() },
 			"UpdateTemplate/blueprint": func(z *Zen) error { _, err := z.UpdateTemplate("blueprint", "techdocs"); return err },
+			"NewBlueprint":             func(z *Zen) error { _, err := z.NewBlueprint("mine", ""); return err },
+			"SaveBlueprint":            func(z *Zen) error { _, err := z.SaveBlueprint("mine", "all"); return err },
+			"CheckBlueprint":           func(z *Zen) error { _, err := z.CheckBlueprint("techdocs"); return err },
 		}},
 		{"editor", map[string]func(z *Zen) error{
 			"CopyPageTemplate": func(z *Zen) error { _, err := z.CopyPageTemplate("how-to"); return err },
 			"OpenPageTemplate": func(z *Zen) error { return z.OpenPageTemplate("how-to") },
+			"AddSection":       func(z *Zen) error { _, err := z.AddSection("Tutorials", "tutorial", ""); return err },
 		}},
 		{"developer", map[string]func(z *Zen) error{
 			"Logs": func(z *Zen) error { _, err := z.Logs(0); return err },

@@ -318,6 +318,27 @@ const api: Api = {
     const s = (await call(Zen.CreateSite(id, dir, values))) as Raw;
     return { workspace: workspace(s?.workspace), page: s?.page ?? "", mode: s?.mode === "edit" ? "edit" : "read" };
   },
+  async newBlueprint(id, from) {
+    return String((await call(Zen.NewBlueprint(id, from))) ?? "");
+  },
+  async saveBlueprint(id, keepPages) {
+    const r = ((await call(Zen.SaveBlueprint(id, keepPages))) as Raw | null) ?? {};
+    return { path: String(r.path ?? ""), sections: Number(r.sections ?? 0), pages: Number(r.pages ?? 0), templates: strings(r.templates), notes: strings(r.notes) };
+  },
+  async checkBlueprint(id) {
+    const r = ((await call(Zen.CheckBlueprint(id))) as Raw | null) ?? {};
+    return {
+      id: String(r.id ?? id), pages: Number(r.pages ?? 0), errors: Number(r.errors ?? 0), warnings: Number(r.warnings ?? 0), notes: strings(r.notes),
+      problems: (Array.isArray(r.problems) ? r.problems : []).map((p: Raw) => ({
+        page: String(p?.page ?? ""), line: Number(p?.line ?? 0), severity: (p?.severity === "error" ? "error" : "warning") as "error" | "warning",
+        rule: String(p?.rule ?? ""), message: String(p?.message ?? ""), fix: String(p?.fix ?? ""),
+      })),
+    };
+  },
+  async addSection(title, template, folder) {
+    const r = ((await call(Zen.AddSection(title, template, folder))) as Raw | null) ?? {};
+    return { folder: String(r.folder ?? ""), files: strings(r.files) };
+  },
   async revealTemplates() {
     await call(Zen.RevealTemplates());
   },
