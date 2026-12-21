@@ -446,7 +446,11 @@ func (sv *server) selection(any) (string, any, error) {
 	out := map[string]any{"shared": true, "path": sh.Path, "title": sh.Title, "text": sh.Text, "at": sh.At.UTC().Format(time.RFC3339)}
 	body, _ := fit(1, func(n int) any {
 		if n == 0 { // too long as it is: the text is cut
-			out["text"] = capText(sh.Text[:min(len(sh.Text), MaxAnswer-2048)])
+			cut := min(len(sh.Text), MaxAnswer-2048)
+			for cut > 0 && cut < len(sh.Text) && !utf8.RuneStart(sh.Text[cut]) {
+				cut--
+			}
+			out["text"] = sh.Text[:cut] + cutNote
 			out["truncated"] = true
 		}
 		return out
