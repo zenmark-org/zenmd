@@ -87,7 +87,11 @@ export type Scheme = "auto" | "light" | "dark";
 /** How Lini figures are drawn in an export: auto makes images when the add-on and tool are there, static needs them, browser always draws in the browser (export.lini). */
 export type LiniMode = "auto" | "static" | "browser";
 /** lini is only there in a build with the lini add-on. */
-export type BuildOptions = { out: string; portable: boolean; drafts: boolean; clean: boolean; print: boolean; scheme: Scheme; lini?: LiniMode };
+export type BuildOptions = { out: string; portable: boolean; drafts: boolean; clean: boolean; print: boolean; scheme: Scheme; lini?: LiniMode; theme?: ThemeForm };
+/** The Theme part of Settings › Export › Website (export.theme): an empty field is not set. css is the folder's own stylesheet. */
+export type ThemeForm = { name: string; accent: string; text: string; background: string; fontBody: string; fontUI: string; logo: string; favicon: string; footer: string; css: string };
+/** A site theme: a built-in, or the folder's own (.zen/themes/<id>/), which is used only once allowed. */
+export type ThemeInfo = { id: string; description: string; source: "builtin" | "folder"; status: "on" | "blocked" | "undecided" | "invalid"; problem: string };
 export type BuildWarning = { path: string; message: string };
 export type BuildResult = { out: string; pages: number; files: number; warnings: BuildWarning[]; millis: number; cancelled: boolean };
 export type BuildProgress = { done: number; total: number };
@@ -156,6 +160,14 @@ export interface Api extends KitHost {
   /** Without confirm: the preview text, nothing written. With it: writes .zenmd.yml. */
   saveBuildDefaults(o: BuildOptions, confirm: boolean): Promise<string>;
   pickBuildFolder(): Promise<string>;
+  /** The site themes (engine/export-theme). */
+  themes(): Promise<ThemeInfo[]>;
+  /** Allows (after the native question) or blocks a folder theme. */
+  themeTrust(id: string, allow: boolean): Promise<void>;
+  /** The file panel in the folder for a logo, favicon or stylesheet; the path relative to the folder, "" when cancelled. */
+  pickThemeFile(kind: "logo" | "favicon" | "css"): Promise<string>;
+  /** Builds into a temporary folder and opens its home page in the browser. */
+  previewTheme(o: BuildOptions): Promise<void>;
   openBuiltSite(out: string): Promise<void>;
   revealBuiltSite(out: string): Promise<void>;
   // Print (ui/print)

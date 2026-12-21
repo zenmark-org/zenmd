@@ -1,13 +1,13 @@
 // In-memory Api for development in a browser and for tests: a three-page
 // sample workspace, emit() to simulate Go events, and a record of every call.
 import { FEATURE_IDS, findSpans, type LogEntry } from "@zenmd/kit";
-import type { AddonInfo, AgentInfo, AgentOutput, Api, CheckInfo, FileNode, FileTree, SearchOptions, SearchPage, SearchResult, BuildInfo, BuildProgress, Crumb, DialectInfo, Draft, SiteTemplate, PageTemplate, TemplateUpdate, LayoutInfo, LintResult, NavNode, OpenProgress, Page, PdfExported, PdfOptions, PluginInfo, PluginStreamEvent, Startup, Workspace } from "./index";
+import type { AddonInfo, AgentInfo, AgentOutput, Api, CheckInfo, FileNode, FileTree, SearchOptions, SearchPage, SearchResult, BuildInfo, BuildProgress, Crumb, DialectInfo, Draft, SiteTemplate, PageTemplate, TemplateUpdate, ThemeInfo, LayoutInfo, LintResult, NavNode, OpenProgress, Page, PdfExported, PdfOptions, PluginInfo, PluginStreamEvent, Startup, Workspace } from "./index";
 import type { UpdateStatus } from "../shell/updates";
 
 type Method = "startup" | "appReady" | "pickFolder" | "cancelOpen" | "closeFolder" | "openEnclosingFolder" | "reload"
   | "siteTemplates" | "pickSiteFolder" | "createSite" | "revealTemplates" | "templatesDir"
   | "pageTemplates" | "updateTemplate" | "revealPageTemplates" | "copyPageTemplate" | "openPageTemplate"
-  | "buildOptions" | "buildWebsite" | "cancelBuild" | "saveBuildDefaults" | "pickBuildFolder" | "openBuiltSite" | "revealBuiltSite"
+  | "buildOptions" | "buildWebsite" | "cancelBuild" | "saveBuildDefaults" | "pickBuildFolder" | "openBuiltSite" | "revealBuiltSite" | "themes" | "themeTrust" | "pickThemeFile" | "previewTheme"
   | "printPage" | "printSite" | "printWindow" | "exportPdf" | "revealExport" | "printReady" | "printFailed" | "pdfDefaults" | "savePdfDefaults" | "pickPdfFile" | "runPdfExport" | "previewPdf" | "openExport" | "pdfExportFailed" | "page" | "source" | "preview" | "save" | "openExternal" | "openEditor" | "lint" | "pageInfo" | "revealInFinder" | "openConfig" | "createPage" | "suggestPageName" | "newTerm" | "glossaryFolders" | "selectionInfo" | "addWord" | "removeWord" | "agents" | "agentPrompt" | "allowAgent" | "forgetAgent" | "setDefaultAgent" | "askAgent" | "cancelAgent" | "assistCheck"
   | "plugins" | "pluginTrust" | "pluginStorageGet" | "pluginStorageSet" | "pluginInvoke" | "pluginStream" | "pluginCancel" | "pluginStorageKeys"
   | "reorderNav" | "setNavHidden" | "fileTree" | "search" | "dialects" | "setDialect" | "dialectHint" | "dismissDialectHint" | "checks" | "setCheck"
@@ -150,6 +150,10 @@ export type FakeApi = Api & {
   exportPath: string | (() => string | Promise<string>);
   /** What pdfDefaults() resolves to (a copy); assignable between calls. */
   pdfDefaultsValue: PdfOptions;
+  /** What themes() lists (copies); themeTrust() updates a folder theme's status. Assignable. */
+  themesValue: ThemeInfo[];
+  /** What pickThemeFile() resolves to, by kind ("" when missing: cancelled). */
+  themeFile: Partial<Record<"logo" | "favicon" | "css", string>>;
   /** What openExternal() resolves to (the user's answer). Default true. */
   confirmExternal: boolean;
   /**
@@ -352,6 +356,13 @@ export function createFakeApi(options: FakeOptions = {}): FakeApi {
     updateResult: { path: "/Users/me/Library/Application Support/zenmark/templates/pages/how-to.yml", inPlace: true },
     exportPath: "/Users/me/Documents/sample-docs.pdf",
     pdfDefaultsValue: { out: "/Users/me/sample-docs/exports/pdf/sample-docs.pdf", drafts: false, cover: true, open: true, pageSize: "auto", margins: "0.5in", header: "", footer: "" },
+    themesValue: [
+      { id: "default", description: "The app's own look, black and white, with its fonts.", source: "builtin", status: "on", problem: "" },
+      { id: "paper", description: "A warm off-white page and a serif interface.", source: "builtin", status: "on", problem: "" },
+      { id: "docs", description: "A blue accent, sans-serif throughout and a wider measure.", source: "builtin", status: "on", problem: "" },
+      { id: "mono", description: "A monospace interface.", source: "builtin", status: "on", problem: "" },
+    ],
+    themeFile: {},
     broadcasts: [],
     addons,
     build: options.build === null ? undefined : { ...ZENMARK_BUILD, addons: addons.map((a) => ({ ...a })), ...options.build },
@@ -411,6 +422,13 @@ export function createFakeApi(options: FakeOptions = {}): FakeApi {
     cancelBuild: () => call("cancelBuild", [], () => undefined),
     saveBuildDefaults: (o, confirm) => call("saveBuildDefaults", [o, confirm], () => "Nothing to change"),
     pickBuildFolder: () => call("pickBuildFolder", [], () => ""),
+    themes: () => call("themes", [], () => api.themesValue.map((t) => ({ ...t }))),
+    themeTrust: (id, allow) => call("themeTrust", [id, allow], () => {
+      const t = api.themesValue.find((x) => x.id === id && x.source === "folder");
+      if (t) t.status = allow ? "on" : "blocked";
+    }),
+    pickThemeFile: (kind) => call("pickThemeFile", [kind], () => api.themeFile[kind] ?? ""),
+    previewTheme: (o) => call("previewTheme", [o], () => undefined),
     openBuiltSite: (out) => call("openBuiltSite", [out], () => undefined),
     revealBuiltSite: (out) => call("revealBuiltSite", [out], () => undefined),
     printPage: () => call("printPage", [], () => undefined),
