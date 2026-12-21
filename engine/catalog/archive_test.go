@@ -214,8 +214,8 @@ func TestArchiveRules(t *testing.T) {
 	t.Run("allowed extensions", func(t *testing.T) {
 		env := testEnv(t)
 		var es []tf
-		for _, ext := range []string{"yml", "yaml", "md", "txt", "png", "jpg", "jpeg", "gif", "webp", "svg", "PNG"} {
-			es = append(es, file("techdocs/f."+ext, "x"))
+		for i, ext := range []string{"yml", "yaml", "md", "txt", "png", "jpg", "jpeg", "gif", "webp", "svg", "PNG"} {
+			es = append(es, file(fmt.Sprintf("techdocs/f%d.%s", i, ext), "x"))
 		}
 		p, err := PrepareArchive(env, tarGz(t, with(es...)...), nil)
 		if err != nil {

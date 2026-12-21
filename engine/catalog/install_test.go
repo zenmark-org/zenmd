@@ -10,7 +10,9 @@ import (
 	"github.com/zenmark-org/zenmd/engine/sitetemplates"
 )
 
-func bp(env Env, id string) string { return filepath.Join(sitetemplates.BlueprintsDir(env.TemplatesDir), id) }
+func bp(env Env, id string) string {
+	return filepath.Join(sitetemplates.BlueprintsDir(env.TemplatesDir), id)
+}
 func pg(env Env, id string) string {
 	return filepath.Join(sitetemplates.PagesDir(env.TemplatesDir), id+".yml")
 }

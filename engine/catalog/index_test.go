@@ -85,18 +85,18 @@ func TestParseIndex(t *testing.T) {
 		t.Fatalf("%+v %v", idx, err)
 	}
 	bad := map[string]string{
-		"schema 2":         strings.Replace(good, `"schema":1`, `"schema":2`, 1),
-		"not json":         `{`,
-		"bad id":           strings.Replace(good, `"techdocs"`, `"../x"`, 1),
-		"bad kind":         strings.Replace(good, `"blueprint"`, `"plugin"`, 1),
-		"bad version":      strings.Replace(good, `"2.4.0"`, `"two"`, 1),
-		"bad sha":          strings.Replace(good, sha, "zz", 1),
-		"http url":         strings.Replace(good, "https://", "http://", 1),
-		"file url":         strings.Replace(good, "https://e.test/t.tar.gz", "file:///etc/passwd", 1),
-		"size over limit":  strings.Replace(good, `"size":100`, `"size":9999999`, 1),
-		"duplicate":        strings.Replace(good, "["+entry+"]", "["+entry+","+entry+"]", 1),
-		"no generated":     strings.Replace(good, `"generated":"2026-11-22T18:00:00Z",`, "", 1),
-		"too large":        good + strings.Repeat(" ", MaxIndex),
+		"schema 2":        strings.Replace(good, `"schema":1`, `"schema":2`, 1),
+		"not json":        `{`,
+		"bad id":          strings.Replace(good, `"techdocs"`, `"../x"`, 1),
+		"bad kind":        strings.Replace(good, `"blueprint"`, `"plugin"`, 1),
+		"bad version":     strings.Replace(good, `"2.4.0"`, `"two"`, 1),
+		"bad sha":         strings.Replace(good, sha, "zz", 1),
+		"http url":        strings.Replace(good, "https://", "http://", 1),
+		"file url":        strings.Replace(good, "https://e.test/t.tar.gz", "file:///etc/passwd", 1),
+		"size over limit": strings.Replace(good, `"size":100`, `"size":9999999`, 1),
+		"duplicate":       strings.Replace(good, "["+entry+"]", "["+entry+","+entry+"]", 1),
+		"no generated":    strings.Replace(good, `"generated":"2026-11-22T18:00:00Z",`, "", 1),
+		"too large":       good + strings.Repeat(" ", MaxIndex),
 	}
 	for name, s := range bad {
 		if _, err := ParseIndex([]byte(s)); err == nil {
