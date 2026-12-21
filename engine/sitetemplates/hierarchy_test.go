@@ -86,12 +86,12 @@ templates: [how-to]
 	}
 	target, _ := buildSections(t, "id: docs\nname: Docs\nversion: 1.0.0\nlayout: docs\n"+m[strings.Index(m, "sections:"):], nil)
 	a := read(t, target, "alpha/index.md")
-	if a != "---\nlayout: landing\n---\n# Alpha\n\nThe first\n\n- [One](one.md)\n" {
+	if a != "---\nlayout: landing\ntagline: The first\n---\n# Alpha\n\n- [One](one.md)\n" {
 		t.Errorf("alpha index:\n%q", a)
 	}
 	b := read(t, target, "beta/index.md")
 	if b != "---\nlayout: landing\n---\n# Beta\n\n- [Two](two.md)\n" {
-		t.Errorf("beta index (the tagline line is dropped):\n%q", b)
+		t.Errorf("beta index (no tagline: no field):\n%q", b)
 	}
 	// no tagline and no pages: just the title
 	target, _ = buildSections(t, "id: docs\nname: Docs\nversion: 1.0.0\nsections:\n  - { id: c, title: Gamma, folder: gamma }\n", nil)

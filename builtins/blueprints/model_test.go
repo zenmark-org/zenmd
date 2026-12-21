@@ -79,34 +79,15 @@ func TestBuiltinsFollowTheModel(t *testing.T) {
 	}
 }
 
-var (
-	dateRE    = regexp.MustCompile(`(?m)^date: \d{4}-\d\d-\d\d$`)
-	taglineRE = regexp.MustCompile(`(?m)^tagline: (.*)\n`)
-)
+var dateRE = regexp.MustCompile(`(?m)^date: \d{4}-\d\d-\d\d$`)
 
-// movedTagline is a 2.11.0 index page as it reads now: the tagline moved from the frontmatter to the
-// line under the title (behaviour 4 of the spec).
-func movedTagline(old string) string {
-	m := taglineRE.FindStringSubmatchIndex(old)
-	if m == nil {
-		return old
-	}
-	tag := old[m[2]:m[3]]
-	s := old[:m[0]] + old[m[1]:]
-	i := strings.Index(s, "\n# ")
-	j := strings.Index(s[i+1:], "\n") + i + 1
-	return s[:j+1] + "\n" + tag + "\n" + s[j+1:]
-}
-
-// A fresh techdocs folder makes the same files as 2.11.0 (testdata/techdocs-2.11.0), byte for byte, except:
-//   - the section indexes with a tagline, where the tagline is now the line under the title (index frontmatter comes
-//     from the section-index and releases-index templates);
-//   - the copies in .zen/templates, which have the new versions (same set of files).
+// A fresh techdocs folder makes the same files as 2.11.0 (testdata/techdocs-2.11.0), byte for byte: the indexes
+// now come from the section-index, releases-index and glossary-index templates, which write the same frontmatter.
+// Only the copies in .zen/templates differ (the new versions of the page templates, the same set of files).
 func TestTechdocsKeepsItsPages(t *testing.T) {
 	root := fresh(t, "techdocs")
 	golden := filepath.Join("testdata", "techdocs-2.11.0")
 	seen := map[string]bool{}
-	var differs []string
 	err := filepath.WalkDir(golden, func(p string, d fs.DirEntry, err error) error {
 		if err != nil || d.IsDir() {
 			return err
@@ -124,20 +105,11 @@ func TestTechdocsKeepsItsPages(t *testing.T) {
 		if gs == string(want) {
 			return nil
 		}
-		differs = append(differs, rel)
-		if !strings.HasSuffix(rel, "/index.md") || gs != movedTagline(string(want)) {
-			t.Errorf("%s differs from 2.11.0:\n--- want\n%s\n--- got\n%s", rel, want, gs)
-		}
+		t.Errorf("%s differs from 2.11.0:\n--- want\n%s\n--- got\n%s", rel, want, gs)
 		return nil
 	})
 	if err != nil {
 		t.Fatal(err)
-	}
-	t.Logf("indexes whose tagline moved: %v", differs)
-	wantMoved := []string{"explanation/index.md", "getting-started/index.md", "how-tos/index.md", "reference/index.md", "releases/index.md", "troubleshooting/index.md"}
-	slices.Sort(differs)
-	if !slices.Equal(differs, wantMoved) {
-		t.Errorf("changed files %v, want %v", differs, wantMoved)
 	}
 	// Nothing new beside the page templates the folder carries.
 	_ = filepath.WalkDir(root, func(p string, d fs.DirEntry, err error) error {

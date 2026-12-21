@@ -77,9 +77,9 @@ func TestSkeletonPluginsDeclared(t *testing.T) {
 // a title field and a skeleton with the placeholders the generator fills.
 func TestNewIndexTemplates(t *testing.T) {
 	want := map[string]struct{ layout, skeleton, nav string }{
-		"section-index":  {"landing", "# {{title}}\n\n{{tagline}}\n", ""},
+		"section-index":  {"landing", "# {{title}}\n", ""},
 		"glossary-index": {"glossary", "# {{title}}\n\nThe terms of {{site}}, from the pages in this folder.\n", "{ children: folder, sort: title }"},
-		"releases-index": {"landing", "# {{title}}\n\n{{tagline}}\n", "{ children: folder, sort: newest-first }"},
+		"releases-index": {"landing", "# {{title}}\n", "{ children: folder, sort: newest-first }"},
 		"home":           {"", "# {{title}}\n\nStart here. Each section below has its own folder.\n\n{{sections}}\n", ""},
 	}
 	for id, w := range want {
@@ -103,6 +103,9 @@ func TestNewIndexTemplates(t *testing.T) {
 		}
 		if _, ok := p.Fields["title"]; !ok {
 			t.Errorf("%s: no title field", id)
+		}
+		if tag := p.Fields["tagline"].Default; (id == "section-index" || id == "releases-index") != (tag == "{{tagline}}") {
+			t.Errorf("%s: tagline default %q (an index with a tagline gets it in its frontmatter, which the landing layout reads)", id, tag)
 		}
 		if p.Fields["nav"].Default != w.nav {
 			t.Errorf("%s: nav default %q, want %q", id, p.Fields["nav"].Default, w.nav)

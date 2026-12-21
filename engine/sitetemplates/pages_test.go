@@ -399,8 +399,11 @@ func TestBuiltinPagesDropDiataxisSuffix(t *testing.T) {
 	for _, id := range []string{"explanation", "how-to", "reference", "tutorial"} {
 		p, _, ok := builtinPage(realBuiltins(t), id)
 		want := "1.1.0" // the example image line of issue 36
-		if id == "reference" {
-			want = "1.0.1"
+		switch id {
+		case "reference":
+			want = "1.1.0" // 1.0.1, then plugins: [codeblock]
+		case "explanation":
+			want = "1.2.0" // plugins: [diagram]
 		}
 		if !ok || p.Version != want || strings.Contains(p.Description, "Diátaxis") {
 			t.Errorf("%s: %+v", id, p)

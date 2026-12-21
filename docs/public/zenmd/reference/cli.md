@@ -16,9 +16,10 @@ Every `zenmd` command and what it does. `zenmd help` prints the same, and `zenmd
 | `zenmd init --blueprint <id> [folder]` | Start a folder from a blueprint (zenmd init site --techdocs works too). |
 | `zenmd init --list` | List the blueprints; --update <id> updates one; --dir prints their folder. |
 | `zenmd blueprint list` | List the blueprints. |
+| `zenmd blueprint show <id> [--json]` | Print what a blueprint is made of: its pages, page templates, layouts and plugins. |
 | `zenmd blueprint new <id> [--from <id>]` | Write a new blueprint into the blueprints folder. |
 | `zenmd templates list [--json]` | List the page templates, grouped by category, where each comes from, and its version. |
-| `zenmd templates show <id>` | Print a page template's fields, structure and skeleton. |
+| `zenmd templates show <id>` | Print a page template's layout, plugins, the blueprints that use it, fields, structure and skeleton [--json]. |
 | `zenmd templates update <id>` | Bring a built-in page template to its newer version (zenmd init --update <id> does it for a blueprint). |
 | `zenmd templates --dir` | Print the templates folder (blueprints/, pages/). |
 | `zenmd check [folder] [--no-structure] [--no-links] [--no-spelling] [--no-lini]` | Check every page against its page template and its layout's structure, and that its links and images lead to files of the folder; one line per problem, <page>:<line>: <severity>: <message>; exits 1 on errors. |

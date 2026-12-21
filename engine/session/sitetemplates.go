@@ -9,6 +9,7 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/zenmark-org/zenmd/builtins"
 	"github.com/zenmark-org/zenmd/engine/config"
 	"github.com/zenmark-org/zenmd/engine/sitetemplates"
 )
@@ -265,4 +266,27 @@ func (l TemplateListing) Holds(dir string) bool { return l.Dir != "" && insideDi
 func insideDir(p, dir string) bool {
 	rel, err := filepath.Rel(dir, p)
 	return err == nil && rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator))
+}
+
+// Tree is what the blueprint id is made of: its home, sections, indexes and pages, each with its page
+// template, layout and plugins, and the layouts and plugins it needs, worked out from them
+// (sitetemplates.Resolve). The layouts' own requires come from this session's layouts.
+func (t TemplatesAPI) Tree(id string) (sitetemplates.Tree, error) {
+	tp, _, ok := t.env.find(id)
+	if !ok {
+		return sitetemplates.Tree{}, fmt.Errorf("there is no blueprint %q", id)
+	}
+	if tp.Err != "" {
+		return sitetemplates.Tree{}, fmt.Errorf("blueprint %s is not valid: %s", id, tp.Err)
+	}
+	reg := builtins.Layouts("")
+	if t.s != nil {
+		reg = t.s.lbase
+	}
+	return sitetemplates.Resolve(tp, func(layout string) []string {
+		if l := reg.Get(layout); l != nil {
+			return l.Manifest().Requires
+		}
+		return nil
+	})
 }
