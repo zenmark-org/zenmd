@@ -42,7 +42,10 @@ func parseBool(s string) (v, ok bool) {
 // Needs says which layouts and plugins (built-in ids) a template's files use:
 // `requires: { layouts: [...], plugins: [...] }` in blueprint.yml. kit/assembly
 // checks an app includes them.
-type Needs struct{ Layouts, Plugins []string }
+type Needs struct {
+	Layouts []string `json:"layouts"`
+	Plugins []string `json:"plugins"`
+}
 
 // Template is one site template. Err is set for an invalid one, which is
 // listed but cannot be used.
@@ -194,8 +197,11 @@ func ParseManifest(data []byte) (Template, error) {
 	}
 	if t.Home != nil {
 		for _, p := range t.Home.Pages {
-			if p.Template != "" || len(p.Files) > 0 {
-				return Template{}, fmt.Errorf("blueprint.yml: home: page %s: template: and files: are for section pages only", p.File)
+			if len(p.Files) > 0 {
+				return Template{}, fmt.Errorf("blueprint.yml: home: page %s: files: is for section pages only", p.File)
+			}
+			if p.Template != "" && !slices.Contains(t.PageTemplates, p.Template) {
+				return Template{}, fmt.Errorf("blueprint.yml: home: page %s: template %q must be listed in templates:", p.File, p.Template)
 			}
 			if p.When != "" && !boolean(p.When) {
 				return Template{}, fmt.Errorf("blueprint.yml: home: page %s: when: %q must name a boolean ask (type: boolean)", p.File, p.When)

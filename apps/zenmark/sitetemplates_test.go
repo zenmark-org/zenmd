@@ -20,6 +20,7 @@ import (
 	"testing/fstest"
 	"time"
 
+	"github.com/zenmark-org/zenmd/builtins/pagetemplates"
 	"github.com/zenmark-org/zenmd/engine/lint"
 	"github.com/zenmark-org/zenmd/engine/plugins"
 	"github.com/zenmark-org/zenmd/engine/session"
@@ -653,7 +654,7 @@ func TestPageTemplatesService(t *testing.T) {
 	cfg := t.TempDir()
 	z, dir := zenWith(t, cfg, map[string]string{"README.md": "# Home\n", ".zenmd.yml": "templates:\n  \"how-tos/**\": how-to\n  \"guides/**\": how-to\n"})
 	list, err := z.PageTemplates()
-	if err != nil || len(list) != 10 { // the built-in page templates
+	if err != nil || len(list) != len(pagetemplates.IDs) { // the built-in page templates
 		t.Fatalf("list: %d %v", len(list), err)
 	}
 	by := map[string]PageTemplate{}
@@ -805,10 +806,10 @@ func TestTemplatesCommand(t *testing.T) {
 			}
 		}
 	}
-	if n != 11 || !strings.Contains(lesson, "this folder") || !strings.Contains(out, "\nOther\n  lesson") || !strings.HasPrefix(out, "Technical documentation\n") {
+	if n != len(pagetemplates.IDs)+1 || !strings.Contains(lesson, "this folder") || !strings.Contains(out, "\nOther\n  lesson") || !strings.HasPrefix(out, "General pages\n") {
 		t.Errorf("list:\n%s", out)
 	}
-	if !strings.Contains(out, "how-to") || !strings.Contains(out, "built-in") || strings.Contains(out, "yours") || !strings.Contains(out, "1.0.1") {
+	if !strings.Contains(out, "how-to") || !strings.Contains(out, "built-in") || strings.Contains(out, "yours") || !strings.Contains(out, "1.1.0") {
 		t.Errorf("list lacks the installed ones:\n%s", out)
 	}
 	out, _, err = run(cli.Init{Show: true, Template: "how-to"})

@@ -1,0 +1,12 @@
+id: releases-index
+name: Releases index
+description: "The start page of a releases folder: its releases, newest first"
+category: project
+version: 1.0.0
+layout: landing
+fields:
+  title: { required: true }
+  tagline: { default: "{{tagline}}" }
+  nav: { default: "{ children: folder, sort: newest-first }" }
+skeleton: |
+  # {{title}}

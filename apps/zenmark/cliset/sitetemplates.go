@@ -68,6 +68,9 @@ func RunInit(tpls session.TemplatesAPI, i cli.Init, stdout, stderr io.Writer) er
 		fmt.Fprintf(stdout, "Made the blueprint %s in %s. Edit its blueprint.yml, then try it with: zenmd init --blueprint %s <folder>\n", i.Template, out, i.Template)
 		return nil
 	}
+	if i.Show {
+		return showBlueprint(tpls, i, stdout)
+	}
 	if i.Update {
 		res, err := tpls.Update(i.Template)
 		if err != nil {
@@ -245,6 +248,14 @@ func initPages(tpls session.TemplatesAPI, i cli.Init, stdout, stderr io.Writer) 
 		if p.Error != "" {
 			return fmt.Errorf("page template %s is not valid: %s", p.ID, p.Error)
 		}
+		if i.JSON {
+			b, err := json.MarshalIndent(p, "", "  ")
+			if err != nil {
+				return err
+			}
+			fmt.Fprintln(stdout, string(b))
+			return nil
+		}
 		showPage(stdout, p)
 		return nil
 	}
@@ -277,7 +288,11 @@ func showPage(w io.Writer, p session.PageTemplateInfo) {
 	if p.Path != "" {
 		from += ", " + p.Path
 	}
-	meta := "Layout: " + p.Layout + "\nFrom: " + from
+	layout := p.Layout
+	if layout == "" {
+		layout = "the folder's layout"
+	}
+	meta := "Layout: " + layout + "\nPlugins: " + listOrNone(p.Plugins) + "\nUsed by: " + listOrNone(p.UsedBy) + "\nFrom: " + from
 	if p.Version != "" {
 		meta += "\nVersion: " + p.Version
 	}
@@ -313,4 +328,100 @@ func showPage(w io.Writer, p session.PageTemplateInfo) {
 	for _, line := range strings.Split(strings.TrimRight(p.Skeleton, "\n"), "\n") {
 		fmt.Fprintln(w, strings.TrimRight("  "+line, " "))
 	}
+}
+
+func listOrNone(ids []string) string {
+	if len(ids) == 0 {
+		return "none"
+	}
+	return strings.Join(ids, ", ")
+}
+
+// blueprintShown is zenmd blueprint show --json: the blueprint's head and the tree it is made of.
+type blueprintShown struct {
+	ID          string `json:"id"`
+	Name        string `json:"name"`
+	Description string `json:"description"`
+	Version     string `json:"version"`
+	sitetemplates.Tree
+}
+
+// showBlueprint is zenmd blueprint show <id>: what the blueprint is made of, in sidebar order (the
+// home, each section with its index, the root pages), each as <title> <page template> <layout> <plugins>,
+// then the layouts and plugins it needs.
+func showBlueprint(tpls session.TemplatesAPI, i cli.Init, stdout io.Writer) error {
+	var head sitetemplates.Template
+	found := false
+	var ids []string
+	for _, x := range tpls.Listing().Templates {
+		if x.Err == "" {
+			ids = append(ids, x.ID)
+		}
+		if x.ID == i.Template {
+			head, found = x, true
+		}
+	}
+	if !found {
+		return cli.UsageError(fmt.Sprintf("there is no blueprint %q (blueprints: %s)", i.Template, strings.Join(ids, ", ")))
+	}
+	tree, err := tpls.Tree(i.Template)
+	if err != nil {
+		return err
+	}
+	if i.JSON {
+		b, err := json.MarshalIndent(blueprintShown{head.ID, head.Name, head.Description, head.Version, tree}, "", "  ")
+		if err != nil {
+			return err
+		}
+		fmt.Fprintln(stdout, string(b))
+		return nil
+	}
+	fmt.Fprintf(stdout, "%s: %s\n", head.ID, head.Name)
+	if head.Description != "" {
+		fmt.Fprintln(stdout, head.Description)
+	}
+	fmt.Fprintln(stdout, "Version: "+head.Version)
+	fmt.Fprintln(stdout, "\nMade of")
+	type row struct{ name, template, layout, plugins string }
+	var rows []row
+	var walk func(ns []sitetemplates.Node, depth int)
+	walk = func(ns []sitetemplates.Node, depth int) {
+		for _, n := range ns {
+			name := n.Title
+			switch n.Role {
+			case "home":
+				name = "Home"
+			case "index":
+				name = "index"
+			}
+			tpl := n.Template
+			if tpl == "" {
+				tpl = "-"
+			}
+			rows = append(rows, row{strings.Repeat("  ", depth) + name, tpl, n.Layout, strings.Join(n.Plugins, ", ")})
+			walk(n.Children, depth+1)
+		}
+	}
+	walk(tree.Nodes, 0)
+	if len(rows) == 0 {
+		fmt.Fprintln(stdout, "  files only")
+	}
+	var wn, wt, wl int
+	for _, r := range rows {
+		wn, wt, wl = max(wn, len([]rune(r.name))), max(wt, len(r.template)), max(wl, len(r.layout))
+	}
+	for _, r := range rows {
+		pad := strings.Repeat(" ", wn-len([]rune(r.name)))
+		fmt.Fprintln(stdout, strings.TrimRight(fmt.Sprintf("  %s%s  %-*s  %-*s  %s", r.name, pad, wt, r.template, wl, r.layout, r.plugins), " "))
+	}
+	fmt.Fprintln(stdout, "\nNeeds")
+	fmt.Fprintln(stdout, "  Layouts: "+listOrNone(tree.Needs.Layouts))
+	fmt.Fprintln(stdout, "  Plugins: "+listOrNone(tree.Needs.Plugins))
+	if len(tree.Notes) > 0 {
+		fmt.Fprintln(stdout, "\nNotes")
+		for _, n := range tree.Notes {
+			fmt.Fprintln(stdout, "  "+n)
+		}
+	}
+	return nil
 }

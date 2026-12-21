@@ -390,7 +390,7 @@ func TestInitCommand(t *testing.T) {
 	for _, a := range [][]string{
 		{"templates"}, {"templates", "show"}, {"templates", "update"}, {"templates", "show", "a", "b"}, {"templates", "list", "x"},
 		{"templates", "--dir", "list"}, {"templates", "new"}, {"templates", "list", "--nope"},
-		{"templates", "show", "how-to", "--json"}, {"templates", "update", "how-to", "--json"}, {"templates", "--dir", "--json"},
+		{"templates", "update", "how-to", "--json"}, {"templates", "--dir", "--json"},
 	} {
 		r := run(t, h, nil, a...)
 		if r.code != 2 || r.inited || !strings.Contains(r.stderr, usageHint) {

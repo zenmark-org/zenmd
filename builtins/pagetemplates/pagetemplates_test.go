@@ -27,7 +27,7 @@ func TestBuiltinPageTemplates(t *testing.T) {
 		if err := yaml.Unmarshal(data, &p); err != nil {
 			t.Fatalf("%s: %v", e.Name(), err)
 		}
-		if p.ID != id || p.Name == "" || p.Description == "" || p.Layout == "" || len(p.Fields) == 0 || strings.TrimSpace(p.Skeleton) == "" {
+		if p.ID != id || p.Name == "" || p.Description == "" || (p.Layout == "" && id != "home") || len(p.Fields) == 0 || strings.TrimSpace(p.Skeleton) == "" {
 			t.Errorf("%s: id, name, description, layout, fields and skeleton are all needed: %+v", e.Name(), p)
 		}
 		if !regexp.MustCompile(`^\d+\.\d+\.\d+$`).MatchString(p.Version) {
@@ -84,7 +84,7 @@ func TestAPIReferenceTemplate(t *testing.T) {
 		t.Fatal(err)
 	}
 	src := string(data)
-	for _, w := range []string{"id: api-reference", "layout: docs", "title: { required: true }", "version: 1.1.0\n", ":::openapi{file=/reference/openapi.yaml}", "reference/openapi.yaml", "block:", "name: openapi", "severity: warning"} {
+	for _, w := range []string{"id: api-reference", "layout: docs", "title: { required: true }", "version: 1.2.0\n", ":::openapi{file=/reference/openapi.yaml}", "reference/openapi.yaml", "block:", "name: openapi", "severity: warning"} {
 		if !strings.Contains(src, w) {
 			t.Errorf("api-reference lacks %q", w)
 		}

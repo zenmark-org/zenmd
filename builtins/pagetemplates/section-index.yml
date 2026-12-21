@@ -1,0 +1,11 @@
+id: section-index
+name: Section index
+description: "The start page of a folder: its title, a line about it and cards for its pages"
+category: pages
+version: 1.0.0
+layout: landing
+fields:
+  title: { required: true }
+  tagline: { default: "{{tagline}}" }
+skeleton: |
+  # {{title}}

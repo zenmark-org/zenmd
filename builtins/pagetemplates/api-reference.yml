@@ -2,8 +2,9 @@ id: api-reference
 name: API reference
 description: "An API from its OpenAPI file: every endpoint, parameter and response"
 category: reference
-version: 1.1.0
+version: 1.2.0
 layout: docs
+plugins: [openapi]
 fields:
   title: { required: true }
 structure:

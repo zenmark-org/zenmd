@@ -167,7 +167,8 @@ type Init struct {
 	// (print the template Template) and Update (bring Template to its newer version) say what to do,
 	// and ShowDir prints the whole templates folder.
 	Pages, Show bool
-	JSON        bool // zenmd templates list --json: the same list as JSON, with each template's category
+	JSON        bool // --json: zenmd templates list|show and zenmd blueprint show print JSON
+	// zenmd blueprint show <id>: Show without Pages prints what the blueprint is made of (Made of, Needs).
 }
 
 // Initer does what `zenmd init` asks. It writes its result to stdout and notes
@@ -559,7 +560,7 @@ func runInit(args []string, cwd string, stdout, stderr io.Writer, initer Initer)
 	return 0
 }
 
-// runBlueprint parses the arguments after `zenmd blueprint`: list, or new <id>
+// runBlueprint parses the arguments after `zenmd blueprint`: list, show <id> [--json], or new <id>
 // [--from <id>]. The check, save and add-section commands come later.
 func runBlueprint(args []string, cwd string, stdout, stderr io.Writer, initer Initer) int {
 	in := Init{Values: map[string]string{}, Dir: cwd}
@@ -572,6 +573,8 @@ func runBlueprint(args []string, cwd string, stdout, stderr io.Writer, initer In
 		case arg == "-h" || arg == "--help":
 			fmt.Fprint(stdout, usage)
 			return 0
+		case arg == "--json":
+			in.JSON = true
 		case name == "--from":
 			if in.From != "" {
 				perr = usageError("more than one --from given")
@@ -596,6 +599,10 @@ func runBlueprint(args []string, cwd string, stdout, stderr io.Writer, initer In
 		return fail(stderr, usageError("zenmd blueprint what? try: zenmd blueprint list"))
 	case rest[0] == "list" && len(rest) == 1 && in.From == "":
 		in.List = true
+	case rest[0] == "show" && len(rest) == 2 && in.From == "":
+		in.Show, in.Template = true, rest[1]
+	case rest[0] == "show":
+		return fail(stderr, usageError("zenmd blueprint show needs one id, for example: zenmd blueprint show techdocs"))
 	case rest[0] == "new" && len(rest) == 2:
 		in.New, in.Template = true, rest[1]
 	case rest[0] == "new":
@@ -603,10 +610,13 @@ func runBlueprint(args []string, cwd string, stdout, stderr io.Writer, initer In
 	case rest[0] == "list":
 		return fail(stderr, usageError("zenmd blueprint list takes nothing else"))
 	default:
-		return fail(stderr, usageError("unknown blueprint command "+rest[0]+" (list and new are there; check, save and add-section come later)"))
+		return fail(stderr, usageError("unknown blueprint command "+rest[0]+" (list, show and new are there; check, save and add-section come later)"))
 	}
 	if in.From != "" && !in.New {
 		return fail(stderr, usageError("--from goes with zenmd blueprint new"))
+	}
+	if in.JSON && !in.Show {
+		return fail(stderr, usageError("--json goes with zenmd blueprint show"))
 	}
 	if initer == nil {
 		return fail(stderr, errors.New("zenmd blueprint is not available in this build"))
@@ -637,8 +647,8 @@ func runTemplates(args []string, cwd string, stdout, stderr io.Writer, initer In
 		}
 	}
 	switch {
-	case in.JSON && !(len(rest) == 1 && rest[0] == "list"):
-		return fail(stderr, usageError("--json goes with zenmd templates list"))
+	case in.JSON && !(len(rest) == 1 && rest[0] == "list") && !(len(rest) == 2 && rest[0] == "show"):
+		return fail(stderr, usageError("--json goes with zenmd templates list and zenmd templates show"))
 	case in.ShowDir && len(rest) == 0:
 	case in.ShowDir:
 		return fail(stderr, usageError("zenmd templates --dir takes nothing else"))

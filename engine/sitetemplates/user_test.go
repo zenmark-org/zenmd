@@ -115,7 +115,8 @@ func TestUserNameIsSafeWhereInserted(t *testing.T) {
 		fakeAccount(t, name, nil, "darwin")
 		fixedDate(t)
 		tp := tmpl(t, t.TempDir(), "docs", manifest, nil)
-		tp.PageSource = fstest.MapFS{"note.yml": {Data: []byte("id: note\nname: Note\nlayout: docs\nfields:\n  title: { required: true }\n  owner: {}\nskeleton: |\n  # {{title}}\n\n  By {{author}}.\n")}}
+		tp.PageSource = pageTemplates()
+		tp.PageSource.(fstest.MapFS)["note.yml"] = &fstest.MapFile{Data: []byte("id: note\nname: Note\nlayout: docs\nfields:\n  title: { required: true }\n  owner: {}\nskeleton: |\n  # {{title}}\n\n  By {{author}}.\n")}
 		out := filepath.Join(t.TempDir(), "site")
 		if _, err := Create(tp, out, nil); err != nil {
 			t.Fatalf("%q: %v", name, err)

@@ -495,3 +495,23 @@ func TestLegacyTemplatesKey(t *testing.T) {
 		t.Errorf("both keys, other order: %v", err)
 	}
 }
+
+// A blueprint's needs come from its page templates (Resolve), plus what its blueprint.yml
+// still writes: techdocs writes none and needs the same as before.
+func TestBlueprintNeedsWorkedOut(t *testing.T) {
+	c, err := BuiltinCatalog()
+	if err != nil {
+		t.Fatal(err)
+	}
+	n := c.TemplateNeeds["techdocs"]
+	if !sameSet(n.Layouts, []string{"docs", "landing", "term", "glossary", "release", "troubleshooting"}) {
+		t.Errorf("techdocs layouts %v", n.Layouts)
+	}
+	if !sameSet(n.Plugins, []string{"codeblock", "diagram", "openapi"}) {
+		t.Errorf("techdocs plugins %v", n.Plugins)
+	}
+	// What the file writes still counts: learning has no sections and lists its needs by hand.
+	if l := c.TemplateNeeds["learning"]; !slices.Contains(l.Plugins, "quiz") || !slices.Contains(l.Layouts, "course") {
+		t.Errorf("learning needs %+v", l)
+	}
+}
