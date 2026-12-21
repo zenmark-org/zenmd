@@ -226,6 +226,14 @@ export interface Api extends KitHost {
    * path. Rejects when the file exists or the name is not allowed.
    */
   createPage(name: string, layout: PageLayout): Promise<string>;
+  /**
+   * New Page with a template: creates name from the page template (its layout, required fields and skeleton; the
+   * title is the file name's when ""), and resolves to its path. "" lets the folder's path rule decide, "none"
+   * makes a plain page whatever the rules say. Rejects when the file exists or the template does not.
+   */
+  createPageFrom(name: string, template: string, title: string): Promise<string>;
+  /** The page template a path rule of the open folder gives the page name ("" for none; never for index.md or README.md). */
+  pageTemplateFor(name: string): Promise<string>;
   /** The name New Page offers in folder ("releases/"): v<next version> where the folder's path rule is release-notes, "" elsewhere. */
   suggestPageName(folder: string): Promise<string>;
   /** The folders that have a glossary index, for New Term… in the sidebar menu. */

@@ -130,9 +130,31 @@ templates:
   "releases/**": release-notes
 ```
 
-**New Page** in `how-tos/` then starts as a how-to. A page can say which
-template it follows with `template: how-to` in its frontmatter, or
-`template: false` to follow none.
+**New Page** in `how-tos/` then starts as a how-to. A rule is for the
+entries of a folder, so it does not apply to a folder's `index.md` or
+`README.md`. A page can say which template it follows with `template: how-to`
+in its frontmatter, or `template: false` to follow none.
+
+## The built-in templates
+
+| Id | For |
+|---|---|
+| `tutorial`, `how-to`, `reference`, `explanation` | the four kinds of documentation |
+| `post` | a blog post or a note, with a date, an author and tags |
+| `lesson` | one course step, with a checklist that unlocks the next |
+| `adr` | an architecture decision: Context, Decision, Consequences |
+| `meeting` | meeting notes: Attendees, Agenda, Decisions and Actions as a task list |
+| `release-notes` | Added, Changed, Fixed |
+| `readme` | a folder's home: Summary, Getting started, Contents |
+
+## The Template picker in New Page
+
+<kbd>⌘N</kbd> has a **Template** field. It lists the page templates of the
+folder, with **None** first: the built-in ones, the folder's own, and the one a
+path rule gives the name you type, which is already chosen. Choosing one sets
+the page's layout and starts it from the template's required fields and
+skeleton. In a folder whose rule is `release-notes`, the name is suggested as
+the next release (`v0.2.0`), and the version comes from it.
 
 ## From a terminal
 
@@ -141,6 +163,13 @@ zenmd templates list            # every page template, where it comes from, its 
 zenmd templates show how-to     # its fields, structure and skeleton
 zenmd templates update how-to   # bring a built-in one to its newer version
 zenmd templates --dir           # the templates folder (blueprints/, pages/)
+zenmd new page guides/deploy    # a new page, from the template the folder's rule gives it
+zenmd new page notes/use-pg --template adr --title "Use Postgres"
+zenmd new page releases/v0.2.0  # version "0.2.0" from the name, today's date
 ```
+
+`zenmd new page <path>` takes `--template <id>` (or `--template none` for a
+plain page), `--title <text>` and `--set key=value` for a field. It writes the
+page, prints its path and never replaces a file.
 
 Next: [Blueprints](blueprints.md), the collections of page templates that start a folder.
