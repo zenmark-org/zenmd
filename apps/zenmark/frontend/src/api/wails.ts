@@ -10,6 +10,7 @@ import { FEATURE_IDS, type LogEntry } from "@zenmd/kit";
 const windowShown = new Promise<void>((resolve) => {
   const off = Events.On("app:shown", () => { off(); resolve(); });
 });
+import type { CatalogItem, CatalogSource } from "@zenmd/kit";
 import type { AddonInfo, Alert, Api, BlueprintNode, CheckInfo, FileTree, SearchResult, BuildInfo, BuildOptions, Crumb, DialectInfo, LayoutField, LayoutInfo, LintResult, NavNode, Page, PdfOptions, PluginInfo, PluginOption, PluginSnippet, Startup, Workspace } from "./index";
 import type { UpdateStatus } from "../shell/updates";
 
@@ -62,6 +63,29 @@ const STATUSES: PluginInfo["status"][] = ["on", "off", "blocked", "undecided", "
 const KINDS: PluginInfo["kind"][] = ["program", "page", "script", "builtin"];
 
 const strings = (v: unknown): string[] => (Array.isArray(v) ? v.map(String) : []);
+
+function catalogItems(list: unknown): CatalogItem[] {
+  return ((Array.isArray(list) ? list : []) as Raw[]).map((i) => ({
+    id: String(i?.id ?? ""), kind: String(i?.kind ?? ""), name: String(i?.name ?? ""), description: String(i?.description ?? ""),
+    installed: String(i?.installed ?? ""), newest: String(i?.newest ?? ""), source: String(i?.source ?? ""), state: String(i?.state ?? ""),
+    needs: String(i?.needs ?? ""), changes: String(i?.changes ?? ""),
+    layouts: strings(i?.layouts), plugins: strings(i?.plugins), templates: strings(i?.templates),
+    unsigned: i?.unsigned === true, outdated: i?.outdated === true, hasNew: i?.hasNew === true, offline: i?.offline === true,
+  }));
+}
+
+function catalogSources(list: unknown): CatalogSource[] {
+  return ((Array.isArray(list) ? list : []) as Raw[]).map((s) => ({
+    name: String(s?.name ?? ""), url: String(s?.url ?? ""), signed: s?.signed === true, off: s?.off === true, official: s?.official === true,
+    lastChecked: String(s?.lastChecked ?? ""), cachedOn: String(s?.cachedOn ?? ""), problem: String(s?.problem ?? ""),
+  }));
+}
+
+function catalogResults(list: unknown) {
+  return ((Array.isArray(list) ? list : []) as Raw[]).map((r) => ({
+    id: String(r?.id ?? ""), kind: String(r?.kind ?? ""), version: String(r?.version ?? ""), path: String(r?.path ?? ""), status: String(r?.status ?? ""), note: String(r?.note ?? ""),
+  }));
+}
 
 function snippets(v: unknown): PluginSnippet[] {
   return (Array.isArray(v) ? v : []).filter((x): x is Record<string, any> => Boolean(x) && typeof x === "object")
@@ -366,6 +390,34 @@ const api: Api = {
     const r = (await call(Zen.UpdateTemplate(kind, id))) as Raw;
     return { path: String(r?.path ?? ""), inPlace: r?.inPlace === true };
   },
+  async catalogItems() {
+    return catalogItems(await call(Zen.CatalogItems()));
+  },
+  async catalogCheck() {
+    return catalogItems(await call(Zen.CatalogCheck()));
+  },
+  async catalogInstall(id) {
+    return catalogResults(await call(Zen.CatalogInstall(id)));
+  },
+  async catalogUpdate(ids) {
+    return catalogResults(await call(Zen.CatalogUpdate(ids)));
+  },
+  async catalogUseNew(id) {
+    await call(Zen.CatalogUseNew(id));
+  },
+  async catalogKeepMine(id) {
+    await call(Zen.CatalogKeepMine(id));
+  },
+  async catalogDiff(id) {
+    const list = ((await call(Zen.CatalogDiff(id))) ?? []) as Raw[];
+    return list.map((c) => ({ path: String(c?.path ?? ""), status: String(c?.status ?? ""), diff: String(c?.diff ?? "") }));
+  },
+  async catalogSources() {
+    return catalogSources(await call(Zen.CatalogSources()));
+  },
+  async catalogSetSource(e) {
+    return catalogSources(await call(Zen.CatalogSetSource(e)));
+  },
   async revealPageTemplates() {
     await call(Zen.RevealPageTemplates());
   },
@@ -643,7 +695,7 @@ const api: Api = {
       if (list.length) fn(list);
     });
   },
-  on(event: "workspace:changed" | "page:changed" | "workspace:opened" | "page:draft" | "plugin:stream" | "plugins:changed" | "layouts:changed" | "menu:new-page" | "menu:settings" | "menu:close-folder" | "workspace:opening" | "menu:new-site" | "menu:build-website" | "build:progress" | "pdf:export" | "menu:print-page" | "menu:find" | "menu:find-next" | "menu:find-previous" | "menu:zoom-in" | "menu:zoom-out" | "menu:zoom-reset" | "menu:search-folder" | "menu:selection-actions" | "menu:agent-panel" | "dictionary:changed" | "agents:changed" | "menu:updates" | "updates:changed" | "agent:output", fn: (p: any) => void): () => void {
+  on(event: "workspace:changed" | "page:changed" | "workspace:opened" | "page:draft" | "plugin:stream" | "plugins:changed" | "layouts:changed" | "menu:new-page" | "menu:settings" | "menu:close-folder" | "workspace:opening" | "menu:new-site" | "menu:build-website" | "build:progress" | "pdf:export" | "menu:print-page" | "menu:find" | "menu:find-next" | "menu:find-previous" | "menu:zoom-in" | "menu:zoom-out" | "menu:zoom-reset" | "menu:search-folder" | "menu:selection-actions" | "menu:agent-panel" | "dictionary:changed" | "agents:changed" | "catalog:changed" | "menu:updates" | "updates:changed" | "agent:output", fn: (p: any) => void): () => void {
     if (event === "agent:output") {
       return Events.On("agent:output", (e: { data: unknown }) => {
         const d = payload(e.data) as { id?: unknown; text?: unknown; done?: unknown; error?: unknown } | null;
@@ -660,7 +712,7 @@ const api: Api = {
     if (event === "menu:build-website") return Events.On("menu:build-website", () => fn(undefined));
     if (event === "menu:print-page") return Events.On("menu:print-page", () => fn(undefined));
     if (event === "menu:find" || event === "menu:find-next" || event === "menu:find-previous") return Events.On(event, () => fn(undefined));
-    if (event === "menu:selection-actions" || event === "menu:agent-panel" || event === "dictionary:changed" || event === "agents:changed") return Events.On(event, () => fn(undefined));
+    if (event === "menu:selection-actions" || event === "menu:agent-panel" || event === "dictionary:changed" || event === "agents:changed" || event === "catalog:changed") return Events.On(event, () => fn(undefined));
     if (event === "menu:zoom-in" || event === "menu:zoom-out" || event === "menu:zoom-reset") return Events.On(event, () => fn(undefined));
     if (event === "build:progress") {
       return Events.On("build:progress", (e: { data: unknown }) => {
