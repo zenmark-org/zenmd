@@ -39,6 +39,8 @@ type SiteOptions struct {
 	// Theme is the website's theme: a built-in (default, paper, docs, mono) or an allowed folder theme; "" =
 	// export.theme.name.
 	Theme string
+	// ThemeForm is the app's Theme part: its keys replace those of export.theme for this build (nil: the folder's).
+	ThemeForm *ThemeForm
 }
 
 // SiteEnv is what a build needs from outside; the CLI fills in the real ones
@@ -136,6 +138,14 @@ func WriteSite(env SiteEnv, b SiteOptions, stdout, stderr io.Writer) error {
 	}
 	for _, w := range twarn {
 		add("%s", w)
+	}
+	if b.ThemeForm != nil {
+		for _, w := range b.ThemeForm.apply(&th) {
+			add("%s", w)
+		}
+		if b.Theme != "" {
+			th.Name = b.Theme
+		}
 	}
 	stheme, twarn := siteTheme(root, st.trust, th)
 	for _, w := range twarn {

@@ -146,7 +146,7 @@ func (c *Config) Theme() (Theme, []string) {
 		if !ok {
 			warn(k, "must be text; left out")
 		}
-		return s, ok
+		return s, ok && s != "" // an empty value is not set (Settings empties a field so)
 	}
 	if s, ok := m["scheme"].(string); ok && ValidScheme(s) {
 		t.Scheme = s
@@ -238,6 +238,9 @@ func themeTokens(v any, where string) (map[string]string, []string) {
 			continue
 		}
 		s, ok := x.(string)
+		if ok && s == "" {
+			continue // not set
+		}
 		if !ok || !ValidToken(k, s) {
 			warns = append(warns, fmt.Sprintf("%s.%s: not a valid %s; the default is kept", where, k, tokenKinds[k]))
 			continue
@@ -266,6 +269,9 @@ func themeCSS(v any, where, ext string) ([]string, []string) {
 	var out, warns []string
 	for i, x := range list {
 		s, ok := x.(string)
+		if ok && s == "" {
+			continue
+		}
 		p, okp := ThemePath(s)
 		if !ok || !okp || !hasExt(p, ext) {
 			warns = append(warns, fmt.Sprintf("%s[%d]: must be a %s file inside the folder; left out", where, i, ext))
