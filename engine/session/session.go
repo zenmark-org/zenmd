@@ -197,6 +197,7 @@ type Session struct {
 	now        func() time.Time // the clock of the print cover's date
 	buildMu    sync.Mutex
 	building   *runningBuild // the build in progress (buildui.go), guarded by buildMu
+	preview    string        // the temporary folder of the last theme preview (theme.go), guarded by buildMu
 	trust      *extplugins.Trust
 	lbase      *layouts.Registry  // built-in layouts
 	dbase      *dialects.Registry // markdown dialects the build has
@@ -332,6 +333,12 @@ func (s *Session) Close() {
 	scriptplugins.Reset() // the script helpers go with them
 	s.streams.cancelAll()
 	s.streams.wait(3 * time.Second)
+	s.buildMu.Lock()
+	if s.preview != "" {
+		_ = os.RemoveAll(s.preview) // the last theme preview
+		s.preview = ""
+	}
+	s.buildMu.Unlock()
 }
 
 // emit sends an event unless there is nobody to send it to.

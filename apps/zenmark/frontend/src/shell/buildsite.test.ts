@@ -306,7 +306,7 @@ test("Theme: a radio group Auto, Light (white), Dark (black); auto by default, f
   const group = d.el.querySelector<HTMLElement>("[data-field=scheme]")!;
   expect(group.getAttribute("role")).toBe("radiogroup");
   const label = document.getElementById(group.getAttribute("aria-labelledby")!)!;
-  expect(label.textContent).toBe("Theme");
+  expect(label.textContent).toBe("Scheme");
   const radios = Array.from(group.querySelectorAll<HTMLInputElement>("input[type=radio]"));
   expect(radios.map((r) => [r.value, r.checked])).toEqual([["auto", true], ["light", false], ["dark", false]]);
   expect(Array.from(group.querySelectorAll(".zen-buildsite-choice-name")).map((n) => n.textContent)).toEqual(["Auto", "Light (white)", "Dark (black)"]);
@@ -397,4 +397,114 @@ test("no lini choice without it", async () => {
     const saved = f.to("saveBuildDefaults")[0];
     if (saved) expect("lini" in (saved.args[0] as object)).toBe(false);
   }
+});
+
+// ---- the Theme part (engine/export-theme) ----
+const THEMES = [
+  { id: "default", description: "The app's own look.", source: "builtin" as const, status: "on" as const, problem: "" },
+  { id: "paper", description: "Warm.", source: "builtin" as const, status: "on" as const, problem: "" },
+  { id: "brand", description: "Ours.", source: "folder" as const, status: "undecided" as const, problem: "" },
+];
+const themeApi = (over: Partial<BuildApi> = {}): Partial<BuildApi> => ({
+  themes: vi.fn(() => Promise.resolve(THEMES.map((t) => ({ ...t })))),
+  themeTrust: vi.fn(() => Promise.resolve()),
+  pickThemeFile: vi.fn((kind: string) => Promise.resolve(kind === "logo" ? "images/logo.svg" : "")),
+  previewTheme: vi.fn(() => Promise.resolve()),
+  ...over,
+});
+const themeField = (root: HTMLElement, name: string) => root.querySelector<HTMLInputElement>(`[data-theme-field=${name}]`)!;
+
+test("Theme part: a theme picker of the shared radio pieces, the built-ins and the folder's themes; default first", async () => {
+  const { d } = await open(themeApi());
+  await settle();
+  const group = d.el.querySelector<HTMLElement>("[data-field=theme]")!;
+  expect(group.className).toBe(d.el.querySelector("[data-field=opens]")!.className);
+  const radios = Array.from(group.querySelectorAll<HTMLInputElement>("input[type=radio]"));
+  expect(radios.map((r) => [r.value, r.checked])).toEqual([["default", true], ["paper", false], ["brand", false]]);
+  // A folder theme that is not allowed yet cannot be chosen; Allow… asks.
+  expect(radios[2].disabled).toBe(true);
+  const allow = Array.from(group.querySelectorAll<HTMLButtonElement>("button")).find((b) => b.textContent === "Allow…")!;
+  allow.click();
+  await settle();
+  expect(radios.length).toBe(3);
+});
+
+test("Theme part: fields filled from the folder's export.theme, sent with the build and the save", async () => {
+  const theme = { name: "paper", accent: "#0b5fff", text: "", background: "", fontBody: "Georgia, serif", fontUI: "", logo: "images/logo.svg", favicon: "", footer: "© Ada", css: "" };
+  const { f, d, btn } = await open(themeApi({ buildOptions: () => Promise.resolve({ ...OPTIONS, theme }) }));
+  await settle();
+  expect(d.el.querySelector<HTMLInputElement>("[data-field=theme] input[value=paper]")!.checked).toBe(true);
+  expect(themeField(d.el, "accent").value).toBe("#0b5fff");
+  expect(themeField(d.el, "fontBody").value).toBe("Georgia, serif");
+  expect(themeField(d.el, "logo").value).toBe("images/logo.svg");
+  expect(themeField(d.el, "footer").value).toBe("© Ada");
+  themeField(d.el, "background").value = "#fffff0";
+  btn("Export").click();
+  await settle();
+  expect(f.to("buildWebsite")[0].args[0]).toMatchObject({ theme: { ...theme, background: "#fffff0" } });
+  f.finish(RESULT);
+  await settle();
+  btn("Build Again").click();
+  btn("Save as folder defaults").click();
+  await settle();
+  expect(f.to("saveBuildDefaults")[0].args[0]).toMatchObject({ theme: { ...theme, background: "#fffff0" } });
+});
+
+test("Theme part: no theme in the folder and nothing set sends no theme; colour fields are text fields with a swatch", async () => {
+  const { f, d, btn } = await open(themeApi());
+  await settle();
+  const accent = themeField(d.el, "accent");
+  expect(accent.type).toBe("text");
+  const swatch = accent.parentElement!.querySelector<HTMLElement>(".zen-buildsite-swatch")!;
+  expect(swatch).not.toBeNull();
+  expect(swatch.getAttribute("aria-hidden")).toBe("true");
+  btn("Export").click();
+  await settle();
+  expect(f.to("buildWebsite")[0].args[0]).not.toHaveProperty("theme");
+  f.finish(RESULT);
+});
+
+test("Theme part: the logo, favicon and stylesheet pickers fill their fields from the folder; cancelling keeps them", async () => {
+  const { d, btn } = await open(themeApi());
+  await settle();
+  const choose = Array.from(d.el.querySelectorAll<HTMLButtonElement>("button")).filter((b) => b.textContent === "Choose…");
+  expect(choose.length).toBe(4); // the output folder, the logo, the favicon and your stylesheet
+  choose[1].click();
+  await settle();
+  expect(themeField(d.el, "logo").value).toBe("images/logo.svg");
+  themeField(d.el, "css").value = "kept.css";
+  choose[3].click();
+  await settle();
+  expect(themeField(d.el, "css").value).toBe("kept.css");
+  expect(btn("Export")).toBeTruthy();
+});
+
+test("Theme part: Preview builds with the form's options into a temporary folder, not the export", async () => {
+  const preview = vi.fn(() => Promise.resolve());
+  const { f, d, btn } = await open(themeApi({ previewTheme: preview }));
+  await settle();
+  d.el.querySelector<HTMLInputElement>("[data-field=theme] input[value=paper]")!.click();
+  btn("Preview").click();
+  await settle();
+  expect(preview).toHaveBeenCalledTimes(1);
+  expect((preview.mock.calls[0] as unknown[])[0]).toMatchObject({ theme: { name: "paper" } });
+  expect(f.to("buildWebsite")).toHaveLength(0);
+  // A failing preview shows the cause.
+  const failing = await open(themeApi({ previewTheme: () => Promise.reject(new Error("Accent must be a CSS colour")) }));
+  await settle();
+  failing.btn("Preview").click();
+  await settle();
+  expect(failing.d.el.querySelector(".zen-buildsite-error")!.textContent).toBe("Accent must be a CSS colour");
+});
+
+test("Theme part: the fields are locked while building; without the services there is no Preview", async () => {
+  const { f, d, btn } = await open(themeApi());
+  await settle();
+  btn("Export").click();
+  await settle();
+  for (const n of ["accent", "text", "background", "fontBody", "fontUI", "logo", "favicon", "footer", "css"]) expect(themeField(d.el, n).disabled, n).toBe(true);
+  expect(btn("Preview").disabled).toBe(true);
+  f.finish(RESULT);
+  const bare = await open();
+  expect(bare.btn("Preview")).toBeUndefined();
 });

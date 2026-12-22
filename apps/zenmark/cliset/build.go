@@ -28,5 +28,5 @@ func BuildSiteWith(reg *plugins.Registry, lay *enginelayouts.Registry, dia *dial
 }
 
 func siteOptions(b cli.Build) session.SiteOptions {
-	return session.SiteOptions{Dir: b.Dir, Out: b.Out, Portable: b.Portable, Hosted: b.Hosted, Drafts: b.Drafts, NoDrafts: b.NoDrafts, Clean: b.Clean, NoPrint: b.NoPrint, Scheme: b.Scheme, Lini: b.Lini}
+	return session.SiteOptions{Dir: b.Dir, Out: b.Out, Portable: b.Portable, Hosted: b.Hosted, Drafts: b.Drafts, NoDrafts: b.NoDrafts, Clean: b.Clean, NoPrint: b.NoPrint, Scheme: b.Scheme, Lini: b.Lini, Theme: b.Theme}
 }

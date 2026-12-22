@@ -110,6 +110,12 @@ func (s *site) writePage(b *built) error {
 		}
 	}
 
+	if s.theme != nil {
+		for _, c := range s.theme.css {
+			css = append(css, escapePath(root+c))
+		}
+	}
+
 	var data template.HTML
 	script := ""
 	// Every page loads zen.js and carries its data: it also runs the top bar (ui/site-topbar).
@@ -161,12 +167,27 @@ func (s *site) writePage(b *built) error {
 	if strings.TrimSpace(title) == "" {
 		title = pg.Path
 	}
-	out, err := render(shellTmpl, shellData{
+	sd := shellData{
 		Lang: lang, Theme: themeAttr(s.o.Scheme), Title: title, CSP: csp(s.o.Portable), CSS: css,
 		Items:  s.navItems(s.in.Tree(), pg.Path, b.out),
 		Crumbs: crumbs, ArticleClass: article, Layout: layout,
 		Body: template.HTML(body), Data: data, Script: script,
-	})
+	}
+	if th := s.o.Theme; th != nil && s.theme != nil {
+		if s.theme.logo != "" {
+			sd.Brand = &brand{Logo: escapePath(root + s.theme.logo), Title: th.Title}
+		}
+		if s.theme.favicon != "" {
+			sd.Favicon = escapePath(root + s.theme.favicon)
+		}
+		if s.theme.social != "" {
+			sd.OGImage = escapePath(root + s.theme.social)
+		}
+		sd.OGTitle, sd.OGDesc = title, firstParagraph(body)
+		sd.Footer = th.Footer
+		sd.Switch = th.Switch && themeAttr(s.o.Scheme) == ""
+	}
+	out, err := render(shellTmpl, sd)
 	if err != nil {
 		return err
 	}

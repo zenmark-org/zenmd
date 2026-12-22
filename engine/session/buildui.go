@@ -11,6 +11,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io/fs"
 	"log/slog"
 	"os"
 	"path/filepath"
@@ -42,6 +43,9 @@ type BuildOptions struct {
 	// Lini is how Lini figures are drawn: "auto", "static" or "browser" (export.lini). Empty where the form has no
 	// such choice (a build without the lini add-on) and the folder says nothing; the build then uses export.lini.
 	Lini string `json:"lini,omitempty"`
+	// Theme is the Theme part of the form (engine/export-theme); nil leaves export.theme as the folder has it.
+	// BuildOptions always reads it from the folder's config, not from what was used last time.
+	Theme *ThemeForm `json:"theme,omitempty"`
 }
 
 // BuildResult is what a build did. Cancelled means the build stopped after a
@@ -163,6 +167,8 @@ func (s *Session) BuildOptions() (r0 BuildOptions, err error) {
 	if bc.Portable != nil {
 		o.Portable = *bc.Portable
 	}
+	theme, _ := config.Load(s.globalPath, root).Theme()
+	defer func() { r0.Theme = themeFormOf(theme) }()
 	if f, ok := s.readBuildFile(root); ok {
 		o = f.BuildOptions
 		o.Out = absOut(root, o.Out)
@@ -233,6 +239,15 @@ func (p *progressInput) Root() string {
 	return ""
 }
 
+func (p *progressInput) ThemeFile(path string) (fs.File, error) {
+	if t, ok := p.Input.(interface {
+		ThemeFile(string) (fs.File, error)
+	}); ok {
+		return t.ThemeFile(path)
+	}
+	return p.Input.WorkspaceFile(path)
+}
+
 func (p *progressInput) AssetFiles(kind, id string) []string {
 	if a, ok := p.Input.(interface {
 		AssetFiles(kind, id string) []string
@@ -273,6 +288,11 @@ func (s *Session) BuildWebsite(o BuildOptions) (r0 BuildResult, err error) {
 // of the left-out pages are not listed. progress, when set, is called after
 // each page. One build runs at a time.
 func (s *Session) Build(ctx context.Context, o BuildOptions, progress func(done, total int)) (BuildResult, error) {
+	return s.build(ctx, o, progress, true)
+}
+
+// build is Build; a preview (remember false) leaves the folder's remembered options and last output alone.
+func (s *Session) build(ctx context.Context, o BuildOptions, progress func(done, total int), remember bool) (BuildResult, error) {
 	root, err := s.buildFolder()
 	if err != nil {
 		return BuildResult{}, err
@@ -295,7 +315,9 @@ func (s *Session) Build(ctx context.Context, o BuildOptions, progress func(done,
 	if o.Out != "" {
 		o.Out = absOut(root, o.Out)
 	}
-	s.writeBuildFile(root, buildFile{BuildOptions: o, Last: prev.Last})
+	if remember {
+		s.writeBuildFile(root, buildFile{BuildOptions: o, Last: prev.Last})
+	}
 
 	var pi *progressInput
 	env := SiteEnv{GlobalPath: s.globalPath, Runtime: s.runtime, Registry: s.base, Layouts: s.lbase, Dialects: s.dbase, Version: s.version, Wrap: func(in site.Input) site.Input {
@@ -304,7 +326,7 @@ func (s *Session) Build(ctx context.Context, o BuildOptions, progress func(done,
 	}}
 	var stdout, stderr bytes.Buffer
 	start := time.Now()
-	err = WriteSite(env, SiteOptions{Dir: root, Out: o.Out, Portable: o.Portable, Hosted: !o.Portable, Drafts: o.Drafts, NoDrafts: !o.Drafts, Clean: o.Clean, NoPrint: !o.Print, Scheme: o.Scheme, Lini: o.Lini}, &stdout, &stderr)
+	err = WriteSite(env, SiteOptions{Dir: root, Out: o.Out, Portable: o.Portable, Hosted: !o.Portable, Drafts: o.Drafts, NoDrafts: !o.Drafts, Clean: o.Clean, NoPrint: !o.Print, Scheme: o.Scheme, Lini: o.Lini, ThemeForm: o.Theme}, &stdout, &stderr)
 	if err != nil {
 		return BuildResult{}, err
 	}
@@ -332,7 +354,9 @@ func (s *Session) Build(ctx context.Context, o BuildOptions, progress func(done,
 		}
 		res.Warnings = append(res.Warnings, w)
 	}
-	s.writeBuildFile(root, buildFile{BuildOptions: o, Last: res.Out})
+	if remember {
+		s.writeBuildFile(root, buildFile{BuildOptions: o, Last: res.Out})
+	}
 	return res, nil
 }
 
@@ -396,6 +420,14 @@ func (s *Session) SaveBuildDefaults(o BuildOptions, confirm bool) (r0 string, er
 	// Likewise the Lini choice: written when the form has one and it is not the default, or the folder has a value.
 	if bc, _, err := config.Load("", root).Build(); o.Lini != "" && (o.Lini != "auto" || err == nil && bc.Lini != "") {
 		keys = append(keys, config.StrKey("lini", o.Lini))
+	}
+	// The Theme part: a key is written when the form has a value or the folder had one.
+	if o.Theme != nil {
+		if err := o.Theme.check(); err != nil {
+			return "", err
+		}
+		had, _ := config.Load("", root).Theme()
+		keys = append(keys, o.Theme.keys(had)...)
 	}
 	return config.SaveExportKeys(root, keys, "Nothing to change: .zenmd.yml already has these export defaults.", confirm)
 }

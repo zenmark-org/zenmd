@@ -90,7 +90,14 @@ export:
   exclude: ["private/**"]
   theme:
     scheme: auto        # auto, light or dark (--scheme)
+    name: default       # default, paper, docs, mono or a folder theme (--theme)
+    tokens: { accent: "#0b5fff" }   # and dark:, css:, logo:, favicon:, social:, footer:, switch:
 ```
+
+`export.theme` (engine/export-theme) is documented for theme authors in
+docs/public/zenmd/reference/site-themes.md: the tokens, the built-in themes,
+`.zen/themes/<id>/theme.yml` and the stylesheet order. The tokens are written
+into `_zen/theme.css`; the app itself never reads them.
 
 The key was `build:` before; it is still read, with a note under Problems, and Save as folder defaults renames it.
 

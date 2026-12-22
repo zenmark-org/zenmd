@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | planned |
+| Status | done |
 | Target version | 0.7.0 |
 | Branch | `feature/export-theme` |
 | Wave | 44 |
@@ -128,6 +128,12 @@ UI consistency: the Theme part of Settings › Export › Website uses the expor
   2. Built-in themes and folder themes.
   3. The Settings Theme part and Preview.
   4. The PDF.
+- **As built (2026-12-21):**
+  - The theme-author contract is docs/public/zenmd/reference/site-themes.md, not docs/THEMES.md (CLAUDE.md: new docs go in docs/public or docs/wiki).
+  - CLI first: `--theme <name>` (`export.theme.name`, the action's `theme` input). Tokens, logo, favicon, social, footer, css and switch are config keys only, set in `.zenmd.yml` or by the Settings Theme part's Save as folder defaults.
+  - The PDF uses the fonts, the accent and the cover logo; `pdf: { css: true }` is not built yet (the PDF never loads `css:`).
+  - The theme form's fields carry `data-theme-field`, not `data-field`: they are not rows of export-options.json.
+  - Integration made outside Owns: engine/boundary_test.go (builtins/themes), internal/cli (`--theme`), action.yml and .github/actions/run.sh, kit/desktop (PickFileIn), apps/zenmark (Themes, ThemeTrust, PickThemeFile, PreviewTheme), the frontend api, engine/config/exportedit.go (a list replaced by a value).
 - **Out of scope:** replacing the site's HTML shell with custom templates (layouts already cover pages); JavaScript in themes; per-page themes.
 - **Changelog** (added by the lead): `Added: export.theme gives an exported website its own look (built-in themes, colours, fonts, logo, favicon, footer, your own stylesheet), set in .zenmd.yml or Settings › Export; the app stays black and white.`
 

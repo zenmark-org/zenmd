@@ -10,7 +10,7 @@
 # becomes ::error, ::warning or ::notice with line=. Annotations carry that
 # text only.
 #
-# Environment: ZM_FOLDER, ZM_OUTPUT, ZM_HOSTED, ZM_DRAFTS, ZM_SCHEME, ZM_CLEAN,
+# Environment: ZM_FOLDER, ZM_OUTPUT, ZM_HOSTED, ZM_DRAFTS, ZM_SCHEME, ZM_THEME, ZM_CLEAN,
 # ZM_PRINT, ZM_CHECK, GITHUB_OUTPUT.
 set -eu
 
@@ -101,6 +101,7 @@ set -- export site "$folder" -o "$output"
 if [ "${ZM_HOSTED:-true}" = true ]; then set -- "$@" --hosted; else set -- "$@" --portable; fi
 [ "${ZM_DRAFTS:-false}" != true ] || set -- "$@" --drafts
 [ -z "${ZM_SCHEME:-}" ] || set -- "$@" --scheme "$ZM_SCHEME"
+[ -z "${ZM_THEME:-}" ] || set -- "$@" --theme "$ZM_THEME"
 [ "${ZM_CLEAN:-true}" != true ] || set -- "$@" --clean
 [ "${ZM_PRINT:-true}" = true ] || set -- "$@" --no-print
 

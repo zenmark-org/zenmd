@@ -1,0 +1,10 @@
+description: A blue accent, sans-serif throughout and a wider measure.
+tokens:
+  accent: "#0b5fff"
+  focus: "#0b5fff"
+  font-body: '-apple-system, "Segoe UI", system-ui, sans-serif'
+  font-ui: '-apple-system, "Segoe UI", system-ui, sans-serif'
+  measure: 110ch
+dark:
+  accent: "#7aa7ff"
+  focus: "#7aa7ff"
