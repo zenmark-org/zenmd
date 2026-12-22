@@ -1,0 +1,23 @@
+id: readme
+name: README
+description: "A folder's home: Summary, Getting started and Contents"
+category: docs
+version: 1.0.0
+layout: docs
+fields:
+  title: { required: true }
+skeleton: |
+  # {{title}}
+
+  ## Summary
+
+  One paragraph: what this folder is for and who it is for.
+
+  ## Getting started
+
+  1. The first thing to do
+  2. The second thing to do
+
+  ## Contents
+
+  - [A page](page.md): what it holds

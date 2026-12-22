@@ -1,10 +1,46 @@
 id: planner
 name: Planner
 description: A roadmap, weekly plans, decision records, meeting notes and an ideas list
-version: 1.3.0
+version: 1.4.0
 order: 30
-requires: { layouts: [landing, wide], plugins: [diagram] }
 ask:
   title: { label: Plan title, default: "{{folder}}" }
   author: { label: Owner, default: "{{user}}" }
 ignore: [".DS_Store"]
+layout: landing
+home:
+  title: "{{title}}"
+  template: home
+  tagline: "Where we are going, and what we do this week"
+sections:
+  - id: roadmap
+    title: Roadmap
+    file: roadmap.md
+    template: roadmap
+  - id: weeks
+    title: Weeks
+    folder: weeks
+    template: week
+    index: { template: section-index, tagline: "Goals and a checklist for each week" }
+    pages:
+      - { file: "{{date}}.md", title: "Week of {{date}}" }
+  - id: ideas
+    title: Ideas
+    file: ideas.md
+    template: ideas
+  - id: decisions
+    title: Decisions
+    folder: decisions
+    template: decision
+    index: { template: section-index, tagline: "Why we chose what we chose" }
+    pages:
+      - { file: 0001-record-decisions.md, title: "0001. Record decisions" }
+      - { file: template.md, title: "0000. Title of the decision" }
+  - id: meetings
+    title: Meeting notes
+    folder: meetings
+    template: meeting
+    index: { template: section-index, tagline: "A template to copy for each meeting" }
+    pages:
+      - { file: template.md, title: "Meeting: topic" }
+templates: [roadmap, week, ideas, decision, meeting]

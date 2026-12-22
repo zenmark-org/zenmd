@@ -169,7 +169,19 @@ type Init struct {
 	// (print the template Template) and Update (bring Template to its newer version) say what to do,
 	// and ShowDir prints the whole templates folder.
 	Pages, Show bool
-	JSON        bool // zenmd templates list --json: the same list as JSON, with each template's category
+	JSON        bool // --json: zenmd templates list|show and zenmd blueprint show|check print JSON
+	// zenmd blueprint check <id>: build the blueprint into a temporary folder and check it (Check, Template).
+	// zenmd blueprint save <id> [folder]: make a blueprint of the folder Dir (Save, Template); KeepPages is
+	// --pages: "" or "all" keeps every section's pages as starting pages, "none" none, else a comma list of
+	// the pages (paths from the folder) to keep.
+	// zenmd blueprint add-section <folder> --title T: add a section to the folder Dir (AddSection, Title,
+	// SectionTemplate for --template, SectionFolder for --folder).
+	Check, Save, AddSection bool
+	KeepPages               string
+	Title                   string
+	SectionTemplate         string
+	SectionFolder           string
+	// zenmd blueprint show <id>: Show without Pages prints what the blueprint is made of (Made of, Needs).
 }
 
 // Initer does what `zenmd init` asks. It writes its result to stdout and notes
@@ -264,6 +276,8 @@ func Run(args []string, cwd string, stdout, stderr io.Writer, launch Launcher, b
 			return runTemplates(args[i+1:], cwd, stdout, stderr, initer)
 		case flags && first && arg == "catalog":
 			return runCatalog(args[i+1:], cwd, os.Stdin, stdout, stderr)
+		case flags && first && arg == "new":
+			return runNew(args[i+1:], cwd, stdout, stderr)
 		case flags && first && arg == "check":
 			return runCheck(args[i+1:], cwd, stdout, stderr)
 		case flags && first && arg == "search":
@@ -572,35 +586,58 @@ func runInit(args []string, cwd string, stdout, stderr io.Writer, initer Initer)
 	return 0
 }
 
-// runBlueprint parses the arguments after `zenmd blueprint`: list, or new <id>
-// [--from <id>]. The check, save and add-section commands come later.
+// runBlueprint parses the arguments after `zenmd blueprint`: list, show <id> [--json], new <id>
+// [--from <id>], check <id> [--json], save <id> [folder] [--pages all|none|<list>] and
+// add-section <folder> --title <text> [--template <id>] [--folder <name>].
 func runBlueprint(args []string, cwd string, stdout, stderr io.Writer, initer Initer) int {
 	in := Init{Values: map[string]string{}, Dir: cwd}
 	var rest []string
 	var perr error
+	given := map[string]bool{}
 	for i := 0; i < len(args) && perr == nil; i++ {
 		arg := args[i]
 		name, val, hasVal := strings.Cut(arg, "=")
+		value := func(dst *string, what string) {
+			switch {
+			case given[name]:
+				perr = usageError("more than one " + name + " given")
+			case hasVal && val != "":
+				*dst = val
+			case !hasVal && i+1 < len(args) && args[i+1] != "":
+				i++
+				*dst = args[i]
+			default:
+				perr = usageError(name + " needs " + what)
+			}
+			given[name] = true
+		}
 		switch {
 		case arg == "-h" || arg == "--help":
 			fmt.Fprint(stdout, usage)
 			return 0
+		case arg == "--json":
+			in.JSON = true
 		case name == "--from":
-			if in.From != "" {
-				perr = usageError("more than one --from given")
-			} else if hasVal && val != "" {
-				in.From = val
-			} else if !hasVal && i+1 < len(args) && args[i+1] != "" {
-				i++
-				in.From = args[i]
-			} else {
-				perr = usageError("--from needs a blueprint id")
-			}
+			value(&in.From, "a blueprint id")
+		case name == "--pages":
+			value(&in.KeepPages, "all, none or a list of pages")
+		case name == "--title":
+			value(&in.Title, "the section's title")
+		case name == "--template":
+			value(&in.SectionTemplate, "a page template id")
+		case name == "--folder":
+			value(&in.SectionFolder, "a folder name")
 		case strings.HasPrefix(arg, "-") && arg != "-":
 			perr = usageError("unknown option " + arg)
 		default:
 			rest = append(rest, arg)
 		}
+	}
+	abs := func(p string) string {
+		if filepath.IsAbs(p) {
+			return filepath.Clean(p)
+		}
+		return filepath.Join(cwd, p)
 	}
 	switch {
 	case perr != nil:
@@ -609,17 +646,46 @@ func runBlueprint(args []string, cwd string, stdout, stderr io.Writer, initer In
 		return fail(stderr, usageError("zenmd blueprint what? try: zenmd blueprint list"))
 	case rest[0] == "list" && len(rest) == 1 && in.From == "":
 		in.List = true
+	case rest[0] == "show" && len(rest) == 2 && in.From == "":
+		in.Show, in.Template = true, rest[1]
+	case rest[0] == "show":
+		return fail(stderr, usageError("zenmd blueprint show needs one id, for example: zenmd blueprint show techdocs"))
 	case rest[0] == "new" && len(rest) == 2:
 		in.New, in.Template = true, rest[1]
 	case rest[0] == "new":
 		return fail(stderr, usageError("zenmd blueprint new needs one id, for example: zenmd blueprint new mine --from techdocs"))
+	case rest[0] == "check" && len(rest) == 2:
+		in.Check, in.Template = true, rest[1]
+	case rest[0] == "check":
+		return fail(stderr, usageError("zenmd blueprint check needs one id, for example: zenmd blueprint check techdocs"))
+	case rest[0] == "save" && (len(rest) == 2 || len(rest) == 3):
+		in.Save, in.Template = true, rest[1]
+		if len(rest) == 3 {
+			in.Dir = abs(rest[2])
+		}
+	case rest[0] == "save":
+		return fail(stderr, usageError("zenmd blueprint save needs an id and may take a folder, for example: zenmd blueprint save mine docs"))
+	case rest[0] == "add-section" && len(rest) == 2:
+		in.AddSection, in.Dir = true, abs(rest[1])
+		if in.Title == "" {
+			return fail(stderr, usageError("zenmd blueprint add-section needs --title, for example: zenmd blueprint add-section docs --title Tutorials --template tutorial"))
+		}
+	case rest[0] == "add-section":
+		return fail(stderr, usageError("zenmd blueprint add-section needs the folder, for example: zenmd blueprint add-section docs --title Tutorials --template tutorial"))
 	case rest[0] == "list":
 		return fail(stderr, usageError("zenmd blueprint list takes nothing else"))
 	default:
-		return fail(stderr, usageError("unknown blueprint command "+rest[0]+" (list and new are there; check, save and add-section come later)"))
+		return fail(stderr, usageError("unknown blueprint command "+rest[0]+" (list, show, new, check, save and add-section)"))
 	}
-	if in.From != "" && !in.New {
+	switch {
+	case in.From != "" && !in.New:
 		return fail(stderr, usageError("--from goes with zenmd blueprint new"))
+	case in.JSON && !in.Show && !in.Check:
+		return fail(stderr, usageError("--json goes with zenmd blueprint show and check"))
+	case in.KeepPages != "" && !in.Save:
+		return fail(stderr, usageError("--pages goes with zenmd blueprint save"))
+	case (in.Title != "" || in.SectionTemplate != "" || in.SectionFolder != "") && !in.AddSection:
+		return fail(stderr, usageError("--title, --template and --folder go with zenmd blueprint add-section"))
 	}
 	if initer == nil {
 		return fail(stderr, errors.New("zenmd blueprint is not available in this build"))
@@ -650,8 +716,8 @@ func runTemplates(args []string, cwd string, stdout, stderr io.Writer, initer In
 		}
 	}
 	switch {
-	case in.JSON && !(len(rest) == 1 && rest[0] == "list"):
-		return fail(stderr, usageError("--json goes with zenmd templates list"))
+	case in.JSON && !(len(rest) == 1 && rest[0] == "list") && !(len(rest) == 2 && rest[0] == "show"):
+		return fail(stderr, usageError("--json goes with zenmd templates list and zenmd templates show"))
 	case in.ShowDir && len(rest) == 0:
 	case in.ShowDir:
 		return fail(stderr, usageError("zenmd templates --dir takes nothing else"))

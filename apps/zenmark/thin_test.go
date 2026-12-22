@@ -13,12 +13,12 @@ import (
 // Each one must be a one-line delegation: a single statement that calls a
 // method of the session (z.s) and returns its result.
 var delegating = []string{
-	"Page", "PageInfo", "Source", "Preview", "Save", "Lint", "CancelOpen", "CreatePage", "SuggestPageName", "NewTerm", "GlossaryFolders", "SelectionInfo", "AddWord", "RemoveWord",
+	"Page", "PageInfo", "Source", "Preview", "Save", "Lint", "CancelOpen", "CreatePage", "CreatePageFrom", "PageTemplateFor", "SuggestPageName", "NewTerm", "GlossaryFolders", "SelectionInfo", "AddWord", "RemoveWord",
 	"Plugins", "PluginTrust", "PluginStorageGet", "PluginStorageSet", "PluginStorageKeys",
 	"PluginInvoke", "PluginStream", "PluginCancel",
 	"Layouts", "LayoutTrust", "LayoutStorageGet", "LayoutStorageSet", "LayoutStorageKeys",
 	"BuildOptions", "BuildWebsite", "CancelBuild", "SaveBuildDefaults", "PDFDefaults", "SavePDFDefaults",
-	"SiteTemplates", "TemplatesDir", "ReorderNav", "SetNavHidden",
+	"SiteTemplates", "BlueprintTree", "TemplatesDir", "ReorderNav", "SetNavHidden",
 	"Dialects", "SetDialect", "DismissDialectHint", "DialectHint", "Checks", "SetCheck",
 }
 

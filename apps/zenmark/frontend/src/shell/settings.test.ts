@@ -53,20 +53,20 @@ const TEMPLATES: SiteTemplate[] = [
 
 const PAGES: PageTemplate[] = [
   {
-    id: "lesson", name: "Lesson <b>plan</b>", description: "A lesson with <i>steps</i>", version: "", layout: "course", category: "docs", categoryLabel: "Technical documentation", source: "folder", edited: false, path: "/Users/me/site/.zen/templates/lesson.yml",
+    id: "lesson", name: "Lesson <b>plan</b>", description: "A lesson with <i>steps</i>", version: "", layout: "course", plugins: [], usedBy: [], layoutRequires: [], category: "docs", categoryLabel: "Technical documentation", source: "folder", edited: false, path: "/Users/me/site/.zen/templates/lesson.yml",
     fields: [{ name: "title", type: "string", required: true, default: "" }, { name: "level", type: "string", required: false, default: "beginner" }],
     outline: [{ depth: 0, text: "heading: level 1, count 1" }, { depth: 0, text: "section: Steps" }, { depth: 1, text: "list: ordered, min-items 2" }, { depth: 0, text: "end" }],
     skeleton: "# {{title}}\n\n## Steps\n\n1. One\n", update: "", error: "", rules: ["lessons/**", "course/**"],
   },
   {
-    id: "how-to", name: "How-to guide", description: "Steps to one result", version: "1.0.0", layout: "docs", category: "docs", categoryLabel: "Technical documentation", source: "builtin", edited: true, path: "/Users/me/Library/Application Support/zenmark/templates/pages/how-to.yml",
+    id: "how-to", name: "How-to guide", description: "Steps to one result", version: "1.0.0", layout: "docs", plugins: [], usedBy: [], layoutRequires: [], category: "docs", categoryLabel: "Technical documentation", source: "builtin", edited: true, path: "/Users/me/Library/Application Support/zenmark/templates/pages/how-to.yml",
     fields: [{ name: "title", type: "string", required: true, default: "" }], outline: [], skeleton: "# {{title}}\n\nText\n", update: "1.1.0", error: "", rules: [],
   },
   {
-    id: "term", name: "Glossary term", description: "One term", version: "", layout: "term", category: "reference", categoryLabel: "Reference and glossary", source: "builtin", edited: false, path: "",
+    id: "term", name: "Glossary term", description: "One term", version: "", layout: "term", plugins: [], usedBy: [], layoutRequires: [], category: "reference", categoryLabel: "Reference and glossary", source: "builtin", edited: false, path: "",
     fields: [], outline: [], skeleton: "The definition.\n", update: "", error: "", rules: [],
   },
-  { id: "broken", name: "broken", description: "", version: "", layout: "", category: "other", categoryLabel: "Other", source: "custom", edited: false, path: "/x/pages/broken.yml", fields: [], outline: [], skeleton: "", update: "", error: "did not find expected <u>key</u>", rules: [] },
+  { id: "broken", name: "broken", description: "", version: "", layout: "", plugins: [], usedBy: [], layoutRequires: [], category: "other", categoryLabel: "Other", source: "custom", edited: false, path: "/x/pages/broken.yml", fields: [], outline: [], skeleton: "", update: "", error: "did not find expected <u>key</u>", rules: [] },
 ];
 
 type Opts = {
@@ -125,6 +125,15 @@ test("section list per build", () => {
   expect(list(["developer"])).toEqual(["Appearance", "Accessibility", "Developer"]);
   expect(list(["editor"])).toEqual(["Configuration", "Appearance", "Accessibility"]);
   expect(list(["reader"])).toEqual(["Configuration", "Appearance", "Accessibility", "Reader", "Checks", "Blueprints", "Templates", "Layouts", "Plugins"]);
+});
+
+test("the sections run Blueprints, Templates, Layouts, Plugins: the hierarchy from the top down", () => {
+  const { s } = setup();
+  const n = names(s);
+  expect(n.filter((x) => ["Blueprints", "Templates", "Layouts", "Plugins"].includes(x as string))).toEqual(["Blueprints", "Templates", "Layouts", "Plugins"]);
+  expect(n.indexOf("Blueprints") + 1).toBe(n.indexOf("Templates"));
+  expect(n.indexOf("Templates") + 1).toBe(n.indexOf("Layouts"));
+  expect(n.indexOf("Layouts") + 1).toBe(n.indexOf("Plugins"));
 });
 
 test("blueprints: below Reader in every build with the reader; without New Site it lists none and asks nothing", async () => {

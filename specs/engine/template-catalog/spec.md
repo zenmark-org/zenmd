@@ -332,6 +332,8 @@ phase 2, and the user to create the repository and the key.
 
 ## Notes
 
+- **Requires:** a pack's layouts and plugins come from `sitetemplates.Resolve` (engine/blueprint-hierarchy): `Tree.Needs`, not a hand-written `requires:`.
+
 - **Decisions to confirm with the user:**
   1. the name of the repository (`zenmark-org/templates`);
   2. `check: weekly` on by default, or off until turned on;

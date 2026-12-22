@@ -60,7 +60,21 @@ func (s *Session) structEnvLocked() structEnv {
 // check reads the page's template (frontmatter template:, else the folder's path rule for it) and
 // its layout's structure, and checks the page source against both. A page with neither has none.
 func (e structEnv) check(path string, src []byte) []StructureProblem {
-	return append(append(e.templateProblems(path, src), e.exampleProblems(src)...), e.pluginProblems(path, src)...)
+	ps, _, _ := e.checkPage(path, src)
+	return ps
+}
+
+// checkPage is check with the template the page follows and the outline of its sections.
+func (e structEnv) checkPage(path string, src []byte) ([]StructureProblem, TemplateWhy, []OutlineItem) {
+	tp, tpl, _, why := e.load(path, src)
+	ps := append(append(tp, e.exampleProblems(src)...), e.pluginProblems(path, src)...)
+	outline := []OutlineItem{}
+	if tpl != nil {
+		for _, o := range structure.Outline(structure.Analyse(src), tpl) {
+			outline = append(outline, OutlineItem{Text: o.Text, Depth: o.Depth, Present: o.Present, Optional: o.Optional, Line: o.Line, Anchor: o.Anchor})
+		}
+	}
+	return ps, why, outline
 }
 
 // exampleProblems is a suggestion for a page marked example: true, which a blueprint writes into its
@@ -78,26 +92,39 @@ func (e structEnv) exampleProblems(src []byte) []StructureProblem {
 
 // templateProblems is check without the plugins' CheckPage hooks.
 func (e structEnv) templateProblems(path string, src []byte) []StructureProblem {
-	out := []StructureProblem{}
+	out, _, _, _ := e.load(path, src)
+	return out
+}
+
+// load chooses the page's template and layout structure and checks the page against them. It returns the
+// problems, the two templates (nil for none) and why the page follows its template (see Why).
+func (e structEnv) load(path string, src []byte) (out []StructureProblem, tpl, lay *structure.Template, why TemplateWhy) {
+	out = []StructureProblem{}
+	why = TemplateWhy{Source: "none"}
 	if !e.cfg.Check("structure") {
-		return out // check.structure: false
+		return out, nil, nil, why // check.structure: false
 	}
 	if e.cfg == nil && e.layouts == nil && e.pages == nil {
-		return out
+		return out, nil, nil, why
 	}
 	meta, _, _ := config.SplitFrontmatter(src)
-	var tpl, lay *structure.Template
 	problem := func(msg, fix string) {
 		out = append(out, StructureProblem{Rule: "template", Message: msg, Fix: fix, Severity: structure.SevWarning, Line: 1})
 	}
 
 	id, optOut := e.force, false
-	if id == "" {
+	if id != "" {
+		why = TemplateWhy{Source: "option", ID: id}
+	} else {
 		switch v := meta["template"].(type) {
 		case bool:
 			optOut = !v
+			if optOut {
+				why = TemplateWhy{Source: "opt-out"}
+			}
 		case string:
 			id = strings.TrimSpace(v)
+			why = TemplateWhy{Source: "frontmatter", ID: id}
 		}
 	}
 	// A path rule such as releases/** is for the pages of the folder; the folder's own index.md (or the
@@ -107,6 +134,7 @@ func (e structEnv) templateProblems(path string, src []byte) []StructureProblem 
 		for _, r := range e.cfg.TemplateRules() {
 			if layouts.Match(r.Pattern, path) {
 				id = r.Name
+				why = TemplateWhy{Source: "rule", ID: id, Rule: r.Pattern}
 				break
 			}
 		}
@@ -120,6 +148,9 @@ func (e structEnv) templateProblems(path string, src []byte) []StructureProblem 
 			tpl = t
 		}
 	}
+	if tpl == nil && why.Source != "opt-out" {
+		why = TemplateWhy{Source: "none"}
+	}
 
 	if e.layouts != nil && e.cfg != nil {
 		choice := layouts.Resolve(path, meta, e.cfg.ForPage(meta).Layouts())
@@ -131,13 +162,19 @@ func (e structEnv) templateProblems(path string, src []byte) []StructureProblem 
 			}
 		}
 	}
+	if lay != nil {
+		why.Layout = lay.ID
+		if tpl == nil && why.Source != "opt-out" {
+			why.Source = "layout"
+		}
+	}
 	if tpl == nil && lay == nil {
-		return out
+		return out, nil, nil, why
 	}
 	for _, p := range structure.Check(structure.Analyse(src), tpl, lay) {
 		out = append(out, StructureProblem{Rule: p.Rule, Message: p.Message, Fix: p.Fix, Severity: p.Severity, Line: p.Line, Anchor: p.Anchor, Source: p.Source})
 	}
-	return out
+	return out, tpl, lay, why
 }
 
 // CheckOptions are the options of `zenmd check`.

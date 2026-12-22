@@ -51,10 +51,33 @@ export type SiteTemplate = {
   id: string; name: string; description: string; version: string;
   ask: { key: string; label: string; default: string; type?: string }[];
   builtin: boolean; update: string; error: string;
+  /** What it is made of (Settings › Blueprints › Made of): filled when the tree has been asked for (blueprintTree). */
+  tree?: BlueprintTree;
 };
+/** Layouts and plugins a blueprint needs (specs/engine/blueprint-hierarchy). */
+export type BlueprintNeeds = { layouts: string[]; plugins: string[] };
+/** One page of a blueprint: the home, a section, a section's index or a page, with its page template, layout and plugins. */
+export type BlueprintNode = {
+  role: "home" | "section" | "index" | "page";
+  /** With {{…}} left as written. */
+  title: string; file: string;
+  /** The page template id; "" only for a page made from a bare layout. */
+  template: string; layout: string; plugins: string[];
+  /** "" or the advice for an old key. */
+  note: string;
+  children: BlueprintNode[];
+};
+/** What a blueprint is made of, in sidebar order, and what it needs: worked out from its page templates. */
+export type BlueprintTree = { nodes: BlueprintNode[]; needs: BlueprintNeeds; written: BlueprintNeeds; missing: BlueprintNeeds; notes: string[] };
 /** A page template (Settings › Templates): where it comes from, its fields, structure outline and skeleton. */
 export type PageTemplate = {
   id: string; name: string; description: string; version: string; layout: string;
+  /** The plugins its structure uses, beside its layout. */
+  plugins: string[];
+  /** The ids of the blueprints that use it. */
+  usedBy: string[];
+  /** The plugins its layout itself requires. */
+  layoutRequires: string[];
   /** The group Settings lists it under: an id of the engine's fixed list ("other" for none) and its label. */
   category: string; categoryLabel: string;
   /** builtin: Zenmark's own (no copy on this Mac, or an installed copy in templates/pages); custom: a file you added to templates/pages; folder: the open folder's .zen/templates. */
@@ -75,6 +98,13 @@ export type PageTemplate = {
 };
 /** What an update did: path has the new version; inPlace when it replaced an untouched copy, else it is beside an edited one (.new). */
 export type TemplateUpdate = { path: string; inPlace: boolean };
+/** What Save This Folder as Blueprint… made (zenmd blueprint save). */
+export type BlueprintSaved = { path: string; sections: number; pages: number; templates: string[]; notes: string[] };
+export type BlueprintProblem = { page: string; line: number; severity: "error" | "warning"; rule: string; message: string; fix: string };
+/** The blueprint's preview: zenmd blueprint check, a folder made from the blueprint checked, and the notes on how it is made. */
+export type BlueprintCheck = { id: string; pages: number; errors: number; warnings: number; problems: BlueprintProblem[]; notes: string[] };
+/** What Add Section… made (the section's folder) and changed, as paths from the open folder. */
+export type SectionAdded = { folder: string; files: string[] };
 /** Build Website (ui/static-build). */
 /** The PDF form's options (apps/zenmark exportpdf.go); out is absolute from the app, and the form may send a path relative to the folder. */
 export type PdfOptions = { out: string; drafts: boolean; cover: boolean; open: boolean; pageSize?: string; margins?: string; header?: string; footer?: string };
@@ -135,10 +165,20 @@ export interface Api extends KitHost {
   openEnclosingFolder(): Promise<void>;
   // Site templates (core/init)
   siteTemplates(): Promise<SiteTemplate[]>;
+  /** What blueprint id is made of and needs (Settings › Blueprints). */
+  blueprintTree(id: string): Promise<BlueprintTree>;
   /** The native folder panel with New Folder enabled; "" when cancelled. */
   pickSiteFolder(): Promise<string>;
   /** Creates the site in dir (nothing is overwritten) and opens it. */
   createSite(id: string, dir: string, values: Record<string, string>): Promise<Startup>;
+  /** Starts a blueprint in the blueprints folder (zenmd blueprint new), from the blueprint `from` when given; returns its folder. */
+  newBlueprint(id: string, from: string): Promise<string>;
+  /** Makes a blueprint of the open folder (zenmd blueprint save); keepPages is "all", "none" or a comma list of pages. */
+  saveBlueprint(id: string, keepPages: string): Promise<BlueprintSaved>;
+  /** Builds the blueprint into a temporary folder and checks it (zenmd blueprint check). */
+  checkBlueprint(id: string): Promise<BlueprintCheck>;
+  /** Adds a section to the open folder (zenmd blueprint add-section); template and folder may be "". */
+  addSection(title: string, template: string, folder: string): Promise<SectionAdded>;
   /** Shows templates/blueprints in Finder. */
   revealTemplates(): Promise<void>;
   /** The templates folder (it holds blueprints/ and pages/), "" when there is none. */
@@ -207,6 +247,8 @@ export interface Api extends KitHost {
   revealInFinder(path: string): Promise<void>;
   /** The open folder as it is on disk, with each page's place in the Pages tree (ui/files-view). */
   fileTree(): Promise<FileTree>;
+  /** The pages with structure errors, for the sidebar's error mark. */
+  structureErrors(): Promise<string[]>;
   /** Finds text in every page of the open folder (ui/folder-search). */
   search(query: string, o: SearchOptions): Promise<SearchResult>;
   page(path: string): Promise<Page>;
@@ -238,6 +280,14 @@ export interface Api extends KitHost {
    * path. Rejects when the file exists or the name is not allowed.
    */
   createPage(name: string, layout: PageLayout): Promise<string>;
+  /**
+   * New Page with a template: creates name from the page template (its layout, required fields and skeleton; the
+   * title is the file name's when ""), and resolves to its path. "" lets the folder's path rule decide, "none"
+   * makes a plain page whatever the rules say. Rejects when the file exists or the template does not.
+   */
+  createPageFrom(name: string, template: string, title: string): Promise<string>;
+  /** The page template a path rule of the open folder gives the page name ("" for none; never for index.md or README.md). */
+  pageTemplateFor(name: string): Promise<string>;
   /** The name New Page offers in folder ("releases/"): v<next version> where the folder's path rule is release-notes, "" elsewhere. */
   suggestPageName(folder: string): Promise<string>;
   /** The folders that have a glossary index, for New Term… in the sidebar menu. */

@@ -72,6 +72,14 @@
   font-size: 11px;
   font-weight: 400;
 }
+/* The error mark of a page with structure errors: a bold "!" in the text colour, so it needs no colour to be read. */
+.zen-nav-problem {
+  flex: none;
+  margin-left: var(--space-2);
+  color: var(--fg);
+  font-size: 11px;
+  font-weight: 700;
+}
 .zen-nav-empty { padding: var(--space-3); color: var(--fg-muted); }
 
 .zen-crumbs {

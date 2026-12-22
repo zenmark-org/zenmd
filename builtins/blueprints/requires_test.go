@@ -11,6 +11,7 @@ import (
 	"gopkg.in/yaml.v3"
 
 	"github.com/zenmark-org/zenmd/builtins/blueprints"
+	"github.com/zenmark-org/zenmd/builtins/pagetemplates"
 	"github.com/zenmark-org/zenmd/builtins/plugins/check"
 	"github.com/zenmark-org/zenmd/builtins/plugins/codeblock"
 	"github.com/zenmark-org/zenmd/builtins/plugins/diagram"
@@ -59,7 +60,13 @@ func TestTemplatesDeclareNeeds(t *testing.T) {
 		if err != nil {
 			t.Fatalf("%s: %v", id, err)
 		}
-		declLayouts, declPlugins := set(tpl.Requires.Layouts), set(tpl.Requires.Plugins)
+		// what blueprint.yml writes, and what its page templates need (a blueprint on the model writes nothing)
+		tpl.PageSource = pagetemplates.FS
+		tree, err := enginetemplates.Resolve(tpl, builtinLayoutNeeds())
+		if err != nil {
+			t.Fatalf("%s: %v", id, err)
+		}
+		declLayouts, declPlugins := set(append(append([]string(nil), tpl.Requires.Layouts...), tree.Needs.Layouts...)), set(append(append([]string(nil), tpl.Requires.Plugins...), tree.Needs.Plugins...))
 		if len(declLayouts) == 0 {
 			t.Errorf("%s: requires.layouts is empty", id)
 		}

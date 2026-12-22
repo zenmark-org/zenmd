@@ -116,6 +116,10 @@ type Page struct {
 	// Structure is what the page lacks against its page template and its layout's structure
 	// (engine/structure), for Problems › Structure; empty when it follows them.
 	Structure []StructureProblem `json:"structure"`
+	// Template is the page template the page follows and why (Page Info); Outline is that template's named
+	// sections with what the page has (the editor's outline strip), [] when it follows none.
+	Template TemplateWhy   `json:"template"`
+	Outline  []OutlineItem `json:"outline"`
 }
 
 // AddonInfo is one add-on of an app's build as the frontend sees it (kit/addons).
@@ -704,10 +708,10 @@ func (sn renderSnap) render(path string, src []byte) (Page, error) {
 	p := Page{
 		Path: path, Title: rp.Title, HTML: rp.HTML, Layout: PageLayout{Name: rp.Layout.Name, Source: rp.Layout.Source},
 		Frontmatter: rp.Frontmatter, Breadcrumb: sn.crumbs,
-		Assets:    PageAssets{CSS: rp.Assets.CSS, JS: rp.Assets.JS},
-		Warnings:  rp.Warnings,
-		Structure: sn.structure.check(path, src),
+		Assets:   PageAssets{CSS: rp.Assets.CSS, JS: rp.Assets.JS},
+		Warnings: rp.Warnings,
 	}
+	p.Structure, p.Template, p.Outline = sn.structure.checkPage(path, src)
 	if p.Path == "" {
 		p.Path = path
 	}

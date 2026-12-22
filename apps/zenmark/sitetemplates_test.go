@@ -20,6 +20,7 @@ import (
 	"testing/fstest"
 	"time"
 
+	"github.com/zenmark-org/zenmd/builtins/pagetemplates"
 	"github.com/zenmark-org/zenmd/engine/lint"
 	"github.com/zenmark-org/zenmd/engine/plugins"
 	"github.com/zenmark-org/zenmd/engine/session"
@@ -322,7 +323,7 @@ func TestInitSite(t *testing.T) {
 	// A folder with a space is quoted in the hint, and one outside the current folder is shown in full.
 	spaced := filepath.Join(t.TempDir(), "my docs")
 	out, _, err = run(cli.Init{Dir: spaced, Template: "planner"})
-	if err != nil || !strings.Contains(out, "Created 12 files in "+spaced+" (Planner). Open it with: zenmd '"+spaced+"'") {
+	if err != nil || !strings.Contains(out, "Created 20 files in "+spaced+" (Planner). Open it with: zenmd '"+spaced+"'") {
 		t.Errorf("spaced: %q %v", out, err)
 	}
 	// An unknown template is a usage error naming the choices; the templates folder is not a target.
@@ -390,8 +391,9 @@ func presetFiles(id, date string) []string {
 			"explanation/architecture.md", "explanation/index.md", "getting-started/first-steps.md", "getting-started/index.md", "getting-started/installation.md",
 			"glossary/example-term.md", "glossary/index.md", "how-tos/example-task.md", "how-tos/index.md",
 			"reference/configuration.md", "reference/index.md", "troubleshooting/example-problem.md", "troubleshooting/index.md", "releases/index.md", "releases/v0.1.0.md"},
-		"learning": {".zenmd.yml", "index.md", "authoring.md", "glossary.md", "paths/first-path/index.md"},
-		"planner": {".zenmd.yml", "index.md", "decisions/0001-record-decisions.md", "decisions/template.md", "ideas.md", "meetings/template.md", "roadmap.md",
+		"learning": {".zen/templates/authoring.yml", ".zen/templates/course.yml", ".zen/templates/term.yml", ".zenmd.yml", "index.md", "authoring.md", "glossary/index.md", "glossary/example-term.md", "paths/index.md", "paths/first-path/index.md"},
+		"planner": {".zen/templates/decision.yml", ".zen/templates/ideas.yml", ".zen/templates/meeting.yml", ".zen/templates/roadmap.yml", ".zen/templates/week.yml", ".zenmd.yml", "index.md",
+			"decisions/0001-record-decisions.md", "decisions/index.md", "decisions/template.md", "ideas.md", "meetings/index.md", "meetings/template.md", "roadmap.md", "weeks/index.md",
 			"weeks/" + date + ".md"},
 	}[id]
 	// Every blueprint has an assets/ folder: a note in it and in each of its subfolders (text files, not pages).
@@ -417,8 +419,8 @@ func TestPresets(t *testing.T) {
 	date := time.Now().Format("2006-01-02")
 	layoutsWant := map[string]map[string]string{
 		"techdocs": {"index.md": "docs", "getting-started/index.md": "landing", "getting-started/installation.md": "docs", "explanation/architecture.md": "docs"},
-		"learning": {"index.md": "landing", "paths/first-path/index.md": "course", "glossary.md": "article", "authoring.md": "article"},
-		"planner":  {"index.md": "landing", "roadmap.md": "wide", "weeks/" + date + ".md": "article", "decisions/0001-record-decisions.md": "article"},
+		"learning": {"index.md": "landing", "paths/first-path/index.md": "course", "glossary/index.md": "glossary", "authoring.md": "docs"},
+		"planner":  {"index.md": "landing", "roadmap.md": "wide", "weeks/" + date + ".md": "docs", "decisions/0001-record-decisions.md": "docs"},
 	}
 	cards := map[string]int{"techdocs": -1, "learning": 3, "planner": 5}
 	for _, id := range []string{"techdocs", "learning", "planner"} {
@@ -479,7 +481,7 @@ func TestPresets(t *testing.T) {
 				}
 				return nil
 			})
-			if want := len(presetFiles(id, date)) - map[string]int{"techdocs": 14, "learning": 5, "planner": 5}[id]; len(files) != want { // the .zenmd.yml and the page templates are not pages
+			if want := len(presetFiles(id, date)) - map[string]int{"techdocs": 14, "learning": 8, "planner": 10}[id]; len(files) != want { // the .zenmd.yml and the page templates are not pages
 				t.Errorf("pages: %v", files)
 			}
 			for _, p := range files {
@@ -653,7 +655,7 @@ func TestPageTemplatesService(t *testing.T) {
 	cfg := t.TempDir()
 	z, dir := zenWith(t, cfg, map[string]string{"README.md": "# Home\n", ".zenmd.yml": "templates:\n  \"how-tos/**\": how-to\n  \"guides/**\": how-to\n"})
 	list, err := z.PageTemplates()
-	if err != nil || len(list) != 10 { // the built-in page templates
+	if err != nil || len(list) != len(pagetemplates.IDs) { // the built-in page templates
 		t.Fatalf("list: %d %v", len(list), err)
 	}
 	by := map[string]PageTemplate{}
@@ -778,10 +780,10 @@ func TestTemplatesCommand(t *testing.T) {
 	if err := os.MkdirAll(filepath.Join(root, ".zen", "templates"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(root, ".zen", "templates", "lesson.yml"), []byte("id: lesson\nname: Lesson\nlayout: docs\nfields:\n  title: { required: true }\nskeleton: |\n  # {{title}}\n"), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(root, ".zen", "templates", "chapter.yml"), []byte("id: chapter\nname: Chapter\nlayout: docs\nfields:\n  title: { required: true }\nskeleton: |\n  # {{title}}\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(root, ".zenmd.yml"), []byte("templates:\n  \"lessons/**\": lesson\n"), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(root, ".zenmd.yml"), []byte("templates:\n  \"lessons/**\": chapter\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	run := func(i cli.Init) (string, string, error) {
@@ -795,20 +797,20 @@ func TestTemplatesCommand(t *testing.T) {
 		t.Fatal(err)
 	}
 	lines := strings.Split(strings.TrimSpace(out), "\n")
-	var lesson string
+	var chapter string
 	n := 0
 	for _, l := range lines { // headings and blank lines between the groups; one line per template, indented
 		if strings.HasPrefix(l, "  ") {
 			n++
-			if strings.HasPrefix(strings.TrimSpace(l), "lesson") {
-				lesson = l
+			if strings.HasPrefix(strings.TrimSpace(l), "chapter") {
+				chapter = l
 			}
 		}
 	}
-	if n != 11 || !strings.Contains(lesson, "this folder") || !strings.Contains(out, "\nOther\n  lesson") || !strings.HasPrefix(out, "Technical documentation\n") {
+	if n != len(pagetemplates.IDs)+1 || !strings.Contains(chapter, "this folder") || !strings.Contains(out, "\nOther\n  chapter") || !strings.HasPrefix(out, "General pages\n") {
 		t.Errorf("list:\n%s", out)
 	}
-	if !strings.Contains(out, "how-to") || !strings.Contains(out, "built-in") || strings.Contains(out, "yours") || !strings.Contains(out, "1.0.1") {
+	if !strings.Contains(out, "how-to") || !strings.Contains(out, "built-in") || strings.Contains(out, "yours") || !strings.Contains(out, "1.1.0") {
 		t.Errorf("list lacks the installed ones:\n%s", out)
 	}
 	out, _, err = run(cli.Init{Show: true, Template: "how-to"})
@@ -817,7 +819,7 @@ func TestTemplatesCommand(t *testing.T) {
 			t.Errorf("show lacks %q:\n%s %v", want, out, err)
 		}
 	}
-	if out, _, _ = run(cli.Init{Show: true, Template: "lesson"}); !strings.Contains(out, "Rules here: lessons/**") {
+	if out, _, _ = run(cli.Init{Show: true, Template: "chapter"}); !strings.Contains(out, "Rules here: lessons/**") {
 		t.Errorf("rules:\n%s", out)
 	}
 	if _, _, err := run(cli.Init{Show: true, Template: "nosuch"}); err == nil || !strings.Contains(err.Error(), "nosuch") {
@@ -864,4 +866,59 @@ func TestPageSourceLabel(t *testing.T) {
 			t.Errorf("%s %v: %q, want %q", c.src, c.edited, got, c.want)
 		}
 	}
+}
+
+// Settings › Blueprints "Made of" and Settings › Templates "Plugins" / "Used by" (specs/engine/blueprint-hierarchy 10–11).
+func TestBlueprintTreeService(t *testing.T) {
+	z, _ := zenWith(t, t.TempDir(), map[string]string{"README.md": "# Home\n"})
+	tree, err := z.BlueprintTree("techdocs")
+	if err != nil || len(tree.Nodes) == 0 || tree.Nodes[0].Role != "home" || tree.Nodes[0].Template == "" {
+		t.Fatalf("tree: %+v %v", tree, err)
+	}
+	if !slices.Contains(tree.Needs.Layouts, "docs") {
+		t.Errorf("needs: %+v", tree.Needs)
+	}
+	b, _ := json.Marshal(tree)
+	for _, want := range []string{`"nodes":[`, `"needs":{`, `"missing":{`, `"notes":[`} {
+		if !strings.Contains(string(b), want) {
+			t.Errorf("json lacks %s: %s", want, b)
+		}
+	}
+	if _, err := z.BlueprintTree("nosuch"); err == nil {
+		t.Error("an unknown blueprint was accepted")
+	}
+	if _, err := z.BlueprintTree("../x"); err == nil {
+		t.Error("a bad id was accepted")
+	}
+	list, _ := z.PageTemplates()
+	for _, p := range list {
+		if p.Plugins == nil || p.UsedBy == nil {
+			t.Errorf("%s: plugins/usedBy are null: %+v", p.ID, p)
+		}
+		if p.ID == "section-index" && !slices.Contains(p.UsedBy, "techdocs") {
+			t.Errorf("section-index usedBy = %v", p.UsedBy)
+		}
+	}
+	by := map[string]PageTemplate{}
+	for _, p := range list {
+		by[p.ID] = p
+	}
+	if got := by["lesson"].LayoutRequires; !slices.Equal(got, []string{"check"}) { // layout course requires check
+		t.Errorf("lesson layoutRequires = %v", got)
+	}
+	if by["how-to"].LayoutRequires == nil || len(by["how-to"].LayoutRequires) != 0 {
+		t.Errorf("how-to layoutRequires = %#v, want []", by["how-to"].LayoutRequires)
+	}
+	if !strings.Contains(string(mustJSON(t, list[0])), `"usedBy":[`) || !strings.Contains(string(mustJSON(t, list[0])), `"layoutRequires":[`) {
+		t.Error("usedBy is not in the JSON")
+	}
+}
+
+func mustJSON(t *testing.T, v any) []byte {
+	t.Helper()
+	b, err := json.Marshal(v)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return b
 }

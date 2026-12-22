@@ -228,3 +228,42 @@
 .tok-c { color: var(--code-comment); font-style: italic; }
 .tok-m { color: var(--code-number); }
 .tok-f { color: var(--code-function); }
+
+/* ui/blueprints: the outline strip, the template's sections as a checklist, beside the source. It collapses to its
+   toggle. Black and white only; present is a ✓ and missing is the word, so no colour is needed. No animation. */
+.zen-editor-body { flex: 1; min-height: 0; display: flex; }
+.zen-editor-body > .zen-editor-panes { flex: 1 1 auto; min-width: 0; }
+.zen-editor-outline {
+  flex: none;
+  width: 200px;
+  display: flex;
+  flex-direction: column;
+  border-right: 1px solid var(--rule);
+  overflow-y: auto;
+  font-size: 13px;
+}
+.zen-editor-outline[hidden] { display: none; }
+.zen-editor-outline.is-collapsed { width: auto; }
+.zen-outline-toggle {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: var(--space-2);
+  color: var(--fg-muted);
+  text-align: left;
+}
+.zen-outline-toggle:hover { color: var(--fg); }
+.zen-outline-toggle:focus-visible { outline: 2px solid var(--fg); outline-offset: -2px; }
+.zen-outline-chevron::before { content: "▾"; }
+.zen-editor-outline.is-collapsed .zen-outline-chevron::before { content: "▸"; }
+.zen-editor-outline.is-collapsed .zen-outline-title { display: none; }
+.zen-outline-list { list-style: none; margin: 0; padding: 0 0 var(--space-2); }
+.zen-outline-item { display: flex; align-items: baseline; gap: var(--space-1); padding-top: 2px; padding-bottom: 2px; padding-right: var(--space-2); }
+.zen-outline-mark { flex: none; width: 1em; font-weight: 700; }
+.zen-outline-link { padding: 0; text-align: left; color: var(--fg); background: none; border: 0; }
+.zen-outline-link:hover { text-decoration: underline; }
+.zen-outline-link:focus-visible { outline: 2px solid var(--fg); outline-offset: 2px; }
+.zen-outline-name { min-width: 0; }
+.zen-outline-state { margin-left: auto; color: var(--fg-muted); font-size: 11px; }
+.zen-outline-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.zen-outline-item.is-missing .zen-outline-name { color: var(--fg-muted); }
