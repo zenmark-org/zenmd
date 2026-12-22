@@ -695,3 +695,13 @@ describe("wails api", () => {
     expect("maxTokens" in l[2]).toBe(false);
   });
 });
+
+describe("hostPlatform", () => {
+  it("reads the system from the Wails environment, macOS without one", async () => {
+    const { hostPlatform } = await import("./wails");
+    expect(hostPlatform({ OS: "windows" })).toBe("windows");
+    expect(hostPlatform({ OS: "linux" })).toBe("linux");
+    expect(hostPlatform({ OS: "darwin" })).toBe("darwin");
+    expect(hostPlatform(undefined)).toBe("darwin");
+  });
+});

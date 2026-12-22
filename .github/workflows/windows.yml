@@ -11,6 +11,9 @@ on:
   pull_request:
     paths:
       - '**.go'
+      - 'kit/ui/**'
+      - 'apps/zenmark/frontend/src/**'
+      - build/windows/**
       - go.mod
       - go.sum
       - .github/workflows/windows.yml
@@ -100,3 +103,43 @@ jobs:
           ZENMD_SITE_LINUX: ${{ runner.temp }}\site-linux
           ZENMD_SITE_OTHER: ${{ runner.temp }}\site-windows
         run: go test ./build -run 'TestSiteCompare|TestCompareSites' -count=1 -v
+
+  # 3. app builds Zenmark.exe (phase 2: WebView2 through Wails, no cgo) and runs the app's Go tests on Windows.
+  app:
+    runs-on: windows-latest
+    steps:
+      - run: git config --global core.autocrlf false
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - run: go install github.com/wailsapp/wails/v3/cmd/wails3@v3.1.0
+      - name: frontend
+        working-directory: apps/zenmark/frontend
+        run: npm ci
+      - name: bindings and frontend build
+        run: |
+          wails3 generate bindings -d apps/zenmark/frontend/bindings -clean=true -ts -i ./apps/zenmark
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          cd apps/zenmark/frontend
+          npx vite build
+      # Must pass: the Windows parts of the app (the menu, single instance, the DLL search, the resources).
+      - name: go test (Windows behaviour of the app)
+        run: go test -run 'Windows|Menu|SecondLaunch|MacBar' ./kit/desktop/... ./apps/zenmark/... ./build/windows/...
+      # Everything else in the app. Many of these tests are written with macOS paths (/Users/...) and the Mac's
+      # App Store rules, so this step reports what still needs a Windows version and does not fail the job.
+      - name: go test (the rest of the app)
+        continue-on-error: true
+        run: go test ./kit/desktop/... ./apps/zenmark/...
+      - name: build Zenmark.exe (x64 and arm64)
+        run: |
+          wails3 task windows:build ARCH=amd64
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          wails3 task windows:build ARCH=arm64 OUTPUT=bin/Zenmark-arm64.exe
+      - uses: actions/upload-artifact@v7
+        with:
+          name: zenmark-windows
+          path: bin/*.exe

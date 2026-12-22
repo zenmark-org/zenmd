@@ -7,6 +7,7 @@
 import type { AgentInfo, AgentRequest, AgentTurn } from "../host";
 import { openMenu, type MenuEntry } from "../nav/menu";
 import { el } from "../shell/dom";
+import { keyLabel } from "../shell/platform";
 import type { AgentEntry, AgentHost, AgentOrigin, AgentSession } from "./ask";
 import { lineEnd, lineOf, lineStart, sectionAt } from "./section";
 import { showStatus } from "./status";
@@ -192,7 +193,7 @@ export function createChat(o: ChatOptions): Chat {
     input.type = "radio";
     input.name = radioName;
     input.value = m.mode;
-    input.title = `${m.label} (⌘${m.key})`;
+    input.title = keyLabel(`${m.label} (⌘${m.key})`);
     label.append(input, el("span", "", m.label));
     radios.set(m.mode, input);
     modes.append(label);

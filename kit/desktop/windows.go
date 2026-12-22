@@ -392,6 +392,8 @@ func wailsWindowFactory(a *application.App, m *Windows) func(WindowSpec) Window 
 			Height: s.Height,
 			URL:    s.URL,
 			Hidden: true,
+			// Windows: the editor windows have the menu bar too.
+			UseApplicationMenu: true,
 		})
 		wireWindow(w, s.Name, m)
 		w.SetPosition(s.X, s.Y)
