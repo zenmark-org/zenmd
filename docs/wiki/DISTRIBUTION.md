@@ -178,7 +178,8 @@ installed per user with no admin rights (specs/packaging/windows, phase 3).
 
 ### Signing in CI (Windows)
 
-A tag stops without these repository secrets; a manual run builds an unsigned test bundle and publishes nothing.
+With none of these repository secrets, a tag releases without the Windows installer (the Mac app and the command line
+still ship); with only some of them it stops. A manual run builds an unsigned test bundle and publishes nothing.
 
 | Secret | What |
 |---|---|
