@@ -1,0 +1,15 @@
+/* Settings › Templates and the template catalog (specs/engine/template-catalog). Tokens only; the Settings frame's own classes do the rest. */
+.zen-catalog-top { display: flex; flex-direction: column; gap: var(--space-1); align-items: flex-start; }
+.zen-catalog-when { margin: 0; font-size: 11px; color: var(--fg-muted); }
+.zen-catalog-problems { margin: 0; padding: 0; list-style: none; font-size: 11px; line-height: 1.4; color: var(--fg-muted); overflow-wrap: anywhere; }
+.zen-catalog-problems:empty { display: none; }
+.zen-catalog-line { margin: var(--space-2) 0 0; max-width: 60ch; }
+.zen-catalog-changes { margin: var(--space-3) 0 0; padding: 0; list-style: none; }
+.zen-catalog-change-head { display: flex; gap: var(--space-2); align-items: baseline; font-weight: 600; }
+.zen-catalog-change-status { font-weight: 400; font-size: 12px; color: var(--fg-muted); }
+.zen-catalog-changes pre.zen-settings-file-preview { margin-top: var(--space-1); }
+.zen-catalog-form { display: grid; gap: var(--space-2); max-width: 46ch; }
+.zen-catalog-check { display: flex; gap: var(--space-2); align-items: center; }
+.zen-catalog-check[hidden] { display: none; }
+.zen-catalog-actions button[disabled] { cursor: not-allowed; }
+@media (prefers-reduced-motion: reduce) { .zen-catalog-top * { transition: none; animation: none; } }

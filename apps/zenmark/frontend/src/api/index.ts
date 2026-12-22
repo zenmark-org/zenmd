@@ -1,6 +1,6 @@
 // The typed client for the Go services. Types and the Api interface mirror
 // docs/wiki/PLAN.md "Service API" exactly; UI features import only from here.
-import type { AgentInfo, AgentOutput, AgentRequest, AssistCheck, FileTree, SearchOptions, SearchResult, NewTermResult, AddonInfo, Alert, BuildInfo, CheckInfo, DialectInfo, Draft, KitHost, LayoutSource, LintResult, OpenProgress, Page, PageInfo, PluginStreamEvent, SelectionInfo, Workspace as KitWorkspace } from "@zenmd/kit";
+import type { CatalogChange, CatalogItem, CatalogResult, CatalogSource, CatalogSourceEdit, AgentInfo, AgentOutput, AgentRequest, AssistCheck, FileTree, SearchOptions, SearchResult, NewTermResult, AddonInfo, Alert, BuildInfo, CheckInfo, DialectInfo, Draft, KitHost, LayoutSource, LintResult, OpenProgress, Page, PageInfo, PluginStreamEvent, SelectionInfo, Workspace as KitWorkspace } from "@zenmd/kit";
 import type { UpdatePrefs, UpdateStatus } from "../shell/updates";
 import { createFakeApi, sampleWorkspace, type FakeOptions } from "./fake";
 import { inApp, wailsReady } from "./detect";
@@ -187,6 +187,24 @@ export interface Api extends KitHost {
   pageTemplates(): Promise<PageTemplate[]>;
   /** Brings a newer built-in blueprint or page template to the user's copy: in place when it has no edits, else as <id>.new beside it. */
   updateTemplate(kind: "blueprint" | "page", id: string): Promise<TemplateUpdate>;
+  // The template catalog (Settings › Templates, New from Blueprint…; specs/engine/template-catalog)
+  /** What is installed and what the catalogs last checked list, from the cache (no network). */
+  catalogItems(): Promise<CatalogItem[]>;
+  /** Asks the sources now (index and signature only) and lists the result; a source that fails is reported by catalogSources. */
+  catalogCheck(): Promise<CatalogItem[]>;
+  /** Downloads, checks and installs template id (with the page templates a blueprint needs). */
+  catalogInstall(id: string): Promise<CatalogResult[]>;
+  /** Installs the newer version of each id: in place when it has no edits, else as <id>.new beside it. */
+  catalogUpdate(ids: string[]): Promise<CatalogResult[]>;
+  /** The new version beside an edited copy becomes the template; yours is kept as <id>.old. */
+  catalogUseNew(id: string): Promise<void>;
+  /** Deletes the new version beside an edited copy; this version is not offered again. */
+  catalogKeepMine(id: string): Promise<void>;
+  /** The files that differ between your copy and the new version beside it. */
+  catalogDiff(id: string): Promise<CatalogChange[]>;
+  catalogSources(): Promise<CatalogSource[]>;
+  /** Adds, removes, turns on or off a source (config.yml). An unsigned source needs confirmed. */
+  catalogSetSource(e: CatalogSourceEdit): Promise<CatalogSource[]>;
   /** Shows templates/pages in Finder. */
   revealPageTemplates(): Promise<void>;
   /** Writes the template to the open folder's .zen/templates/<id>.yml and returns that path. */
@@ -338,6 +356,8 @@ export interface Api extends KitHost {
   openReleasePage(): Promise<void>;
   /** Saves updates.check, updates.download and updates.install in config.yml. */
   setUpdatePrefs(p: UpdatePrefs): Promise<UpdateStatus>;
+  /** A catalog check or install finished: Settings › Templates and its update count read the catalog again. */
+  on(event: "catalog:changed", fn: () => void): () => void;
   on(event: "workspace:changed", fn: (w: Workspace) => void): () => void;
   /** Also delivered when another window saved the page ("editor:saved"). */
   on(event: "page:changed", fn: (e: { path: string; dependent?: boolean }) => void): () => void;

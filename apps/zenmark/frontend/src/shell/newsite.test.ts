@@ -447,3 +447,91 @@ test("a boolean ask is a check box with its default, and sends true or false", a
   await settle();
   expect(api2.site.createSite[0][2]).toEqual({ api: "true" });
 });
+
+// ---- Download: available blueprints that are not installed (specs/engine/template-catalog, behaviour 16)
+
+import type { CatalogItem } from "@zenmd/kit";
+const cat = (id: string, over: Partial<CatalogItem> = {}): CatalogItem => ({
+  id, kind: "blueprint", name: `Catalog ${id}`, description: `About ${id}`, installed: "", newest: "1.0.0", source: "official", state: "available", needs: "", changes: "",
+  layouts: [], plugins: [], templates: [], unsigned: false, outdated: false, hasNew: false, offline: false, ...over,
+});
+type CatRig = Rig & { installs: string[]; catalog: CatalogItem[] };
+function catRig(items: CatalogItem[]): CatRig {
+  const r = rig() as CatRig;
+  r.installs = [];
+  r.catalog = items;
+  Object.assign(r, {
+    catalogItems: async () => r.catalog.map((i) => ({ ...i })),
+    catalogInstall: async (id: string) => {
+      r.installs.push(id);
+      r.templates = [...r.templates, tpl(id, { builtin: false, name: `Catalog ${id}` })];
+      return [{ id, kind: "blueprint", version: "1.0.0", path: "", status: "installed", note: "" }];
+    },
+  });
+  return r;
+}
+
+test("download: an available blueprint that is not installed is listed last, marked Download; others (installed, needs, pages) are not", async () => {
+  const api = catRig([cat("course"), cat("techdocs", { installed: "1.0.0", state: "up-to-date" }), cat("future", { state: "needs", needs: "Zenmark 0.9" }), cat("note", { kind: "page" })]);
+  const o = open(api);
+  await settle();
+  expect(o.names()).toEqual(["techdocs", "learning", "broken", "planner", "course"]);
+  const c = o.cards()[4];
+  expect(c.textContent).toContain("Download");
+  expect(c.textContent).toContain("Catalog course");
+  expect(o.cards()[0].textContent).not.toContain("Download");
+  expect(api.installs).toEqual([]); // nothing is downloaded by listing
+});
+
+test("download: choosing it installs it first, then goes on as today (fields, folder, create)", async () => {
+  const api = catRig([cat("course")]);
+  const o = open(api);
+  await settle();
+  o.cards()[4].click();
+  await settle();
+  expect(api.installs).toEqual(["course"]);
+  expect(api.site.siteTemplates).toHaveLength(2); // listed again after the install
+  const now = o.cards().find((c) => c.dataset.template === "course")!;
+  expect(now.getAttribute("aria-checked")).toBe("true");
+  expect(now.textContent).not.toContain("Download");
+  expect(o.field("title")).not.toBeNull();
+  o.btn("Choose folder…").click();
+  await settle();
+  o.btn("Create").click();
+  await settle();
+  expect(api.site.createSite[0][0]).toBe("course");
+});
+
+test("download: a failed install says why and leaves the list and the choice as they were", async () => {
+  const api = catRig([cat("course")]);
+  api.catalogInstall = async () => { throw new Error("signature does not match"); };
+  const o = open(api);
+  await settle();
+  o.cards()[4].click();
+  await settle();
+  expect(o.q(".zen-newsite-error").textContent).toContain("signature does not match");
+  expect(o.cards()[0].getAttribute("aria-checked")).toBe("true");
+  expect(o.cards()[4].textContent).toContain("Download");
+});
+
+test("download: an offline source's blueprint cannot be chosen; a catalog that fails leaves the installed list alone; the arrows reach Download cards without installing", async () => {
+  const off = catRig([cat("course", { offline: true })]);
+  const a = open(off);
+  await settle();
+  expect(a.cards()[4].getAttribute("aria-disabled")).toBe("true");
+  a.cards()[4].click();
+  await settle();
+  expect(off.installs).toEqual([]);
+  const bad = catRig([cat("course")]);
+  bad.catalogItems = async () => { throw new Error("down"); };
+  const b = open(bad);
+  await settle();
+  expect(b.names()).toEqual(["techdocs", "learning", "broken", "planner"]);
+  const ok = catRig([cat("course")]);
+  const c = open(ok);
+  await settle();
+  c.cards()[3].focus();
+  c.cards()[3].dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true }));
+  expect(document.activeElement).toBe(c.cards()[4]);
+  expect(ok.installs).toEqual([]);
+});

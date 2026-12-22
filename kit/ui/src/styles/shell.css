@@ -412,6 +412,7 @@ h4.zen-plugin-help-title { font-size: 14px; }
 .zen-newsite-template:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 .zen-newsite-template-name { font-weight: 600; }
 .zen-newsite-template-hint, .zen-newsite-template-error { color: var(--fg-muted); font-size: 12px; line-height: 1.35; }
+.zen-newsite-template-download { border: 1px solid var(--rule); border-radius: 999px; padding: 0 6px; color: var(--fg-muted); font-size: 11px; }
 .zen-newsite-fields { display: grid; gap: var(--space-1); }
 .zen-newsite-field { display: grid; gap: var(--space-1); }
 .zen-newsite-input {

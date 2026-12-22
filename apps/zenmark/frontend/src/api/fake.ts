@@ -1,19 +1,20 @@
 // In-memory Api for development in a browser and for tests: a three-page
 // sample workspace, emit() to simulate Go events, and a record of every call.
 import { FEATURE_IDS, findSpans, type LogEntry } from "@zenmd/kit";
+import type { CatalogChange, CatalogItem, CatalogSource } from "@zenmd/kit";
 import type { AddonInfo, AgentInfo, AgentOutput, Api, CheckInfo, FileNode, FileTree, SearchOptions, SearchPage, SearchResult, BuildInfo, BuildProgress, Crumb, DialectInfo, Draft, SiteTemplate, BlueprintTree, PageTemplate, TemplateUpdate, BlueprintCheck, BlueprintSaved, SectionAdded, ThemeInfo, LayoutInfo, LintResult, NavNode, OpenProgress, Page, PdfExported, PdfOptions, PluginInfo, PluginStreamEvent, Startup, Workspace } from "./index";
 import type { UpdateStatus } from "../shell/updates";
 
 type Method = "startup" | "appReady" | "pickFolder" | "cancelOpen" | "closeFolder" | "openEnclosingFolder" | "reload"
   | "siteTemplates" | "blueprintTree" | "newBlueprint" | "saveBlueprint" | "checkBlueprint" | "addSection" | "pickSiteFolder" | "createSite" | "revealTemplates" | "templatesDir"
-  | "pageTemplates" | "updateTemplate" | "revealPageTemplates" | "copyPageTemplate" | "openPageTemplate"
+  | "pageTemplates" | "updateTemplate" | "revealPageTemplates" | "copyPageTemplate" | "openPageTemplate" | "catalogItems" | "catalogCheck" | "catalogInstall" | "catalogUpdate" | "catalogUseNew" | "catalogKeepMine" | "catalogDiff" | "catalogSources" | "catalogSetSource"
   | "buildOptions" | "buildWebsite" | "cancelBuild" | "saveBuildDefaults" | "pickBuildFolder" | "openBuiltSite" | "revealBuiltSite" | "themes" | "themeTrust" | "pickThemeFile" | "previewTheme"
   | "printPage" | "printSite" | "printWindow" | "exportPdf" | "revealExport" | "printReady" | "printFailed" | "pdfDefaults" | "savePdfDefaults" | "pickPdfFile" | "runPdfExport" | "previewPdf" | "openExport" | "pdfExportFailed" | "page" | "source" | "preview" | "save" | "openExternal" | "openEditor" | "lint" | "pageInfo" | "revealInFinder" | "openConfig" | "createPage" | "createPageFrom" | "pageTemplateFor" | "suggestPageName" | "newTerm" | "glossaryFolders" | "selectionInfo" | "addWord" | "removeWord" | "agents" | "agentPrompt" | "allowAgent" | "forgetAgent" | "setDefaultAgent" | "askAgent" | "cancelAgent" | "shareSelection" | "assistCheck"
   | "plugins" | "pluginTrust" | "pluginStorageGet" | "pluginStorageSet" | "pluginInvoke" | "pluginStream" | "pluginCancel" | "pluginStorageKeys"
   | "reorderNav" | "setNavHidden" | "fileTree" | "structureErrors" | "search" | "dialects" | "setDialect" | "dialectHint" | "dismissDialectHint" | "checks" | "setCheck"
   | "updateStatus" | "checkForUpdates" | "downloadUpdate" | "restartToUpdate" | "openReleasePage" | "setUpdatePrefs"
   | "logs" | "layouts" | "layoutTrust" | "layoutStorageGet" | "layoutStorageSet" | "layoutStorageKeys";
-type Events = { "workspace:changed": Workspace; "page:changed": { path: string; dependent?: boolean }; "workspace:opened": Startup; "page:draft": Draft; "plugin:stream": PluginStreamEvent; "plugins:changed": undefined; "layouts:changed": undefined; "menu:new-page": undefined; "menu:settings": undefined; "menu:close-folder": undefined; "workspace:opening": OpenProgress; "menu:new-site": undefined; "menu:build-website": undefined; "build:progress": BuildProgress; "pdf:export": PdfExported; "menu:print-page": undefined; "menu:find": undefined; "menu:find-next": undefined; "menu:find-previous": undefined; "menu:zoom-in": undefined; "menu:zoom-out": undefined; "menu:zoom-reset": undefined; "menu:search-folder": undefined; "menu:selection-actions": undefined; "menu:agent-panel": undefined; "dictionary:changed": undefined; "agents:changed": undefined; "menu:updates": undefined; "updates:changed": UpdateStatus; "agent:output": AgentOutput };
+type Events = { "workspace:changed": Workspace; "page:changed": { path: string; dependent?: boolean }; "workspace:opened": Startup; "page:draft": Draft; "plugin:stream": PluginStreamEvent; "plugins:changed": undefined; "layouts:changed": undefined; "menu:new-page": undefined; "menu:settings": undefined; "menu:close-folder": undefined; "workspace:opening": OpenProgress; "menu:new-site": undefined; "menu:build-website": undefined; "build:progress": BuildProgress; "pdf:export": PdfExported; "menu:print-page": undefined; "menu:find": undefined; "menu:find-next": undefined; "menu:find-previous": undefined; "menu:zoom-in": undefined; "menu:zoom-out": undefined; "menu:zoom-reset": undefined; "menu:search-folder": undefined; "menu:selection-actions": undefined; "menu:agent-panel": undefined; "dictionary:changed": undefined; "agents:changed": undefined; "catalog:changed": undefined; "menu:updates": undefined; "updates:changed": UpdateStatus; "agent:output": AgentOutput };
 
 /** A plugin as tests write it: the help and what it adds default to nothing. */
 export type PluginSeed = Omit<PluginInfo, "help" | "blocks" | "inlines" | "layouts" | "options" | "category" | "categoryLabel"> & Partial<Pick<PluginInfo, "help" | "blocks" | "inlines" | "layouts" | "options" | "category" | "categoryLabel">>;
@@ -80,6 +81,8 @@ export type FakeOptions = {
   pageRules?: Record<string, string>;
   /** What pageTemplates() lists. Default: a few of the built-in page templates, as installed on this Mac. */
   pageTemplates?: PageTemplate[];
+  /** The template catalog (catalog*()): the items it lists, its sources and what catalogDiff() answers. Default: only the official source, with nothing listed. */
+  catalog?: { items?: CatalogItem[]; sources?: CatalogSource[]; diff?: CatalogChange[] };
 };
 
 const SAMPLE_PAGE_TEMPLATES: PageTemplate[] = [
@@ -191,6 +194,8 @@ export type FakeApi = Api & {
   layoutList: LayoutInfo[];
   /** What updateTemplate() resolves to. Default: an in-place update. */
   updateResult: TemplateUpdate;
+  /** What the catalog calls work on (copies are returned); install, update, use-new, keep-mine and the source calls change it. Assignable. */
+  catalogState: { items: CatalogItem[]; sources: CatalogSource[]; diff: CatalogChange[] };
   /** What checkBlueprint() resolves to (a copy): a clean check by default. Assignable. */
   blueprintCheck: BlueprintCheck;
   /** What saveBlueprint() resolves to (path and id aside). Assignable. */
@@ -322,6 +327,7 @@ export function createFakeApi(options: FakeOptions = {}): FakeApi {
     "menu:agent-panel": new Set(),
     "dictionary:changed": new Set(),
     "agents:changed": new Set(),
+    "catalog:changed": new Set(),
     "menu:updates": new Set(),
     "updates:changed": new Set(),
     "agent:output": new Set(),
@@ -393,6 +399,11 @@ export function createFakeApi(options: FakeOptions = {}): FakeApi {
     blueprintCheck: { id: "", pages: 16, errors: 0, warnings: 0, problems: [], notes: [] },
     blueprintSaved: { sections: 2, pages: 3, templates: ["how-to"], notes: [] },
     sectionAdded: { folder: "tutorials", files: ["tutorials/index.md", "README.md", ".zenmd.yml"] },
+    catalogState: {
+      items: (options.catalog?.items ?? []).map((i) => ({ ...i })),
+      sources: (options.catalog?.sources ?? [{ name: "official", url: "https://templates.zenmark.example/", signed: true, off: false, official: true, lastChecked: "", cachedOn: "", problem: "" }]).map((x) => ({ ...x })),
+      diff: (options.catalog?.diff ?? []).map((c) => ({ ...c })),
+    },
     updateResult: { path: "/Users/me/Library/Application Support/zenmark/templates/pages/how-to.yml", inPlace: true },
     exportPath: "/Users/me/Documents/sample-docs.pdf",
     pdfDefaultsValue: { out: "/Users/me/sample-docs/exports/pdf/sample-docs.pdf", drafts: false, cover: true, open: true, pageSize: "auto", margins: "0.5in", header: "", footer: "" },
@@ -473,6 +484,79 @@ export function createFakeApi(options: FakeOptions = {}): FakeApi {
       return structuredClone(tree);
     }),
     updateTemplate: (kind, id) => call("updateTemplate", [kind, id], () => ({ ...api.updateResult })),
+    catalogItems: () => call("catalogItems", [], () => api.catalogState.items.map((i) => ({ ...i }))),
+    catalogCheck: () => call("catalogCheck", [], () => {
+      const at = new Date().toISOString();
+      api.catalogState.sources = api.catalogState.sources.map((s) => (s.off ? s : { ...s, lastChecked: at, problem: "", cachedOn: "" }));
+      api.emit("catalog:changed", undefined);
+      return api.catalogState.items.map((i) => ({ ...i }));
+    }),
+    catalogInstall: (id) => call("catalogInstall", [id], () => {
+      const it = api.catalogState.items.find((i) => i.id === id && !i.installed);
+      if (!it) throw new Error(`there is no template "${id}" to install`);
+      it.installed = it.newest;
+      it.state = "up-to-date";
+      api.emit("catalog:changed", undefined);
+      return [{ id, kind: it.kind, version: it.installed, path: "", status: "installed", note: "" }];
+    }),
+    catalogUpdate: (ids) => call("catalogUpdate", [ids], () => {
+      const out: { id: string; kind: string; version: string; path: string; status: string; note: string }[] = [];
+      for (const id of ids) {
+        const it = api.catalogState.items.find((i) => i.id === id && i.installed);
+        if (!it) throw new Error(`${id} is not installed`);
+        if (!it.outdated) continue;
+        if (it.state === "edited") { it.hasNew = true; out.push({ id, kind: it.kind, version: it.newest, path: `${id}.new`, status: "new-copy", note: "" }); continue; }
+        it.installed = it.newest;
+        it.outdated = false;
+        it.state = "up-to-date";
+        out.push({ id, kind: it.kind, version: it.installed, path: "", status: "updated", note: "" });
+      }
+      api.emit("catalog:changed", undefined);
+      return out;
+    }),
+    catalogUseNew: (id) => call("catalogUseNew", [id], () => {
+      const it = api.catalogState.items.find((i) => i.id === id && i.hasNew);
+      if (!it) throw new Error(`nothing is waiting beside ${id}`);
+      Object.assign(it, { installed: it.newest, hasNew: false, outdated: false, state: "up-to-date" });
+      api.emit("catalog:changed", undefined);
+    }),
+    catalogKeepMine: (id) => call("catalogKeepMine", [id], () => {
+      const it = api.catalogState.items.find((i) => i.id === id && i.hasNew);
+      if (!it) throw new Error(`nothing is waiting beside ${id}`);
+      Object.assign(it, { hasNew: false, outdated: false });
+      api.emit("catalog:changed", undefined);
+    }),
+    catalogDiff: (id) => call("catalogDiff", [id], () => {
+      if (!api.catalogState.items.some((i) => i.id === id)) throw new Error(`there is no template "${id}"`);
+      return api.catalogState.diff.map((c) => ({ ...c }));
+    }),
+    catalogSources: () => call("catalogSources", [], () => api.catalogState.sources.map((s) => ({ ...s }))),
+    catalogSetSource: (e) => call("catalogSetSource", [e], () => {
+      const list = api.catalogState.sources;
+      const at = list.findIndex((s) => s.name === e.name);
+      switch (e.action) {
+        case "add":
+          if (at >= 0) throw new Error(`there is already a source called ${e.name}`);
+          if (e.unsigned && !e.confirmed) throw new Error("Confirm that you trust this source: it has no key, so its catalog cannot be checked by a signature.");
+          if (!e.unsigned && !e.key) throw new Error("a source needs a key, or is unsigned");
+          list.push({ name: e.name, url: e.url, signed: !e.unsigned, off: false, official: false, lastChecked: "", cachedOn: "", problem: "" });
+          break;
+        case "remove":
+          if (at < 0) throw new Error(`there is no source called ${e.name}`);
+          if (list[at].official) throw new Error("the official source cannot be removed");
+          list.splice(at, 1);
+          break;
+        case "on":
+        case "off":
+          if (at < 0) throw new Error(`there is no source called ${e.name}`);
+          list[at] = { ...list[at], off: e.action === "off" };
+          break;
+        default:
+          throw new Error("the action must be add, remove, on or off");
+      }
+      api.emit("catalog:changed", undefined);
+      return list.map((s) => ({ ...s }));
+    }),
     revealPageTemplates: () => call("revealPageTemplates", [], () => undefined),
     copyPageTemplate: (id) => call("copyPageTemplate", [id], () => `.zen/templates/${id}.yml`),
     openPageTemplate: (id) => call("openPageTemplate", [id], () => undefined),

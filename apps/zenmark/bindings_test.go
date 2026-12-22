@@ -27,6 +27,7 @@ var serviceMethods = []string{
 	"AssistCheck",                                           // ui/selection-menu, phase 2f
 	"ShareSelection",                                        // ui/selection-menu, phase 3
 	"Themes", "ThemeTrust", "PickThemeFile", "PreviewTheme", // engine/export-theme
+	"CatalogCheck", "CatalogItems", "CatalogInstall", "CatalogUpdate", "CatalogUseNew", "CatalogKeepMine", "CatalogDiff", "CatalogSources", "CatalogSetSource", // engine/template-catalog, phase 3
 }
 
 func TestServiceMethodsUnchanged(t *testing.T) {

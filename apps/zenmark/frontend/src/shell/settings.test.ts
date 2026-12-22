@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
+import type { CatalogItem } from "@zenmd/kit";
 import type { LayoutInfo, PageTemplate, SiteTemplate } from "../api";
 import type { PluginSeed } from "../api/fake";
 import { createFakeApi, MYST_DIALECT, ZENMARK_BUILD } from "../api/fake";
@@ -71,12 +72,12 @@ const PAGES: PageTemplate[] = [
 
 type Opts = {
   hasWorkspace?: boolean; pageTemplates?: PageTemplate[]; plugins?: PluginSeed[]; layouts?: LayoutInfo[]; templates?: SiteTemplate[];
-  features?: string[]; sources?: Record<string, string>; dialects?: DialectInfo[];
+  features?: string[]; sources?: Record<string, string>; dialects?: DialectInfo[]; catalog?: { items?: CatalogItem[] };
   view?: Partial<Parameters<typeof createSettingsView>[0]>;
 };
 function setup(o: Opts = {}) {
   const api = createFakeApi({
-    plugins: o.plugins ?? [], layouts: o.layouts ?? [], templates: o.templates, pageTemplates: o.pageTemplates, sources: o.sources,
+    plugins: o.plugins ?? [], layouts: o.layouts ?? [], templates: o.templates, pageTemplates: o.pageTemplates, sources: o.sources, catalog: o.catalog,
     ...(o.dialects ? { dialects: o.dialects } : {}),
     ...(o.features ? { build: { features: o.features } } : {}),
   });
@@ -761,17 +762,69 @@ test("blueprints: Update available on the item, an Update button that says what 
 
 // ---- Templates (page templates): the Settings frame, items left and details right
 
+// ---- Templates: the catalog (specs/engine/template-catalog, behaviours 15-18)
+
+const CAT = (p: Partial<CatalogItem> & Pick<CatalogItem, "id">): CatalogItem => ({
+  kind: "page", name: p.id, description: "", installed: "", newest: "1.0.0", source: "official", state: "available", needs: "", changes: "",
+  layouts: [], plugins: [], templates: [], unsigned: false, outdated: false, hasNew: false, offline: false, ...p,
+});
+const CATALOG = [
+  CAT({ id: "how-to", name: "How-to guide", installed: "1.0.0", newest: "1.1.0", state: "update", outdated: true, changes: "Adds a recap." }),
+  CAT({ id: "glossary", name: "Glossary", description: "Terms.", state: "available" }),
+];
+const catSetup = (o: Opts = {}) => setup({ pageTemplates: PAGES, ...o, catalog: { items: CATALOG } } as Opts);
+
+test("templates catalog: Check for Updates on top, the groups Installed, Available and Sources, and the update count beside Templates", async () => {
+  const { s, api } = catSetup();
+  await go(s, "templates");
+  expect(btn(panel(s, "templates"), "Check for Updates")).toBeDefined();
+  const groups = Array.from(panel(s, "templates").querySelectorAll(".zen-settings-group-name")).map((g) => g.textContent);
+  expect(groups).toEqual(["Installed", "Available", "Sources"]);
+  expect(rows(s, "templates").map((r) => r.dataset.item)).toContain("available:page:glossary");
+  expect(tab(s, "templates").querySelector(".zen-settings-section-note")?.textContent).toBe("1");
+  expect(tab(s, "templates").getAttribute("aria-label")).toBe("Templates, 1 update");
+  expect(api.callsTo("catalogItems").length).toBeGreaterThan(0);
+});
+
+test("templates catalog: the installed template keeps its details (Layout, Used by) and gains the update", async () => {
+  const { s } = catSetup();
+  await go(s, "templates", "how-to");
+  const d = detail(s, "templates");
+  expect(d.textContent).toContain("Layout:");
+  expect(d.textContent).toContain("Adds a recap.");
+  expect(btn(d, "Update")).toBeDefined();
+});
+
+test("templates catalog: an available template installs from its details; catalog:changed reads the catalog again", async () => {
+  const { s, api } = catSetup();
+  await go(s, "templates", "available:page:glossary");
+  btn(detail(s, "templates"), "Install").click();
+  await settle();
+  expect(api.callsTo("catalogInstall")).toEqual([["glossary"]]);
+  const before = api.callsTo("catalogItems").length;
+  api.emit("catalog:changed", undefined);
+  await settle();
+  expect(api.callsTo("catalogItems").length).toBeGreaterThan(before);
+});
+
+test("templates catalog: a build without the reader has no Templates section, so no catalog call", async () => {
+  const { api } = setup({ features: ["nav"], pageTemplates: PAGES });
+  await settle();
+  expect(api.callsTo("catalogItems")).toHaveLength(0);
+});
+
+
 test("templates: items marked Built-in, Built-in · Edited, Custom or This folder, with Update available; the empty text stands in the left column", async () => {
   const { s, api } = setup({ pageTemplates: PAGES });
   await go(s, "templates");
   expect(api.callsTo("pageTemplates")).toHaveLength(1);
-  expect(rows(s, "templates").map((r) => r.dataset.item)).toEqual(["lesson", "how-to", "term", "broken"]);
+  expect(rows(s, "templates").map((r) => r.dataset.item)).toEqual(["lesson", "how-to", "term", "broken", "source:official", "source:add"]);
   const note = (id: string) => row(s, "templates", id).querySelector(".zen-settings-item-note")?.textContent ?? null;
   expect([note("lesson"), note("how-to"), note("term"), note("broken")]).toEqual(["This folder", "Built-in · Edited · Update available", "Built-in", "Invalid · Custom"]);
   expect(row(s, "templates", "lesson").querySelector(".zen-settings-item-label")!.textContent).toBe("Lesson <b>plan</b>");
   const e = setup({ pageTemplates: [] });
   await go(e.s, "templates");
-  expect(leftCol(e.s, "templates").textContent).toBe("No page templates.");
+  expect(leftCol(e.s, "templates").textContent).not.toContain("Installed"); // the catalog's Available and Sources groups stay
   const f = setup({});
   f.api.failNext("pageTemplates", new Error("down"));
   await go(f.s, "templates");
@@ -1169,10 +1222,10 @@ test("layouts grouped by category", async () => {
   expect(gl(s, "layouts").filter((x) => x?.startsWith("#")).join()).not.toContain("Technical documentation");
 });
 
-test("templates grouped by category", async () => {
+test("templates: grouped Installed, Available and Sources (the catalog); the category stays in the meta line", async () => {
   const { s } = setup({ pageTemplates: PAGES });
   await go(s, "templates");
-  expect(gl(s, "templates")).toEqual(["#Technical documentation (2)", "lesson", "how-to", "#Reference and glossary (1)", "term", "#Other (1)", "broken"]);
+  expect(gl(s, "templates")).toEqual(["#Installed (4)", "lesson", "how-to", "term", "broken", "#Sources (2)", "source:official", "source:add"]);
   // the folder's and your own keep their notes
   expect(row(s, "templates", "lesson").querySelector(".zen-settings-item-note")!.textContent).toBe("This folder");
   expect(row(s, "templates", "broken").querySelector(".zen-settings-item-note")!.textContent).toBe("Invalid · Custom");

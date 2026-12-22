@@ -60,6 +60,7 @@ type Zen struct {
 	logs    *desktop.LogRing // nil without the Developer panel's log (tests, headless)
 	menu    *menuState       // enabled state of the folder-only menu items; nil headless
 	export  exportState      // the last PDF export (exportpdf.go)
+	catalog catalogService   // the template catalog and its scheduled check (catalog.go)
 
 	globalPath  string        // config.yml: the agents and their permission file are read beside it (agents.go)
 	agentRuns   agentRuns     // the agents that are running
@@ -135,7 +136,8 @@ func newZen(o zenOptions) (*Zen, error) {
 
 func (z *Zen) close() {
 	z.agentRuns.stopAll() // an agent does not outlive the app
-	z.unshare()           // nor does what was shared with them
+	z.stopCatalogSchedule()
+	z.unshare() // nor does what was shared with them
 	z.s.Close()
 }
 

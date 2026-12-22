@@ -104,8 +104,9 @@ func Run(opts Options) error {
 		OnQuitCancelled: up.QuitCancelled,
 		OnStarted: func(*application.App, *application.WebviewWindow) error {
 			up.Start()
-			z.openInitial()     // the folder given on the command line (Startup may have done it)
-			z.s.PromptPending() // plugins of the folder given on the command line
+			z.startCatalogSchedule() // the scheduled catalog check (catalog.check)
+			z.openInitial()          // the folder given on the command line (Startup may have done it)
+			z.s.PromptPending()      // plugins of the folder given on the command line
 			z.s.PromptPendingLayouts()
 			return z.openStartupEditor(opts.Mode)
 		},
