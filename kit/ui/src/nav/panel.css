@@ -84,3 +84,9 @@
   cursor: pointer;
 }
 .zen-navside-option input { accent-color: var(--fg); }
+
+/* ui/heading-rail: while the rail shows (the sidebar folded), the reading area gives it 24px on the nav side, so the
+   rail never covers text and the page column stays centred in what is left. A margin, not padding, keeps the
+   reading area's scrollbar beside the rail rather than under it. */
+.zen-frame-rail[data-nav-side="left"] .zen-main { margin-left: var(--rail-width); }
+.zen-frame-rail[data-nav-side="right"] .zen-main { margin-right: var(--rail-width); }
