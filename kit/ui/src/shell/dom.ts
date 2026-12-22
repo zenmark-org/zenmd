@@ -1,12 +1,14 @@
-// Small DOM helpers. Text always goes in through textContent.
+// Small DOM helpers. Text always goes in through textContent. Shortcuts in a text or a title are written in the
+// Mac's glyphs and shown for the platform (keyLabel: "⇧⌘B" is "Ctrl+Shift+B" on Windows), here, in one place.
 import { icon, type IconName } from "./icons";
+import { keyLabel } from "./platform";
 
 export function el<K extends keyof HTMLElementTagNameMap>(
   tag: K, className = "", text = "",
 ): HTMLElementTagNameMap[K] {
   const node = document.createElement(tag);
   if (className) node.className = className;
-  if (text) node.textContent = text;
+  if (text) node.textContent = keyLabel(text);
   return node;
 }
 
@@ -14,7 +16,7 @@ export function button(label: string, onClick: () => void, opts: { className?: s
   const b = el("button", opts.className ?? "", opts.text ?? label);
   b.type = "button";
   if (opts.text !== undefined && opts.text !== label) b.setAttribute("aria-label", label);
-  if (opts.title) b.title = opts.title;
+  if (opts.title) b.title = keyLabel(opts.title);
   b.addEventListener("click", onClick);
   return b;
 }

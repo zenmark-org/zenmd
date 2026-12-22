@@ -16,6 +16,8 @@ follows [Semantic Versioning](https://semver.org) (see docs/wiki/VERSIONING.md).
 - Page Info shows which page template a page follows and why; pages with structure errors get a mark in the sidebar; the editor window has a collapsible outline of the template's sections (engine/templates-blueprints).
 - `zenmd blueprint check`, `save` and `add-section`, Settings › Blueprints › New Blueprint… and Save This Folder as Blueprint… with the check result in the preview, and Add Section… in the sidebar's menu on the home page (engine/templates-blueprints).
 - Settings › Blueprints shows what a blueprint is made of (sections, page templates, layouts, plugins); Settings › Templates shows each template's layout, plugins and the blueprints that use it (engine/blueprint-hierarchy).
+- Zenmark for Windows: the app on WebView2, with the menu bar in the window, Ctrl shortcuts and labels, and one running app that opens what a second launch is given (packaging/windows, phase 2).
+- zenmd for Windows (x64 and arm64), command line only: `zenmd_<v>_windows_<arch>.zip` on each release; plugin processes run in a Job Object (packaging/windows, phase 1).
 - Drag a folder or a markdown file onto the Zenmark window to open it, as File › Open… does: a folder opens as the workspace, a file opens alone (app/file-drop).
 
 ### Changed

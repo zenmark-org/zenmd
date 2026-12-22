@@ -603,6 +603,7 @@ func TestGlobalPathXDG(t *testing.T) {
 	}
 	h := t.TempDir()
 	t.Setenv("HOME", h)
+	t.Setenv("USERPROFILE", h) // Windows reads this one
 	t.Setenv("XDG_CONFIG_HOME", "")
 	got, err := GlobalPath()
 	if want := filepath.Join(h, ".config", "zenmark", "config.yml"); err != nil || got != want {
@@ -610,11 +611,13 @@ func TestGlobalPathXDG(t *testing.T) {
 	}
 	x := filepath.Join(h, "xdg")
 	t.Setenv("XDG_CONFIG_HOME", x)
+	t.Setenv("APPDATA", x) // Windows reads this one
 	got, err = GlobalPath()
 	if want := filepath.Join(x, "zenmark", "config.yml"); err != nil || got != want {
 		t.Errorf("set: %q, %v; want %q", got, err, want)
 	}
 	t.Setenv("XDG_CONFIG_HOME", "relative/dir")
+	t.Setenv("APPDATA", "relative/dir") // Windows reads this one
 	if got, err = GlobalPath(); err == nil {
 		t.Errorf("relative XDG_CONFIG_HOME: %q, want an error", got)
 	}

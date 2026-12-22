@@ -4,6 +4,7 @@
 import type { Workspace } from "../host";
 import { outlineOf, outlineRows, type OutlineItem } from "../nav/outline";
 import { button, el } from "./dom";
+import { keyLabel } from "./platform";
 import type { AppState, Ctx } from "./types";
 import "./single.css";
 
@@ -32,7 +33,7 @@ export function mountSingleSidebar(host: HTMLElement, o: { ctx: Ctx; openEnclosi
   const outline = el("div", "zen-single-outline");
   const foot = el("div", "zen-single-foot");
   const open = button("Open Enclosing Folder", () => o.openEnclosing(), { className: "ghost zen-sidebar-btn zen-single-folder" });
-  open.title = "Open Enclosing Folder (⇧⌘O)";
+  open.title = keyLabel("Open Enclosing Folder (⇧⌘O)");
   foot.append(open);
   body.append(outline, foot);
   host.append(body);

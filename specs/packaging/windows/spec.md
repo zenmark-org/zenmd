@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | specified |
+| Status | in progress (phases 1 and 2 built) |
 | Target version | Later (milestone "Later"); each phase gets a version when it's scheduled |
 | Branch | one per phase: `feature/windows-<phase>` |
 | Wave | 70–72, one phase per wave (numbers kept free until scheduled) |
@@ -159,7 +159,7 @@ platform: "darwin" | "windows" | "linux"
 | 5 | Config location, marker search stops at the profile | `engine/config/config_windows_test.go`, `internal/cli/open_windows_test.go` |
 | 6 | Same site output | CI: export the demo on Windows and compare to the Linux output (`build/sitecompare_test.go`) |
 | 7–8 | Release archives, CI job | reviewed by the lead; release dry run (`workflow_dispatch`) |
-| 9–13 | App: shortcuts, menu, dialogs, PDF, look | `kit/ui/src/shell/platform.test.ts`, `apps/zenmark/menu_windows_test.go`; the rest checked by hand on Windows 11 x64 and arm64 |
+| 9–13 | App: shortcuts, menu, dialogs, PDF, look | `kit/ui/src/shell/platform.test.ts`, `apps/zenmark/menu_platform_test.go` (runs on every OS), `kit/desktop/platform_windows_test.go`, `build/windows/resinfo/main_test.go`; the rest checked by hand on Windows 11 x64 and arm64 |
 | 14–16 | Installer, signing, update | release dry run; installing on a clean Windows 10 and 11 VM, by hand |
 
 ## UI
@@ -199,6 +199,9 @@ VoiceOver does today (checked by hand in phase 2).
     keyboard labels).
   - **Phase 3:** the release workflow's Windows jobs, and the secrets listed
     in `docs/wiki/DISTRIBUTION.md`.
+- **Phase 2 as built:** PDF export on Windows says to print to "Microsoft Print to PDF": Wails v3.1 keeps the
+  WebView2 object (`ICoreWebView2_7.PrintToPdf`) internal, so item 12's native PDF waits for Wails to expose it.
+  The Jump List and the `.md` registration come with the installer (phase 3).
 - **Decisions before scheduling:**
   - the signing route (Azure Trusted Signing needs an organisation
     identity);

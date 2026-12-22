@@ -221,7 +221,8 @@ commands run from inside it.
 
 `cmd/zenmd` is a second `zenmd` with no app in it: no Wails, no cgo
 (`CGO_ENABLED=0 go build ./cmd/zenmd`, or `task build:cli`). It builds for
-Linux and for macOS ([Linux install](../getting-started/installation.md#install-zenmd-on-linux)).
+Linux, macOS and Windows ([Linux install](../getting-started/installation.md#install-zenmd-on-linux),
+[Windows install](../getting-started/installation.md#install-zenmd-on-windows)).
 `zenmd version` says `(command line)` after the version. It links no add-ons,
 so its `zenmd version` lists none.
 
@@ -235,7 +236,7 @@ with 2:
 
 `zenmd templates --dir` and `zenmd init --dir` print the folder on both builds.
 On Linux the settings folder is `$XDG_CONFIG_HOME/zenmark`, or `~/.config/zenmark`
-when that isn't set.
+when that isn't set. On Windows it is `%AppData%\zenmark`.
 
 ## Exit codes
 

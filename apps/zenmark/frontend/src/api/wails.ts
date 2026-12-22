@@ -4,7 +4,7 @@ import { Events, Window } from "@wailsio/runtime";
 import { UpdatesService, Zen } from "../../bindings/github.com/zenmark-org/zenmd/apps/zenmark/index.js";
 // The headless service is unexported, so the generated index leaves it out.
 import * as HeadlessService from "../../bindings/github.com/zenmark-org/zenmd/apps/zenmark/headlessservice.js";
-import { FEATURE_IDS, type LogEntry } from "@zenmd/kit";
+import { FEATURE_IDS, type LogEntry, type Platform } from "@zenmd/kit";
 
 /** Resolves when Go has shown the main window (app:shown, kit/desktop); listened to from the start so it is not missed. */
 const windowShown = new Promise<void>((resolve) => {
@@ -269,7 +269,15 @@ function withSetup<T extends PdfOptions>(o: T) {
   return { ...o, pageSize: o.pageSize || "auto", margins: o.margins ?? "0.5in", header: o.header ?? "", footer: o.footer ?? "" };
 }
 
+/** The system the app runs on, as the Wails runtime was told it when the page loaded (no user-agent check). */
+export function hostPlatform(env: unknown = (globalThis as { _wails?: { environment?: { OS?: unknown } } })._wails?.environment): Platform {
+  const os = (env as { OS?: unknown } | undefined)?.OS;
+  return os === "windows" || os === "linux" ? os : "darwin";
+}
+
 const api: Api = {
+  // Read each time: the native side sets the environment as the page loads, maybe after this module ran.
+  get platform() { return hostPlatform(); },
   async startup(): Promise<Startup> {
     const s = (await call(Zen.Startup())) as Raw;
     const out: Startup = { workspace: workspace(s?.workspace), page: s?.page ?? "", mode: s?.mode === "edit" ? "edit" : "read" };

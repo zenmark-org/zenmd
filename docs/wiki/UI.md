@@ -199,6 +199,19 @@ keeps reading and follows the unsaved text live.
   Cancel. If the file changes on disk while dirty, a bar offers
   "Reload from disk" or "Keep mine".
 
+## Platforms
+
+The app looks the same on macOS and Windows (specs/packaging/windows). Only three things differ, and they come
+from `host.platform` in one place, `kit/ui/src/shell/platform.ts`; no view has its own Windows variant.
+
+- **Window frame.** The system's: traffic lights on macOS, the Windows caption buttons on Windows.
+- **Menu bar.** macOS has the global bar with the Zenmark menu. Windows has the bar in the window: File (with
+  Settings… and Exit), Edit, View, Window and Help (Check for Updates…, About). `apps/zenmark/menu.go`,
+  `menuSpecForOS`.
+- **Shortcut labels.** Written once in the Mac's glyphs ("Export ⇧⌘B"); `keyLabel` shows "Export Ctrl+Shift+B" on
+  Windows. `el` and `button` (`shell/dom.ts`) apply it to every text and title, so new labels need nothing; a title
+  set by hand goes through `keyLabel`. The keys already accept Ctrl or ⌘ (`shell/keys.ts`).
+
 ## Accessibility
 
 Landmarks: `nav` (sidebar), `header` (top bar), `main` (page/editor). All

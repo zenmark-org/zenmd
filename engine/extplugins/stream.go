@@ -57,7 +57,7 @@ func (p *Plugin) Stream(c context.Context, ctx plugins.Context, payload []byte, 
 					mu.Lock()
 					over = true
 					mu.Unlock()
-					killGroup(sp.cmd)
+					killGroup(sp)
 					return
 				}
 				if b == '\n' {
