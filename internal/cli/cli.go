@@ -262,6 +262,8 @@ func Run(args []string, cwd string, stdout, stderr io.Writer, launch Launcher, b
 			return runBlueprint(args[i+1:], cwd, stdout, stderr, initer)
 		case flags && first && arg == "templates":
 			return runTemplates(args[i+1:], cwd, stdout, stderr, initer)
+		case flags && first && arg == "catalog":
+			return runCatalog(args[i+1:], cwd, os.Stdin, stdout, stderr)
 		case flags && first && arg == "check":
 			return runCheck(args[i+1:], cwd, stdout, stderr)
 		case flags && first && arg == "search":

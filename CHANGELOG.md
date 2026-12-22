@@ -10,6 +10,8 @@ follows [Semantic Versioning](https://semver.org) (see docs/wiki/VERSIONING.md).
 - With the sidebar closed, a thin rail of lines shows the page's headings; hover a line to see its heading, rest on the rail for the whole outline, click to jump there (ui/heading-rail).
 - `zenmd mcp` lets agents read a folder's pages, search, problems and glossary, and the selection you share with them: Share with Agents in the selection menu, and Settings › Agents › Let an agent read this folder (ui/selection-menu).
 - `export.theme` gives an exported website its own look (built-in themes, colours, fonts, logo, favicon, footer, your own stylesheet), set in .zenmd.yml or Settings › Export; the app stays black and white (engine/export-theme).
+- `zenmd catalog install|pack|index`: install a blueprint or page template from a checked archive, and publish your own (engine/template-catalog, phase 1).
+- Template updates without an app update: `zenmd catalog check|update|use-new|keep-mine`, from the signed official catalog or your own sources (engine/template-catalog, phase 2).
 - Drag a folder or a markdown file onto the Zenmark window to open it, as File › Open… does: a folder opens as the workspace, a file opens alone (app/file-drop).
 
 ### Changed
