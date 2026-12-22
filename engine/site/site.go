@@ -76,6 +76,8 @@ type Options struct {
 	// Scheme forces the colours of every page: "light" or "dark" sets data-theme on <html>; "" and "auto" leave it to
 	// the reader's system (and the pages are as they were without the option).
 	Scheme string
+	// Theme is the site's own look (engine/export-theme); nil looks as the app.
+	Theme *Theme
 }
 
 // Report is what a build produced.
@@ -193,6 +195,7 @@ type site struct {
 	extras   map[string]bool // kind/id whose other files were copied
 	scripts  map[string]bool // every page script URL (canonical), known before pages are written
 	scriptOf map[string]bool // kind/id of every plugin or layout some page lists a script of
+	theme    *themeOut       // what the theme wrote, nil without a theme
 }
 
 type built struct {
@@ -317,6 +320,9 @@ func Build(in Input, o Options) (Report, error) {
 
 	if b, ok := s.pages[home]; ok {
 		s.home = b.page.Path
+	}
+	if err := s.prepareTheme(); err != nil {
+		return Report{}, err
 	}
 	for _, p := range s.order {
 		if err := s.writePage(s.pages[p]); err != nil {

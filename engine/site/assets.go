@@ -118,6 +118,24 @@ func (s *site) readAsset(a assetRef) ([]byte, error) {
 // copyWorkspace copies a file of the folder (an image) to the same path in
 // the output, once, and returns that path.
 func (s *site) copyWorkspace(p string) (string, error) {
+	return s.copyWorkspaceWith(p, s.in.WorkspaceFile)
+}
+
+// themeFiler is implemented by an Input that opens the files export.theme names (stylesheets and favicons as well
+// as images), with the same containment as WorkspaceFile. Without it a build reads them through WorkspaceFile.
+type themeFiler interface {
+	ThemeFile(path string) (fs.File, error)
+}
+
+// copyThemeFile copies a file named by export.theme.
+func (s *site) copyThemeFile(p string) (string, error) {
+	if tf, ok := s.in.(themeFiler); ok {
+		return s.copyWorkspaceWith(p, tf.ThemeFile)
+	}
+	return s.copyWorkspace(p)
+}
+
+func (s *site) copyWorkspaceWith(p string, open func(string) (fs.File, error)) (string, error) {
 	if err, done := s.wsFiles[p]; done {
 		return p, err
 	}
@@ -130,7 +148,7 @@ func (s *site) copyWorkspace(p string) (string, error) {
 		if s.outRel != "" && (p == s.outRel || strings.HasPrefix(p, s.outRel+"/")) {
 			return errors.New("inside the output folder")
 		}
-		f, err := s.in.WorkspaceFile(p)
+		f, err := open(p)
 		if err != nil {
 			if errors.Is(err, fs.ErrNotExist) {
 				return errors.New("not found")

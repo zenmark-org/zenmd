@@ -1,0 +1,23 @@
+description: A warm off-white page and a serif interface.
+tokens:
+  bg: "#fbf8f1"
+  bg-subtle: "#f3eee2"
+  fg: "#2b2722"
+  fg-muted: "#7a7166"
+  rule: "#e4dccb"
+  accent: "#8a4b1f"
+  focus: "#8a4b1f"
+  btn-bg: "#efe8d8"
+  btn-bg-hover: "#e6dcc6"
+  font-ui: '"Iowan Old Style", "Palatino", Georgia, serif'
+dark:
+  bg: "#1c1a17"
+  bg-subtle: "#25221e"
+  fg: "#ece4d6"
+  fg-muted: "#a39887"
+  rule: "#37322b"
+  accent: "#e0a46f"
+  focus: "#e0a46f"
+  btn-bg: "#2c2823"
+  btn-bg-hover: "#37322b"
+css: [paper.css]

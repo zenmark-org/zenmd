@@ -82,6 +82,62 @@ What isn't there: the Zenmark app and `zenmd export pdf`. `zenmd` or
 a website. The settings folder is `~/.config/zenmark`. See
 [the command reference](../reference/cli.md#the-command-line-build).
 
+## Install zenmd on Windows
+
+Windows has `zenmd` only, like Linux: no app and no PDF export. It exports
+websites, checks folders and runs `init` and `templates`. It needs no other
+software. It runs on Windows 10 (22H2) and Windows 11, on x64 (`amd64`) and
+ARM (`arm64`).
+
+1. Download `zenmd_<version>_windows_amd64.zip` (or `_arm64`) and `SHA256SUMS`
+   from the [releases page](https://github.com/zenmark-org/zenmd/releases),
+   into one folder, and open PowerShell there.
+2. Check the download. The two hashes must be the same:
+
+   ```powershell
+   $zip = "zenmd_<version>_windows_amd64.zip"
+   (Get-FileHash $zip -Algorithm SHA256).Hash
+   Select-String -Path SHA256SUMS -Pattern ([regex]::Escape($zip))
+   ```
+
+3. Unpack it and put `zenmd.exe` in a folder on your path. This keeps it in
+   `%LOCALAPPDATA%\Programs\zenmd` and adds that folder to your own `PATH`
+   (no administrator needed):
+
+   ```powershell
+   $dir = "$env:LOCALAPPDATA\Programs\zenmd"
+   New-Item -ItemType Directory -Force $dir | Out-Null
+   Expand-Archive $zip -DestinationPath $env:TEMP\zenmd-unpack -Force
+   Copy-Item "$env:TEMP\zenmd-unpack\*\zenmd.exe" $dir -Force
+   $path = [Environment]::GetEnvironmentVariable("Path", "User")
+   if (($path -split ";") -notcontains $dir) {
+     [Environment]::SetEnvironmentVariable("Path", "$path;$dir", "User")
+   }
+   ```
+
+4. Open a new PowerShell window and check it. You should see
+   `zenmd <version> (command line)`:
+
+   ```powershell
+   zenmd version
+   ```
+
+The settings folder is `%AppData%\zenmark`, so the global file is
+`%AppData%\zenmark\config.yml`, and the templates folder is next to it. A
+folder's `.zenmd.yml` and a `.git` folder mark a project the same way as on
+other systems; `zenmd` looks for them upwards from the page and stops at your
+user folder.
+
+:::tip{title="Line endings and paths"}
+Pages written on Windows, with CRLF line endings, give the same website as
+the same pages with LF. Links in pages always use `/`; the engine turns them
+into `\` only when it reads a file.
+:::
+
+What isn't there: the Zenmark app and `zenmd export pdf`. `zenmd` or
+`zenmd <folder>` print a line saying so, and `zenmd export site <folder>` makes
+a website. See [the command reference](../reference/cli.md#the-command-line-build).
+
 ## Build from source
 
 If you work on zenmd itself:

@@ -136,3 +136,23 @@ func TestPrintSiteTrust(t *testing.T) {
 		t.Errorf("an allowed plugin is missing:\n%s", body)
 	}
 }
+
+// The app's PDF uses the folder's theme: fonts, accent and the cover logo (engine/export-theme).
+func TestPrintDocumentTheme(t *testing.T) {
+	z := printZen(t, map[string]string{
+		"README.md": "# Home\n\nhello\n", "images/logo.svg": "<svg/>",
+		".zenmd.yml": "export:\n  theme:\n    name: docs\n    tokens:\n      accent: '#c00000'\n    logo: images/logo.svg\n",
+	})
+	doc, err := z.PrintDocument(PrintOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, w := range []string{"--accent: #c00000;", "--font-body:", `src="/_ws/images/logo.svg"`} {
+		if !strings.Contains(doc, w) {
+			t.Errorf("lacks %s", w)
+		}
+	}
+	if strings.Contains(doc, "#7aa7ff") {
+		t.Error("the dark accent is in the PDF")
+	}
+}

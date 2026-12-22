@@ -146,6 +146,8 @@ type Build struct {
 	Scheme string
 	// Lini is --lini: "auto", "static" or "browser"; "" leaves it to export.lini (auto without it).
 	Lini string
+	// Theme is --theme: a site theme's name; "" leaves it to export.theme.name (default without it).
+	Theme string
 }
 
 // Builder builds a static website. It writes the summary to stdout and one
@@ -295,6 +297,8 @@ func Run(args []string, cwd string, stdout, stderr io.Writer, launch Launcher, b
 			return runDictionary(args[i+1:], cwd, stdout, stderr)
 		case flags && first && arg == "ask":
 			return runAsk(args[i+1:], cwd, os.Stdin, stdout, stderr)
+		case flags && first && arg == "mcp":
+			return runMCP(args[i+1:], cwd, os.Stdin, stdout, stderr)
 		case flags && first && arg == "update":
 			return RunUpdate(args[i+1:], os.Stdin, stdout, stderr)
 		case flags && first && arg == "edit":
@@ -362,6 +366,7 @@ func runBuild(args []string, cwd string, stdout, stderr io.Writer, build Builder
 		Portable: f.on["--portable"], Hosted: f.off["--portable"],
 		Drafts: f.on["--drafts"], NoDrafts: f.off["--drafts"],
 		Clean: f.on["--clean"], NoPrint: f.off["--print"], Scheme: f.val["--scheme"], Lini: f.val["--lini"],
+		Theme: f.val["--theme"],
 	}
 	b.Dir = cwd
 	if len(f.paths) == 1 {
@@ -394,6 +399,12 @@ func runBuild(args []string, cwd string, stdout, stderr io.Writer, build Builder
 		}
 		if f.on["--scheme"] {
 			keys = append(keys, config.StrKey("theme.scheme", f.val["--scheme"]))
+		}
+		if f.on["--theme"] {
+			if !config.ThemeName(f.val["--theme"]) {
+				return fail(stderr, usageError("--theme takes a theme name such as default or paper"))
+			}
+			keys = append(keys, config.StrKey("theme.name", f.val["--theme"]))
 		}
 		if f.on["--lini"] {
 			keys = append(keys, config.StrKey("lini", f.val["--lini"]))

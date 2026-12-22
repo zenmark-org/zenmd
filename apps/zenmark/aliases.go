@@ -33,6 +33,8 @@ type (
 	OpenProgress      = session.OpenProgress
 	OpenTimeoutError  = session.OpenTimeoutError
 	BuildOptions      = session.BuildOptions
+	ThemeForm         = session.ThemeForm
+	ThemeInfo         = session.ThemeInfo
 	BuildResult       = session.BuildResult
 	BuildWarning      = session.BuildWarning
 	BuildProgress     = session.BuildProgress

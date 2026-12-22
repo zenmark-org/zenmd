@@ -386,7 +386,7 @@ func loadBackend(real string, rb *rawBackend) (*backend, error) {
 		if err != nil {
 			return nil, err
 		}
-		if fi, err := os.Stat(path); err != nil || !fi.Mode().IsRegular() || fi.Mode().Perm()&0o111 == 0 {
+		if fi, err := os.Stat(path); err != nil || !isExecutable(fi, path) {
 			return nil, fmt.Errorf("backend.command file %s is not executable", prog)
 		}
 	}

@@ -316,7 +316,7 @@ func TestDemoFolder(t *testing.T) {
 		t.Errorf("README children = %s\nwant %s", got, want)
 	}
 	sub := map[string]string{
-		"features/index.md":         "features/reader.md,features/open-a-file.md,features/navigation.md,features/find.md,features/editor.md,features/inspector.md,features/printing.md,features/export.md,features/blueprints.md,features/developer.md,features/updates.md,features/agents.md",
+		"features/index.md":         "features/reader.md,features/open-a-file.md,features/navigation.md,features/heading-rail.md,features/find.md,features/editor.md,features/inspector.md,features/printing.md,features/export.md,features/blueprints.md,features/developer.md,features/updates.md,features/agents.md",
 		"features/reader.md":        "features/markdown.md,features/myst.md",
 		"plugins/index.md":          "plugins/aside.md,plugins/callout.md,plugins/quote.md,plugins/text.md,plugins/todo.md,plugins/cards.md,plugins/dropdown.md,plugins/tabs.md,plugins/diagram.md,plugins/figure.md,plugins/lini.md,plugins/math.md,plugins/steps.md,plugins/table.md,plugins/codeblock.md,plugins/openapi.md,plugins/sandbox.md,plugins/include.md,plugins/specs.md,plugins/terms.md,plugins/xref.md,plugins/check.md,plugins/quiz.md,plugins/rating.md", // by category, as the index lists them
 		"layouts/index.md":          "layouts/article.md,layouts/landing.md,layouts/post.md,layouts/wide.md,layouts/docs.md,layouts/glossary/index.md,layouts/course.md,layouts/handout.md,layouts/slides.md",                                                                                                                                                                                                                                                              // by category, as the index lists them
@@ -449,7 +449,7 @@ func TestDemoFeaturesMatchAssembly(t *testing.T) {
 		}
 	}
 	// Sub-pages of a feature's page come and go with it.
-	subPages := map[string][]string{"reader": {"markdown.md", "myst.md", "open-a-file.md"}}
+	subPages := map[string][]string{"reader": {"markdown.md", "myst.md", "open-a-file.md"}, "nav": {"heading-rail.md"}}
 	want := map[string]bool{"index.md": true}
 	for id := range have {
 		p, ok := page[id]

@@ -42,5 +42,11 @@
 .zen-buildsite-link { border: 0; background: transparent; padding: 0; text-decoration: underline; color: var(--fg-muted); }
 .zen-buildsite-link:disabled { opacity: 0.5; }
 
+/* The Theme part (engine/export-theme): a colour field's swatch shows the colour typed; the app's own tokens frame it. */
+.zen-buildsite-swatch { flex: none; width: 28px; border: 1px solid var(--rule); border-radius: var(--radius); }
+.zen-buildsite-swatch-empty { background: repeating-linear-gradient(45deg, var(--bg), var(--bg) 4px, var(--bg-subtle) 4px, var(--bg-subtle) 8px); }
+.zen-buildsite-theme-allow { margin-left: var(--space-2); }
+.zen-buildsite-theme-note { margin: var(--space-3) 0 0; color: var(--fg-muted); font-size: 12px; }
+
 /* Settings › Export › PDF */
 .zen-settings-export-last { margin: var(--space-3) 0; color: var(--fg-muted); }

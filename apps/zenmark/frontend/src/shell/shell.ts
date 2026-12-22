@@ -7,7 +7,8 @@ import {
   AGENT_BUTTON, AGENT_PANEL, applyAppTheme, button, closeWindowKey, createAgentPanel, createSidePanelHost, icon, OPEN_AGENT_SETTINGS, createHistory, createInspector, fileName, FIND_ON_PAGE, INSPECTOR_CONSOLE, createLayout, createOpening, createStore, developerEnabled, el, followDeveloper, hasFeature, isSingle, mountPreview, mountSingleSidebar, reloadKey, shellAction, windowTitle,
   type AgentPanel, type Ctx, type Feature, type Inspector, type Layout, type SidePanelHost, type Store,
 } from "@zenmd/kit";
-import { navSideRow } from "@zenmd/kit/shell/layout";
+import { navSideRow, railSwitchRow } from "@zenmd/kit/shell/layout";
+import { keyLabel, setPlatform } from "@zenmd/kit/shell/platform";
 import { applyAccessibility, storedAccessibility } from "@zenmd/kit/shell/a11y";
 import { BRAND } from "../brand";
 // ?no-inline: a file of the app, not a data: URL (the CSP allows images from 'self' only).
@@ -134,6 +135,7 @@ const message = (err: unknown) => (err instanceof Error ? err.message : String(e
 
 export function createShell(root: HTMLElement, { api, features, search, random = Math.random, assetWaitMs = 1000 }: ShellOptions): Shell {
   const doc = root.ownerDocument;
+  setPlatform(api.platform); // shortcut labels follow the system (packaging/windows); startup sets it again below
   applyAccessibility(storedAccessibility(), doc); // the options are on <html> before anything is rendered (ui/accessibility)
   const kind = windowKind(search ?? doc.defaultView?.location.search ?? "");
   const store = createStore();
@@ -360,7 +362,7 @@ export function createShell(root: HTMLElement, { api, features, search, random =
       api, hasWorkspace: () => store.get().workspace !== null,
       single: () => isSingle(store.get().workspace),
       build: api, root: () => store.get().workspace?.root ?? "", configFile: () => store.get().workspace?.configFile ?? "", ...settingsWiring,
-      appearanceExtra: has("nav") ? [navSideRow(doc)] : [],
+      appearanceExtra: has("nav") ? [navSideRow(doc), railSwitchRow(doc)] : [],
     });
     layout.showView(settings.el);
     layout.setSettingsOpen(true);
@@ -377,7 +379,7 @@ export function createShell(root: HTMLElement, { api, features, search, random =
       api, hasWorkspace: () => false,
       build: api, root: () => "", ...settingsWiring,
       // The sidebar's side is a setting of this Mac, chosen here too and applied when a folder opens.
-      appearanceExtra: has("nav") ? [navSideRow(doc)] : [],
+      appearanceExtra: has("nav") ? [navSideRow(doc), railSwitchRow(doc)] : [],
     });
     homeSettings = true;
     const view = el("main", "zen-home-settings");
@@ -454,7 +456,7 @@ export function createShell(root: HTMLElement, { api, features, search, random =
     // One file on its own closes as a file, and has no folder behind the sidebar's header.
     if (isSingle(workspace)) {
       const close = layout.el.querySelector<HTMLElement>(".zen-sidebar-close");
-      if (close) close.title = "Close File ⇧⌘W";
+      if (close) close.title = keyLabel("Close File ⇧⌘W");
     }
     // What the build leaves out leaves no trace: no sidebar without nav, no Inspector button (top bar) without the inspector feature.
     if (!has("nav")) {
@@ -665,6 +667,7 @@ export function createShell(root: HTMLElement, { api, features, search, random =
       return;
     }
     if (destroyed) return;
+    setPlatform(api.platform);
     applyAppTheme(doc, api.build);
     // ⌘P and the print menu event, only in a build with print (kit/shell-features).
     if (has("print") && !offPagePrint) {

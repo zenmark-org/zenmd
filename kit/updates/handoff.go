@@ -6,7 +6,6 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
-	"syscall"
 )
 
 // How `zenmd update` and the running app find each other: two small files in the app's state folder.
@@ -40,8 +39,7 @@ func AppRunning(dir string) bool {
 	if err != nil || pid <= 0 {
 		return false
 	}
-	err = syscall.Kill(pid, 0)
-	return err == nil || err == syscall.EPERM
+	return pidAlive(pid)
 }
 
 // WriteReady hands a staged update to the running app.

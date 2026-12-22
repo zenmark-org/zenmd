@@ -1,6 +1,7 @@
 package site
 
 import (
+	"html/template"
 	"regexp"
 	"strings"
 	"testing"
@@ -250,5 +251,48 @@ func TestShellScheme(t *testing.T) {
 	_, out := build(t, newFake(), Options{Scheme: "dark"})
 	if !strings.Contains(read(t, out, "index.html"), `data-theme="dark"`) {
 		t.Error("the plain home has no data-theme")
+	}
+}
+
+// Branding (engine/export-theme): the logo beside the title in the sidebar header, the favicon and the link-preview
+// tags in every head, and the footer at the bottom of every page.
+func TestShellBranding(t *testing.T) {
+	th := &Theme{
+		Title: `Ada's <notes>`, Logo: "images/logo.svg", Favicon: "images/icon.png", Social: "images/card.png",
+		Footer: template.HTML(`© 2026 Ada · <a href="https://example.com">Source</a>`),
+	}
+	_, out := build(t, themeFake(), Options{Theme: th})
+	a := read(t, out, "guide/a.html")
+	contains(t, "a.html", a,
+		`<div class="zen-site-brand"><img src="../images/logo.svg" alt=""><span>Ada&#39;s &lt;notes&gt;</span></div>`,
+		`<link rel="icon" href="../images/icon.png">`,
+		`<meta property="og:title" content="Alpha">`,
+		`<meta property="og:description" content="About &amp; alpha.">`,
+		`<meta property="og:image" content="../images/card.png">`,
+		`<footer class="zen-site-footer">© 2026 Ada · <a href="https://example.com">Source</a></footer>`)
+	home := read(t, out, "README.html")
+	contains(t, "home", home, `<meta property="og:description" content="Welcome to the site.">`, `<img src="images/logo.svg" alt="">`, `href="images/icon.png"`)
+	for _, f := range []string{"images/logo.svg", "images/icon.png", "images/card.png"} {
+		if !has(out, f) {
+			t.Errorf("%s not copied", f)
+		}
+	}
+	// The brand is in the sidebar header, before the Contents menu.
+	if i, j := strings.Index(a, "zen-site-brand"), strings.Index(a, "zen-site-menu"); i < 0 || i > j {
+		t.Errorf("brand not before the menu:\n%s", a)
+	}
+}
+
+// The scheme switch is in the top bar only with scheme auto and switch: true.
+func TestShellSchemeSwitch(t *testing.T) {
+	for _, c := range []struct {
+		scheme   string
+		sw, want bool
+	}{{"", true, true}, {"auto", true, true}, {"light", true, false}, {"dark", true, false}, {"auto", false, false}} {
+		_, out := build(t, themeFake(), Options{Scheme: c.scheme, Theme: &Theme{Switch: c.sw}})
+		a := read(t, out, "README.html")
+		if got := strings.Contains(a, `class="ghost zen-site-scheme"`); got != c.want {
+			t.Errorf("%+v: switch %v", c, got)
+		}
 	}
 }

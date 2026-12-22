@@ -3,6 +3,7 @@ package session
 import (
 	"errors"
 	"net/http"
+	"net/url"
 	"strconv"
 	"strings"
 
@@ -37,12 +38,27 @@ func (s *Session) PrintDocument(o PrintOptions) (string, error) {
 	if bc, _, err := cfg.Build(); err == nil && bc.Lini != "" {
 		mode = bc.Lini
 	}
+	// The folder's theme (engine/export-theme): its fonts and accent, and the logo on the cover. The paper stays white.
+	var themeCSS, logo string
+	if th, _ := cfg.Theme(); th.Set() {
+		if st, _ := siteTheme(ws.Root(), s.trust, th); st != nil {
+			themeCSS = site.PrintThemeCSS(st.Tokens)
+			if st.Logo != "" {
+				if f, err := ws.Asset(st.Logo); err == nil {
+					f.Close()
+					logo = "/_ws/" + (&url.URL{Path: st.Logo}).EscapedPath()
+				}
+			}
+		}
+	}
 	in := &buildInput{s: s, output: "print", export: map[string]string{"lini": mode, "scheme": "light", "drafts": strconv.FormatBool(o.Drafts)}}
 	doc, _, err := site.PrintDocument(in, site.PrintOptions{
-		Drafts:  o.Drafts,
-		Section: o.Section,
-		Date:    s.now().Format("2 January 2006"),
-		SiteID:  "zen",
+		Drafts:   o.Drafts,
+		Section:  o.Section,
+		Date:     s.now().Format("2 January 2006"),
+		SiteID:   "zen",
+		ThemeCSS: themeCSS,
+		Logo:     logo,
 	})
 	return doc, err
 }

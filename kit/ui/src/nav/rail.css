@@ -1,0 +1,84 @@
+/* ui/heading-rail: the sidebar folded into a rail of lines at the window's edge. Tokens only (docs/wiki/UI.md);
+   black and white; no animation. The host is placed by the nav feature over the reading area's edge, 24px wide. */
+.zen-rail-host {
+  position: absolute;
+  width: 24px;
+  z-index: 5;
+  font-family: var(--font-ui);
+  font-size: 13px;
+}
+.zen-rail-host[data-side="left"] { left: 0; }
+.zen-rail-host[data-side="right"] { right: 0; }
+.zen-rail-host[hidden] { display: none; }
+
+.zen-rail {
+  height: 100%;
+  width: 24px;
+  overflow-y: auto;
+  overflow-x: hidden;
+  scrollbar-width: none;
+  background: var(--bg);
+}
+.zen-rail::-webkit-scrollbar { display: none; }
+.zen-rail[hidden] { display: none; }
+
+/* A row is the line's hit area, the rail's full width; the line starts at the window's edge. */
+.zen-rail-line {
+  display: flex;
+  align-items: center;
+  flex: none;
+  width: 100%;
+  padding: 0 2px;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+.zen-rail[data-side="left"] .zen-rail-line { justify-content: flex-start; }
+.zen-rail[data-side="right"] .zen-rail-line { justify-content: flex-end; }
+.zen-rail-line:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+.zen-rail-bar {
+  display: block;
+  height: 2px;
+  border-radius: 1px;
+  background: var(--fg-muted);
+}
+.zen-rail-line.is-current .zen-rail-bar,
+.zen-rail-line.is-hover .zen-rail-bar,
+.zen-rail-line:hover .zen-rail-bar { background: var(--fg); }
+
+/* Increase contrast: the lines are --fg at 60% (the muted colour is already --fg then). */
+:root[data-contrast="more"] .zen-rail-bar { background: color-mix(in srgb, var(--fg) 60%, transparent); }
+@media (prefers-contrast: more) { .zen-rail-bar { background: color-mix(in srgb, var(--fg) 60%, transparent); } }
+:root[data-contrast="more"] .zen-rail-line.is-current .zen-rail-bar,
+:root[data-contrast="more"] .zen-rail-line.is-hover .zen-rail-bar,
+:root[data-contrast="more"] .zen-rail-line:hover .zen-rail-bar { background: var(--fg); }
+
+/* The label (the top bar tooltip's look) and the outline (the menu surface: background, rule, radius) sit beside the rail. */
+.zen-rail-label, .zen-rail-outline {
+  position: absolute;
+  background: var(--bg);
+  color: var(--fg);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius);
+  font: 13px var(--font-ui);
+}
+.zen-rail-label[data-side="left"], .zen-rail-outline[data-side="left"] { left: 28px; }
+.zen-rail-label[data-side="right"], .zen-rail-outline[data-side="right"] { right: 28px; }
+.zen-rail-label[hidden], .zen-rail-outline[hidden] { display: none; }
+.zen-rail-label {
+  padding: var(--space-1) var(--space-2);
+  white-space: nowrap;
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+.zen-rail-outline {
+  top: 0;
+  width: max-content;
+  min-width: 200px;
+  max-width: 320px;
+  max-height: 70vh;
+  overflow: auto;
+  padding: var(--space-1);
+}
+.zen-rail-outline .zen-nav-row.is-hover { background: var(--bg-subtle); }
+.zen-rail-foot { padding: var(--space-2) var(--space-1) var(--space-1); border-top: 1px solid var(--rule); margin-top: var(--space-1); }

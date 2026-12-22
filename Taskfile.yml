@@ -37,6 +37,7 @@ includes:
   common: ./build/Taskfile.yml
   darwin: ./build/darwin/Taskfile.yml
   linux: ./build/linux/Taskfile.yml
+  windows: ./build/windows/Taskfile.yml
 
 tasks:
   build:
@@ -215,7 +216,7 @@ tasks:
       - CGO_ENABLED=0 go build -ldflags "{{.VERSION_LDFLAGS}}" -o "{{.BIN_DIR}}/zenmd-cli" ./cmd/zenmd
 
   release:cli:
-    summary: Builds dist/zenmd_<version>_linux_{amd64,arm64}.tar.gz and dist/SHA256SUMS (the Linux command line, attached to each release)
+    summary: Builds dist/zenmd_<version>_linux_{amd64,arm64}.tar.gz, dist/zenmd_<version>_windows_{amd64,arm64}.zip and dist/SHA256SUMS (the Linux and Windows command line, attached to each release)
     cmds:
       - sh build/cli/release.sh "{{.VERSION}}"
 
@@ -243,8 +244,10 @@ tasks:
       - gh release upload "v{{.VERSION}}" "{{.BIN_DIR}}/Zenmark-{{.VERSION}}.dmg" "{{.BIN_DIR}}/Zenmark-{{.VERSION}}.dmg.sha256" --clobber
       # The signed update manifest (task release:update), when it was made.
       - if [ -f "{{.BIN_DIR}}/update.json" ] && [ -f "{{.BIN_DIR}}/update.json.sig" ]; then gh release upload "v{{.VERSION}}" "{{.BIN_DIR}}/update.json" "{{.BIN_DIR}}/update.json.sig" --clobber; fi
-      # The Linux command line (task release:cli, the release workflow's cli job), when it was built.
-      - if [ -f dist/SHA256SUMS ]; then gh release upload "v{{.VERSION}}" dist/zenmd_{{.VERSION}}_linux_*.tar.gz dist/SHA256SUMS --clobber; fi
+      # The Linux and Windows command line (task release:cli, the release workflow's cli job), when it was built.
+      - if [ -f dist/SHA256SUMS ]; then gh release upload "v{{.VERSION}}" dist/zenmd_{{.VERSION}}_linux_*.tar.gz dist/zenmd_{{.VERSION}}_windows_*.zip dist/SHA256SUMS --clobber; fi
+      # Zenmark for Windows (the release workflow's windows job): the signed MSIX bundle and the App Installer file.
+      - if [ -f dist/SHA256SUMS-windows ]; then gh release upload "v{{.VERSION}}" dist/Zenmark-{{.VERSION}}.msixbundle dist/Zenmark.appinstaller dist/SHA256SUMS-windows --clobber; fi
       # This repository's docs as a website (the release workflow's docs job).
       - if [ -f "dist/zenmd-docs-{{.VERSION}}.zip" ]; then gh release upload "v{{.VERSION}}" "dist/zenmd-docs-{{.VERSION}}.zip" --clobber; fi
 

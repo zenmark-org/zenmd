@@ -423,6 +423,82 @@ test("top bar css: left out when printing", () => {
   expect(css()).toMatch(/@media print[^]*\.zen-site-top/);
 });
 
+// ---- the theme's light/dark switch (engine/export-theme) ----
+const SWITCH = BAR.replace(
+  `disabled hidden>›</button>`,
+  `disabled hidden>›</button><button type="button" class="ghost zen-site-scheme" aria-label="Dark mode" title="Dark mode" aria-pressed="false" hidden></button>`,
+);
+function withSystem(dark: boolean): void {
+  vi.spyOn(window, "matchMedia").mockImplementation((query: string) => ({
+    matches: query.includes("prefers-color-scheme: dark") ? dark : false,
+    media: query, onchange: null,
+    addEventListener: () => {}, removeEventListener: () => {}, addListener: () => {}, removeListener: () => {}, dispatchEvent: () => false,
+  }) as unknown as MediaQueryList);
+}
+
+test("scheme switch: shown by the script, starts from the reader's system and flips data-theme", () => {
+  withSystem(false);
+  document.documentElement.removeAttribute("data-theme");
+  document.body.innerHTML = SWITCH;
+  expect(q(".zen-site-scheme").hidden).toBe(true);
+  start(document);
+  const b = q(".zen-site-scheme");
+  expect(b.hidden).toBe(false);
+  expect(b.getAttribute("aria-pressed")).toBe("false");
+  expect(document.documentElement.hasAttribute("data-theme")).toBe(false); // follows the system until chosen
+  b.click();
+  expect(document.documentElement.dataset.theme).toBe("dark");
+  expect(b.getAttribute("aria-pressed")).toBe("true");
+  b.click();
+  expect(document.documentElement.dataset.theme).toBe("light");
+  expect(b.getAttribute("aria-pressed")).toBe("false");
+});
+
+test("scheme switch: the choice is remembered per site", () => {
+  withSystem(true);
+  document.documentElement.removeAttribute("data-theme");
+  document.body.innerHTML = SWITCH;
+  start(document);
+  expect(q(".zen-site-scheme").getAttribute("aria-pressed")).toBe("true"); // a dark system
+  q(".zen-site-scheme").click();
+  expect(localStorage.getItem("zen.site.notes.scheme")).toBe("light");
+  document.documentElement.removeAttribute("data-theme");
+  document.body.innerHTML = SWITCH; // the next page
+  start(document);
+  expect(document.documentElement.dataset.theme).toBe("light");
+  expect(q(".zen-site-scheme").getAttribute("aria-pressed")).toBe("false");
+  // Another site does not read it.
+  document.documentElement.removeAttribute("data-theme");
+  document.body.innerHTML = SWITCH.replace(`"siteId":"notes"`, `"siteId":"other"`);
+  start(document);
+  expect(document.documentElement.hasAttribute("data-theme")).toBe(false);
+});
+
+test("scheme switch: no button, nothing changes; a stored value that is not a scheme is ignored", () => {
+  withSystem(false);
+  localStorage.setItem("zen.site.notes.scheme", "dark");
+  document.documentElement.removeAttribute("data-theme");
+  document.body.innerHTML = BAR; // the theme has no switch (or the scheme is forced)
+  start(document);
+  expect(document.documentElement.hasAttribute("data-theme")).toBe(false);
+  localStorage.setItem("zen.site.notes.scheme", "purple");
+  document.body.innerHTML = SWITCH;
+  start(document);
+  expect(document.documentElement.hasAttribute("data-theme")).toBe(false);
+});
+
+test("theme css: the accent colours links and the current page; brand, footer and switch use tokens only", () => {
+  const c = css();
+  expect(rule(c, ":where(.zen-site) .zen-page a")).toMatch(/color:\s*var\(--accent\)/);
+  expect(c).toMatch(/\.zen-site-nav a\[aria-current="page"\][^{]*\{[^}]*color:\s*var\(--accent\)/);
+  expect(rule(c, ".zen-site-footer")).toMatch(/border-top:\s*1px solid var\(--rule\)/);
+  expect(rule(c, ".zen-site-brand img")).toMatch(/max-height/);
+  const tokens = readFileSync(resolve(import.meta.dirname, "../css/tokens.css"), "utf8");
+  expect(tokens).toMatch(/--accent:\s*var\(--fg\)/);
+  for (const sel of [".zen-site-footer", ".zen-site-brand", ".zen-site-scheme"]) expect(rule(c, sel)).not.toMatch(/#[0-9a-fA-F]{3,6}\b|rgb\(/);
+  expect(c).toMatch(/@media print[^{]*\{[^@]*\.zen-site-footer/);
+});
+
 test("installs the table view on the page and destroys it on teardown (plugins/table)", () => {
   const src = readFileSync(resolve(import.meta.dirname, "static.ts"), "utf8");
   expect(src).toMatch(/installTableView\(root\)/);

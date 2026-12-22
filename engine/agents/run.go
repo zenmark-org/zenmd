@@ -11,9 +11,11 @@ import (
 	"os/exec"
 	"strings"
 	"sync"
-	"syscall"
+	"sync/atomic"
 	"time"
 	"unicode/utf8"
+
+	contain "github.com/zenmark-org/zenmd/internal/proc"
 )
 
 // Limits are what stops an agent, and how much of its output is kept. Zero fields take the default. Tests set small ones.
@@ -121,18 +123,28 @@ func AskWith(ctx context.Context, a Agent, r Request, out io.Writer, limits Limi
 	cmd := exec.CommandContext(runCtx, a.Found, a.Run[1:]...)
 	cmd.Dir = dir
 	cmd.Env = Environ(a)
-	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
 	cmd.Stdin = strings.NewReader(prompt)
 	cmd.Stdout = (*outSink)(st)
 	cmd.Stderr = (*errSink)(st)
-	cmd.Cancel = func() error { killGroup(cmd); return nil }
+	// cmd.Cancel can run as soon as Start has begun, before the container is known.
+	var grp atomic.Pointer[contain.Contained]
+	cmd.Cancel = func() error {
+		if g := grp.Load(); g != nil {
+			_ = (*g).Kill()
+		}
+		_ = cmd.Process.Kill()
+		return nil
+	}
 	cmd.WaitDelay = time.Second // a child that kept the output open does not hold the answer back
-	if err := cmd.Start(); err != nil {
+	g, err := contain.Start(cmd)
+	if err != nil {
 		return &Failure{fmt.Sprintf("The agent %q could not be started.", a.ID)}
 	}
+	grp.Store(&g)
+	defer g.Close()
 	st.timer.Reset(l.Silence)
 	waitErr := cmd.Wait()
-	killGroup(cmd) // whatever the agent left running goes with it
+	_ = g.Kill() // whatever the agent left running goes with it
 	st.timer.Stop()
 	st.finish()
 
@@ -165,14 +177,6 @@ func exitText(err error, cmd *exec.Cmd) string {
 		return "The agent was stopped by a signal."
 	}
 	return "The agent could not be run to the end."
-}
-
-// killGroup stops the agent and every program it started that is still in its process group.
-func killGroup(cmd *exec.Cmd) {
-	if cmd.Process != nil {
-		_ = syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL)
-		_ = cmd.Process.Kill()
-	}
 }
 
 // state is one run: what came out, and why it was stopped.

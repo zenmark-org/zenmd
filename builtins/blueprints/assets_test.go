@@ -44,7 +44,9 @@ func TestBlueprintsHaveAssets(t *testing.T) {
 func TestAssetsNotesAreNoPages(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home) // Windows reads this one
 	t.Setenv("XDG_CONFIG_HOME", filepath.Join(home, ".config"))
+	t.Setenv("APPDATA", filepath.Join(home, ".config")) // Windows reads this one
 	for _, id := range blueprints.IDs {
 		t.Run(id, func(t *testing.T) {
 			root := fresh(t, id)
@@ -72,7 +74,9 @@ func TestAssetsNotesAreNoPages(t *testing.T) {
 func TestAssetsImagesAreChecked(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home) // Windows reads this one
 	t.Setenv("XDG_CONFIG_HOME", filepath.Join(home, ".config"))
+	t.Setenv("APPDATA", filepath.Join(home, ".config")) // Windows reads this one
 	list, _ := enginetemplates.Builtins(blueprints.FS)
 	if len(list) == 0 {
 		t.Fatal("no blueprints")

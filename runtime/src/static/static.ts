@@ -193,6 +193,7 @@ function installTopBar(doc: Document, win: Window, siteId: string): () => void {
   const forward = q<HTMLButtonElement>(".zen-site-forward");
   if (!frame && !back && !forward) return () => {};
   const undo: Array<() => void> = [];
+  undo.push(installSchemeSwitch(doc, win, siteId));
   let flipSidebar: (() => void) | null = null;
   for (const b of [toggle, back, forward]) if (b) b.hidden = false;
   frame?.setAttribute("data-js", "");
@@ -311,6 +312,46 @@ function installTopBar(doc: Document, win: Window, siteId: string): () => void {
     win.removeEventListener("hashchange", sync);
     doc.removeEventListener("keydown", onKey);
   };
+}
+
+/**
+ * The theme's light/dark switch (engine/export-theme): written by the shell only with `scheme: auto` and `switch:
+ * true`, hidden until this shows it. The site follows the reader's system until the button is pressed; the choice
+ * is then set as data-theme on <html> (tokens.css honours it) and kept for this site. Returns what undoes it.
+ */
+function installSchemeSwitch(doc: Document, win: Window, siteId: string): () => void {
+  const button = doc.querySelector<HTMLButtonElement>(".zen-site-scheme");
+  if (!button) return () => {};
+  const key = `zen.site.${siteId}.scheme`;
+  const root = doc.documentElement;
+  const store = (): Storage | null => {
+    try {
+      return win.localStorage ?? null;
+    } catch {
+      return null;
+    }
+  };
+  const systemDark = () => win.matchMedia?.("(prefers-color-scheme: dark)")?.matches ?? false;
+  const isDark = () => (root.dataset.theme ? root.dataset.theme === "dark" : systemDark());
+  const show = () => button.setAttribute("aria-pressed", String(isDark()));
+  let kept: string | null = null;
+  try {
+    kept = store()?.getItem(key) ?? null;
+  } catch { /* follows the system */ }
+  if (kept === "light" || kept === "dark") root.dataset.theme = kept;
+  if (!button.textContent) button.textContent = "◐";
+  button.hidden = false;
+  show();
+  const flip = () => {
+    const next = isDark() ? "light" : "dark";
+    root.dataset.theme = next;
+    show();
+    try {
+      store()?.setItem(key, next);
+    } catch { /* not remembered; it still applies to this page */ }
+  };
+  button.addEventListener("click", flip);
+  return () => button.removeEventListener("click", flip);
 }
 
 let stopPrevious: (() => void) | null = null;

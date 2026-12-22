@@ -8,12 +8,18 @@ follows [Semantic Versioning](https://semver.org) (see docs/wiki/VERSIONING.md).
 
 ### Added
 - Settings › Templates shows available templates and updates, with Install, Update and Use the New Version; New from Blueprint can download a blueprint (engine/template-catalog, phase 3).
+- With the sidebar closed, a thin rail of lines shows the page's headings; hover a line to see its heading, rest on the rail for the whole outline, click to jump there (ui/heading-rail).
+- `zenmd mcp` lets agents read a folder's pages, search, problems and glossary, and the selection you share with them: Share with Agents in the selection menu, and Settings › Agents › Let an agent read this folder (ui/selection-menu).
+- `export.theme` gives an exported website its own look (built-in themes, colours, fonts, logo, favicon, footer, your own stylesheet), set in .zenmd.yml or Settings › Export; the app stays black and white (engine/export-theme).
 - `zenmd catalog install|pack|index`: install a blueprint or page template from a checked archive, and publish your own (engine/template-catalog, phase 1).
 - Template updates without an app update: `zenmd catalog check|update|use-new|keep-mine`, from the signed official catalog or your own sources (engine/template-catalog, phase 2).
 - New Page has a Template picker (⌘N), and `zenmd new page <path> [--template id] [--title text] [--set key=value]` writes a page from a page template; new built-in page templates post, lesson, adr, meeting and readme; a path rule no longer applies to a folder's `index.md` or `README.md` (engine/templates-blueprints).
 - Page Info shows which page template a page follows and why; pages with structure errors get a mark in the sidebar; the editor window has a collapsible outline of the template's sections (engine/templates-blueprints).
 - `zenmd blueprint check`, `save` and `add-section`, Settings › Blueprints › New Blueprint… and Save This Folder as Blueprint… with the check result in the preview, and Add Section… in the sidebar's menu on the home page (engine/templates-blueprints).
 - Settings › Blueprints shows what a blueprint is made of (sections, page templates, layouts, plugins); Settings › Templates shows each template's layout, plugins and the blueprints that use it (engine/blueprint-hierarchy).
+- A signed Windows installer with updates: an MSIX bundle (x64, arm64) with Open with for markdown files and `zenmd` on the PATH, kept up to date by App Installer (packaging/windows, phase 3).
+- Zenmark for Windows: the app on WebView2, with the menu bar in the window, Ctrl shortcuts and labels, and one running app that opens what a second launch is given (packaging/windows, phase 2).
+- zenmd for Windows (x64 and arm64), command line only: `zenmd_<v>_windows_<arch>.zip` on each release; plugin processes run in a Job Object (packaging/windows, phase 1).
 - Drag a folder or a markdown file onto the Zenmark window to open it, as File › Open… does: a folder opens as the workspace, a file opens alone (app/file-drop).
 
 ### Changed

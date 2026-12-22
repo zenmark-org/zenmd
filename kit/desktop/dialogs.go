@@ -49,6 +49,28 @@ func (d *DialogSet) pick(title string) (string, error) {
 		PromptForSingleSelection()
 }
 
+// PickFileIn shows the file panel at dir with title, offering only files whose extension is in exts (".png", …),
+// and returns the chosen file, "" on cancel. It opens nothing.
+func (d *DialogSet) PickFileIn(title, dir string, exts []string) (string, error) {
+	pattern := ""
+	for i, e := range exts {
+		if i > 0 {
+			pattern += ";"
+		}
+		pattern += "*" + e
+	}
+	dlg := d.app.Dialog.OpenFile().
+		SetTitle(title).
+		SetDirectory(dir).
+		CanChooseDirectories(false).
+		CanChooseFiles(true).
+		AttachToWindow(d.win)
+	if pattern != "" {
+		dlg = dlg.AddFilter(title, pattern)
+	}
+	return dlg.PromptForSingleSelection()
+}
+
 // Ready reports whether the dialogs can be shown (the window exists).
 func (d *DialogSet) Ready() bool { return d != nil && d.app != nil && d.win != nil }
 

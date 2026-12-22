@@ -1,0 +1,5 @@
+description: A monospace interface.
+tokens:
+  font-ui: '"SF Mono", ui-monospace, Menlo, monospace'
+  radius: "0"
+css: [mono.css]

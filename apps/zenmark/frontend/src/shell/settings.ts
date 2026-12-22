@@ -195,7 +195,7 @@ export function createSettingsView(opts: {
   // ---- Layouts, Plugins, Templates
 
   const checks = createChecksSection({ api, hasFolder, canWrite: () => hasFeature(api, "editor") });
-  const agents = createAgentsSection({ api, canOpenConfig: () => hasFeature(api, "editor") });
+  const agents = createAgentsSection({ api, canOpenConfig: () => hasFeature(api, "editor"), folder: () => (hasFolder() ? root() : "") });
   const plugins = createPluginsSection({ api });
   const layouts = createLayoutsSection({ api });
   const templates = createTemplatesSection({ api, newsite: hasFeature(api, "newsite") });

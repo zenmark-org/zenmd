@@ -4,14 +4,14 @@ import { Events, Window } from "@wailsio/runtime";
 import { UpdatesService, Zen } from "../../bindings/github.com/zenmark-org/zenmd/apps/zenmark/index.js";
 // The headless service is unexported, so the generated index leaves it out.
 import * as HeadlessService from "../../bindings/github.com/zenmark-org/zenmd/apps/zenmark/headlessservice.js";
-import { FEATURE_IDS, type LogEntry } from "@zenmd/kit";
+import { FEATURE_IDS, type LogEntry, type Platform } from "@zenmd/kit";
 
 /** Resolves when Go has shown the main window (app:shown, kit/desktop); listened to from the start so it is not missed. */
 const windowShown = new Promise<void>((resolve) => {
   const off = Events.On("app:shown", () => { off(); resolve(); });
 });
 import type { CatalogItem, CatalogSource } from "@zenmd/kit";
-import type { AddonInfo, Alert, Api, BlueprintNode, CheckInfo, FileTree, SearchResult, BuildInfo, BuildOptions, Crumb, DialectInfo, LayoutField, LayoutInfo, LintResult, NavNode, Page, PdfOptions, PluginInfo, PluginOption, PluginSnippet, Startup, Workspace } from "./index";
+import type { AddonInfo, Alert, Api, BlueprintNode, CheckInfo, FileTree, SearchResult, BuildInfo, BuildOptions, Crumb, ThemeForm, ThemeInfo, DialectInfo, LayoutField, LayoutInfo, LintResult, NavNode, Page, PdfOptions, PluginInfo, PluginOption, PluginSnippet, Startup, Workspace } from "./index";
 import type { UpdateStatus } from "../shell/updates";
 
 type Raw = Record<string, any> | null | undefined;
@@ -270,7 +270,18 @@ function payload(data: unknown): unknown {
 function buildOptions(o: Raw): BuildOptions {
   const out: BuildOptions = { out: String(o?.out ?? ""), portable: o?.portable !== false, drafts: o?.drafts === true, clean: o?.clean === true, print: o?.print !== false, scheme: o?.scheme === "light" || o?.scheme === "dark" ? o.scheme : "auto" };
   if (o?.lini === "auto" || o?.lini === "static" || o?.lini === "browser") out.lini = o.lini; // only where the folder or a build said
+  if (o?.theme && typeof o.theme === "object") out.theme = themeForm(o.theme);
   return out;
+}
+
+function themeForm(t: Raw): ThemeForm {
+  const s = (v: unknown) => (typeof v === "string" ? v : "");
+  return { name: s(t?.name), accent: s(t?.accent), text: s(t?.text), background: s(t?.background), fontBody: s(t?.fontBody), fontUI: s(t?.fontUI), logo: s(t?.logo), favicon: s(t?.favicon), footer: s(t?.footer), css: s(t?.css) };
+}
+
+function themeInfo(t: Raw): ThemeInfo {
+  const status = ["on", "blocked", "undecided", "invalid"].includes(t?.status) ? t!.status : "invalid";
+  return { id: String(t?.id ?? ""), description: String(t?.description ?? ""), source: t?.source === "folder" ? "folder" : "builtin", status, problem: String(t?.problem ?? "") };
 }
 
 function pdfOptions(o: Raw): PdfOptions {
@@ -282,7 +293,15 @@ function withSetup<T extends PdfOptions>(o: T) {
   return { ...o, pageSize: o.pageSize || "auto", margins: o.margins ?? "0.5in", header: o.header ?? "", footer: o.footer ?? "" };
 }
 
+/** The system the app runs on, as the Wails runtime was told it when the page loaded (no user-agent check). */
+export function hostPlatform(env: unknown = (globalThis as { _wails?: { environment?: { OS?: unknown } } })._wails?.environment): Platform {
+  const os = (env as { OS?: unknown } | undefined)?.OS;
+  return os === "windows" || os === "linux" ? os : "darwin";
+}
+
 const api: Api = {
+  // Read each time: the native side sets the environment as the page loads, maybe after this module ran.
+  get platform() { return hostPlatform(); },
   async startup(): Promise<Startup> {
     const s = (await call(Zen.Startup())) as Raw;
     const out: Startup = { workspace: workspace(s?.workspace), page: s?.page ?? "", mode: s?.mode === "edit" ? "edit" : "read" };
@@ -446,6 +465,19 @@ const api: Api = {
   async pickBuildFolder() {
     return String((await call(Zen.PickBuildFolder())) ?? "");
   },
+  async themes() {
+    const r = (await call(Zen.Themes())) as Raw;
+    return (Array.isArray(r) ? r : []).map(themeInfo);
+  },
+  async themeTrust(id, allow) {
+    await call(Zen.ThemeTrust(id, allow));
+  },
+  async pickThemeFile(kind) {
+    return String((await call(Zen.PickThemeFile(kind))) ?? "");
+  },
+  async previewTheme(o) {
+    await call(Zen.PreviewTheme(o as never));
+  },
   async openBuiltSite(out) {
     await call(Zen.OpenBuiltSite(out));
   },
@@ -604,6 +636,9 @@ const api: Api = {
   },
   async cancelAgent(id) {
     await call(Zen.CancelAgent(id));
+  },
+  async shareSelection(path, title, text) {
+    await call(Zen.ShareSelection(path, title, text));
   },
   async assistCheck(path, before, after) {
     const r = ((await call(Zen.AssistCheck(path, before, after))) ?? {}) as Record<string, any>;

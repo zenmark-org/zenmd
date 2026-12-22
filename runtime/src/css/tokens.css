@@ -13,6 +13,10 @@
   --btn-primary-bg: #111111;
   --btn-primary-fg: #ffffff;
   --focus: #111111;
+  /* The accent of an exported site's links, current page and primary buttons (engine/export-theme): the text colour
+     here and in the app, so nothing changes unless a site theme sets it. The tokens a site theme may set are bg,
+     bg-subtle, fg, fg-muted, rule, accent, focus, the btn- colours, the three fonts, radius and measure. */
+  --accent: var(--fg);
 
   --font-body: "New York", "Iowan Old Style", "Palatino", Georgia, serif;
   --font-ui: -apple-system, "SF Pro Text", system-ui, sans-serif;

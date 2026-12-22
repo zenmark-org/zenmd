@@ -58,7 +58,7 @@ func TestActionMetadata(t *testing.T) {
 		t.Fatalf("runs.using = %q, want composite", a.Runs.Using)
 	}
 	want := map[string]string{"folder": ".", "output": "_site", "version": "", "hosted": "true",
-		"drafts": "false", "scheme": "", "clean": "true", "print": "true", "check": "false"}
+		"drafts": "false", "scheme": "", "theme": "", "clean": "true", "print": "true", "check": "false"}
 	for k, d := range want {
 		in, ok := a.Inputs[k]
 		if !ok {
@@ -358,7 +358,7 @@ func runRun(t *testing.T, env map[string]string) runResult {
 	e := map[string]string{
 		"PATH": fake + ":" + os.Getenv("PATH"), "FAKE_ARGS": argsFile, "GITHUB_OUTPUT": ghOut,
 		"ZM_FOLDER": ".", "ZM_OUTPUT": "_site", "ZM_HOSTED": "true", "ZM_DRAFTS": "false",
-		"ZM_SCHEME": "", "ZM_CLEAN": "true", "ZM_PRINT": "true", "ZM_CHECK": "false",
+		"ZM_SCHEME": "", "ZM_THEME": "", "ZM_CLEAN": "true", "ZM_PRINT": "true", "ZM_CHECK": "false",
 	}
 	for k, v := range env {
 		e[k] = v
@@ -430,14 +430,14 @@ func TestRunScript(t *testing.T) {
 		}
 	})
 	t.Run("every input is a flag", func(t *testing.T) {
-		r := runRun(t, map[string]string{"ZM_HOSTED": "false", "ZM_DRAFTS": "true", "ZM_SCHEME": "dark", "ZM_CLEAN": "false", "ZM_PRINT": "false", "ZM_FOLDER": "docs", "ZM_OUTPUT": "out"})
+		r := runRun(t, map[string]string{"ZM_HOSTED": "false", "ZM_DRAFTS": "true", "ZM_SCHEME": "dark", "ZM_THEME": "paper", "ZM_CLEAN": "false", "ZM_PRINT": "false", "ZM_FOLDER": "docs", "ZM_OUTPUT": "out"})
 		ex := r.call("export")
 		for _, w := range []string{"--portable", "--drafts", "--no-print"} {
 			if !has(ex, w) {
 				t.Errorf("missing %s in %q", w, ex)
 			}
 		}
-		if !has(ex, "--scheme", "dark") || !has(ex, "-o", "out") || has(ex, "--clean") || has(ex, "--hosted") {
+		if !has(ex, "--scheme", "dark") || !has(ex, "--theme", "paper") || !has(ex, "-o", "out") || has(ex, "--clean") || has(ex, "--hosted") {
 			t.Errorf("export args = %q", ex)
 		}
 	})
@@ -519,7 +519,7 @@ func TestRunScript(t *testing.T) {
 	})
 	t.Run("injection", func(t *testing.T) {
 		for _, name := range []string{`a"; touch PWNED #`, "my docs", "$(touch PWNED)", "`touch PWNED`"} {
-			r := runRun(t, map[string]string{"ZM_FOLDER": name, "ZM_OUTPUT": name + "/out", "ZM_SCHEME": name})
+			r := runRun(t, map[string]string{"ZM_FOLDER": name, "ZM_OUTPUT": name + "/out", "ZM_SCHEME": name, "ZM_THEME": name})
 			ex := r.call("export")
 			if len(ex) < 3 || ex[2] != name || !has(ex, "-o", name+"/out") {
 				t.Errorf("%q: export args = %q", name, ex)
@@ -551,7 +551,7 @@ var leftOut = map[string]string{
 // The site flag each input drives.
 var inputFlag = map[string]string{
 	"output": "--out", "hosted": "--portable", "drafts": "--drafts",
-	"scheme": "--scheme", "clean": "--clean", "print": "--print",
+	"scheme": "--scheme", "theme": "--theme", "clean": "--clean", "print": "--print",
 }
 
 // Inputs that are not site options.

@@ -53,7 +53,16 @@ type shellData struct {
 	Body                 template.HTML
 	Data                 template.HTML // the page data and portable modules
 	Script               string
+	// The theme (engine/export-theme): all empty without one.
+	Brand            *brand
+	Favicon, OGImage string
+	OGTitle, OGDesc  string
+	Footer           template.HTML
+	Switch           bool
 }
+
+// brand is the sidebar header: the logo beside the site's title.
+type brand struct{ Logo, Title string }
 
 var layoutIDRE = regexp.MustCompile(`^[a-z][a-z0-9-]*$`)
 var langRE = regexp.MustCompile(`^[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8})*$`)
@@ -67,17 +76,22 @@ var shellTmpl = template.Must(template.New("shell").Parse(`{{define "node"}}{{if
 <meta http-equiv="Content-Security-Policy" content="{{.CSP}}">
 <title>{{.Title}}</title>
 {{range .CSS}}<link rel="stylesheet" href="{{.}}">
-{{end}}</head>
+{{end}}{{if .Favicon}}<link rel="icon" href="{{.Favicon}}">
+{{end}}{{if .OGTitle}}<meta property="og:title" content="{{.OGTitle}}">
+{{if .OGDesc}}<meta property="og:description" content="{{.OGDesc}}">
+{{end}}{{if .OGImage}}<meta property="og:image" content="{{.OGImage}}">
+{{end}}{{end}}</head>
 <body class="zen-site">
 <a class="zen-skip" href="#main">Skip to content</a>
 <div class="zen-site-frame">
-{{if .Items}}<aside class="zen-site-side" id="zen-site-side"><details class="zen-site-menu"><summary>Contents</summary><nav aria-label="Pages" class="zen-site-nav"><ul>{{range .Items}}{{template "node" .}}{{end}}</ul></nav></details></aside>
+{{if .Items}}<aside class="zen-site-side" id="zen-site-side">{{with .Brand}}<div class="zen-site-brand">{{if .Logo}}<img src="{{.Logo}}" alt="">{{end}}<span>{{.Title}}</span></div>{{end}}<details class="zen-site-menu"><summary>Contents</summary><nav aria-label="Pages" class="zen-site-nav"><ul>{{range .Items}}{{template "node" .}}{{end}}</ul></nav></details></aside>
 {{end}}<div class="zen-site-body">
-<header class="zen-top zen-site-top"><div class="zen-top-controls">{{if .Items}}<button type="button" class="ghost zen-site-sidebar-toggle" aria-label="Hide sidebar" title="Hide sidebar (⌘\)" aria-expanded="true" aria-controls="zen-site-side" hidden></button>{{end}}<button type="button" class="ghost zen-site-back" aria-label="Back" title="Back (⌘[)" disabled hidden>‹</button><button type="button" class="ghost zen-site-forward" aria-label="Forward" title="Forward (⌘])" disabled hidden>›</button></div>{{if .Crumbs}}<nav aria-label="Breadcrumb" class="zen-site-crumbs"><ol>{{range .Crumbs}}<li>{{if .Href}}<a href="{{.Href}}">{{.Title}}</a>{{else}}{{.Title}}{{end}}</li>{{end}}</ol></nav>{{end}}</header>
+<header class="zen-top zen-site-top"><div class="zen-top-controls">{{if .Items}}<button type="button" class="ghost zen-site-sidebar-toggle" aria-label="Hide sidebar" title="Hide sidebar (⌘\)" aria-expanded="true" aria-controls="zen-site-side" hidden></button>{{end}}<button type="button" class="ghost zen-site-back" aria-label="Back" title="Back (⌘[)" disabled hidden>‹</button><button type="button" class="ghost zen-site-forward" aria-label="Forward" title="Forward (⌘])" disabled hidden>›</button>{{if .Switch}}<button type="button" class="ghost zen-site-scheme" aria-label="Dark mode" title="Dark mode" aria-pressed="false" hidden></button>{{end}}</div>{{if .Crumbs}}<nav aria-label="Breadcrumb" class="zen-site-crumbs"><ol>{{range .Crumbs}}<li>{{if .Href}}<a href="{{.Href}}">{{.Title}}</a>{{else}}{{.Title}}{{end}}</li>{{end}}</ol></nav>{{end}}</header>
 <main id="main">
 <article class="{{.ArticleClass}}"{{if .Layout}} data-layout="{{.Layout}}"{{end}}>{{.Body}}</article>
 </main>
-</div>
+{{if .Footer}}<footer class="zen-site-footer">{{.Footer}}</footer>
+{{end}}</div>
 </div>
 {{.Data}}{{if .Script}}<script src="{{.Script}}" defer></script>
 {{end}}</body>

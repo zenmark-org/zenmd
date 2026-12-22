@@ -2,14 +2,12 @@ package extplugins
 
 import (
 	"encoding/json"
-	"errors"
 	"os"
 	"path/filepath"
 	"sort"
 	"strconv"
 	"strings"
 	"sync"
-	"syscall"
 	"testing"
 	"time"
 
@@ -193,11 +191,6 @@ func TestToolOnPath(t *testing.T) {
 	}
 }
 
-func alive(pid int) bool {
-	err := syscall.Kill(pid, 0)
-	return err == nil || errors.Is(err, syscall.EPERM)
-}
-
 func TestTimeoutKillsProcessGroup(t *testing.T) {
 	p, _, data := scripted(t, `{ command: ["./run.sh"], hooks: [block], timeout: 400ms }`,
 		`sleep 60 & echo $! > "$ZEN_DATA_DIR/child"; echo $$ > "$ZEN_DATA_DIR/parent"; wait`)
@@ -223,7 +216,7 @@ func TestTimeoutKillsProcessGroup(t *testing.T) {
 			time.Sleep(20 * time.Millisecond)
 		}
 		if alive(pid) {
-			syscall.Kill(pid, syscall.SIGKILL)
+			killPid(pid)
 			t.Fatalf("%s process %d survived the timeout", name, pid)
 		}
 	}

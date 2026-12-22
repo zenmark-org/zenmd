@@ -131,8 +131,36 @@ body.zen-site { height: auto; overflow: auto; font: 13px/1.4 var(--font-ui); }
   .zen-page { --zen-page-pad-x: var(--space-4); }
 }
 
+/* The theme (engine/export-theme). The accent colours links and the current page; it is --fg unless a theme sets it,
+   so a site without a theme looks as the app does. */
+:where(.zen-site) .zen-page a { color: var(--accent); }
+.zen-site-nav a[aria-current="page"] { color: var(--accent); }
+/* The logo beside the site's title, at the top of the sidebar (export.theme.logo). */
+.zen-site-brand {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3) var(--space-3);
+  font-weight: 600;
+  color: var(--fg);
+}
+.zen-site-brand img { max-height: 28px; max-width: 8rem; width: auto; }
+.zen-site-brand span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* One line of the folder's markdown at the bottom of every page (export.theme.footer). */
+.zen-site-footer {
+  border-top: 1px solid var(--rule);
+  padding: var(--space-4) var(--space-6);
+  color: var(--fg-muted);
+  font: 13px/1.4 var(--font-ui);
+  text-align: center;
+}
+.zen-site-footer a { color: var(--fg-muted); text-underline-offset: 3px; }
+.zen-site-footer a:hover { color: var(--fg); }
+/* The light/dark switch (export.theme.switch): hidden until zen.js shows it, at the end of the bar. */
+.zen-site-scheme { margin-left: auto; }
+
 @media print {
-  .zen-site-side, .zen-site-top, .zen-site-crumbs, .zen-skip { display: none !important; }
+  .zen-site-side, .zen-site-top, .zen-site-crumbs, .zen-skip, .zen-site-footer { display: none !important; }
   .zen-site-frame { display: block; }
   body.zen-site { overflow: visible; }
 }

@@ -70,6 +70,22 @@ grep " zenmd_${V}_linux_$A.tar.gz\$" SHA256SUMS | sha256sum -c - && tar -xzf zen
 zenmd_${V}_linux_$A/zenmd export site docs -o _site --hosted --clean
 ```
 
+On a Windows runner (`windows-latest`, PowerShell) the same steps are:
+
+```powershell
+$V = "0.10.0"; $A = "amd64"   # or arm64
+$B = "https://github.com/zenmark-org/zenmd/releases/download/v$V"
+$Z = "zenmd_${V}_windows_$A.zip"
+Invoke-WebRequest "$B/$Z" -OutFile $Z
+Invoke-WebRequest "$B/SHA256SUMS" -OutFile SHA256SUMS
+$want = ((Select-String -Path SHA256SUMS -Pattern (" " + [regex]::Escape($Z) + "$")).Line -split " ")[0]
+if ((Get-FileHash $Z -Algorithm SHA256).Hash -ne $want) { throw "checksum mismatch" }
+Expand-Archive $Z -DestinationPath .
+& ".\zenmd_${V}_windows_$A\zenmd.exe" export site docs -o _site --hosted --clean
+```
+
+The GitHub Action itself stays Linux-only.
+
 ## Troubleshooting
 
 - **"zenmd's action runs on Linux runners":** use an `ubuntu-*` runner.

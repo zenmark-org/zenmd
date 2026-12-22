@@ -76,7 +76,9 @@ func home(t *testing.T) string {
 	t.Helper()
 	h := t.TempDir()
 	t.Setenv("HOME", h)
+	t.Setenv("USERPROFILE", h) // Windows reads this one
 	t.Setenv("XDG_CONFIG_HOME", filepath.Join(h, ".config"))
+	t.Setenv("APPDATA", filepath.Join(h, ".config")) // Windows reads this one
 	return h
 }
 

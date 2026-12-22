@@ -58,6 +58,7 @@ build features itself, apart from small review fixes.
 ```sh
 go vet ./... && go test ./...                       # needs apps/zenmark/frontend/dist (npx vite build)
 CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build -o /dev/null ./cmd/zenmd   # the command-line-only zenmd
+CGO_ENABLED=0 GOOS=windows go vet ./engine/... ./internal/... ./cmd/... ./builtins/...   # zenmd.exe (the windows workflow runs the tests)
 cd apps/zenmark/frontend && npx tsc --noEmit && npx vitest run   # app, kit and runtime projects
 task test && task build                             # the lead, after each merge
 ```

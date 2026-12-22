@@ -1,7 +1,7 @@
 package scriptplugins
 
 import (
-	"syscall"
+	"os"
 	"time"
 )
 
@@ -22,6 +22,8 @@ func CrashHelpers() {
 	}
 	defaultHelpers.mu.Unlock()
 	for _, pid := range pids {
-		_ = syscall.Kill(pid, syscall.SIGKILL)
+		if p, err := os.FindProcess(pid); err == nil {
+			_ = p.Kill()
+		}
 	}
 }

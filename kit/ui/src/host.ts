@@ -2,6 +2,7 @@
 // host interface the shared UI calls. An app's own Api (apps/zenmark/frontend/src/api)
 // extends KitHost with its own methods; the kit imports nothing from an app.
 import type { PluginStreamEvent, RuntimeHost } from "@zenmd/runtime";
+import type { Platform } from "./shell/platform";
 
 export type NavNode = { title: string; path: string; kind: "page" | "group" | "file"; children: NavNode[] }; // "file": an image of the Files view
 /** One row of the sidebar's Files view (ui/files-view): a folder (path ends in "/"), a page or an image as it is on disk. */
@@ -167,6 +168,8 @@ export type LogEntry = { seq: number; time: number; level: LogLevel; source: "ap
 
 /** The storage, invoke, stream, cancel and openExternal calls (and the plugin events of `on`) are RuntimeHost, the runtime's side of this API. */
 export interface KitHost extends RuntimeHost {
+  /** The system the app runs on (packaging/windows): shortcut labels and the menu follow it (shell/platform.ts). Without it, macOS. */
+  platform?: Platform;
   /** The add-ons of this build, in a fixed order; known once the app's startup has answered. Without the list there are none. */
   addons?: readonly AddonInfo[];
   /** The assembly of this build (add-ons, plugins, layouts, templates, theme); known once startup has answered. Hosts without one omit it. */
@@ -255,6 +258,11 @@ export interface KitHost extends RuntimeHost {
   allowAgent?(id: string): Promise<void>;
   askAgent?(agent: string, r: AgentRequest): Promise<string>;
   cancelAgent?(id: string): Promise<void>;
+  /**
+   * Share with Agents (phase 3): shares the selected text of a page, with its path and title, with the agents that read this folder
+   * through `zenmd mcp`, for an hour or until the app quits. An empty text stops sharing. Sharing again replaces what was shared.
+   */
+  shareSelection?(path: string, title: string, text: string): Promise<void>;
   /** Reload (the sidebar button): the folder is scanned again, so files the watcher missed show up; the fresh workspace, null with no folder open. */
   reload?(): Promise<Workspace | null>;
   /** Also delivered when another window saved the page ("editor:saved"). */

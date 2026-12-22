@@ -35,6 +35,11 @@ jobs:
           HOME="$RUNNER_TEMP/home" XDG_CONFIG_HOME="$RUNNER_TEMP/home/.config" "$RUNNER_TEMP/zenmd" export site examples/demo -o "$RUNNER_TEMP/site"
           test -f "$RUNNER_TEMP/site/index.html"
 
+  # The command-line zenmd on Windows (specs/packaging/windows): tests, and the demo site
+  # compared with the Linux export.
+  windows:
+    uses: ./.github/workflows/windows.yml
+
   macos:
     runs-on: macos-15
     steps:

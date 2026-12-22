@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Where Windows finds Zenmark and its updates (specs/packaging/windows, phase 3), written by build/windows/installer/gen.
+     Its own address is the latest release's, so every installed copy sees the newest version. -->
+<AppInstaller xmlns="http://schemas.microsoft.com/appx/appinstaller/2021" Version="{{.Version}}" Uri="{{.Self}}">
+  <MainBundle Name="{{.Identity}}" Publisher="{{.Publisher}}" Version="{{.Version}}" Uri="{{.Bundle}}"/>
+  <UpdateSettings>
+    <OnLaunch HoursBetweenUpdateChecks="12" ShowPrompt="true" UpdateBlocksActivation="false"/>
+    <AutomaticBackgroundTask/>
+  </UpdateSettings>
+</AppInstaller>

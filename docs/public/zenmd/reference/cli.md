@@ -59,6 +59,7 @@ Every `zenmd` command and what it does. `zenmd help` prints the same, and `zenmd
 | `zenmd ask insert "<text>" --page <f.md> --line <n> [--agent <id>] [--yes]` | Ask an agent for new text to go after line n of the page, with the section it is in as context and the same guide and facts; prints the text, shows the problems it would add on standard error, and never writes the file. |
 | `zenmd ask edit\|insert … --page <f.md> --diff` | Print the change as a unified diff of the page (--- a/f.md, +++ b/f.md) instead of the whole new page, so that zenmd ask edit … --diff \| git apply works; nothing is printed when nothing changes. |
 | `zenmd ask --list` | List the agents and whether their program was found, or whether their server answers. |
+| `zenmd mcp [folder]` | Serve the folder (the current one by default) to an AI agent through MCP on standard input and output, read-only: list_pages, read_page, search, check, glossary and selection (the text shared with Share with Agents in Zenmark); opens no port and no window; add it with claude mcp add zenmark -- zenmd mcp '<folder>'. |
 | `zenmd release import [changelog] [--folder <dir>] [--force] [--dry-run]` | Write a release page for each version of a Keep a Changelog file (releases.changelog, default CHANGELOG.md) into releases.folder (default releases), and a draft for the unreleased changes; pages edited by hand are kept. |
 | `zenmd update [--check] [--yes]` | Check for a new version of Zenmark; --check only reports (exit 0 up to date, 10 an update is available, 1 an error); without it, download, check and install it, or tell the running app to install it when it quits; --yes skips the question; macOS app only. |
 | `zenmd help [--markdown]` | Show this help; --markdown prints the commands and options as a markdown reference. |
@@ -220,7 +221,8 @@ commands run from inside it.
 
 `cmd/zenmd` is a second `zenmd` with no app in it: no Wails, no cgo
 (`CGO_ENABLED=0 go build ./cmd/zenmd`, or `task build:cli`). It builds for
-Linux and for macOS ([Linux install](../getting-started/installation.md#install-zenmd-on-linux)).
+Linux, macOS and Windows ([Linux install](../getting-started/installation.md#install-zenmd-on-linux),
+[Windows install](../getting-started/installation.md#install-zenmd-on-windows)).
 `zenmd version` says `(command line)` after the version. It links no add-ons,
 so its `zenmd version` lists none.
 
@@ -234,7 +236,7 @@ with 2:
 
 `zenmd templates --dir` and `zenmd init --dir` print the folder on both builds.
 On Linux the settings folder is `$XDG_CONFIG_HOME/zenmark`, or `~/.config/zenmark`
-when that isn't set.
+when that isn't set. On Windows it is `%AppData%\zenmark`.
 
 ## Exit codes
 

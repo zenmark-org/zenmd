@@ -41,6 +41,7 @@ var siteOptions = []option{
 	{Flag: "--clean", Help: "empty the output folder first (needs a .zen-build file)", Default: "off"},
 	{Flag: "--print", Negative: "--no-print", Help: "write print.html, the whole site as one page", Default: "on"},
 	{Flag: "--scheme", Values: []string{"auto", "light", "dark"}, Help: "the website's colours: auto follows the reader's system, light is black on white, dark is white on black", Key: "export.theme.scheme", Default: "auto"},
+	{Flag: "--theme", Arg: "<name>", Help: "the website's theme: default, paper, docs, mono, or a folder theme in .zen/themes/<name>/ that the app has allowed; colours, fonts, logo, favicon and footer are set under export.theme in .zenmd.yml", Key: "export.theme.name", Default: "default"},
 	{Flag: "--lini", Values: []string{"auto", "static", "browser"}, Help: "how Lini figures are drawn: auto makes SVG images when the lini add-on and tool are there and leaves them to the browser otherwise, static needs them, browser always draws in the reader's browser", Key: "export.lini", Default: "auto"},
 	{Flag: flagSaveDefaults, Help: "write the options given here into the folder's .zenmd.yml under export:, then export", Default: "off"},
 	saveOptions[0],

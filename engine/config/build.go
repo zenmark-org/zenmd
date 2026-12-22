@@ -38,7 +38,7 @@ func ValidLini(s string) bool {
 	return false
 }
 
-// themeKeys are the keys of export.theme that engine/export-theme adds later; they are not unknown.
+// themeKeys are the keys of export.theme besides scheme; Theme reads them.
 var themeKeys = map[string]bool{"name": true, "tokens": true, "dark": true, "css": true, "logo": true, "favicon": true, "footer": true, "social": true, "switch": true}
 
 // siteIDRE is what a site id may look like: it becomes part of a storage key.
@@ -67,6 +67,19 @@ func (c *Config) mergeBuild(v any) {
 					merged[ok2] = ov
 				}
 				for pk, pv := range pm {
+					// export.theme.tokens and .dark: the folder's tokens win one by one as well.
+					if nm, ok := pv.(map[string]any); ok && k == "theme" && (pk == "tokens" || pk == "dark") {
+						if om, ok := merged[pk].(map[string]any); ok {
+							both := map[string]any{}
+							for tk, tv := range om {
+								both[tk] = tv
+							}
+							for tk, tv := range nm {
+								both[tk] = tv
+							}
+							pv = both
+						}
+					}
 					merged[pk] = pv
 				}
 				x = merged

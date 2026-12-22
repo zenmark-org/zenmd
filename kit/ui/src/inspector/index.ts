@@ -7,6 +7,7 @@
 import "./inspector.css";
 import { hasAddon, hasFeature, type Alert, type CheckInfo, type KitHost, type Page, type PageInfo, type TemplateWhy } from "../host";
 import { installConsoleCapture } from "../shell/console";
+import { keyLabel } from "../shell/platform";
 import { copyText } from "../shell/clipboard";
 import { developerEnabled, developerKey, followDeveloper } from "../shell/developer";
 import { createConsoleTab, type ConsoleTab } from "../shell/devpanel";
@@ -165,7 +166,7 @@ export function createInspector(o: InspectorOptions): InspectorPanel {
 
   const toggle = el("button", "zen-inspector-toggle zen-settings-button ghost");
   toggle.type = "button";
-  toggle.title = "Inspector (⌥⌘I)";
+  toggle.title = keyLabel("Inspector (⌥⌘I)");
   toggle.setAttribute("aria-controls", panel.id);
   toggle.setAttribute("aria-expanded", "false");
   toggle.hidden = true;

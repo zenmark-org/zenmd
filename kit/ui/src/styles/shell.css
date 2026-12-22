@@ -58,6 +58,7 @@
 /* frame */
 .zen-frame {
   --sidebar-width: 260px;
+  --rail-width: 24px; /* ui/heading-rail: the sidebar folded (RAIL_WIDTH in nav/rail.ts) */
   height: 100%;
   display: flex;
   min-height: 0;

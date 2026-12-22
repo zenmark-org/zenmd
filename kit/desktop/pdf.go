@@ -11,7 +11,7 @@ import (
 )
 
 // ErrPDFUnsupported is what SavePDF returns where macOS printing is not available.
-var ErrPDFUnsupported = errors.New("PDF export needs macOS")
+var ErrPDFUnsupported = errors.New(pdfUnsupportedText)
 
 // stampFile is the second pass; tests replace it.
 var stampFile = nativeStampPDF

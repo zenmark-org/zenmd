@@ -2,7 +2,8 @@ name: release
 
 # A v* tag builds the universal Developer ID DMG, notarises and staples it, and
 # publishes it on the GitHub release of that tag (notes from CHANGELOG.md), with
-# the Linux command line (the cli job: zenmd_<v>_linux_<arch>.tar.gz, SHA256SUMS).
+# the Linux and Windows command line (the cli job: zenmd_<v>_linux_<arch>.tar.gz,
+# zenmd_<v>_windows_<arch>.zip, SHA256SUMS).
 # Run by hand (workflow_dispatch) it does the same but only keeps the DMG as a
 # workflow artifact: a dry run of signing and notarisation.
 #
@@ -14,6 +15,9 @@ name: release
 #   NOTARY_ISSUER           its issuer ID
 #   ZEN_UPDATE_KEY          the private Ed25519 key that signs update.json (Zenmark's updates; made once with
 #                           `go run ./kit/updates/cmd/sign -keygen <dir>`, its public half is build/update-keys.txt)
+#   WINDOWS_CERT_PFX_BASE64 the Windows code-signing certificate and key, .pfx, base64 (packaging/windows)
+#   WINDOWS_CERT_PASSWORD   the .pfx password
+#   WINDOWS_PUBLISHER       the certificate's subject, exactly ("CN=..., O=..., C=..."): the MSIX publisher
 # Repository variables:
 #   SIGN_IDENTITY           "Developer ID Application: Name (TEAMID)"
 #   ADDONS                  overrides the add-ons of the build, e.g. "vale" (specs/kit/addons);
@@ -37,8 +41,9 @@ jobs:
   test:
     uses: ./.github/workflows/ci.yml
 
-  # The Linux command line (specs/packaging/linux-cli): zenmd_<v>_linux_{amd64,arm64}.tar.gz
-  # and SHA256SUMS, published with the DMG.
+  # The Linux and Windows command line (specs/packaging/linux-cli, specs/packaging/windows):
+  # zenmd_<v>_linux_{amd64,arm64}.tar.gz, zenmd_<v>_windows_{amd64,arm64}.zip and SHA256SUMS,
+  # published with the DMG.
   cli:
     needs: test
     runs-on: ubuntu-24.04
@@ -58,6 +63,7 @@ jobs:
           name: zenmd-linux
           path: |
             dist/*.tar.gz
+            dist/*.zip
             dist/SHA256SUMS
 
   # This repository's own docs (docs/public/zenmd), built with the action
@@ -81,8 +87,55 @@ jobs:
           name: zenmd-docs
           path: dist/zenmd-docs-*.zip
 
+  # Zenmark for Windows (specs/packaging/windows, phase 3): the signed MSIX bundle (x64, arm64) with zenmd.exe,
+  # and the App Installer file that installs and updates it. A tag stops without the signing secrets: an
+  # unsigned build is never published. A manual run builds an unsigned test bundle and publishes nothing.
+  windows:
+    needs: test
+    runs-on: windows-latest
+    timeout-minutes: 60
+    env:
+      ADDONS: ${{ vars.ADDONS }}
+    steps:
+      - run: git config --global core.autocrlf false
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - run: go install github.com/wailsapp/wails/v3/cmd/wails3@v3.1.0
+      - name: frontend and bindings
+        run: |
+          cd apps/zenmark/frontend
+          npm ci
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          cd ../../..
+          wails3 generate bindings -d apps/zenmark/frontend/bindings -clean=true -ts -i ./apps/zenmark
+      - name: tag matches VERSION
+        if: startsWith(github.ref, 'refs/tags/')
+        run: |
+          $v = (Get-Content VERSION -Raw).Trim()
+          if ("$env:GITHUB_REF_NAME" -ne "v$v") { Write-Output "::error::Tag $env:GITHUB_REF_NAME does not match VERSION $v"; exit 1 }
+      - name: build and sign the MSIX bundle
+        env:
+          WINDOWS_CERT_PFX_BASE64: ${{ secrets.WINDOWS_CERT_PFX_BASE64 }}
+          WINDOWS_CERT_PASSWORD: ${{ secrets.WINDOWS_CERT_PASSWORD }}
+          WINDOWS_PUBLISHER: ${{ secrets.WINDOWS_PUBLISHER }}
+          REQUIRE_SIGNED: ${{ startsWith(github.ref, 'refs/tags/') && '1' || '0' }}
+        run: |
+          if ($env:REQUIRE_SIGNED -eq '1') { ./build/windows/installer/package.ps1 -RequireSigned } else { ./build/windows/installer/package.ps1 }
+      - uses: actions/upload-artifact@v7
+        with:
+          name: zenmark-windows
+          path: |
+            dist/Zenmark-*.msixbundle
+            dist/Zenmark.appinstaller
+            dist/SHA256SUMS-windows
+
   dmg:
-    needs: [test, cli, docs]
+    needs: [test, cli, docs, windows]
     runs-on: macos-15
     timeout-minutes: 60
     env:
@@ -171,6 +224,10 @@ jobs:
       - uses: actions/download-artifact@v7
         with:
           name: zenmd-docs
+          path: dist
+      - uses: actions/download-artifact@v7
+        with:
+          name: zenmark-windows
           path: dist
 
       - name: publish

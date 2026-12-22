@@ -182,7 +182,9 @@ func specbookSession(t *testing.T, root string) *session.Session {
 	t.Helper()
 	home := t.TempDir()
 	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home) // Windows reads this one
 	t.Setenv("XDG_CONFIG_HOME", filepath.Join(home, ".config"))
+	t.Setenv("APPDATA", filepath.Join(home, ".config")) // Windows reads this one
 	s := session.New(session.Options{GlobalPath: filepath.Join(home, "config.yml"), Registry: builtins.Plugins(), Layouts: builtins.Layouts("test")})
 	t.Cleanup(s.Close)
 	if err := s.Open(root); err != nil {
@@ -195,7 +197,9 @@ func TestSpecbookClean(t *testing.T) {
 	root := freshSpecbook(t, "Plans", "the team")
 	home := t.TempDir()
 	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home) // Windows reads this one
 	t.Setenv("XDG_CONFIG_HOME", filepath.Join(home, ".config"))
+	t.Setenv("APPDATA", filepath.Join(home, ".config")) // Windows reads this one
 	rep, err := session.CheckFolder(session.SiteEnv{GlobalPath: filepath.Join(home, "config.yml")}, session.CheckOptions{Dir: root})
 	if err != nil {
 		t.Fatal(err)
@@ -250,7 +254,9 @@ func TestHowToLinks(t *testing.T) {
 	}
 	home := t.TempDir()
 	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home) // Windows reads this one
 	t.Setenv("XDG_CONFIG_HOME", filepath.Join(home, ".config"))
+	t.Setenv("APPDATA", filepath.Join(home, ".config")) // Windows reads this one
 	rep, err := session.CheckFolder(session.SiteEnv{GlobalPath: filepath.Join(home, "config.yml")}, session.CheckOptions{Dir: dir})
 	if err != nil {
 		t.Fatal(err)

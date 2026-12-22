@@ -12,7 +12,6 @@ import (
 	"strconv"
 	"strings"
 	"sync/atomic"
-	"syscall"
 	"testing"
 	"time"
 
@@ -239,11 +238,11 @@ func TestCancelAgentStopsProcesses(t *testing.T) {
 				z.close() // the window or the app is closing
 			}
 			deadline := time.Now().Add(5 * time.Second)
-			for time.Now().Before(deadline) && syscall.Kill(pid, 0) == nil {
+			for time.Now().Before(deadline) && !gone(pid) {
 				time.Sleep(20 * time.Millisecond)
 			}
-			if syscall.Kill(pid, 0) == nil {
-				syscall.Kill(pid, syscall.SIGKILL)
+			if !gone(pid) {
+				killPid(pid)
 				t.Error("the agent's child is still running")
 			}
 		})
