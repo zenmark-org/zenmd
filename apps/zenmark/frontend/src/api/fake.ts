@@ -8,7 +8,7 @@ type Method = "startup" | "appReady" | "pickFolder" | "cancelOpen" | "closeFolde
   | "siteTemplates" | "pickSiteFolder" | "createSite" | "revealTemplates" | "templatesDir"
   | "pageTemplates" | "updateTemplate" | "revealPageTemplates" | "copyPageTemplate" | "openPageTemplate"
   | "buildOptions" | "buildWebsite" | "cancelBuild" | "saveBuildDefaults" | "pickBuildFolder" | "openBuiltSite" | "revealBuiltSite"
-  | "printPage" | "printSite" | "printWindow" | "exportPdf" | "revealExport" | "printReady" | "printFailed" | "pdfDefaults" | "savePdfDefaults" | "pickPdfFile" | "runPdfExport" | "previewPdf" | "openExport" | "pdfExportFailed" | "page" | "source" | "preview" | "save" | "openExternal" | "openEditor" | "lint" | "pageInfo" | "revealInFinder" | "openConfig" | "createPage" | "suggestPageName" | "newTerm" | "glossaryFolders" | "selectionInfo" | "addWord" | "removeWord" | "agents" | "agentPrompt" | "allowAgent" | "forgetAgent" | "setDefaultAgent" | "askAgent" | "cancelAgent" | "assistCheck"
+  | "printPage" | "printSite" | "printWindow" | "exportPdf" | "revealExport" | "printReady" | "printFailed" | "pdfDefaults" | "savePdfDefaults" | "pickPdfFile" | "runPdfExport" | "previewPdf" | "openExport" | "pdfExportFailed" | "page" | "source" | "preview" | "save" | "openExternal" | "openEditor" | "lint" | "pageInfo" | "revealInFinder" | "openConfig" | "createPage" | "suggestPageName" | "newTerm" | "glossaryFolders" | "selectionInfo" | "addWord" | "removeWord" | "agents" | "agentPrompt" | "allowAgent" | "forgetAgent" | "setDefaultAgent" | "askAgent" | "cancelAgent" | "shareSelection" | "assistCheck"
   | "plugins" | "pluginTrust" | "pluginStorageGet" | "pluginStorageSet" | "pluginInvoke" | "pluginStream" | "pluginCancel" | "pluginStorageKeys"
   | "reorderNav" | "setNavHidden" | "fileTree" | "search" | "dialects" | "setDialect" | "dialectHint" | "dismissDialectHint" | "checks" | "setCheck"
   | "updateStatus" | "checkForUpdates" | "downloadUpdate" | "restartToUpdate" | "openReleasePage" | "setUpdatePrefs"
@@ -531,6 +531,9 @@ export function createFakeApi(options: FakeOptions = {}): FakeApi {
       return id;
     }),
     assistCheck: (path, before, after) => call("assistCheck", [path, before, after], () => ({ new: [], fixed: 0 })),
+    shareSelection: (path, title, text) => call("shareSelection", [path, title, text], () => {
+      if (text.length > 1 << 20) throw new Error("The selection is too long to share.");
+    }),
     cancelAgent: (id) => call("cancelAgent", [id], () => {
       const t = agentTimers.get(id);
       if (t !== undefined) clearTimeout(t);

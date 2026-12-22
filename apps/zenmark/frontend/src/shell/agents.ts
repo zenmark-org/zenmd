@@ -1,7 +1,7 @@
 // Settings › Agents (ui/selection-menu, phase 2): the agents of config.yml are the items on the left, the selected one's
 // command, whether its program was found and its actions on the right (the Settings frame, as Checks and Layouts).
 // Zenmark runs an agent the user has installed; nothing here talks to a model. Everything goes in through textContent.
-import { AGENT_NOT_ALLOWED, button, confirmAgentUse, el, reloadSettings, type AgentInfo, type AgentOutput, type AgentRequest, type SettingsItem, type SettingsSection } from "@zenmd/kit";
+import { AGENT_NOT_ALLOWED, button, confirmAgentUse, copyText, el, reloadSettings, type AgentInfo, type AgentOutput, type AgentRequest, type SettingsItem, type SettingsSection } from "@zenmd/kit";
 
 /** The calls the section makes: a slice of the app's Api, so a test can give just these. */
 export type AgentsApi = {
@@ -37,9 +37,15 @@ const SAMPLE = `agents:
       model: mlx-community/Qwen3-4B-4bit
       max_tokens: 8192`;
 
+/** The folder's path as one word for a shell: in single quotes, a quote inside becoming '\'' (nothing else is special in them). */
+const shellQuote = (s: string): string => `'${s.replace(/'/g, `'\\''`)}'`;
+
+/** The command that adds Zenmark's MCP server for the folder to Claude Code (behaviour 37). */
+export const setupCommand = (folder: string): string => `claude mcp add zenmark -- zenmd mcp ${shellQuote(folder)}`;
+
 const message = (err: unknown) => (err instanceof Error ? err.message : String(err));
 
-export function createAgentsSection(o: { api: AgentsApi; canOpenConfig: () => boolean }): SettingsSection {
+export function createAgentsSection(o: { api: AgentsApi; canOpenConfig: () => boolean; /** The open folder's path, "" for none (or one page on its own). */ folder?: () => string }): SettingsSection {
   const { api } = o;
   let list: AgentInfo[] = [];
   let failure = "";
@@ -97,6 +103,34 @@ export function createAgentsSection(o: { api: AgentsApi; canOpenConfig: () => bo
     for (const e of early.splice(0)) handle(e);
   }
 
+  /**
+   * The Connect row (behaviour 37): "Let an agent read this folder", with the setup command for the open folder and a Copy
+   * button. It is in the right column of every agent and of the empty state, under a heading as the Markdown section has.
+   */
+  function connectRow(): HTMLElement {
+    const row = el("div", "zen-agent-connect");
+    row.append(el("h4", "zen-plugin-section", "Let an agent read this folder"));
+    const folder = o.folder?.() ?? "";
+    if (!folder) {
+      row.append(el("p", "zen-settings-hint", "Open a folder to get the command that lets an agent read it."));
+      return row;
+    }
+    const command = setupCommand(folder);
+    const status = el("p", "zen-settings-status");
+    status.setAttribute("role", "status");
+    const actions = el("div", "zen-settings-actions");
+    const copy = button("Copy", () => void copyText(document, command).then((ok) => { status.textContent = ok ? "Copied" : "Could not copy to the clipboard"; }));
+    copy.dataset.action = "copy-setup";
+    actions.append(copy);
+    row.append(
+      el("p", "zen-settings-hint", "Claude Code and other agents can read this folder's pages, search it and see its problems, and read the text you share with them, through zenmd mcp. Run this once in a terminal:"),
+      el("p", "zen-agent-command", command),
+      actions,
+      status,
+    );
+    return row;
+  }
+
   return {
     id: "agents", label: "Agents",
     items: async () => {
@@ -126,6 +160,7 @@ export function createAgentsSection(o: { api: AgentsApi; canOpenConfig: () => bo
         actions.append(open);
         right.append(actions, status);
       }
+      right.append(connectRow());
     },
     current: () => picked || list[0]?.id,
     onPick: (it) => { picked = it.id; },
@@ -169,6 +204,7 @@ export function createAgentsSection(o: { api: AgentsApi; canOpenConfig: () => bo
           el("p", "zen-settings-hint", "Zenmark asks once for each address and model, and again if either changes."),
           actions,
           status,
+          connectRow(),
         );
         return () => { if (statusEl?.el === status) statusEl = null; };
       }
@@ -181,6 +217,7 @@ export function createAgentsSection(o: { api: AgentsApi; canOpenConfig: () => bo
         el("p", "zen-settings-hint", "The agent may pass the text it is sent to its provider. Zenmark asks once for each command, and again if it changes."),
         actions,
         status,
+        connectRow(),
       );
       return () => { if (statusEl?.el === status) statusEl = null; };
     },

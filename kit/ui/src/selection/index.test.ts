@@ -608,3 +608,59 @@ test("an ordinary click clears an old press", () => {
   select(r.text, 6, 9);
   expect(contextmenu(r.p).defaultPrevented).toBe(true);
 });
+
+// ---- Share with Agents (phase 3, behaviour 35)
+
+test("Share with Agents shares the selected text, says so, and Stop Sharing stops it", async () => {
+  const shareSelection = vi.fn(async () => undefined);
+  const r = reader();
+  r.mount({ host: { ...makeHost([...FEATURES, "agents"]), shareSelection } as KitHost });
+  select(r.text, 6, 9);
+  contextmenu(r.p);
+  await settle();
+  expect(labels()).toContain("Share with Agents");
+  click("Share with Agents");
+  await settle();
+  expect(shareSelection).toHaveBeenCalledWith("docs/page.md", "The Page", "Teh");
+  const s = status()!;
+  expect(s.getAttribute("role")).toBe("status");
+  expect(s.textContent).toContain("Shared with agents");
+  Array.from(s.querySelectorAll("button")).find((b) => b.textContent === "Stop Sharing")!.click();
+  await settle();
+  expect(shareSelection).toHaveBeenLastCalledWith("docs/page.md", "", "");
+  expect(status()?.textContent ?? "").not.toContain("Shared with agents");
+});
+
+test("a failed share is an alert", async () => {
+  const shareSelection = vi.fn(async () => { throw new Error("The selection is too long to share."); });
+  const r = reader();
+  r.mount({ host: { ...makeHost([...FEATURES, "agents"]), shareSelection } as KitHost });
+  select(r.text, 6, 9);
+  contextmenu(r.p);
+  await settle();
+  click("Share with Agents");
+  await settle();
+  expect(status()!.getAttribute("role")).toBe("alert");
+  expect(status()!.textContent).toContain("too long");
+});
+
+test("a failed Stop Sharing is an alert too, and a host without shareSelection has no item", async () => {
+  const shareSelection = vi.fn(async (_p: string, _t: string, text: string) => { if (!text) throw new Error("could not stop"); });
+  const r = reader();
+  r.mount({ host: { ...makeHost([...FEATURES, "agents"]), shareSelection } as KitHost });
+  select(r.text, 6, 9);
+  contextmenu(r.p);
+  await settle();
+  click("Share with Agents");
+  await settle();
+  Array.from(status()!.querySelectorAll("button")).find((b) => b.textContent === "Stop Sharing")!.click();
+  await settle();
+  expect(status()!.getAttribute("role")).toBe("alert");
+
+  const r2 = reader();
+  r2.mount({ host: makeHost([...FEATURES, "agents"]) });
+  select(r2.text, 6, 9);
+  contextmenu(r2.p);
+  await settle();
+  expect(labels()).not.toContain("Share with Agents");
+});

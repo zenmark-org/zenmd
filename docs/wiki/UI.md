@@ -143,7 +143,12 @@ Spacing scale 4/8/12/16/24/32/48. Radius 6px. No shadows except the modal.
   with a Source toggle. A
   leading reasoning section of any answer is folded as "Thinking". Editor windows have the same panel,
   through `createSidePanelHost`. Settings › Agents uses the Settings frame: agents on the left, details on
-  the right, and `emptyDetail` text in the left column when there are none.
+  the right, and `emptyDetail` text in the left column when there are none. The right column of every agent, and
+  the empty state, ends with the **Connect row** (phase 3): an `h4.zen-plugin-section` "Let an agent read this folder", a hint,
+  the setup command for the open folder (`claude mcp add zenmark -- zenmd mcp '<folder>'`, `.zen-agent-command`) and a
+  Copy button (`.zen-btn` as the other actions, then a `role=status` line "Copied"); with no folder it says to open one and has no command.
+  **Share with Agents** (with `agents`, needing no configured agent) ends the Agent group of the selection menu, in the page
+  and the editor; its status line, "Shared with agents", has one button, Stop Sharing, as the dictionary's has Undo.
 - **States.** Loading: keep the old page, show a 2px progress line under the
   top bar after 150 ms. Error: message in the page area with a Retry button.
   File changed on disk: page re-renders in place, scroll position kept.

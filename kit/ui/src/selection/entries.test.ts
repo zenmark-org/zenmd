@@ -199,3 +199,44 @@ test("Copy as Quote: a > before each line, then a link to the page", () => {
   // a selection that starts in one block and ends in another is just lines
   expect(quote(ctx("end of one\n\nstart of two"))).toContain("> end of one\n>\n> start of two");
 });
+
+// ---- Share with Agents (phase 3, behaviour 35)
+
+const shareHost = (o: Partial<KitHost> & { features?: string[] } = {}): KitHost =>
+  host({ features: [...FEATURES, "agents"], shareSelection: async () => undefined, askAgent: async () => "", agents: async () => [], ...o });
+
+test("Share with Agents ends the Agent group, in the reader and the editor", () => {
+  for (const where of ["reader", "editor"] as const) {
+    const list = selectionEntries(ctx("Teh", where), shareHost(), null, actions({ share: () => calls.push("share"), explain: () => {}, fix: () => {}, ask: () => {}, agents: [{ id: "claude" } as never] }));
+    const labels = labelsOf(list);
+    expect(labels.slice(labels.indexOf("Explain"))).toEqual(["Explain", "Fix…", "Ask…", "Share with Agents"]);
+    expect(labels[labels.indexOf("Explain") - 1]).toBe("-");
+  }
+});
+
+test("Share with Agents does not need an agent: it is there with none set up, and with no way to ask", () => {
+  const none = labelsOf(selectionEntries(ctx("Teh"), shareHost(), null, actions({ share: () => {}, setUpAgent: () => {}, agents: [] })));
+  expect(none.slice(-2)).toEqual(["Set Up an Agent…", "Share with Agents"]);
+  const askless = labelsOf(selectionEntries(ctx("Teh"), shareHost({ askAgent: undefined }), null, actions({ share: () => {} })));
+  expect(askless.slice(-2)).toEqual(["-", "Share with Agents"]);
+});
+
+test("Share with Agents is enabled while the agents list is still coming, and runs its action", () => {
+  calls.length = 0;
+  const list = selectionEntries(ctx("Teh"), shareHost(), null, actions({ share: () => calls.push("share"), explain: () => {}, agents: null }));
+  const it = item(list, "Share with Agents")!;
+  expect(it.disabled).toBeFalsy();
+  it.run();
+  expect(calls).toEqual(["share"]);
+});
+
+test("a build without the agents feature, a host without shareSelection, or no action has no Share with Agents", () => {
+  const act = actions({ share: () => {} });
+  expect(labelsOf(selectionEntries(ctx("Teh"), shareHost({ features: FEATURES }), null, act))).not.toContain("Share with Agents");
+  expect(labelsOf(selectionEntries(ctx("Teh"), shareHost({ shareSelection: undefined }), null, act))).not.toContain("Share with Agents");
+  expect(labelsOf(selectionEntries(ctx("Teh"), shareHost(), null, actions()))).not.toContain("Share with Agents");
+});
+
+function labelsOf(list: MenuEntry[]): string[] {
+  return labels(list);
+}
