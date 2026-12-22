@@ -26,7 +26,15 @@ var Commands Runner = execRunner{}
 
 // Open opens a file or an address with the system's open command (Finder for a disk image, the browser
 // for the release page).
-func Open(target string) error { return exec.Command("open", target).Run() }
+func Open(target string) error {
+	if openTarget != nil {
+		return openTarget(target)
+	}
+	return exec.Command("open", target).Run()
+}
+
+// openTarget replaces open(1) where the system has its own way (Windows: ShellExecute).
+var openTarget func(string) error
 
 // Spawn starts a program in its own session (on Windows a detached process group) and does not wait for it: the install helper must outlive the app.
 func Spawn(name string, args ...string) error {

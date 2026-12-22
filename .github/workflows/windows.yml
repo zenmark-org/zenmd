@@ -14,6 +14,7 @@ on:
       - 'kit/ui/**'
       - 'apps/zenmark/frontend/src/**'
       - build/windows/**
+      - .github/workflows/release.yml
       - go.mod
       - go.sum
       - .github/workflows/windows.yml
@@ -143,3 +144,33 @@ jobs:
         with:
           name: zenmark-windows
           path: bin/*.exe
+
+  # 4. msix packs the unsigned MSIX bundle and the App Installer file (phase 3), the same script as the release,
+  #    without secrets: makeappx accepts the package. Signing runs only in the release workflow, on tags.
+  msix:
+    runs-on: windows-latest
+    steps:
+      - run: git config --global core.autocrlf false
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - run: go install github.com/wailsapp/wails/v3/cmd/wails3@v3.1.0
+      - name: frontend and bindings
+        run: |
+          cd apps/zenmark/frontend
+          npm ci
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          cd ../../..
+          wails3 generate bindings -d apps/zenmark/frontend/bindings -clean=true -ts -i ./apps/zenmark
+      - name: unsigned MSIX bundle
+        run: ./build/windows/installer/package.ps1
+      - uses: actions/upload-artifact@v7
+        with:
+          name: zenmark-msix-unsigned
+          path: |
+            dist/Zenmark-*.msixbundle
+            dist/Zenmark.appinstaller
