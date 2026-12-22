@@ -73,7 +73,7 @@ zenmd_${V}_linux_$A/zenmd export site docs -o _site --hosted --clean
 On a Windows runner (`windows-latest`, PowerShell) the same steps are:
 
 ```powershell
-$V = "0.10.0"; $A = "amd64"   # or arm64
+$V = "0.11.0"; $A = "amd64"   # or arm64
 $B = "https://github.com/zenmark-org/zenmd/releases/download/v$V"
 $Z = "zenmd_${V}_windows_$A.zip"
 Invoke-WebRequest "$B/$Z" -OutFile $Z

@@ -180,6 +180,7 @@ func TestReleaseBuildsSignedMSIX(t *testing.T) {
 	var wf struct {
 		Jobs map[string]struct {
 			RunsOn string `yaml:"runs-on"`
+			If     string `yaml:"if"`
 			Needs  any    `yaml:"needs"`
 			Steps  []struct {
 				Run  string            `yaml:"run"`
@@ -215,6 +216,17 @@ func TestReleaseBuildsSignedMSIX(t *testing.T) {
 	}
 	if !strings.Contains(strings.Join(anyList(wf.Jobs["dmg"].Needs), ","), "windows") {
 		t.Error("the publishing job does not wait for the windows job")
+	}
+	// Without any signing secret a tag skips the windows job, and the rest is published; the publishing job still
+	// needs every other job to pass, and the windows job too when it ran.
+	if win.If != "needs.windows-signing.outputs.build == 'true'" {
+		t.Errorf("the windows job runs if %q", win.If)
+	}
+	for _, want := range []string{"needs.test.result == 'success'", "needs.cli.result == 'success'", "needs.docs.result == 'success'",
+		"needs.windows-signing.result == 'success'", "(needs.windows.result == 'success' || needs.windows-signing.outputs.build == 'false')"} {
+		if !strings.Contains(wf.Jobs["dmg"].If, want) {
+			t.Errorf("the publishing job's condition lacks %q", want)
+		}
 	}
 	tf, err := os.ReadFile("../Taskfile.yml")
 	if err != nil {
