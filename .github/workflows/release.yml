@@ -88,10 +88,31 @@ jobs:
           path: dist/zenmd-docs-*.zip
 
   # Zenmark for Windows (specs/packaging/windows, phase 3): the signed MSIX bundle (x64, arm64) with zenmd.exe,
-  # and the App Installer file that installs and updates it. A tag stops without the signing secrets: an
-  # unsigned build is never published. A manual run builds an unsigned test bundle and publishes nothing.
+  # and the App Installer file that installs and updates it. An unsigned build is never published: a tag with
+  # none of the signing secrets releases without the Windows installer (windows-signing), and one with only
+  # some of them stops. A manual run builds an unsigned test bundle and publishes nothing.
+  windows-signing:
+    runs-on: ubuntu-24.04
+    outputs:
+      build: ${{ steps.check.outputs.build }}
+    steps:
+      - id: check
+        env:
+          PFX: ${{ secrets.WINDOWS_CERT_PFX_BASE64 }}
+          PFX_PASSWORD: ${{ secrets.WINDOWS_CERT_PASSWORD }}
+          PUBLISHER: ${{ secrets.WINDOWS_PUBLISHER }}
+          TAG: ${{ startsWith(github.ref, 'refs/tags/') && '1' || '0' }}
+        run: |
+          if [ "$TAG" = 1 ] && [ -z "$PFX$PFX_PASSWORD$PUBLISHER" ]; then
+            echo "::warning::No Windows signing secrets: this release has no Windows installer (docs/wiki/DISTRIBUTION.md, Signing in CI (Windows))"
+            echo "build=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "build=true" >> "$GITHUB_OUTPUT"
+          fi
+
   windows:
-    needs: test
+    needs: [test, windows-signing]
+    if: needs.windows-signing.outputs.build == 'true'
     runs-on: windows-latest
     timeout-minutes: 60
     env:
@@ -135,7 +156,12 @@ jobs:
             dist/SHA256SUMS-windows
 
   dmg:
-    needs: [test, cli, docs, windows]
+    needs: [test, cli, docs, windows-signing, windows]
+    # The windows job is skipped when a tag has no Windows signing secrets; everything else must pass.
+    if: >-
+      ${{ !cancelled() && needs.test.result == 'success' && needs.cli.result == 'success' &&
+      needs.docs.result == 'success' && needs.windows-signing.result == 'success' &&
+      (needs.windows.result == 'success' || needs.windows-signing.outputs.build == 'false') }}
     runs-on: macos-15
     timeout-minutes: 60
     env:
@@ -226,6 +252,7 @@ jobs:
           name: zenmd-docs
           path: dist
       - uses: actions/download-artifact@v7
+        if: needs.windows.result == 'success'
         with:
           name: zenmark-windows
           path: dist
