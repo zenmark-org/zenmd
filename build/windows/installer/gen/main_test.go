@@ -51,7 +51,7 @@ func TestManifest(t *testing.T) {
 		}
 		s := string(b)
 		for _, want := range []string{"<uap:FileType>.md</uap:FileType>", "<uap:FileType>.markdown</uap:FileType>",
-			`Alias="zenmd.exe"`, `Executable="Zenmark.exe"`, `rescap:Capability Name="runFullTrust"`, "<PublisherDisplayName>Zenmark Studios</PublisherDisplayName>"} {
+			`Alias="zenmd.exe"`, `desktop4:SupportsMultipleInstances="true"`, `Executable="Zenmark.exe"`, `rescap:Capability Name="runFullTrust"`, "<PublisherDisplayName>Zenmark Studios</PublisherDisplayName>"} {
 			if !strings.Contains(s, want) {
 				t.Errorf("%s: the manifest has no %s", arch, want)
 			}

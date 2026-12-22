@@ -37,7 +37,8 @@
       </Extensions>
     </Application>
     <!-- zenmd.exe on the user's PATH: an App Execution Alias, no installer change to PATH. -->
-    <Application Id="zenmd" Executable="zenmd.exe" EntryPoint="Windows.FullTrustApplication">
+    <!-- A console alias must allow many instances: each terminal runs its own zenmd. -->
+    <Application Id="zenmd" Executable="zenmd.exe" EntryPoint="Windows.FullTrustApplication" desktop4:SupportsMultipleInstances="true">
       <uap:VisualElements DisplayName="zenmd" Description="The Zenmark command line" BackgroundColor="transparent"
         Square150x150Logo="Assets\Square150x150Logo.png" Square44x44Logo="Assets\Square44x44Logo.png" AppListEntry="none"/>
       <Extensions>
