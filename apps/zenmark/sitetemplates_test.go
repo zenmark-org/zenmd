@@ -129,7 +129,7 @@ func TestUnwritableTemplatesDir(t *testing.T) {
 	if err := initSite(env.api(), cli.Init{Dir: target, Template: "planner", Values: map[string]string{}}, &out, &errOut); err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(errOut.String(), "cannot be written to") || !strings.Contains(out.String(), "Created 12 files") {
+	if !strings.Contains(errOut.String(), "cannot be written to") || !strings.Contains(out.String(), "Created 20 files") {
 		t.Errorf("out %q err %q", out.String(), errOut.String())
 	}
 }
