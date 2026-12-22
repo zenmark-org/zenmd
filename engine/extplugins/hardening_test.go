@@ -9,7 +9,6 @@ import (
 	"path/filepath"
 	"strings"
 	"sync"
-	"syscall"
 	"testing"
 	"time"
 
@@ -142,33 +141,6 @@ func TestH1ArgumentsOutsideRefused(t *testing.T) {
 	}
 }
 
-// H3: a FIFO as plugin.yml or inside the folder never blocks and rejects the plugin.
-func TestH3FIFOIsRejectedNotOpened(t *testing.T) {
-	root := t.TempDir()
-	pdir := filepath.Join(root, "x")
-	os.MkdirAll(pdir, 0o755)
-	fifo := filepath.Join(pdir, "plugin.yml")
-	if err := syscall.Mkfifo(fifo, 0o644); err != nil {
-		t.Fatal(err)
-	}
-	unblock := func() { f, _ := os.OpenFile(fifo, os.O_WRONLY, 0); f.Close() }
-	var inv []Invalid
-	within(t, 2*time.Second, unblock, func() { _, inv = Scan(root) })
-	if len(inv) != 1 || inv[0].Problem == "" {
-		t.Fatalf("want one rejected folder, got %v", inv)
-	}
-
-	pdir2 := writePlugin(t, root, "y", strings.Replace(blockYML, "id: x", "id: y", 1), nil)
-	fifo2 := filepath.Join(pdir2, "pipe")
-	syscall.Mkfifo(fifo2, 0o644)
-	unblock2 := func() { f, _ := os.OpenFile(fifo2, os.O_WRONLY, 0); f.Close() }
-	var err error
-	within(t, 2*time.Second, unblock2, func() { _, err = Load(pdir2) })
-	if err == nil || !strings.Contains(err.Error(), "special file") {
-		t.Fatalf("a FIFO in the folder: %v", err)
-	}
-}
-
 // H3: plugin.yml is read through a size limit.
 func TestH3ManifestIsLimited(t *testing.T) {
 	root := t.TempDir()
@@ -265,6 +237,7 @@ func TestL7DuplicateEnvKeys(t *testing.T) {
 // L10: tools installed for the user are found from the Finder.
 func TestL10ToolPath(t *testing.T) {
 	t.Setenv("HOME", "/home/u")
+	t.Setenv("USERPROFILE", "/home/u") // Windows reads this one
 	t.Setenv("PATH", "/usr/bin")
 	got := ":" + toolPath() + ":"
 	for _, d := range []string{"/home/u/.local/bin", "/home/u/.cargo/bin", "/opt/local/bin", "/opt/homebrew/bin"} {

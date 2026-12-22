@@ -13,6 +13,7 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"runtime"
 	"sort"
 	"strconv"
 	"strings"
@@ -125,7 +126,7 @@ func OpenContext(ctx context.Context, dir string, maxFiles, maxEntries int, onEn
 	if err != nil {
 		return nil, err
 	}
-	root, err := filepath.EvalSymlinks(abs)
+	root, err := realPath(abs)
 	if err != nil {
 		return nil, err
 	}
@@ -317,8 +318,12 @@ func (w *Workspace) Resolve(rel string) (string, error) {
 		strings.HasPrefix(rel, "/") || strings.HasPrefix(rel, `\`) {
 		return "", ErrOutside
 	}
+	if runtime.GOOS == "windows" && strings.Contains(rel, ":") {
+		// A drive (C:x.md) or an alternate data stream (a.md:secret).
+		return "", ErrOutside
+	}
 	clean := filepath.Clean(filepath.FromSlash(rel))
-	if clean == ".." || strings.HasPrefix(clean, ".."+string(filepath.Separator)) {
+	if clean == ".." || strings.HasPrefix(clean, ".."+string(filepath.Separator)) || filepath.VolumeName(clean) != "" {
 		return "", ErrOutside
 	}
 	resolved, err := evalExisting(filepath.Join(w.root, clean))
@@ -333,14 +338,18 @@ func (w *Workspace) Resolve(rel string) (string, error) {
 
 // contains reports whether the absolute path p is the root or below it.
 func (w *Workspace) contains(p string) bool {
-	if p == w.root {
+	same := func(a, b string) bool { return a == b }
+	if runtime.GOOS == "windows" {
+		same = strings.EqualFold // the file system ignores case
+	}
+	if same(p, w.root) {
 		return true
 	}
 	prefix := w.root
 	if !strings.HasSuffix(prefix, string(filepath.Separator)) {
 		prefix += string(filepath.Separator)
 	}
-	return strings.HasPrefix(p, prefix)
+	return len(p) >= len(prefix) && same(p[:len(prefix)], prefix)
 }
 
 // evalExisting resolves symlinks in the longest existing prefix of p and
@@ -349,7 +358,7 @@ func (w *Workspace) contains(p string) bool {
 func evalExisting(p string) (string, error) {
 	rest := ""
 	for {
-		resolved, err := filepath.EvalSymlinks(p)
+		resolved, err := realPath(p)
 		if err == nil {
 			return filepath.Join(resolved, rest), nil
 		}

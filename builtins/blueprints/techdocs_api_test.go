@@ -118,7 +118,9 @@ func TestTechdocsVersionBump(t *testing.T) {
 func TestTechdocsAPIStartsClean(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home) // Windows reads this one
 	t.Setenv("XDG_CONFIG_HOME", filepath.Join(home, ".config"))
+	t.Setenv("APPDATA", filepath.Join(home, ".config")) // Windows reads this one
 	root := freshWith(t, map[string]string{"api": "true"})
 	rep, err := session.CheckFolder(session.SiteEnv{GlobalPath: filepath.Join(home, "config.yml")}, session.CheckOptions{Dir: root})
 	if err != nil {

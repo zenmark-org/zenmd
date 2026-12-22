@@ -1,9 +1,8 @@
 id: techdocs
 name: Technical documentation
 description: Overview, getting started, how-tos, explanation, reference, troubleshooting, releases and glossary
-version: 2.11.0
+version: 2.12.0
 order: 10
-requires: { layouts: [docs, landing, term, glossary, release, troubleshooting], plugins: [codeblock, diagram, openapi] }
 ask:
   title: { label: Site title, default: "{{folder}}" }
   author: { label: Author, default: "{{user}}" }
@@ -20,7 +19,7 @@ sections:
     title: Getting started
     folder: getting-started
     template: tutorial
-    index: { layout: landing, tagline: "From nothing to your first result" }
+    index: { template: section-index, tagline: "From nothing to your first result" }
     pages:
       - { file: installation.md, title: Installation }
       - { file: first-steps.md, title: Your first steps }
@@ -28,21 +27,21 @@ sections:
     title: How-tos
     folder: how-tos
     template: how-to
-    index: { layout: landing, tagline: "Steps for one real task" }
+    index: { template: section-index, tagline: "Steps for one real task" }
     pages:
       - { file: example-task.md, title: Do one task, when: examples, example: true }
   - id: explanation
     title: Explanation
     folder: explanation
     template: explanation
-    index: { layout: landing, tagline: "Why it works the way it does" }
+    index: { template: section-index, tagline: "Why it works the way it does" }
     pages:
       - { file: architecture.md, title: How it works }
   - id: reference
     title: Reference
     folder: reference
     template: reference
-    index: { layout: landing, tagline: "Exact facts to look up" }
+    index: { template: section-index, tagline: "Exact facts to look up" }
     pages:
       - { file: configuration.md, title: Configuration }
       - { file: api.md, title: API reference, template: api-reference, when: api, files: [openapi.yaml] }
@@ -50,22 +49,21 @@ sections:
     title: Troubleshooting
     folder: troubleshooting
     template: troubleshooting
-    index: { layout: landing, tagline: "When something goes wrong" }
+    index: { template: section-index, tagline: "When something goes wrong" }
     pages:
       - { file: example-problem.md, title: Something does not work, when: examples, example: true }
   - id: releases
     title: Releases
     folder: releases
     template: release-notes
-    index: { layout: landing, tagline: "What changed, newest first" }
-    order: newest-first
+    index: { template: releases-index, tagline: "What changed, newest first" }
     pages:
       - { file: v0.1.0.md, title: v0.1.0, when: examples, example: true, set: { version: 0.1.0, name: First release } }
   - id: glossary
     title: Glossary
     folder: glossary
     template: term
-    index: { layout: glossary }
+    index: { template: glossary-index }
     pages:
       - { file: example-term.md, title: Example term, when: examples, example: true }
 templates: [overview, tutorial, how-to, explanation, reference, api-reference, troubleshooting, term, release-notes]

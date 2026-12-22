@@ -9,7 +9,6 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
-	"syscall"
 	"testing"
 	"time"
 )
@@ -62,6 +61,7 @@ func TestEnvironment(t *testing.T) {
 	t.Setenv("GITHUB_TOKEN", "ghp_secret")
 	t.Setenv("ZEN_LISTED", "yes please")
 	t.Setenv("HOME", "/tmp/some-home")
+	t.Setenv("USERPROFILE", "/tmp/some-home") // Windows reads this one
 	t.Setenv("USER", "tester")
 	t.Setenv("LANG", "en_GB.UTF-8")
 	t.Setenv("PATH", "/usr/bin:/bin")
@@ -230,10 +230,6 @@ func readPid(t *testing.T, file string) int {
 	return 0
 }
 
-func gone(pid int) bool {
-	return errors.Is(syscall.Kill(pid, 0), syscall.ESRCH)
-}
-
 func waitGone(t *testing.T, pid int, what string) {
 	t.Helper()
 	deadline := time.Now().Add(5 * time.Second)
@@ -243,7 +239,7 @@ func waitGone(t *testing.T, pid int, what string) {
 		}
 		time.Sleep(20 * time.Millisecond)
 	}
-	syscall.Kill(pid, syscall.SIGKILL)
+	killPid(pid)
 	t.Errorf("%s: process %d is still running", what, pid)
 }
 

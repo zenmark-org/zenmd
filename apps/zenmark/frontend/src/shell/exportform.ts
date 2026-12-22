@@ -70,6 +70,46 @@ export function radioGroup(id: number, name: string, label: string, choices: { v
   return { label: l, group, radios };
 }
 
+/**
+ * A text field of the website's Theme part (engine/export-theme). It is not an option of the table (no data-field;
+ * data-theme-field names it). A colour field has a swatch beside it that shows the colour typed, and a file field
+ * has Choose….
+ */
+export function themeField(id: number, name: string, label: string, o: { placeholder?: string; swatch?: boolean; choose?: () => void } = {}) {
+  const l = el("label", "zen-buildsite-label", label);
+  const input = el("input", "zen-buildsite-out");
+  input.type = "text";
+  input.id = `zen-buildsite-theme-${name}-${id}`;
+  input.dataset.themeField = name;
+  input.autocomplete = "off";
+  input.spellcheck = false;
+  if (o.placeholder) input.placeholder = o.placeholder;
+  l.htmlFor = input.id;
+  const row = el("div", "zen-buildsite-row");
+  row.append(input);
+  let swatch: HTMLElement | null = null;
+  if (o.swatch) {
+    swatch = el("span", "zen-buildsite-swatch");
+    swatch.setAttribute("aria-hidden", "true");
+    const show = () => {
+      const v = input.value.trim();
+      const ok = v !== "" && (globalThis.CSS?.supports?.("color", v) ?? false);
+      swatch!.style.background = ok ? v : "";
+      swatch!.classList.toggle("zen-buildsite-swatch-empty", !ok);
+    };
+    input.addEventListener("input", show);
+    show();
+    row.append(swatch);
+    return { label: l, input, row, choose: null as HTMLButtonElement | null, update: show };
+  }
+  let pick: HTMLButtonElement | null = null;
+  if (o.choose) {
+    pick = button("Choose…", o.choose);
+    row.append(pick);
+  }
+  return { label: l, input, row, choose: pick, update: () => {} };
+}
+
 export type ExportShellOptions = {
   /** The form's accessible name for the progress bar, "Building the website". */
   progressLabel: string;

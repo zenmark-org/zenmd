@@ -155,6 +155,10 @@ func setExportKeys(m *yaml.Node, prefix string, want []ExportKey) ([]exportChang
 		last := path[len(path)-1]
 		cur := mapValue(parent, last)
 		switch {
+		case cur != nil && cur.Kind != yaml.ScalarNode:
+			// A list or mapping where a value goes (export.theme.css as a list): replaced by the value.
+			changes = append(changes, exportChange{prefix + w.Key, "", w.Val, true})
+			*cur = *scalar(w.Val, w.Tag)
 		case cur != nil && (cur.Value == w.Val || last == "out" && filepath.ToSlash(filepath.Clean(cur.Value)) == w.Val):
 		case cur != nil:
 			changes = append(changes, exportChange{prefix + w.Key, cur.Value, w.Val, true})

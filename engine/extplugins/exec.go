@@ -14,11 +14,11 @@ import (
 	"sort"
 	"strconv"
 	"strings"
-	"syscall"
 	"time"
 	"unicode/utf8"
 
 	"github.com/zenmark-org/zenmd/engine/plugins"
+	contain "github.com/zenmark-org/zenmd/internal/proc"
 )
 
 const (
@@ -140,7 +140,7 @@ func (p *Plugin) env(c call, rt Runtime) []string {
 		home, _ = os.UserHomeDir()
 	}
 	if home == "" {
-		home = "/"
+		home = string(filepath.Separator)
 	}
 	lang := os.Getenv("LANG")
 	if lang == "" {
@@ -159,6 +159,7 @@ func (p *Plugin) env(c call, rt Runtime) []string {
 		"ZEN_PLUGIN_DIR=" + p.dir,
 		"ZEN_DATA_DIR=" + noNUL(rt.DataDir),
 	}
+	env = append(env, passEnv()...)
 	if c.name != "" {
 		env = append(env, "ZEN_NAME="+c.name)
 	}
@@ -229,7 +230,7 @@ func configEnv(v any) string {
 // toolPath is PATH for backends: the app's PATH plus the usual places of
 // command line tools on a Mac (an app started from the Finder has a short one).
 func toolPath() string {
-	parts := strings.Split(os.Getenv("PATH"), ":")
+	parts := filepath.SplitList(os.Getenv("PATH"))
 	have := map[string]bool{}
 	var out []string
 	for _, d := range parts {
@@ -243,13 +244,13 @@ func toolPath() string {
 	if home != "" {
 		extra = append(extra, filepath.Join(home, ".local", "bin"), filepath.Join(home, ".cargo", "bin"))
 	}
-	for _, d := range append([]string{"/usr/bin", "/bin", "/usr/sbin", "/sbin", "/opt/homebrew/bin", "/usr/local/bin", "/opt/local/bin"}, extra...) {
+	for _, d := range append(systemToolDirs(), extra...) {
 		if !have[d] {
 			have[d] = true
 			out = append(out, d)
 		}
 	}
-	return strings.Join(out, ":")
+	return strings.Join(out, string(filepath.ListSeparator))
 }
 
 // program resolves command[0]: a path inside the plugin folder, or a program
@@ -263,20 +264,19 @@ func (p *Plugin) program(path string) (string, error) {
 		}
 		return full, nil
 	}
-	for _, d := range strings.Split(path, ":") {
-		cand := filepath.Join(d, prog)
-		if fi, err := os.Stat(cand); err == nil && fi.Mode().IsRegular() && fi.Mode().Perm()&0o111 != 0 {
-			return cand, nil
+	for _, d := range filepath.SplitList(path) {
+		for _, name := range programNames(prog) {
+			cand := filepath.Join(d, name)
+			if fi, err := os.Stat(cand); err == nil && isExecutable(fi, cand) {
+				return cand, nil
+			}
 		}
 	}
 	return "", fmt.Errorf("program %q not found (is it installed?)", prog)
 }
 
-func killGroup(cmd *exec.Cmd) {
-	if cmd.Process != nil {
-		_ = syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL)
-	}
-}
+// killGroup ends the backend and everything it started (its process group, or its Job Object on Windows).
+func killGroup(sp *proc) { _ = sp.grp.Kill() }
 
 // collect reads r into memory, keeping at most limit bytes; over reports
 // whether more arrived. It keeps draining so the writer never blocks.
@@ -319,6 +319,7 @@ var errTimeout = errors.New("timed out")
 // proc is a started backend: its pipes are the caller's to read and close.
 type proc struct {
 	cmd        *exec.Cmd
+	grp        contain.Contained // the process group or Job Object the backend runs in
 	inW        *os.File
 	outR, errR *os.File
 }
@@ -358,7 +359,6 @@ func (p *Plugin) spawn(c call) (*proc, error) {
 	cmd := exec.Command(prog, p.back.command[1:]...)
 	cmd.Dir = p.dir
 	cmd.Env = env
-	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
 	inR, inW, err := os.Pipe()
 	if err != nil {
 		return nil, errors.New("could not start the plugin")
@@ -378,7 +378,7 @@ func (p *Plugin) spawn(c call) (*proc, error) {
 		return nil, errors.New("could not start the plugin")
 	}
 	cmd.Stdin, cmd.Stdout, cmd.Stderr = inR, outW, errW
-	startErr := cmd.Start()
+	grp, startErr := contain.Start(cmd)
 	inR.Close()
 	outW.Close()
 	errW.Close()
@@ -392,7 +392,7 @@ func (p *Plugin) spawn(c call) (*proc, error) {
 		_, _ = inW.Write(c.stdin) // a program that does not read its input is fine
 		inW.Close()
 	}()
-	return &proc{cmd: cmd, inW: inW, outR: outR, errR: errR}, nil
+	return &proc{cmd: cmd, grp: grp, inW: inW, outR: outR, errR: errR}, nil
 }
 
 // ctx is the context that ends the plugin's calls (Runtime.Ctx).
@@ -437,10 +437,10 @@ func spawnWait(ctx context.Context, sp *proc, timeout time.Duration, readOut fun
 	case res.waitErr = <-waited:
 	case <-dctx.Done():
 		interrupted = true
-		killGroup(sp.cmd)
+		killGroup(sp)
 		res.waitErr = <-waited
 	}
-	killGroup(sp.cmd) // children left behind do not outlive the call
+	killGroup(sp) // children left behind do not outlive the call
 	for _, d := range []chan struct{}{outDone, errc.done} {
 		select {
 		case <-d:
@@ -461,6 +461,7 @@ func spawnWait(ctx context.Context, sp *proc, timeout time.Duration, readOut fun
 		}
 	}
 	res.stderr = errc.buf
+	_ = sp.grp.Close()
 	return res
 }
 
@@ -481,7 +482,7 @@ func (p *Plugin) run(c call) ([]byte, error) {
 		return nil, err
 	}
 	out := &collector{limit: maxStdout, done: make(chan struct{})}
-	out.onOvr = func() { killGroup(sp.cmd) }
+	out.onOvr = func() { killGroup(sp) }
 	res := spawnWait(ctx, sp, p.callTimeout(), out.run)
 
 	switch {

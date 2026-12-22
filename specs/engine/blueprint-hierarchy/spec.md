@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | specified |
+| Status | done |
 | Target version | 0.8.0 |
 | Branch | `feature/engine-blueprint-hierarchy` (phase 1), then one branch per phase |
 | Wave | 50–52 (before engine/template-catalog, whose packs take their `requires` from this) |
@@ -214,6 +214,12 @@ func Resolve(t Template, layoutNeeds func(id string) []string) (Tree, error)
 | 3 | 52 | learning and planner rebuilt as section blueprints from their own page templates (`course`, `roadmap`, `week`, `decision`, `meeting`) |
 
 ## Notes
+
+- **As built (2026-12-21):**
+  - `section-index` and `releases-index` keep `tagline` as a frontmatter field (the landing layout reads it for its hero), not a body line; an index without a tagline gets no `tagline:`.
+  - An unknown key in a page template is still not an error (users' files could break); a bad `plugins:` value is.
+  - `home: { tagline: … }` fills the home template's tagline; a page's `set:` value that is a flow mapping is written as is.
+  - Learning and planner also got `authoring` and `ideas` templates, so their `authoring.md` and `ideas.md` pages stay. Learning's glossary is now a folder of term pages with an example term. Planner's pages now start from their templates' skeletons.
 
 - **The words:** in the UI and the docs, a page template may be called a "page structure" in prose, but its name stays **page template** (Settings › Templates, `templates:` and `zenmd templates`), so nothing is renamed twice.
 - **Integration (lead, at merge):**

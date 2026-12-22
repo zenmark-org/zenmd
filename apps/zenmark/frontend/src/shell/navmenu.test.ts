@@ -171,3 +171,37 @@ test("the Glossary page's menu has New Term…, which opens the dialog for its f
   expect(api.callsTo("newTerm")).toEqual([["g", "Idempotent"]]);
   expect(api.callsTo("openEditor")).toEqual([["g/idempotent.md"]]);
 });
+
+// ---- Add Section… (the home page's menu)
+
+test("Add Section… is in the home row's menu only", async () => {
+  await boot();
+  rightClick("README.md");
+  expect(labels()).toEqual(["Open", "Open in Editor", "New Page Here…", "Add Section…", "Move Up", "Move Down", "Copy Path", "Copy Link", "Reveal in Finder", "Hide from Sidebar"]);
+  document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
+  rightClick("guides/beta.md");
+  expect(labels()).not.toContain("Add Section…");
+});
+
+test("Add Section… asks for the title, adds the section through the api and reloads the tree", async () => {
+  await boot();
+  rightClick("README.md"); choose("Add Section…");
+  const dialog = document.querySelector<HTMLElement>(".zen-newpage")!;
+  expect(dialog.textContent).toContain("Add section");
+  dialog.querySelector<HTMLInputElement>("input")!.value = "Guides";
+  (dialog as HTMLFormElement).requestSubmit();
+  await settle();
+  expect(api.callsTo("addSection")).toEqual([["Guides", "", ""]]);
+  expect(api.callsTo("reload").length).toBeGreaterThan(0); // the sidebar shows the new section's index
+  expect(document.querySelector(".zen-newpage-backdrop")).toBeNull();
+});
+
+test("a read-only build has no Add Section…", async () => {
+  api = createFakeApi({ startup: { workspace: ws(), page: "README.md", mode: "read" }, build: { features: ["reader", "nav"] } });
+  shell = createShell(root, { api, features: [navFeature, stub("reader")] });
+  await shell.start();
+  await tick();
+  rightClick("README.md");
+  expect(labels()).not.toContain("Add Section…");
+  expect(labels()).not.toContain("New Page Here…");
+});

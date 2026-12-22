@@ -1,0 +1,13 @@
+/* Settings › Blueprints "Made of" and Settings › Templates links (specs/engine/blueprint-hierarchy). Tokens only. */
+.zen-settings-link {
+  background: none; border: 0; padding: 0; border-radius: 0;
+  color: var(--fg); font: inherit; text-decoration: underline; text-underline-offset: 2px; cursor: pointer;
+}
+.zen-settings-link:hover { background: none; color: var(--fg-muted); }
+.zen-blueprint-made { margin: 0; }
+.zen-blueprint-row { display: grid; grid-template-columns: minmax(8em, 1.4fr) minmax(7em, 1fr) minmax(5em, 1fr) minmax(0, 1fr); gap: var(--space-1) var(--space-3); align-items: baseline; }
+.zen-blueprint-child .zen-blueprint-name { padding-left: var(--space-4); color: var(--fg-muted); }
+.zen-blueprint-name { overflow-wrap: anywhere; }
+.zen-blueprint-need { margin: var(--space-1) 0; max-width: none; }
+.zen-template-links { margin: 0; }
+.zen-settings-hint .zen-settings-link { font-size: inherit; }

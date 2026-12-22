@@ -399,8 +399,11 @@ func TestBuiltinPagesDropDiataxisSuffix(t *testing.T) {
 	for _, id := range []string{"explanation", "how-to", "reference", "tutorial"} {
 		p, _, ok := builtinPage(realBuiltins(t), id)
 		want := "1.1.0" // the example image line of issue 36
-		if id == "reference" {
-			want = "1.0.1"
+		switch id {
+		case "reference":
+			want = "1.1.0" // 1.0.1, then plugins: [codeblock]
+		case "explanation":
+			want = "1.2.0" // plugins: [diagram]
 		}
 		if !ok || p.Version != want || strings.Contains(p.Description, "Diátaxis") {
 			t.Errorf("%s: %+v", id, p)
@@ -538,5 +541,32 @@ func TestListPagesSortedByCategoryThenName(t *testing.T) {
 	}
 	if got := strings.Join(ids, " "); got != "e-same f-same c-docs b-ref a-ref d-none" {
 		t.Errorf("order: %s", got)
+	}
+}
+
+// plugins: is read from a page template; a name that is not an id, or a value that is not a list, makes the file invalid.
+func TestPagePlugins(t *testing.T) {
+	read := func(extra string) PageTemplate {
+		return parsePage("x", []byte("id: x\nname: X\nlayout: docs\n"+extra+"skeleton: |\n  # {{title}}\n"))
+	}
+	if p := read("plugins: [codeblock, diagram]\n"); p.Err != "" || strings.Join(p.Plugins, ",") != "codeblock,diagram" {
+		t.Errorf("plugins: %+v", p)
+	}
+	if p := read(""); p.Err != "" || p.Plugins != nil {
+		t.Errorf("no plugins: %+v", p)
+	}
+	if p := read("plugins: [codeblock, codeblock]\n"); strings.Join(p.Plugins, ",") != "codeblock" {
+		t.Errorf("duplicates: %+v", p.Plugins)
+	}
+	for _, bad := range []string{"plugins: [Code Block]\n", "plugins: codeblock\n", "plugins: { codeblock: true }\n", "plugins: [../x]\n", "plugins: [[a]]\n"} {
+		if p := read(bad); p.Err == "" || !strings.Contains(p.Err, "plugins") {
+			t.Errorf("%q should be an error naming plugins: %+v", bad, p)
+		}
+	}
+	// ListPages carries them, and the layout stays optional.
+	dir := t.TempDir()
+	list, _ := ListPages(dir, fstest.MapFS{"x.yml": {Data: []byte("id: x\nname: X\nplugins: [quiz]\nskeleton: a\n")}}, "")
+	if len(list) != 1 || list[0].Layout != "" || strings.Join(list[0].Plugins, ",") != "quiz" {
+		t.Errorf("list: %+v", list)
 	}
 }

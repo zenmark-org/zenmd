@@ -1,9 +1,7 @@
 # Settings for this plan. Edit freely: zen reads this file again when it changes.
+# The page layout and the page template rules (templates:) are added below
+# when the plan is made.
 version: 1
-
-layouts:
-  "index.md": landing
-  "roadmap.md": wide
 
 plugins:
   diagram: { theme: neutral }

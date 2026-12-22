@@ -1,6 +1,6 @@
 ---
 layout: spec
-status: specified
+status: done
 wave: 92
 target: "0.11.0 (MINOR: a new way to move through a page; nothing changes for pages)"
 branch: feature/ui-heading-rail

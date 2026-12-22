@@ -11,6 +11,7 @@ import { button, el } from "../shell/dom";
 import type { Feature } from "../shell/types";
 import { commands, continueList, indent, outdent, type CommandName, type Edit } from "./commands";
 import { highlight, highlightYaml } from "./highlight";
+import { createOutline } from "./outline";
 import { createPreview, type Preview } from "./preview";
 import { createProblemCount, createToolbar, TOOLS } from "./toolbar";
 
@@ -221,6 +222,29 @@ export const editorFeature: Feature = {
       statsPage = { page, root };
       inspector?.setPage(page.path || current, page, root);
     }
+    // The outline strip: the template's sections against the unsaved text. Asked for once the page is loaded (from the
+    // saved page), then again after a pause in typing, but only while the strip is showing or the frontmatter (where
+    // template: lives) changed, so a page with no template costs nothing per keystroke.
+    let outlineSeq = 0;
+    let outlineTimer: ReturnType<typeof setTimeout> | undefined;
+    let outlineFm = "";
+    const frontmatterOf = (text: string) => (text.startsWith("---") ? text.slice(0, Math.max(text.indexOf("\n---", 3), 0)) : "");
+    function refreshOutline(initial = false): void {
+      if (config) return;
+      clearTimeout(outlineTimer);
+      const mine = ++outlineSeq;
+      const run = () => {
+        const path = current;
+        const asked = ta.value;
+        outlineFm = frontmatterOf(asked);
+        (initial ? api.page(path) : api.preview(path, asked)).then((page) => {
+          if (mine === outlineSeq) outline.set(page.outline ?? []);
+        }, () => { /* keep the last outline */ });
+      };
+      if (initial) { run(); return; }
+      if (outline.el.hidden && frontmatterOf(ta.value) === outlineFm) return;
+      outlineTimer = setTimeout(run, STATS_DELAY);
+    }
     /** The Inspector's File and Page for the current text. Nothing is rendered while it is closed. */
     function refreshStats(now = false): void {
       if (!inspector) return;
@@ -353,7 +377,11 @@ export const editorFeature: Feature = {
       observer.observe(panes);
     }
     ta.addEventListener("scroll", followSource);
-    root.append(toolbar, bar, panes);
+    // The outline strip of the page's template, beside the source (not for settings files, which follow no template).
+    const outline = createOutline(document, { onSelect: (line) => selectLine(line) });
+    const body = el("div", "zen-editor-body");
+    body.append(...(config ? [] : [outline.el]), panes);
+    root.append(toolbar, bar, body);
     slots.main.append(root);
     // Beside the main pane, before it: inspector.css makes room for it.
     if (inspector) slots.main.before(inspector.el);
@@ -457,6 +485,7 @@ export const editorFeature: Feature = {
         lintView.refresh();
         void lintNow();
         renderPreview();
+        refreshOutline(true);
         showStats(statsPage?.page.path === path ? statsPage.page : emptyPage(path), statsPage?.root ?? document.createElement("article"));
         refreshStats(true);
       } catch (err) {
@@ -518,6 +547,7 @@ export const editorFeature: Feature = {
       scheduleLint();
       renderPreview();
       refreshStats();
+      refreshOutline();
     });
     ta.addEventListener("keydown", (e) => {
       const mod = e.metaKey || e.ctrlKey;
@@ -632,7 +662,9 @@ export const editorFeature: Feature = {
       preview?.destroy();
       splitBtn.remove();
       statsSeq++;
+      outlineSeq++;
       clearTimeout(statsTimer);
+      clearTimeout(outlineTimer);
       inspector?.destroy();
       offChanged();
       dialog?.close();

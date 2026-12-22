@@ -1,0 +1,29 @@
+id: lesson
+name: Lesson
+description: "One course step: what to do, then a checklist that unlocks the next step"
+category: present
+version: 1.0.0
+layout: course
+fields:
+  title:             { required: true }
+  layoutOptions.id:  { type: string, required: true, default: "{{slug}}" }   # the name progress is saved under
+skeleton: |
+  # {{title}}
+
+  Work through the steps in order.
+
+  ## Step 1
+
+  What to do in this step.
+
+  :::check
+  - [ ] I did the first thing
+  :::
+
+  ## Step 2
+
+  What to do in the next step.
+
+  :::check
+  - [ ] I did the second thing
+  :::

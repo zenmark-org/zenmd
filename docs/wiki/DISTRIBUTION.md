@@ -159,6 +159,48 @@ The build fails early without `PROFILE`, and fails without `actool` (full Xcode 
 or later), because the store needs the compiled icon catalog. A Developer ID build
 without `actool` only warns and keeps `icons.icns`.
 
+## Windows
+
+Zenmark for Windows ships as an MSIX bundle (x64 and arm64) for Windows 10 2004 (19041) and later and Windows 11,
+installed per user with no admin rights (specs/packaging/windows, phase 3).
+
+- **What a release attaches:** `Zenmark-<v>.msixbundle`, `Zenmark.appinstaller` and `SHA256SUMS-windows`, next to
+  `zenmd_<v>_windows_<arch>.zip` (the command line alone, phase 1).
+- **Install:** open `https://github.com/zenmark-org/zenmd/releases/latest/download/Zenmark.appinstaller`; App
+  Installer installs the bundle. It registers Open with for `.md` and `.markdown`, and puts `zenmd.exe` on the
+  user's `PATH` as an App Execution Alias.
+- **Updates:** the App Installer file's address is the latest release's, so Windows finds every new version itself:
+  at launch (every 12 hours at most, with a prompt) and in the background. The app's Check for Updates… opens that
+  file. The app never fetches `update.json` on Windows; that feed is the Mac's.
+- **Built by** `build/windows/installer/package.ps1` (Windows SDK: makeappx, signtool) in the release workflow's
+  `windows` job; `build/windows/installer/gen` writes the manifest and the App Installer file from `VERSION` and
+  `build/config.yml`. Every pull request packs an unsigned bundle (`.github/workflows/windows.yml`, job `msix`).
+
+### Signing in CI (Windows)
+
+A tag stops without these repository secrets; a manual run builds an unsigned test bundle and publishes nothing.
+
+| Secret | What |
+|---|---|
+| `WINDOWS_CERT_PFX_BASE64` | the code-signing certificate with its private key, `.pfx`, base64 (`[Convert]::ToBase64String([IO.File]::ReadAllBytes("cert.pfx"))`) |
+| `WINDOWS_CERT_PASSWORD` | the `.pfx` password |
+| `WINDOWS_PUBLISHER` | the certificate's subject, exactly as Windows shows it (`CN=Zenmark Studios, O=Zenmark Studios, L=..., C=RO`): the MSIX publisher must equal it |
+
+`zenmd.exe`, `Zenmark.exe` and the bundle are signed with SHA-256 and timestamped (DigiCert's timestamp server).
+The certificate is written to a temporary file for the signing step only and removed after it.
+
+**Open decision (owner): the certificate.** An OV certificate exported as `.pfx` works with the secrets above. EV
+certificates and new OV ones since 2023 live on a hardware token or a cloud HSM and cannot be exported; with one
+of those, or with Azure's managed code signing (needs an organisation identity), the signing step changes to that
+service's action and its secrets. MSIX packages always need a signature Windows trusts; SmartScreen reputation
+builds up with downloads either way.
+
+### winget
+
+The first version's manifest is submitted by hand to `microsoft/winget-pkgs` (`wingetcreate new` with the
+bundle's address). Later versions: `wingetcreate update` in CI, with a GitHub token secret `WINGET_TOKEN`; not
+wired yet.
+
 ## Decided
 
 - Name **Zenmark** (trademark search clear; no App Store app by that name), bundle `Zenmark.app`, bundle id `org.zenmark.app`, domain [zenmark.org](https://zenmark.org), GitHub organisation [zenmark-org](https://github.com/zenmark-org).

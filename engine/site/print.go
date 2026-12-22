@@ -8,6 +8,8 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+
+	"github.com/zenmark-org/zenmd/engine/config"
 )
 
 // PrintOptions are what PrintDocument makes.
@@ -23,6 +25,10 @@ type PrintOptions struct {
 	// Scheme is "light" or "dark" to force the colours of print.html on screen (the PDF is always light); "" and
 	// "auto" follow the reader's system.
 	Scheme string
+	// ThemeCSS is PrintThemeCSS of the folder's theme (engine/export-theme): its fonts and accent, on white paper.
+	ThemeCSS string
+	// Logo is the URL of the theme's logo, shown on the cover; "" for none.
+	Logo string
 }
 
 // ErrTooManyPages is returned when the document would have more pages than PrintOptions.Max.
@@ -208,6 +214,8 @@ type printData struct {
 	Styles                 []template.CSS
 	Data                   template.HTML
 	Script                 bool
+	ThemeCSS               template.CSS
+	Logo                   string
 }
 
 // document assembles the cover, the contents and the sections.
@@ -341,7 +349,8 @@ func (c *printer) document(items []printItem, tree []NavNode) (string, error) {
 		}
 	}
 
-	d := printData{CSP: csp(c.portable), Theme: themeAttr(c.o.Scheme), Sections: secs, Styles: styles, Toc: tocOf(tree, n, sectionID)}
+	d := printData{CSP: csp(c.portable), Theme: themeAttr(c.o.Scheme), Sections: secs, Styles: styles, Toc: tocOf(tree, n, sectionID),
+		ThemeCSS: template.CSS(strings.ReplaceAll(c.o.ThemeCSS, "</", `<\/`)), Logo: c.o.Logo}
 	d.Title = c.coverTitle(items)
 	d.Date = c.o.Date
 	switch len(items) {
@@ -478,12 +487,14 @@ var printTmpl = template.Must(template.New("print").Parse(`{{define "toc"}}<ul>{
 <title>{{.Title}}</title>
 <link rel="stylesheet" href="_zen/zen.css">
 {{range .Styles}}<style>{{.}}</style>
+{{end}}{{if .ThemeCSS}}<style>{{.ThemeCSS}}</style>
 {{end}}<style>@page { margin: 18mm 16mm; }</style>
 </head>
 <body class="zen-site zen-print">
 <div class="zen-page zen-print-doc" role="document">
 <section class="zen-print-cover" aria-label="Cover">
-<h1 class="zen-print-title">{{.Title}}</h1>
+{{if .Logo}}<img class="zen-print-logo" src="{{.Logo}}" alt="">
+{{end}}<h1 class="zen-print-title">{{.Title}}</h1>
 <p class="zen-print-meta">{{if .Date}}{{.Date}} · {{end}}{{.Meta}}</p>
 </section>
 <nav class="zen-print-toc" aria-label="Contents">
@@ -523,7 +534,14 @@ func (s *site) writePrint() (string, error) {
 	for _, p := range sidebarOrder(tree, have) {
 		items = append(items, printItem{Page: s.pages[p].page})
 	}
-	pc := &printer{in: s.in, o: PrintOptions{SiteID: s.o.SiteID, Scheme: s.o.Scheme}, warn: s.warn, file: s.copyWorkspace, portable: s.o.Portable}
+	po := PrintOptions{SiteID: s.o.SiteID, Scheme: s.o.Scheme}
+	if s.o.Theme != nil && s.theme != nil {
+		po.ThemeCSS = PrintThemeCSS(s.o.Theme.Tokens)
+		if s.theme.logo != "" {
+			po.Logo = escapePath(s.theme.logo)
+		}
+	}
+	pc := &printer{in: s.in, o: po, warn: s.warn, file: s.copyWorkspace, portable: s.o.Portable}
 	doc, err := pc.document(items, tree)
 	if err != nil {
 		return "", err
@@ -532,4 +550,24 @@ func (s *site) writePrint() (string, error) {
 		return "", err
 	}
 	return printFile, nil
+}
+
+// PrintThemeCSS is the theme's part of the PDF and of print.html (engine/export-theme): the light fonts and the
+// accent, for headings and links. The paper stays white, so no colour of the page is set. "" when the theme sets
+// neither. Every value is checked again.
+func PrintThemeCSS(tokens map[string]string) string {
+	var b strings.Builder
+	for _, k := range []string{"font-body", "font-ui", "font-mono", "accent"} {
+		if v, ok := tokens[k]; ok && config.ValidToken(k, v) {
+			fmt.Fprintf(&b, "  --%s: %s;\n", k, v)
+		}
+	}
+	if b.Len() == 0 {
+		return ""
+	}
+	out := ":root {\n" + b.String() + "}\n"
+	if v, ok := tokens["accent"]; ok && config.ValidToken("accent", v) {
+		out += ".zen-print-doc :is(h1, h2, h3, h4), .zen-print-doc a { color: var(--accent); }\n"
+	}
+	return out + ".zen-print-logo { display: block; max-height: 64px; max-width: 50%; margin: 0 0 24px; }\n"
 }

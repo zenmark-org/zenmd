@@ -27,6 +27,7 @@ func templatesOf(t *testing.T, global, folder string) (string, []string, []strin
 func TestTemplatesDir(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home) // Windows reads this one
 
 	// Default: the templates folder next to config.yml.
 	if d, w, lw := templatesOf(t, "", ""); d != "/cfg/templates" || len(w) != 0 || len(lw) != 0 {
@@ -42,8 +43,9 @@ func TestTemplatesDir(t *testing.T) {
 	if got != filepath.Join(home, "Documents", "zen templates") || len(warns) != 0 {
 		t.Errorf("tilde: %q %v", got, warns)
 	}
-	g = write(t, filepath.Join(dir, "config.yml"), "templates:\n  dir: /srv/zen/t\n")
-	if got, _ = Load(g, "").TemplatesDir(dir); got != "/srv/zen/t" {
+	abs := filepath.Join(t.TempDir(), "srv", "zen", "t") // a drive path on Windows
+	g = write(t, filepath.Join(dir, "config.yml"), "templates:\n  dir: '"+abs+"'\n")
+	if got, _ = Load(g, "").TemplatesDir(dir); got != abs {
 		t.Errorf("absolute: %q", got)
 	}
 	// A relative path is relative to the config folder, and is cleaned.

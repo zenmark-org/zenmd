@@ -14,7 +14,9 @@ import (
 func TestBlueprintsStartClean(t *testing.T) {
 	home := t.TempDir() // the check reads the settings folder: never the real one
 	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home) // Windows reads this one
 	t.Setenv("XDG_CONFIG_HOME", filepath.Join(home, ".config"))
+	t.Setenv("APPDATA", filepath.Join(home, ".config")) // Windows reads this one
 	list, _ := enginetemplates.Builtins(blueprints.FS)
 	if len(list) < 3 {
 		t.Fatalf("%d blueprints", len(list))

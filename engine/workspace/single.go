@@ -19,7 +19,7 @@ func OpenFile(path string) (*Workspace, error) {
 	if err != nil {
 		return nil, err
 	}
-	real, err := filepath.EvalSymlinks(abs)
+	real, err := realPath(abs)
 	if err != nil {
 		return nil, err
 	}

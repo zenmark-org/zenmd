@@ -138,9 +138,21 @@ func newMarkdown(extra ...goldmark.Option) goldmark.Markdown {
 	return goldmark.New(opts...)
 }
 
+// lineFeeds is src with Windows line endings (CRLF) turned into LF, so a page
+// written on Windows (or checked out with autocrlf) renders to the same HTML as
+// the same page with LF: blank-line rules, fenced blocks and the frontmatter
+// fence all see "\n". The line numbers do not change.
+func lineFeeds(src []byte) []byte {
+	if !bytes.Contains(src, []byte("\r\n")) {
+		return src
+	}
+	return bytes.ReplaceAll(src, []byte("\r\n"), []byte("\n"))
+}
+
 // Render runs the pipeline on src, the content of the page at path
 // (workspace-relative).
 func (r *Renderer) Render(pagePath string, src []byte) (Page, error) {
+	src = lineFeeds(src)
 	// 1 frontmatter and effective config
 	meta, body, fmWarn := config.SplitFrontmatter(src)
 	fmLen := len(src) - len(body) // the frontmatter's length: where the body starts in the file
@@ -374,6 +386,7 @@ func titleNote(st *state, meta map[string]any, doc ast.Node, body []byte) string
 // PluginSet returns the plugins enabled for the page whose source (with its
 // frontmatter) is src, and their effective options, as Render sees them.
 func (r *Renderer) PluginSet(src []byte) *plugins.Set {
+	src = lineFeeds(src)
 	meta, _, _ := config.SplitFrontmatter(src)
 	settings := r.cfg.ForPage(meta)
 	set, _ := r.reg.Enabled(settings.Plugin, frontmatterPluginIDs(meta))
@@ -383,6 +396,7 @@ func (r *Renderer) PluginSet(src []byte) *plugins.Set {
 // Title returns the title Render would give the page without running any
 // plugin hook (so indexing never starts an external program).
 func (r *Renderer) Title(pagePath string, src []byte) string {
+	src = lineFeeds(src)
 	meta, body, _ := config.SplitFrontmatter(src)
 	settings := r.cfg.ForPage(meta)
 	set, _ := r.reg.Enabled(settings.Plugin, frontmatterPluginIDs(meta))

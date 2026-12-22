@@ -101,3 +101,74 @@ func TestPickBuildFolder(t *testing.T) {
 }
 
 // The dialog can switch drafts off although .zenmd.yml has build.drafts: true.
+
+// fileDialogsFake picks a fixed file for the Theme part's pickers.
+type fileDialogsFake struct {
+	fakeDialogs
+	file  string
+	asked []string
+}
+
+func (d *fileDialogsFake) PickFileIn(title, dir string, exts []string) (string, error) {
+	d.asked = append(d.asked, title+" "+dir+" "+strings.Join(exts, ","))
+	return d.file, nil
+}
+
+// The Theme part's file pickers return files inside the folder only, of the right kind.
+func TestPickThemeFile(t *testing.T) {
+	b := newBuildApp(t)
+	for _, f := range []string{"images/logo.svg", "theme/site.css", "notes.txt"} {
+		full := filepath.Join(b.dir, filepath.FromSlash(f))
+		_ = os.MkdirAll(filepath.Dir(full), 0o755)
+		if err := os.WriteFile(full, []byte("x"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	outside := filepath.Join(t.TempDir(), "logo.svg")
+	_ = os.WriteFile(outside, []byte("x"), 0o644)
+	d := &fileDialogsFake{}
+	b.z.dialogs = d
+	for _, c := range []struct{ kind, file, want string }{
+		{"logo", filepath.Join(b.dir, "images", "logo.svg"), "images/logo.svg"},
+		{"css", filepath.Join(b.dir, "theme", "site.css"), "theme/site.css"},
+		{"logo", "", ""},
+	} {
+		d.file = c.file
+		if got, err := b.z.PickThemeFile(c.kind); err != nil || got != c.want {
+			t.Errorf("%+v: %q %v", c, got, err)
+		}
+	}
+	for _, c := range []struct{ kind, file string }{
+		{"logo", outside}, {"css", filepath.Join(b.dir, "notes.txt")}, {"favicon", filepath.Join(b.dir, "images", "logo.svg", "..", "..", "notes.txt")}, {"script", filepath.Join(b.dir, "notes.txt")},
+	} {
+		d.file = c.file
+		if got, err := b.z.PickThemeFile(c.kind); err == nil {
+			t.Errorf("%+v: accepted as %q", c, got)
+		}
+	}
+	if len(d.asked) == 0 || !strings.Contains(d.asked[0], b.dir) || !strings.Contains(d.asked[0], ".svg") {
+		t.Errorf("asked %v", d.asked)
+	}
+}
+
+// Preview opens the home page of a temporary build; the export folder is not written.
+func TestPreviewThemeOpens(t *testing.T) {
+	b := newBuildApp(t)
+	o, err := b.z.BuildOptions()
+	if err != nil {
+		t.Fatal(err)
+	}
+	o.Theme = &ThemeForm{Name: "docs"}
+	if err := b.z.PreviewTheme(o); err != nil {
+		t.Fatal(err)
+	}
+	if len(b.opened) != 1 || !strings.HasSuffix(b.opened[0], "/site/index.html") || strings.Contains(b.opened[0], b.dir) {
+		t.Errorf("opened %q", b.opened)
+	}
+	if _, err := os.Stat(filepath.Join(b.dir, "exports")); err == nil {
+		t.Error("the preview wrote into the folder")
+	}
+	if th, err := b.z.Themes(); err != nil || len(th) < 4 || th[0].ID != "default" {
+		t.Errorf("themes %+v %v", th, err)
+	}
+}

@@ -23,6 +23,9 @@ inputs:
   scheme:
     description: "The website's colours: light, dark or auto (--scheme). Empty: the folder's setting."
     default: ""
+  theme:
+    description: "The website's theme: default, paper, docs, mono or a folder theme (--theme). Empty: the folder's setting."
+    default: ""
   clean:
     description: Empty the output folder first (--clean).
     default: "true"
@@ -62,6 +65,7 @@ runs:
         ZM_HOSTED: ${{ inputs.hosted }}
         ZM_DRAFTS: ${{ inputs.drafts }}
         ZM_SCHEME: ${{ inputs.scheme }}
+        ZM_THEME: ${{ inputs.theme }}
         ZM_CLEAN: ${{ inputs.clean }}
         ZM_PRINT: ${{ inputs.print }}
         ZM_CHECK: ${{ inputs.check }}

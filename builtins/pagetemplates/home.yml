@@ -1,0 +1,14 @@
+id: home
+name: Home
+description: "A plain start page with a link to each section"
+category: pages
+version: 1.1.0
+fields:
+  title: { required: true }
+  tagline: { default: "{{tagline}}" }
+skeleton: |
+  # {{title}}
+
+  Start here. Each section below has its own folder.
+
+  {{sections}}

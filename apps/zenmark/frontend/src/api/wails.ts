@@ -4,13 +4,13 @@ import { Events, Window } from "@wailsio/runtime";
 import { UpdatesService, Zen } from "../../bindings/github.com/zenmark-org/zenmd/apps/zenmark/index.js";
 // The headless service is unexported, so the generated index leaves it out.
 import * as HeadlessService from "../../bindings/github.com/zenmark-org/zenmd/apps/zenmark/headlessservice.js";
-import { FEATURE_IDS, type LogEntry } from "@zenmd/kit";
+import { FEATURE_IDS, type LogEntry, type Platform } from "@zenmd/kit";
 
 /** Resolves when Go has shown the main window (app:shown, kit/desktop); listened to from the start so it is not missed. */
 const windowShown = new Promise<void>((resolve) => {
   const off = Events.On("app:shown", () => { off(); resolve(); });
 });
-import type { AddonInfo, Alert, Api, CheckInfo, FileTree, SearchResult, BuildInfo, BuildOptions, Crumb, DialectInfo, LayoutField, LayoutInfo, LintResult, NavNode, Page, PdfOptions, PluginInfo, PluginOption, PluginSnippet, Startup, Workspace } from "./index";
+import type { AddonInfo, Alert, Api, BlueprintNode, CheckInfo, FileTree, SearchResult, BuildInfo, BuildOptions, Crumb, ThemeForm, ThemeInfo, DialectInfo, LayoutField, LayoutInfo, LintResult, NavNode, Page, PdfOptions, PluginInfo, PluginOption, PluginSnippet, Startup, Workspace } from "./index";
 import type { UpdateStatus } from "../shell/updates";
 
 type Raw = Record<string, any> | null | undefined;
@@ -52,6 +52,8 @@ function page(p: Raw): Page {
     warnings: p?.warnings ?? [],
     layout: pageLayout(p?.layout),
     structure: Array.isArray(p?.structure) ? p.structure : [],
+    template: p?.template && typeof p.template.source === "string" ? p.template : { source: "none" },
+    outline: Array.isArray(p?.outline) ? p.outline : [],
   };
 }
 
@@ -244,7 +246,18 @@ function payload(data: unknown): unknown {
 function buildOptions(o: Raw): BuildOptions {
   const out: BuildOptions = { out: String(o?.out ?? ""), portable: o?.portable !== false, drafts: o?.drafts === true, clean: o?.clean === true, print: o?.print !== false, scheme: o?.scheme === "light" || o?.scheme === "dark" ? o.scheme : "auto" };
   if (o?.lini === "auto" || o?.lini === "static" || o?.lini === "browser") out.lini = o.lini; // only where the folder or a build said
+  if (o?.theme && typeof o.theme === "object") out.theme = themeForm(o.theme);
   return out;
+}
+
+function themeForm(t: Raw): ThemeForm {
+  const s = (v: unknown) => (typeof v === "string" ? v : "");
+  return { name: s(t?.name), accent: s(t?.accent), text: s(t?.text), background: s(t?.background), fontBody: s(t?.fontBody), fontUI: s(t?.fontUI), logo: s(t?.logo), favicon: s(t?.favicon), footer: s(t?.footer), css: s(t?.css) };
+}
+
+function themeInfo(t: Raw): ThemeInfo {
+  const status = ["on", "blocked", "undecided", "invalid"].includes(t?.status) ? t!.status : "invalid";
+  return { id: String(t?.id ?? ""), description: String(t?.description ?? ""), source: t?.source === "folder" ? "folder" : "builtin", status, problem: String(t?.problem ?? "") };
 }
 
 function pdfOptions(o: Raw): PdfOptions {
@@ -256,7 +269,15 @@ function withSetup<T extends PdfOptions>(o: T) {
   return { ...o, pageSize: o.pageSize || "auto", margins: o.margins ?? "0.5in", header: o.header ?? "", footer: o.footer ?? "" };
 }
 
+/** The system the app runs on, as the Wails runtime was told it when the page loaded (no user-agent check). */
+export function hostPlatform(env: unknown = (globalThis as { _wails?: { environment?: { OS?: unknown } } })._wails?.environment): Platform {
+  const os = (env as { OS?: unknown } | undefined)?.OS;
+  return os === "windows" || os === "linux" ? os : "darwin";
+}
+
 const api: Api = {
+  // Read each time: the native side sets the environment as the page loads, maybe after this module ran.
+  get platform() { return hostPlatform(); },
   async startup(): Promise<Startup> {
     const s = (await call(Zen.Startup())) as Raw;
     const out: Startup = { workspace: workspace(s?.workspace), page: s?.page ?? "", mode: s?.mode === "edit" ? "edit" : "read" };
@@ -298,12 +319,44 @@ const api: Api = {
       builtin: t?.builtin === true, update: String(t?.update ?? ""), error: String(t?.error ?? ""),
     }));
   },
+  async blueprintTree(id) {
+    const t = ((await call(Zen.BlueprintTree(id))) ?? {}) as Record<string, any>;
+    const list = (x: unknown): string[] => (Array.isArray(x) ? x.map(String) : []);
+    const needs = (n: Raw) => ({ layouts: list(n?.layouts), plugins: list(n?.plugins) });
+    const nodes = (xs: unknown): BlueprintNode[] => (Array.isArray(xs) ? xs : []).filter(Boolean).map((n: Record<string, any>) => ({
+      role: (["home", "section", "index"].includes(n.role) ? n.role : "page") as BlueprintNode["role"],
+      title: String(n.title ?? ""), file: String(n.file ?? ""), template: String(n.template ?? ""), layout: String(n.layout ?? ""),
+      plugins: list(n.plugins), note: String(n.note ?? ""), children: nodes(n.children),
+    }));
+    return { nodes: nodes(t.nodes), needs: needs(t.needs), written: needs(t.written), missing: needs(t.missing), notes: list(t.notes) };
+  },
   async pickSiteFolder() {
     return String((await call(Zen.PickSiteFolder())) ?? "");
   },
   async createSite(id, dir, values) {
     const s = (await call(Zen.CreateSite(id, dir, values))) as Raw;
     return { workspace: workspace(s?.workspace), page: s?.page ?? "", mode: s?.mode === "edit" ? "edit" : "read" };
+  },
+  async newBlueprint(id, from) {
+    return String((await call(Zen.NewBlueprint(id, from))) ?? "");
+  },
+  async saveBlueprint(id, keepPages) {
+    const r = ((await call(Zen.SaveBlueprint(id, keepPages))) as Raw | null) ?? {};
+    return { path: String(r.path ?? ""), sections: Number(r.sections ?? 0), pages: Number(r.pages ?? 0), templates: strings(r.templates), notes: strings(r.notes) };
+  },
+  async checkBlueprint(id) {
+    const r = ((await call(Zen.CheckBlueprint(id))) as Raw | null) ?? {};
+    return {
+      id: String(r.id ?? id), pages: Number(r.pages ?? 0), errors: Number(r.errors ?? 0), warnings: Number(r.warnings ?? 0), notes: strings(r.notes),
+      problems: (Array.isArray(r.problems) ? r.problems : []).map((p: Raw) => ({
+        page: String(p?.page ?? ""), line: Number(p?.line ?? 0), severity: (p?.severity === "error" ? "error" : "warning") as "error" | "warning",
+        rule: String(p?.rule ?? ""), message: String(p?.message ?? ""), fix: String(p?.fix ?? ""),
+      })),
+    };
+  },
+  async addSection(title, template, folder) {
+    const r = ((await call(Zen.AddSection(title, template, folder))) as Raw | null) ?? {};
+    return { folder: String(r.folder ?? ""), files: strings(r.files) };
   },
   async revealTemplates() {
     await call(Zen.RevealTemplates());
@@ -323,6 +376,9 @@ const api: Api = {
       outline: (Array.isArray(t?.outline) ? t.outline : []).map((o: Raw) => ({ depth: Number(o?.depth ?? 0), text: String(o?.text ?? "") })),
       skeleton: String(t?.skeleton ?? ""), update: String(t?.update ?? ""), error: String(t?.error ?? ""),
       rules: (Array.isArray(t?.rules) ? t.rules : []).map(String),
+      plugins: (Array.isArray(t?.plugins) ? t.plugins : []).map(String),
+      usedBy: (Array.isArray(t?.usedBy) ? t.usedBy : []).map(String),
+      layoutRequires: (Array.isArray(t?.layoutRequires) ? t.layoutRequires : []).map(String),
     }));
   },
   async updateTemplate(kind, id) {
@@ -356,6 +412,19 @@ const api: Api = {
   },
   async pickBuildFolder() {
     return String((await call(Zen.PickBuildFolder())) ?? "");
+  },
+  async themes() {
+    const r = (await call(Zen.Themes())) as Raw;
+    return (Array.isArray(r) ? r : []).map(themeInfo);
+  },
+  async themeTrust(id, allow) {
+    await call(Zen.ThemeTrust(id, allow));
+  },
+  async pickThemeFile(kind) {
+    return String((await call(Zen.PickThemeFile(kind))) ?? "");
+  },
+  async previewTheme(o) {
+    await call(Zen.PreviewTheme(o as never));
   },
   async openBuiltSite(out) {
     await call(Zen.OpenBuiltSite(out));
@@ -437,6 +506,10 @@ const api: Api = {
     const t = (await call(Zen.FileTree())) as FileTree | null;
     return { nodes: t?.nodes ?? [], omitted: t?.omitted ?? 0 };
   },
+  async structureErrors() {
+    const l = (await call(Zen.StructureErrors())) as string[] | null;
+    return Array.isArray(l) ? l.filter((x) => typeof x === "string") : [];
+  },
   async search(query, o) {
     const r = (await call(Zen.Search(query, o))) as SearchResult | null;
     return { pages: (r?.pages ?? []).map((p) => ({ ...p, matches: p.matches ?? [] })), total: r?.total ?? 0, truncated: !!r?.truncated, skipped: r?.skipped ?? 0 };
@@ -463,6 +536,12 @@ const api: Api = {
   },
   async createPage(name, layout) {
     return String((await call(Zen.CreatePage(name, layout))) ?? "");
+  },
+  async createPageFrom(name, template, title) {
+    return String((await call(Zen.CreatePageFrom(name, template, title))) ?? "");
+  },
+  async pageTemplateFor(name) {
+    return String((await call(Zen.PageTemplateFor(name))) ?? "");
   },
   async suggestPageName(folder) {
     return String((await call(Zen.SuggestPageName(folder))) ?? "");
@@ -505,6 +584,9 @@ const api: Api = {
   },
   async cancelAgent(id) {
     await call(Zen.CancelAgent(id));
+  },
+  async shareSelection(path, title, text) {
+    await call(Zen.ShareSelection(path, title, text));
   },
   async assistCheck(path, before, after) {
     const r = ((await call(Zen.AssistCheck(path, before, after))) ?? {}) as Record<string, any>;

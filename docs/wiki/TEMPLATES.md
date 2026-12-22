@@ -1,5 +1,30 @@
 # Blueprints (formerly site templates)
 
+When you write pages in Zenmark, four things build on each other, from the top
+down. Each one builds only on the one below it:
+
+```text
+Blueprint        a named collection of page structures: a folder's sections
+  └ Page template  the structure of one kind of page, for one layout, with the plugins it uses
+      └ Layout       how the page looks (visual rendering)
+          └ Plugin     what a block does (functional)
+```
+
+- **Blueprint:** a named collection of page structures.
+- **Page template:** the structure of one kind of page, for one layout, with the plugins it uses.
+- **Layout:** how a page looks.
+- **Plugin:** what a block does.
+
+In prose a page template may be called a "page structure"; its name stays
+**page template** (Settings › Templates, `templates:`, `zenmd templates`).
+What a blueprint needs, its layouts and plugins, is worked out from the page
+templates it uses: Settings › Blueprints shows it under **Made of** and
+**Needs**, and `zenmd blueprint show <id>` prints the same (`--json` too).
+`zenmd templates show <id>` prints a page template's Layout, Plugins and Used by.
+The Settings sections run in the same order: Blueprints, Templates, Layouts,
+Plugins. Spec:
+[specs/engine/blueprint-hierarchy](../../specs/engine/blueprint-hierarchy/spec.md).
+
 A blueprint is a folder that `zenmd init --blueprint` (or File › New from
 Blueprint…, ⇧⌘N) copies into a new or existing folder. Spec:
 [specs/core/init](../../specs/core/init/spec.md).
@@ -146,3 +171,7 @@ files: [CONTRIBUTING.md]     # other files, copied as they are
 - In skeletons and titles: `{{title}}`, `{{author}}`, `{{today}}`, any `ask:` key and the `set:` fields. `{{sections}}` in a template is a link to every section.
 - The built-in page templates are in `builtins/pagetemplates/`. A blueprint's own `.zen/templates/<id>.yml` wins.
 - `nav.sort` is written and accepted in frontmatter, but the sidebar does not sort by it yet. Checking pages against their template comes later.
+
+## Getting more templates
+
+Blueprints and page templates can also come from a signed catalog, apart from the app: `zenmd catalog check`, `install`, `update`, `use-new` and `keep-mine`. See docs/wiki/CATALOG.md.

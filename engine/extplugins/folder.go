@@ -11,7 +11,6 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
-	"syscall"
 )
 
 // ErrChanged is the error of a call on a plugin whose folder changed after it
@@ -125,7 +124,7 @@ func hashFile(h interface{ Write([]byte) (int, error) }, put func(interface{ Wri
 	if err != nil {
 		return err
 	}
-	if fi.Mode().Perm()&0o111 != 0 {
+	if isExecutable(fi, path) {
 		put(h, "x")
 	} else {
 		put(h, "f")
@@ -138,7 +137,7 @@ func hashFile(h interface{ Write([]byte) (int, error) }, put func(interface{ Wri
 // bytes. It is opened without blocking, so a pipe swapped in after a check
 // cannot hang it, and the opened file is checked again.
 func readRegular(path string, max int64) ([]byte, error) {
-	f, err := os.OpenFile(path, os.O_RDONLY|syscall.O_NONBLOCK, 0)
+	f, err := openNoBlock(path)
 	if err != nil {
 		return nil, errors.New("not readable")
 	}

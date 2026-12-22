@@ -1,12 +1,14 @@
 package sitetemplates
 
 import (
+	"errors"
 	"fmt"
 	"io/fs"
 	"log/slog"
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"sort"
 	"strings"
 
@@ -41,10 +43,12 @@ type OutlineItem struct {
 // PageTemplate is a page template as Settings and zenmd templates show it.
 type PageTemplate struct {
 	ID, Name, Description, Version, Layout string
-	Category                               string // a layouts.Categories id; a copy that names none takes the built-in's, any other file that names none is "other"
-	Source                                 string // SourceBuiltin, SourceCustom or SourceFolder
-	Edited                                 bool   // an installed copy of a built-in one that you changed (or cannot be shown unchanged)
-	Path                                   string // the file: the installed copy, "" for a built-in one with none
+	Category                               string   // a layouts.Categories id; a copy that names none takes the built-in's, any other file that names none is "other"
+	Source                                 string   // SourceBuiltin, SourceCustom or SourceFolder
+	Edited                                 bool     // an installed copy of a built-in one that you changed (or cannot be shown unchanged)
+	Path                                   string   // the file: the installed copy, "" for a built-in one with none
+	Plugins                                []string // the plugins its structure uses, beside its layout (plugins:)
+	UsedBy                                 []string // ids of the blueprints that use it; the session fills it (UsedBy)
 	Fields                                 []PageField
 	Outline                                []OutlineItem // its structure:, empty without one
 	Skeleton                               string
@@ -59,6 +63,7 @@ type pageDoc struct {
 	Version     string    `yaml:"version"`
 	Layout      string    `yaml:"layout"`
 	Category    any       `yaml:"category"`
+	Plugins     yaml.Node `yaml:"plugins"`
 	Skeleton    string    `yaml:"skeleton"`
 	Fields      yaml.Node `yaml:"fields"`
 	Structure   yaml.Node `yaml:"structure"`
@@ -80,6 +85,11 @@ func parsePage(id string, data []byte) PageTemplate {
 		return PageTemplate{ID: id, Name: id, Err: strings.TrimPrefix(err.Error(), "yaml: ")}
 	}
 	p := PageTemplate{ID: id, Name: d.Name, Description: d.Description, Version: d.Version, Layout: d.Layout, Skeleton: d.Skeleton}
+	plugins, err := parsePlugins(&d.Plugins)
+	if err != nil {
+		return PageTemplate{ID: id, Name: id, Err: err.Error()}
+	}
+	p.Plugins = plugins
 	if p.Name == "" {
 		p.Name = id
 	}
@@ -109,6 +119,26 @@ func parsePage(id string, data []byte) PageTemplate {
 	}
 	p.Outline = outline(&d.Structure, 0, nil)
 	return p
+}
+
+// parsePlugins reads plugins: a list of plugin ids, as requires.plugins has them. An absent key is none.
+func parsePlugins(n *yaml.Node) ([]string, error) {
+	if n.Kind == 0 || (n.Kind == yaml.ScalarNode && n.Tag == "!!null") {
+		return nil, nil
+	}
+	if n.Kind != yaml.SequenceNode {
+		return nil, errors.New("plugins must be a list of plugin ids, such as [codeblock]")
+	}
+	var out []string
+	for _, x := range n.Content {
+		if x.Kind != yaml.ScalarNode || !idRE.MatchString(x.Value) {
+			return nil, errors.New("plugins must be plugin ids such as codeblock (lower case letters, digits and -)")
+		}
+		if !slices.Contains(out, x.Value) {
+			out = append(out, x.Value)
+		}
+	}
+	return out, nil
 }
 
 // outline lists the elements of a structure: sequence, one line each. An

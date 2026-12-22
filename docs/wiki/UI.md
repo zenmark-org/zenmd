@@ -13,6 +13,7 @@ for behaviour. Implemented by the `ui/*` specs.
   - **Settings:** every section uses the two-column frame. The left column holds the items, one per row, vertically (Theme, Navigation; Zoom, Motion…). The right column holds the selected item's controls, preview, help and actions. A section with nothing to list shows its empty text, or its failure text, in the left column, where the items would be. Nothing that lists items lives in the right column. A long left column may group its rows under headings (`.zen-settings-list-heading`, as Settings › Plugins does by category). Each heading is a disclosure button with its row count that folds the group; groups start folded except the selected item's, the arrow keys stop on headings and skip folded rows, and a group with no rows has none.
   - **Panels:** every Inspector tab uses the panel's two resizable columns and the same padding and header tools.
   - **Side panels:** a side panel is a column beside the page, on the side away from the sidebar, built on `kit/ui/src/shell/sidepanel.ts` (header with title, tools and ×; a resize edge; 280–560 px, remembered per panel). It is not in the view group: Settings, Export and the Inspector neither close it nor are closed by it. At most one is open. The page keeps 400 px; in a narrower window the panel takes the page's place until it is closed. The Agent panel is the first; a later one reuses the component.
+  - **Heading rail:** the sidebar folded, on its side, 24 px (`kit/ui/src/nav/rail.ts`). While the sidebar is closed it shows the page's headings as short lines; its outline popover reuses the single-file outline rows (`outlineRows`).
   - **View buttons:** Settings, Export and the Inspector are one group that spans the sidebar footer and the top bar, so at most one is on and two views never overlap. Turning one on closes the view of the one that was on; clicking the one that is on closes its view. Settings and Export share one view and only move the mark. A new button joins the group through `addViewButton` (kit/ui `layout.ts`), with its `place` ("footer" or "top").
   - **Top bar actions:** Find (a magnifying glass), A− and A+ (a letter A with a minus or a plus: the reading text size, Settings › Accessibility › Text size, 2 px a click within 14–28 px, in every build with the reader), Edit (a pencil), Print (a printer), Agent (a speech bubble, the Agent panel, ⌥⌘A, with `agents`) and the Inspector (a window with a bottom panel and a `>_` prompt) are icon buttons at the right of the top bar, in that order, each only with its feature. They are the footer's icon buttons (size, focus ring and on style: `aria-pressed` for Find, `aria-expanded` for the Inspector). Every icon of the app comes from `kit/ui/src/shell/icons.ts`: 24 viewBox, 16px, stroke `currentColor` 1.5, no fill, round caps.
   - **States:** the same `aria-*` state means the same look everywhere. Active, selected, disabled, empty and error each have one style.
@@ -142,7 +143,12 @@ Spacing scale 4/8/12/16/24/32/48. Radius 6px. No shadows except the modal.
   with a Source toggle. A
   leading reasoning section of any answer is folded as "Thinking". Editor windows have the same panel,
   through `createSidePanelHost`. Settings › Agents uses the Settings frame: agents on the left, details on
-  the right, and `emptyDetail` text in the left column when there are none.
+  the right, and `emptyDetail` text in the left column when there are none. The right column of every agent, and
+  the empty state, ends with the **Connect row** (phase 3): an `h4.zen-plugin-section` "Let an agent read this folder", a hint,
+  the setup command for the open folder (`claude mcp add zenmark -- zenmd mcp '<folder>'`, `.zen-agent-command`) and a
+  Copy button (`.zen-btn` as the other actions, then a `role=status` line "Copied"); with no folder it says to open one and has no command.
+  **Share with Agents** (with `agents`, needing no configured agent) ends the Agent group of the selection menu, in the page
+  and the editor; its status line, "Shared with agents", has one button, Stop Sharing, as the dictionary's has Undo.
 - **States.** Loading: keep the old page, show a 2px progress line under the
   top bar after 150 ms. Error: message in the page area with a Retry button.
   File changed on disk: page re-renders in place, scroll position kept.
@@ -192,6 +198,19 @@ keeps reading and follows the unsaved text live.
   `Done` closes the window; with unsaved changes it asks Save / Discard /
   Cancel. If the file changes on disk while dirty, a bar offers
   "Reload from disk" or "Keep mine".
+
+## Platforms
+
+The app looks the same on macOS and Windows (specs/packaging/windows). Only three things differ, and they come
+from `host.platform` in one place, `kit/ui/src/shell/platform.ts`; no view has its own Windows variant.
+
+- **Window frame.** The system's: traffic lights on macOS, the Windows caption buttons on Windows.
+- **Menu bar.** macOS has the global bar with the Zenmark menu. Windows has the bar in the window: File (with
+  Settings… and Exit), Edit, View, Window and Help (Check for Updates…, About). `apps/zenmark/menu.go`,
+  `menuSpecForOS`.
+- **Shortcut labels.** Written once in the Mac's glyphs ("Export ⇧⌘B"); `keyLabel` shows "Export Ctrl+Shift+B" on
+  Windows. `el` and `button` (`shell/dom.ts`) apply it to every text and title, so new labels need nothing; a title
+  set by hand goes through `keyLabel`. The keys already accept Ctrl or ⌘ (`shell/keys.ts`).
 
 ## Accessibility
 

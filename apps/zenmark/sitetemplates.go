@@ -33,6 +33,16 @@ func (z *Zen) SiteTemplates() ([]SiteTemplate, error) {
 	return z.s.Templates().List(), nil
 }
 
+// BlueprintTree is what blueprint id is made of (Settings › Blueprints › Made of): its home, sections,
+// indexes and pages, each with its page template, layout and plugins, and the layouts and plugins it
+// needs, worked out from them.
+func (z *Zen) BlueprintTree(id string) (BlueprintTree, error) {
+	if err := requireFeature("newsite"); err != nil {
+		return BlueprintTree{}, err
+	}
+	return z.s.Templates().Tree(id)
+}
+
 // siteFolderPicker is the native folder panel with New Folder, for the New
 // Site dialog; it opens nothing and closes no editors.
 type siteFolderPicker interface{ PickSiteFolder() (string, error) }

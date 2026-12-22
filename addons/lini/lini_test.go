@@ -25,6 +25,7 @@ func TestMain(m *testing.M) {
 		panic(err)
 	}
 	os.Setenv("HOME", home)
+	os.Setenv("USERPROFILE", home)
 	brewDirs = nil
 	code := m.Run()
 	os.RemoveAll(home)
@@ -114,6 +115,7 @@ func TestFindOutsideAShortPath(t *testing.T) {
 	os.MkdirAll(cargo, 0o755)
 	os.WriteFile(filepath.Join(cargo, "lini"), []byte("#!/bin/sh\necho 'lini 1.1.1'\n"), 0o755)
 	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home) // Windows reads this one
 	t.Setenv("PATH", "/usr/bin:/bin:/usr/sbin:/sbin")
 	t.Setenv("ZEN_LINI", "")
 	resetFound()
@@ -162,6 +164,7 @@ func TestFindRunsVersionOnce(t *testing.T) {
 func TestRunEnv(t *testing.T) {
 	t.Setenv("SECRET_FROM_PAGE", "x")
 	t.Setenv("HOME", "/nonexistent-home")
+	t.Setenv("USERPROFILE", "/nonexistent-home") // Windows reads this one
 	fake(t, `case "$*" in
 *--version*) echo "lini 1.1.1" ;;
 *) cat >/dev/null; echo "<svg><desc>$(env | grep -v '^_=' | grep -v '^PWD=' | grep -v '^SHLVL=' | sort | tr '\n' ' ')</desc></svg>" ;;

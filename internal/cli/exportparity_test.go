@@ -53,6 +53,7 @@ func TestSiteFlagsReachTheBuild(t *testing.T) {
 		{[]string{"--print"}, func(b Build) bool { return !b.NoPrint }},
 		{[]string{"--no-print"}, func(b Build) bool { return b.NoPrint }},
 		{[]string{"--hosted"}, func(b Build) bool { return b.Hosted && !b.Portable }},
+		{[]string{"--theme", "paper"}, func(b Build) bool { return b.Theme == "paper" }},
 	} {
 		r := run(t, h, nil, append([]string{"export", "site", "My Docs"}, c.args...)...)
 		if r.code != 0 || !r.built || !c.want(r.b) {
@@ -244,5 +245,21 @@ func TestExportPrintsConfigNotices(t *testing.T) {
 	writeGlobal(t, "build:\n  drafts: true\n")
 	if r := run(t, h, nil, "export", "pdf", clean); !strings.Contains(r.stderr, "build: in config.yml is now export:") {
 		t.Errorf("global notice: %q", r.stderr)
+	}
+}
+
+// --theme --save-defaults writes export.theme.name; a name that is not a theme name is refused.
+func TestThemeSaveDefaults(t *testing.T) {
+	h, _ := pdfSetup(t)
+	r := run(t, h, nil, "export", "site", "My Docs", "--theme", "docs", "--save-defaults")
+	if r.code != 0 {
+		t.Fatalf("%+v", r)
+	}
+	b, err := os.ReadFile(filepath.Join(h, "My Docs", ".zenmd.yml"))
+	if err != nil || !strings.Contains(string(b), "theme:") || !strings.Contains(string(b), "name: docs") {
+		t.Errorf("saved: %s %v", b, err)
+	}
+	if r := run(t, h, nil, "export", "site", "My Docs", "--theme", "../x", "--save-defaults"); r.code == 0 {
+		t.Error("a bad theme name was saved")
 	}
 }

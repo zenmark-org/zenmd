@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | in progress: blueprints, page templates and the structure check (phase 1, #34) done; wave 47–49 parts in progress or to do |
+| Status | done (the model of blueprints, page templates, layouts and plugins is in engine/blueprint-hierarchy) |
 | Target version | 0.7.0 (blueprints, page templates phase 1), 0.8.0 (the rest) |
 | Branch | `feature/20-blueprints`, then one branch per phase |
 | Wave | 46–49 |
@@ -550,6 +550,9 @@ UI consistency:
 | Template text injected into the page | Messages and skeletons are text; skeletons go through the normal render | #4 |
 
 ## Notes
+
+- **The model:** blueprint → page template → layout → plugin, with indexes and the home from page templates and needs worked out, is in [engine/blueprint-hierarchy](../blueprint-hierarchy/spec.md).
+- **As built (2026-12-21):** `zenmd new page` takes `--template none` for a plain page whatever the path rules say; `zenmd blueprint save` keeps each section's pages by default (`--pages all|none|a.md,b.md`) and rewrites them from the template skeleton.
 
 - **Naming:** "template" means a page template, and "blueprint" means a folder you start from. The docs, the demo (its Templates section becomes Templates and Blueprints) and the user-facing strings follow this.
 - **Out of scope:** templates for one part of a page (snippets cover that); AI-written content; checking pages outside the open folder.

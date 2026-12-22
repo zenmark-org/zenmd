@@ -2,12 +2,12 @@
 
 | | |
 |---|---|
-| Status | specified |
+| Status | in progress (phases 1–2 done) |
 | Target version | 0.8.0 |
 | Branch | `feature/engine-template-catalog` (phase 1), then one branch per phase |
 | Wave | 53–56 (after engine/blueprint-hierarchy) |
 | Depends on | engine/templates-blueprints (blueprints, page templates, the install record and fingerprints), core/config (user-scoped keys) |
-| Owns | `engine/catalog/**` (new), `internal/cli/catalog*.go` + tests, `apps/zenmark/catalog.go` + test, `kit/ui/src/shell/catalog*.ts` + tests, `docs/CATALOG.md` (new); phase 4 adds `.github/workflows/templates-sync.yml` and `Taskfile.yml` task `templates:sync` (Integration) |
+| Owns | `engine/catalog/**` (new), `internal/cli/catalog*.go` + tests, `apps/zenmark/catalog.go` + test, `kit/ui/src/shell/catalog*.ts` + tests, `docs/wiki/CATALOG.md` (new); phase 4 adds `.github/workflows/templates-sync.yml` and `Taskfile.yml` task `templates:sync` (Integration) |
 
 ## Purpose
 
@@ -332,6 +332,8 @@ phase 2, and the user to create the repository and the key.
 
 ## Notes
 
+- **Requires:** a pack's layouts and plugins come from `sitetemplates.Resolve` (engine/blueprint-hierarchy): `Tree.Needs`, not a hand-written `requires:`.
+
 - **Decisions to confirm with the user:**
   1. the name of the repository (`zenmark-org/templates`);
   2. `check: weekly` on by default, or off until turned on;
@@ -346,7 +348,7 @@ phase 2, and the user to create the repository and the key.
   - `core/config`: the `catalog:` key with user scope;
   - `apps/zenmark/app-assembly.yml`: none (the catalog is part of the `newsite` feature);
   - `specs/README.md`: rows;
-  - `docs/wiki/TEMPLATES.md`: "Getting more templates" points at docs/CATALOG.md;
+  - `docs/wiki/TEMPLATES.md`: "Getting more templates" points at docs/wiki/CATALOG.md;
   - `Taskfile.yml`: `templates:sync` (phase 4);
   - `apps/zenmark/bindings_test.go`: the new methods.
 - **Changelog:**

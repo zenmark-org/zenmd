@@ -1,16 +1,16 @@
 // In-memory Api for development in a browser and for tests: a three-page
 // sample workspace, emit() to simulate Go events, and a record of every call.
 import { FEATURE_IDS, findSpans, type LogEntry } from "@zenmd/kit";
-import type { AddonInfo, AgentInfo, AgentOutput, Api, CheckInfo, FileNode, FileTree, SearchOptions, SearchPage, SearchResult, BuildInfo, BuildProgress, Crumb, DialectInfo, Draft, SiteTemplate, PageTemplate, TemplateUpdate, LayoutInfo, LintResult, NavNode, OpenProgress, Page, PdfExported, PdfOptions, PluginInfo, PluginStreamEvent, Startup, Workspace } from "./index";
+import type { AddonInfo, AgentInfo, AgentOutput, Api, CheckInfo, FileNode, FileTree, SearchOptions, SearchPage, SearchResult, BuildInfo, BuildProgress, Crumb, DialectInfo, Draft, SiteTemplate, BlueprintTree, PageTemplate, TemplateUpdate, BlueprintCheck, BlueprintSaved, SectionAdded, ThemeInfo, LayoutInfo, LintResult, NavNode, OpenProgress, Page, PdfExported, PdfOptions, PluginInfo, PluginStreamEvent, Startup, Workspace } from "./index";
 import type { UpdateStatus } from "../shell/updates";
 
 type Method = "startup" | "appReady" | "pickFolder" | "cancelOpen" | "closeFolder" | "openEnclosingFolder" | "reload"
-  | "siteTemplates" | "pickSiteFolder" | "createSite" | "revealTemplates" | "templatesDir"
+  | "siteTemplates" | "blueprintTree" | "newBlueprint" | "saveBlueprint" | "checkBlueprint" | "addSection" | "pickSiteFolder" | "createSite" | "revealTemplates" | "templatesDir"
   | "pageTemplates" | "updateTemplate" | "revealPageTemplates" | "copyPageTemplate" | "openPageTemplate"
-  | "buildOptions" | "buildWebsite" | "cancelBuild" | "saveBuildDefaults" | "pickBuildFolder" | "openBuiltSite" | "revealBuiltSite"
-  | "printPage" | "printSite" | "printWindow" | "exportPdf" | "revealExport" | "printReady" | "printFailed" | "pdfDefaults" | "savePdfDefaults" | "pickPdfFile" | "runPdfExport" | "previewPdf" | "openExport" | "pdfExportFailed" | "page" | "source" | "preview" | "save" | "openExternal" | "openEditor" | "lint" | "pageInfo" | "revealInFinder" | "openConfig" | "createPage" | "suggestPageName" | "newTerm" | "glossaryFolders" | "selectionInfo" | "addWord" | "removeWord" | "agents" | "agentPrompt" | "allowAgent" | "forgetAgent" | "setDefaultAgent" | "askAgent" | "cancelAgent" | "assistCheck"
+  | "buildOptions" | "buildWebsite" | "cancelBuild" | "saveBuildDefaults" | "pickBuildFolder" | "openBuiltSite" | "revealBuiltSite" | "themes" | "themeTrust" | "pickThemeFile" | "previewTheme"
+  | "printPage" | "printSite" | "printWindow" | "exportPdf" | "revealExport" | "printReady" | "printFailed" | "pdfDefaults" | "savePdfDefaults" | "pickPdfFile" | "runPdfExport" | "previewPdf" | "openExport" | "pdfExportFailed" | "page" | "source" | "preview" | "save" | "openExternal" | "openEditor" | "lint" | "pageInfo" | "revealInFinder" | "openConfig" | "createPage" | "createPageFrom" | "pageTemplateFor" | "suggestPageName" | "newTerm" | "glossaryFolders" | "selectionInfo" | "addWord" | "removeWord" | "agents" | "agentPrompt" | "allowAgent" | "forgetAgent" | "setDefaultAgent" | "askAgent" | "cancelAgent" | "shareSelection" | "assistCheck"
   | "plugins" | "pluginTrust" | "pluginStorageGet" | "pluginStorageSet" | "pluginInvoke" | "pluginStream" | "pluginCancel" | "pluginStorageKeys"
-  | "reorderNav" | "setNavHidden" | "fileTree" | "search" | "dialects" | "setDialect" | "dialectHint" | "dismissDialectHint" | "checks" | "setCheck"
+  | "reorderNav" | "setNavHidden" | "fileTree" | "structureErrors" | "search" | "dialects" | "setDialect" | "dialectHint" | "dismissDialectHint" | "checks" | "setCheck"
   | "updateStatus" | "checkForUpdates" | "downloadUpdate" | "restartToUpdate" | "openReleasePage" | "setUpdatePrefs"
   | "logs" | "layouts" | "layoutTrust" | "layoutStorageGet" | "layoutStorageSet" | "layoutStorageKeys";
 type Events = { "workspace:changed": Workspace; "page:changed": { path: string; dependent?: boolean }; "workspace:opened": Startup; "page:draft": Draft; "plugin:stream": PluginStreamEvent; "plugins:changed": undefined; "layouts:changed": undefined; "menu:new-page": undefined; "menu:settings": undefined; "menu:close-folder": undefined; "workspace:opening": OpenProgress; "menu:new-site": undefined; "menu:build-website": undefined; "build:progress": BuildProgress; "pdf:export": PdfExported; "menu:print-page": undefined; "menu:find": undefined; "menu:find-next": undefined; "menu:find-previous": undefined; "menu:zoom-in": undefined; "menu:zoom-out": undefined; "menu:zoom-reset": undefined; "menu:search-folder": undefined; "menu:selection-actions": undefined; "menu:agent-panel": undefined; "dictionary:changed": undefined; "agents:changed": undefined; "menu:updates": undefined; "updates:changed": UpdateStatus; "agent:output": AgentOutput };
@@ -72,8 +72,12 @@ export type FakeOptions = {
   layouts?: LayoutSeed[];
   /** What siteTemplates() lists. Default: the three built-in presets. */
   templates?: SiteTemplate[];
+  /** What blueprintTree(id) answers by blueprint id (an id with none is an error). Default: techdocs, as the built-in blueprint is made. */
+  trees?: Record<string, BlueprintTree>;
   /** What suggestPageName(folder) answers by folder ("releases/"); other folders get "". */
   suggestedPageNames?: Record<string, string>;
+  /** The folder's path rules for pageTemplateFor(name): a folder prefix ("guides/") and the template id it gives. */
+  pageRules?: Record<string, string>;
   /** What pageTemplates() lists. Default: a few of the built-in page templates, as installed on this Mac. */
   pageTemplates?: PageTemplate[];
 };
@@ -84,23 +88,41 @@ const SAMPLE_PAGE_TEMPLATES: PageTemplate[] = [
     fields: [{ name: "title", type: "string", required: true, default: "" }],
     outline: [],
     skeleton: "# {{title}}\n\nOne paragraph that names the task.\n\n## Steps\n\n1. The first step\n2. The second step\n",
-    update: "", error: "", rules: [],
+    update: "", error: "", rules: [], plugins: [], usedBy: [], layoutRequires: [],
   },
   {
     id: "release-notes", name: "Release notes", description: "What changed in one release: Added, Changed, Fixed", version: "1.1.0", layout: "release", category: "project", categoryLabel: "Specs and releases", source: "builtin", edited: true, path: "/Users/me/Library/Application Support/zenmark/templates/pages/release-notes.yml",
     fields: [{ name: "title", type: "string", required: true, default: "" }, { name: "version", type: "string", required: true, default: "" }, { name: "date", type: "date", required: true, default: "{{today}}" }],
     outline: [],
     skeleton: "# {{title}} {{version}}\n\n## Added\n\n- A new thing\n",
-    update: "", error: "", rules: [],
+    update: "", error: "", rules: [], plugins: [], usedBy: [], layoutRequires: [],
   },
   {
     id: "term", name: "Glossary term", description: "One term and its definition, one file per term", version: "1.0.0", layout: "term", category: "reference", categoryLabel: "Reference and glossary", source: "builtin", edited: false, path: "/Users/me/Library/Application Support/zenmark/templates/pages/term.yml",
     fields: [{ name: "title", type: "string", required: true, default: "" }, { name: "aliases", type: "list", required: false, default: "" }],
     outline: [],
     skeleton: "The definition in one or two sentences.\n\n## Examples\n\nAn example of the term in use.\n",
-    update: "", error: "", rules: [],
+    update: "", error: "", rules: [], plugins: [], usedBy: [], layoutRequires: [],
   },
 ];
+
+const node = (n: Partial<BlueprintTree["nodes"][number]> & Pick<BlueprintTree["nodes"][number], "role" | "title" | "file">): BlueprintTree["nodes"][number] =>
+  ({ template: "", layout: "", plugins: [], note: "", children: [], ...n });
+const SAMPLE_TREES: Record<string, BlueprintTree> = {
+  techdocs: {
+    nodes: [
+      node({ role: "home", title: "", file: "index.md", template: "home", layout: "docs" }),
+      node({ role: "section", title: "Getting started", file: "getting-started", template: "how-to", layout: "docs", plugins: ["codeblock"], children: [
+        node({ role: "index", title: "Getting started", file: "getting-started/index.md", template: "section-index", layout: "landing" }),
+      ] }),
+      node({ role: "section", title: "Glossary", file: "glossary", template: "term", layout: "term", children: [
+        node({ role: "index", title: "Glossary", file: "glossary/index.md", template: "glossary-index", layout: "glossary" }),
+      ] }),
+    ],
+    needs: { layouts: ["docs", "glossary", "landing", "term"], plugins: ["codeblock"] },
+    written: { layouts: [], plugins: [] }, missing: { layouts: [], plugins: [] }, notes: [],
+  },
+};
 
 const SAMPLE_TEMPLATES: SiteTemplate[] = [
   { id: "techdocs", name: "Technical documentation", description: "Tutorials, how-to guides, reference and explanation", version: "1.0.0", ask: [{ key: "title", label: "Site title", default: "{{folder}}" }, { key: "author", label: "Author", default: "the team" }, { key: "api", label: "Add an API reference (OpenAPI)", default: "false", type: "boolean" }], builtin: true, update: "", error: "" },
@@ -150,6 +172,10 @@ export type FakeApi = Api & {
   exportPath: string | (() => string | Promise<string>);
   /** What pdfDefaults() resolves to (a copy); assignable between calls. */
   pdfDefaultsValue: PdfOptions;
+  /** What themes() lists (copies); themeTrust() updates a folder theme's status. Assignable. */
+  themesValue: ThemeInfo[];
+  /** What pickThemeFile() resolves to, by kind ("" when missing: cancelled). */
+  themeFile: Partial<Record<"logo" | "favicon" | "css", string>>;
   /** What openExternal() resolves to (the user's answer). Default true. */
   confirmExternal: boolean;
   /**
@@ -165,6 +191,12 @@ export type FakeApi = Api & {
   layoutList: LayoutInfo[];
   /** What updateTemplate() resolves to. Default: an in-place update. */
   updateResult: TemplateUpdate;
+  /** What checkBlueprint() resolves to (a copy): a clean check by default. Assignable. */
+  blueprintCheck: BlueprintCheck;
+  /** What saveBlueprint() resolves to (path and id aside). Assignable. */
+  blueprintSaved: Omit<BlueprintSaved, "path">;
+  /** What addSection() resolves to when it has no folder given (a copy). Assignable. */
+  sectionAdded: SectionAdded;
   /** The update state updateStatus() gives (a copy); the calls below change it and send "updates:changed". Assignable. */
   updatesState: UpdateStatus;
   /** What checkForUpdates() sets on updatesState (default: up to date). */
@@ -340,6 +372,15 @@ export function createFakeApi(options: FakeOptions = {}): FakeApi {
     return new Promise((res) => res(run()));
   };
 
+  /** The blueprints made through the api, which the list shows after the built-in ones. */
+  const made: SiteTemplate[] = [];
+  const makeBlueprint = (id: string, description: string): string => {
+    if (!/^[a-z][a-z0-9-]*$/.test(id)) throw new Error(`the id "${id}" must use lower case letters, digits and -, and start with a letter`);
+    if ([...(options.templates ?? SAMPLE_TEMPLATES), ...made].some((t) => t.id === id)) throw new Error(`${id} already exists in the blueprints folder`);
+    made.push({ id, name: id.charAt(0).toUpperCase() + id.slice(1).replaceAll("-", " "), description, version: "1.0.0", ask: [], builtin: false, update: "", error: "" });
+    return `/Users/me/Library/Application Support/zenmark/templates/blueprints/${id}`;
+  };
+
   let dialectList = (options.dialects ?? [MYST_DIALECT]).map((d) => ({ ...d }));
   let hint = options.dialectHint ?? "";
   const checkList = (options.checks ?? CHECKS).map((c) => ({ ...c }));
@@ -349,9 +390,19 @@ export function createFakeApi(options: FakeOptions = {}): FakeApi {
     calls: [],
     pick: options.pick === undefined ? sampleWorkspace() : options.pick,
     confirmExternal: true,
+    blueprintCheck: { id: "", pages: 16, errors: 0, warnings: 0, problems: [], notes: [] },
+    blueprintSaved: { sections: 2, pages: 3, templates: ["how-to"], notes: [] },
+    sectionAdded: { folder: "tutorials", files: ["tutorials/index.md", "README.md", ".zenmd.yml"] },
     updateResult: { path: "/Users/me/Library/Application Support/zenmark/templates/pages/how-to.yml", inPlace: true },
     exportPath: "/Users/me/Documents/sample-docs.pdf",
     pdfDefaultsValue: { out: "/Users/me/sample-docs/exports/pdf/sample-docs.pdf", drafts: false, cover: true, open: true, pageSize: "auto", margins: "0.5in", header: "", footer: "" },
+    themesValue: [
+      { id: "default", description: "The app's own look, black and white, with its fonts.", source: "builtin", status: "on", problem: "" },
+      { id: "paper", description: "A warm off-white page and a serif interface.", source: "builtin", status: "on", problem: "" },
+      { id: "docs", description: "A blue accent, sans-serif throughout and a wider measure.", source: "builtin", status: "on", problem: "" },
+      { id: "mono", description: "A monospace interface.", source: "builtin", status: "on", problem: "" },
+    ],
+    themeFile: {},
     broadcasts: [],
     addons,
     build: options.build === null ? undefined : { ...ZENMARK_BUILD, addons: addons.map((a) => ({ ...a })), ...options.build },
@@ -391,7 +442,21 @@ export function createFakeApi(options: FakeOptions = {}): FakeApi {
     reload: () => call("reload", [], () => (startup.workspace ? { ...base, tree: copyTree(tree) } : null)),
     closeFolder: () => call("closeFolder", [], () => { startup.workspace = null; startup.page = ""; return true; }),
     openEnclosingFolder: () => call("openEnclosingFolder", [], () => undefined),
-    siteTemplates: () => call("siteTemplates", [], () => (options.templates ?? SAMPLE_TEMPLATES).map((t) => ({ ...t, ask: t.ask.map((a) => ({ ...a })) }))),
+    siteTemplates: () => call("siteTemplates", [], () => [...(options.templates ?? SAMPLE_TEMPLATES), ...made].map((t) => ({ ...t, ask: t.ask.map((a) => ({ ...a })) }))),
+    // A blueprint made here is listed from then on, as the Go side lists the folder; an id in use is refused.
+    newBlueprint: (id, from) => call("newBlueprint", [id, from], () => makeBlueprint(id, from ? `Copy of ${from}` : "")),
+    saveBlueprint: (id, keepPages) => call("saveBlueprint", [id, keepPages], () => {
+      const path = makeBlueprint(id, "Saved from this folder");
+      return { path, ...api.blueprintSaved, pages: keepPages === "none" ? 0 : api.blueprintSaved.pages };
+    }),
+    checkBlueprint: (id) => call("checkBlueprint", [id], () => {
+      if (![...(options.templates ?? SAMPLE_TEMPLATES), ...made].some((t) => t.id === id)) throw new Error(`there is no blueprint "${id}"`);
+      return { ...api.blueprintCheck, id, problems: api.blueprintCheck.problems.map((p) => ({ ...p })), notes: [...api.blueprintCheck.notes] };
+    }),
+    addSection: (title, template, folder) => call("addSection", [title, template, folder], () => {
+      if (title.trim() === "") throw new Error("the section needs a title");
+      return { ...api.sectionAdded, ...(folder ? { folder } : {}), files: [...api.sectionAdded.files] };
+    }),
     pickSiteFolder: () => call("pickSiteFolder", [], () => "/Users/me/new-site"),
     createSite: (id, dir, values) => call("createSite", [id, dir, values], () => {
       const ws = sampleWorkspace();
@@ -401,7 +466,12 @@ export function createFakeApi(options: FakeOptions = {}): FakeApi {
     }),
     revealTemplates: () => call("revealTemplates", [], () => undefined),
     templatesDir: () => call("templatesDir", [], () => "/Users/me/Library/Application Support/zenmark/templates"),
-    pageTemplates: () => call("pageTemplates", [], () => (options.pageTemplates ?? SAMPLE_PAGE_TEMPLATES).map((t) => ({ ...t, fields: t.fields.map((f) => ({ ...f })), outline: t.outline.map((o) => ({ ...o })), rules: [...t.rules] }))),
+    pageTemplates: () => call("pageTemplates", [], () => (options.pageTemplates ?? SAMPLE_PAGE_TEMPLATES).map((t) => ({ ...t, fields: t.fields.map((f) => ({ ...f })), outline: t.outline.map((o) => ({ ...o })), rules: [...t.rules], plugins: [...t.plugins], usedBy: [...t.usedBy], layoutRequires: [...t.layoutRequires] }))),
+    blueprintTree: (id) => call("blueprintTree", [id], () => {
+      const tree = (options.trees ?? SAMPLE_TREES)[id];
+      if (!tree) throw new Error(`there is no blueprint "${id}"`);
+      return structuredClone(tree);
+    }),
     updateTemplate: (kind, id) => call("updateTemplate", [kind, id], () => ({ ...api.updateResult })),
     revealPageTemplates: () => call("revealPageTemplates", [], () => undefined),
     copyPageTemplate: (id) => call("copyPageTemplate", [id], () => `.zen/templates/${id}.yml`),
@@ -411,6 +481,13 @@ export function createFakeApi(options: FakeOptions = {}): FakeApi {
     cancelBuild: () => call("cancelBuild", [], () => undefined),
     saveBuildDefaults: (o, confirm) => call("saveBuildDefaults", [o, confirm], () => "Nothing to change"),
     pickBuildFolder: () => call("pickBuildFolder", [], () => ""),
+    themes: () => call("themes", [], () => api.themesValue.map((t) => ({ ...t }))),
+    themeTrust: (id, allow) => call("themeTrust", [id, allow], () => {
+      const t = api.themesValue.find((x) => x.id === id && x.source === "folder");
+      if (t) t.status = allow ? "on" : "blocked";
+    }),
+    pickThemeFile: (kind) => call("pickThemeFile", [kind], () => api.themeFile[kind] ?? ""),
+    previewTheme: (o) => call("previewTheme", [o], () => undefined),
     openBuiltSite: (out) => call("openBuiltSite", [out], () => undefined),
     revealBuiltSite: (out) => call("revealBuiltSite", [out], () => undefined),
     printPage: () => call("printPage", [], () => undefined),
@@ -475,6 +552,29 @@ export function createFakeApi(options: FakeOptions = {}): FakeApi {
       sources[path] = `---\ntitle: ${title}\n${layout ? `layout: ${layout}\n` : ""}---\n# ${title}\n`;
       return path;
     }),
+    pageTemplateFor: (name) => call("pageTemplateFor", [name], () => {
+      if (/(^|\/)(index|readme)(\.md)?$/i.test(name.trim())) return "";
+      return Object.entries(options.pageRules ?? {}).find(([prefix]) => name.trim().startsWith(prefix))?.[1] ?? "";
+    }),
+    createPageFrom: (name, template, title) => call("createPageFrom", [name, template, title], () => {
+      let path = name.trim().replace(/^\/+/, "");
+      if (!path || path.endsWith("/")) throw new Error("give the page a name");
+      if (!/\.(md|markdown)$/i.test(path)) path += ".md";
+      if (path.split("/").some((p) => p === ".." || p.startsWith("."))) throw new Error("the page must be inside the open folder");
+      if (path in sources) throw new Error("a page with that name already exists");
+      const stem = path.split("/").pop()!.replace(/\.md$|\.markdown$/i, "");
+      const heading = title.trim() || stem.replace(/[-_]/g, " ").replace(/^./, (c) => c.toUpperCase());
+      const id = template || Object.entries(options.pageRules ?? {}).find(([prefix]) => path.startsWith(prefix))?.[1] || "";
+      const tpl = id && id !== "none" ? (options.pageTemplates ?? SAMPLE_PAGE_TEMPLATES).find((t) => t.id === id) : undefined;
+      if (id && id !== "none" && !tpl) throw new Error(`there is no page template "${id}"`);
+      if (!tpl) {
+        sources[path] = `# ${heading}\n`;
+        return path;
+      }
+      const front = tpl.layout && tpl.layout !== "article" ? `---\nlayout: ${tpl.layout}\n---\n` : "";
+      sources[path] = front + tpl.skeleton.replace(/\{\{title\}\}/g, heading);
+      return path;
+    }),
     suggestPageName: (folder) => call("suggestPageName", [folder], () => options.suggestedPageNames?.[folder] ?? ""),
     glossaryFolders: () => call("glossaryFolders", [], () => {
       const out = new Set<string>();
@@ -531,6 +631,9 @@ export function createFakeApi(options: FakeOptions = {}): FakeApi {
       return id;
     }),
     assistCheck: (path, before, after) => call("assistCheck", [path, before, after], () => ({ new: [], fixed: 0 })),
+    shareSelection: (path, title, text) => call("shareSelection", [path, title, text], () => {
+      if (text.length > 1 << 20) throw new Error("The selection is too long to share.");
+    }),
     cancelAgent: (id) => call("cancelAgent", [id], () => {
       const t = agentTimers.get(id);
       if (t !== undefined) clearTimeout(t);
@@ -570,6 +673,7 @@ export function createFakeApi(options: FakeOptions = {}): FakeApi {
     }),
     revealInFinder: (path) => call("revealInFinder", [path], () => undefined),
     fileTree: () => call("fileTree", [], () => fakeFileTree(Object.keys(sources), tree)),
+    structureErrors: () => call("structureErrors", [], () => [] as string[]),
     search: (query, o) => call("search", [query, o], () => fakeSearch(sources, query, o)),
     draft(path, content) {
       api.broadcasts.push({ event: "editor:draft", payload: { path, content } });

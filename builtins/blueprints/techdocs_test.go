@@ -274,7 +274,9 @@ func TestTechdocsExamplesAreMarked(t *testing.T) {
 func TestTechdocsCheckListsExamples(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home) // Windows reads this one
 	t.Setenv("XDG_CONFIG_HOME", filepath.Join(home, ".config"))
+	t.Setenv("APPDATA", filepath.Join(home, ".config")) // Windows reads this one
 	env := session.SiteEnv{GlobalPath: filepath.Join(home, "config.yml")}
 	rep, err := session.CheckFolder(env, session.CheckOptions{Dir: fresh(t, "techdocs")})
 	if err != nil {

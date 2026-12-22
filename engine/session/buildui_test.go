@@ -890,3 +890,112 @@ func TestSavePDFDefaultsPageSetup(t *testing.T) {
 		t.Errorf("reset: %+v, %v", got, err)
 	}
 }
+
+// Settings › Export › Website › Theme (engine/export-theme): the form starts from export.theme, a build uses the
+// form's values over the folder's, Save as folder defaults writes them, and Preview builds into a temporary folder.
+func TestBuildOptionsTheme(t *testing.T) {
+	b := newBuildZen(t, map[string]string{"README.md": "# Home\n\nHello.\n"})
+	if o, _ := b.z.BuildOptions(); o.Theme != nil {
+		t.Errorf("no theme: %+v", o.Theme)
+	}
+	b2 := newBuildZen(t, map[string]string{
+		"README.md": "# Home\n\nHello.\n", "images/logo.svg": "<svg/>", "site.css": "a{}",
+		".zenmd.yml": "export:\n  theme:\n    name: paper\n    tokens:\n      accent: '#0b5fff'\n      font-ui: Inter, sans-serif\n    logo: images/logo.svg\n    css: site.css\n    footer: Hi\n",
+	})
+	o, err := b2.z.BuildOptions()
+	if err != nil || o.Theme == nil {
+		t.Fatal(o, err)
+	}
+	want := ThemeForm{Name: "paper", Accent: "#0b5fff", FontUI: "Inter, sans-serif", Logo: "images/logo.svg", CSS: "site.css", Footer: "Hi"}
+	if *o.Theme != want {
+		t.Errorf("form: %+v, want %+v", *o.Theme, want)
+	}
+
+	// A build uses the form's values over the folder's; an empty field drops the folder's value.
+	o.Theme = &ThemeForm{Name: "docs", Accent: "#c00000", Background: "#fffff0", Footer: "From the form", Logo: ""}
+	r, err := b2.z.BuildWebsite(o)
+	if err != nil {
+		t.Fatal(err)
+	}
+	css, _ := os.ReadFile(filepath.Join(r.Out, "_zen", "theme.css"))
+	page, _ := os.ReadFile(filepath.Join(r.Out, "README.html"))
+	if !strings.Contains(string(css), "--accent: #c00000;") || !strings.Contains(string(css), "--bg: #fffff0;") || strings.Contains(string(css), "Inter") || !strings.Contains(string(css), "110ch") {
+		t.Errorf("theme.css:\n%s", css)
+	}
+	if !strings.Contains(string(page), "From the form") || strings.Contains(string(page), "logo.svg") {
+		t.Errorf("page:\n%s", page)
+	}
+	// A bad value from the form is a warning, as in the config.
+	o.Theme = &ThemeForm{Accent: "red; }"}
+	if r, err = b2.z.BuildWebsite(o); err != nil || len(r.Warnings) == 0 {
+		t.Errorf("bad value: %+v %v", r.Warnings, err)
+	}
+}
+
+func TestSaveBuildDefaultsTheme(t *testing.T) {
+	b := newBuildZen(t, map[string]string{"README.md": "# Home\n", "images/logo.svg": "<svg/>"})
+	o, _ := b.z.BuildOptions()
+	// An empty theme writes nothing.
+	o.Theme = &ThemeForm{}
+	if prev, err := b.z.SaveBuildDefaults(o, false); err != nil || strings.Contains(prev, "theme") {
+		t.Errorf("empty: %q %v", prev, err)
+	}
+	o.Theme = &ThemeForm{Name: "paper", Accent: "#0b5fff", FontBody: "Georgia, serif", Logo: "images/logo.svg", Footer: "© Ada", CSS: "site.css"}
+	prev, err := b.z.SaveBuildDefaults(o, false)
+	if err != nil || !strings.Contains(prev, "export.theme.name: paper") || !strings.Contains(prev, "export.theme.tokens.accent: #0b5fff") {
+		t.Fatalf("preview: %q %v", prev, err)
+	}
+	if _, err := b.z.SaveBuildDefaults(o, true); err != nil {
+		t.Fatal(err)
+	}
+	th, warns := config.Load("", b.dir).Theme()
+	if len(warns) != 0 || th.Name != "paper" || th.Tokens["accent"] != "#0b5fff" || th.Tokens["font-body"] != "Georgia, serif" || th.Logo != "images/logo.svg" || th.Footer != "© Ada" || len(th.CSS) != 1 {
+		t.Errorf("round trip: %+v %v", th, warns)
+	}
+	// A field emptied in the form empties the folder's value.
+	o.Theme.Accent = ""
+	if _, err := b.z.SaveBuildDefaults(o, true); err != nil {
+		t.Fatal(err)
+	}
+	if th, warns := config.Load("", b.dir).Theme(); th.Tokens["accent"] != "" || len(warns) != 0 {
+		t.Errorf("emptied: %+v %v", th, warns)
+	}
+	// A bad value is refused, nothing written.
+	o.Theme.Accent = "red; }"
+	if _, err := b.z.SaveBuildDefaults(o, false); err == nil {
+		t.Error("a bad accent was saved")
+	}
+	o.Theme.Accent, o.Theme.Logo = "", "../x.svg"
+	if _, err := b.z.SaveBuildDefaults(o, false); err == nil {
+		t.Error("a logo outside the folder was saved")
+	}
+}
+
+// Preview builds into a temporary folder, never into the export folder, and returns its home page.
+func TestPreviewTheme(t *testing.T) {
+	b := newBuildZen(t, map[string]string{"README.md": "# Home\n\nHello.\n"})
+	o, _ := b.z.BuildOptions()
+	o.Theme = &ThemeForm{Name: "paper"}
+	index, err := b.z.PreviewTheme(o)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if filepath.Base(index) != "index.html" || strings.HasPrefix(index, b.dir) {
+		t.Errorf("preview at %s", index)
+	}
+	if _, err := os.Stat(filepath.Join(b.dir, "exports")); err == nil {
+		t.Error("the preview wrote into the folder")
+	}
+	css, err := os.ReadFile(filepath.Join(filepath.Dir(index), "_zen", "theme.css"))
+	if err != nil || !strings.Contains(string(css), "#fbf8f1") {
+		t.Errorf("preview theme.css: %s %v", css, err)
+	}
+	// A second preview replaces the first.
+	first := filepath.Dir(index)
+	if _, err := b.z.PreviewTheme(o); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(first); err == nil {
+		t.Error("the first preview was kept")
+	}
+}

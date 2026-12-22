@@ -2,6 +2,7 @@
 // width and visibility; knows nothing about what is mounted in the slots.
 import { INSPECTOR_CLOSE, INSPECTOR_STATE, INSPECTOR_TOGGLE, inspectorLabel, type InspectorState } from "../inspector/events";
 import "../nav/panel.css";
+import { railEnabled, setRailEnabled, SIDEBAR_STATE } from "../nav/rail";
 import { SEARCH_AVAILABLE, SEARCH_OPEN } from "../nav/search";
 import { button, el, iconButton, logo } from "./dom";
 import { icon } from "./icons";
@@ -99,6 +100,20 @@ export function navSideRow(doc: Document = document): HTMLElement {
     label.append(input, doc.createTextNode(text));
     row.append(label);
   }
+  return row;
+}
+
+/** Settings › Appearance › Navigation: the heading rail's switch (ui/heading-rail), on by default, kept on this Mac. */
+export function railSwitchRow(doc: Document = document): HTMLElement {
+  const row = doc.createElement("label");
+  row.className = "zen-settings-check zen-rail-switch";
+  const box = doc.createElement("input");
+  box.type = "checkbox";
+  box.checked = railEnabled();
+  box.addEventListener("change", () => setRailEnabled(box.checked));
+  const text = doc.createElement("span");
+  text.textContent = "Show headings when the sidebar is closed";
+  row.append(box, text);
   return row;
 }
 
@@ -278,9 +293,11 @@ export function createLayout(handlers: LayoutHandlers = {}): Layout {
   const apply = () => {
     frame.style.setProperty("--sidebar-width", `${width}px`);
     edge.setAttribute("aria-valuenow", String(width));
+    const changed = nav.hidden === visible;
     nav.hidden = edge.hidden = !visible;
     toggle.setAttribute("aria-expanded", String(visible));
     fitSidePanel();
+    if (changed) doc.dispatchEvent(new CustomEvent(SIDEBAR_STATE, { detail: { visible } }));
   };
 
   /** The side panel gets what the sidebar leaves; the page keeps 400 px of it, or the panel replaces the page. */

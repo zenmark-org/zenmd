@@ -20,6 +20,7 @@ vi.mock("../../bindings/github.com/zenmark-org/zenmd/apps/zenmark/index.js", () 
     BuildOptions: binding("BuildOptions"),
     PickFolder: binding("PickFolder"),
     SiteTemplates: binding("SiteTemplates"),
+    BlueprintTree: binding("BlueprintTree"),
     Agents: binding("Agents"),
     OpenEnclosingFolder: binding("OpenEnclosingFolder"),
     Page: binding("Page"),
@@ -54,11 +55,16 @@ vi.mock("../../bindings/github.com/zenmark-org/zenmd/apps/zenmark/index.js", () 
     SetDialect: binding("SetDialect"),
     DialectHint: binding("DialectHint"),
     DismissDialectHint: binding("DismissDialectHint"),
+    NewBlueprint: binding("NewBlueprint"),
+    SaveBlueprint: binding("SaveBlueprint"),
+    CheckBlueprint: binding("CheckBlueprint"),
+    AddSection: binding("AddSection"),
     PageTemplates: binding("PageTemplates"),
     UpdateTemplate: binding("UpdateTemplate"),
     RevealPageTemplates: binding("RevealPageTemplates"),
     CopyPageTemplate: binding("CopyPageTemplate"),
     OpenPageTemplate: binding("OpenPageTemplate"),
+    StructureErrors: binding("StructureErrors"),
   },
 }));
 
@@ -155,6 +161,21 @@ describe("wails api", () => {
     expect((await api.startup()).build?.pageTemplates).toBeUndefined();
   });
 
+  it("page carries the template and its outline, and structureErrors keeps the paths", async () => {
+    const api = (await import("./wails")).default;
+    results.Page = { path: "a.md", title: "A", html: "", template: { source: "rule", id: "guide", rule: "guides/**" }, outline: [{ text: "Steps", depth: 0, present: false, optional: false, line: 0, anchor: "" }] };
+    const p = await api.page("a.md");
+    expect(p.template).toEqual({ source: "rule", id: "guide", rule: "guides/**" });
+    expect(p.outline).toHaveLength(1);
+    results.Page = { path: "a.md", title: "A", html: "", outline: null };
+    expect((await api.page("a.md")).template).toEqual({ source: "none" });
+    expect((await api.page("a.md")).outline).toEqual([]);
+    results.StructureErrors = ["a.md", 3, "b.md"];
+    expect(await api.structureErrors()).toEqual(["a.md", "b.md"]);
+    results.StructureErrors = null;
+    expect(await api.structureErrors()).toEqual([]);
+  });
+
   it("startup carries the version of the build, when it is text", async () => {
     const api = (await import("./wails")).default;
     results.Startup = { workspace: null, page: "", mode: "read", build: { app: "zenmark", features: [], version: "0.7.0" } };
@@ -171,16 +192,33 @@ describe("wails api", () => {
     expect((await api.startup()).build?.features).toEqual([]);
   });
 
+  it("maps the blueprint tree: every list is a list, text is text", async () => {
+    const api = (await import("./wails")).default;
+    results.BlueprintTree = {
+      nodes: [{ role: "section", title: "S", file: "s", template: "tutorial", layout: "docs", plugins: ["codeblock", 1], note: "n", children: [{ role: "index", title: "S", file: "s/index.md", template: "section-index", layout: "landing", extra: 1 }, null] }, null],
+      needs: { layouts: ["docs"], plugins: ["codeblock"] }, written: null, missing: { layouts: [], plugins: ["quiz"] }, notes: ["a", 2], extra: 1,
+    };
+    expect(await api.blueprintTree("techdocs")).toEqual({
+      nodes: [
+        { role: "section", title: "S", file: "s", template: "tutorial", layout: "docs", plugins: ["codeblock", "1"], note: "n", children: [{ role: "index", title: "S", file: "s/index.md", template: "section-index", layout: "landing", plugins: [], note: "", children: [] }] },
+      ],
+      needs: { layouts: ["docs"], plugins: ["codeblock"] }, written: { layouts: [], plugins: [] }, missing: { layouts: [], plugins: ["quiz"] }, notes: ["a", "2"],
+    });
+    expect(calls.at(-1)).toEqual({ name: "BlueprintTree", args: ["techdocs"] });
+    results.BlueprintTree = null;
+    expect(await api.blueprintTree("x")).toEqual({ nodes: [], needs: { layouts: [], plugins: [] }, written: { layouts: [], plugins: [] }, missing: { layouts: [], plugins: [] }, notes: [] });
+  });
+
   it("maps the page template calls", async () => {
     const api = (await import("./wails")).default;
     results.PageTemplates = [
-      { id: "how-to", name: "How-to", description: "d", version: "1.0.0", layout: "docs", category: "docs", categoryLabel: "Technical documentation", source: "custom", edited: true, path: "/p/how-to.yml", fields: [{ name: "title", type: "string", required: true, default: "", extra: 1 }], outline: [{ depth: 1, text: "list: ordered" }], skeleton: "# x", update: "1.1.0", error: "", rules: ["a/**", 3], extra: 1 },
+      { id: "how-to", name: "How-to", description: "d", version: "1.0.0", layout: "docs", category: "docs", categoryLabel: "Technical documentation", source: "custom", edited: true, path: "/p/how-to.yml", fields: [{ name: "title", type: "string", required: true, default: "", extra: 1 }], outline: [{ depth: 1, text: "list: ordered" }], skeleton: "# x", update: "1.1.0", error: "", rules: ["a/**", 3], plugins: ["quiz", 2], usedBy: ["techdocs"], layoutRequires: ["check"], extra: 1 },
       { id: "x", source: "weird" }, null,
     ];
     expect(await api.pageTemplates()).toEqual([
-      { id: "how-to", name: "How-to", description: "d", version: "1.0.0", layout: "docs", category: "docs", categoryLabel: "Technical documentation", source: "custom", edited: true, path: "/p/how-to.yml", fields: [{ name: "title", type: "string", required: true, default: "" }], outline: [{ depth: 1, text: "list: ordered" }], skeleton: "# x", update: "1.1.0", error: "", rules: ["a/**", "3"] },
-      { id: "x", name: "", description: "", version: "", layout: "", category: "other", categoryLabel: "Other", source: "builtin", edited: false, path: "", fields: [], outline: [], skeleton: "", update: "", error: "", rules: [] },
-      { id: "", name: "", description: "", version: "", layout: "", category: "other", categoryLabel: "Other", source: "builtin", edited: false, path: "", fields: [], outline: [], skeleton: "", update: "", error: "", rules: [] },
+      { id: "how-to", name: "How-to", description: "d", version: "1.0.0", layout: "docs", category: "docs", categoryLabel: "Technical documentation", source: "custom", edited: true, path: "/p/how-to.yml", fields: [{ name: "title", type: "string", required: true, default: "" }], outline: [{ depth: 1, text: "list: ordered" }], skeleton: "# x", update: "1.1.0", error: "", rules: ["a/**", "3"], plugins: ["quiz", "2"], usedBy: ["techdocs"], layoutRequires: ["check"] },
+      { id: "x", name: "", description: "", version: "", layout: "", category: "other", categoryLabel: "Other", source: "builtin", edited: false, path: "", fields: [], outline: [], skeleton: "", update: "", error: "", rules: [], plugins: [], usedBy: [], layoutRequires: [] },
+      { id: "", name: "", description: "", version: "", layout: "", category: "other", categoryLabel: "Other", source: "builtin", edited: false, path: "", fields: [], outline: [], skeleton: "", update: "", error: "", rules: [], plugins: [], usedBy: [], layoutRequires: [] },
     ]);
     results.PageTemplates = null;
     expect(await api.pageTemplates()).toEqual([]);
@@ -194,6 +232,31 @@ describe("wails api", () => {
     await api.openPageTemplate("how-to");
     expect(calls.map((c) => c.name)).toEqual(["PageTemplates", "PageTemplates", "UpdateTemplate", "UpdateTemplate", "CopyPageTemplate", "RevealPageTemplates", "OpenPageTemplate"]);
     expect(calls[2].args).toEqual(["page", "how-to"]);
+  });
+
+  it("maps the blueprint calls", async () => {
+    const api = (await import("./wails")).default;
+    results.NewBlueprint = "/t/blueprints/mine";
+    expect(await api.newBlueprint("mine", "techdocs")).toBe("/t/blueprints/mine");
+    results.SaveBlueprint = { path: "/t/blueprints/mine", sections: 2, pages: "3", templates: ["how-to", 5], notes: null, extra: 1 };
+    expect(await api.saveBlueprint("mine", "all")).toEqual({ path: "/t/blueprints/mine", sections: 2, pages: 3, templates: ["how-to", "5"], notes: [] });
+    results.SaveBlueprint = null;
+    expect(await api.saveBlueprint("x", "none")).toEqual({ path: "", sections: 0, pages: 0, templates: [], notes: [] });
+    results.CheckBlueprint = { id: "mine", pages: 4, errors: 1, warnings: 0, problems: [{ page: "a.md", line: 3, severity: "error", rule: "r", message: "m", fix: "f", extra: 1 }, { severity: "suggestion" }, null], notes: ["n"] };
+    expect(await api.checkBlueprint("mine")).toEqual({
+      id: "mine", pages: 4, errors: 1, warnings: 0, notes: ["n"],
+      problems: [
+        { page: "a.md", line: 3, severity: "error", rule: "r", message: "m", fix: "f" },
+        { page: "", line: 0, severity: "warning", rule: "", message: "", fix: "" },
+        { page: "", line: 0, severity: "warning", rule: "", message: "", fix: "" },
+      ],
+    });
+    results.CheckBlueprint = new Error("there is no blueprint");
+    await expect(api.checkBlueprint("nope")).rejects.toThrow("there is no blueprint");
+    results.AddSection = { folder: "tutorials", files: ["tutorials/index.md", "README.md"] };
+    expect(await api.addSection("Tutorials", "tutorial", "")).toEqual({ folder: "tutorials", files: ["tutorials/index.md", "README.md"] });
+    expect(calls.map((c) => c.name).slice(-6)).toEqual(["NewBlueprint", "SaveBlueprint", "SaveBlueprint", "CheckBlueprint", "CheckBlueprint", "AddSection"]);
+    expect(calls[calls.length - 1].args).toEqual(["Tutorials", "tutorial", ""]);
   });
 
   it("maps the dialect calls and keeps only well-formed dialects", async () => {
@@ -248,7 +311,7 @@ describe("wails api", () => {
 
     results.Page = page;
     const p = await api.page("a.md");
-    expect(p).toEqual({ ...page, frontmatter: {}, breadcrumb: [], assets: { css: [], js: [] }, warnings: [], structure: [], layout: { name: "article", source: "" } });
+    expect(p).toEqual({ ...page, frontmatter: {}, breadcrumb: [], assets: { css: [], js: [] }, warnings: [], structure: [], template: { source: "none" }, outline: [], layout: { name: "article", source: "" } });
     const row = { rule: "section", message: "Missing section", fix: "Add it", severity: "warning", line: 2, anchor: "", source: "layout post" };
     results.Page = { ...page, structure: [row] };
     expect((await api.page("a.md")).structure).toEqual([row]);
@@ -693,5 +756,15 @@ describe("wails api", () => {
     expect(l[0].maxTokens).toBe(4096);
     expect("maxTokens" in l[1]).toBe(false);
     expect("maxTokens" in l[2]).toBe(false);
+  });
+});
+
+describe("hostPlatform", () => {
+  it("reads the system from the Wails environment, macOS without one", async () => {
+    const { hostPlatform } = await import("./wails");
+    expect(hostPlatform({ OS: "windows" })).toBe("windows");
+    expect(hostPlatform({ OS: "linux" })).toBe("linux");
+    expect(hostPlatform({ OS: "darwin" })).toBe("darwin");
+    expect(hostPlatform(undefined)).toBe("darwin");
   });
 });

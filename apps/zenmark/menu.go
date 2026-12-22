@@ -1,6 +1,7 @@
 package app
 
 import (
+	"runtime"
 	"slices"
 	"sync"
 
@@ -120,6 +121,7 @@ const (
 	labelActualSize       = "Actual Size"
 	labelZoomIn           = "Zoom In"
 	labelZoomOut          = "Zoom Out"
+	labelExit             = "Exit"
 )
 
 var sep = menuItem{Separator: true}
@@ -133,6 +135,13 @@ func menuSpec(dev bool) []menuItem { return menuSpecFor(dev, allFeatures) }
 // no separator is left behind. The bare shell keeps the App menu, File with Open,
 // Open Enclosing Folder and Close Folder, Edit without Find, and Window.
 func menuSpecFor(dev bool, features []string) []menuItem {
+	return menuSpecForOS(dev, features, "darwin")
+}
+
+// menuSpecForOS is menuSpecFor on the system goos. Windows (packaging/windows) has no App menu: the bar is in the
+// window, File gains Settings… and Exit, and Help holds Check for Updates… and About. Every other system gets the
+// macOS bar. The accelerators are the same (CmdOrCtrl is Ctrl on Windows), and so is every other item.
+func menuSpecForOS(dev bool, features []string, goos string) []menuItem {
 	has := func(id string) bool { return slices.Contains(features, id) }
 	// when keeps the items only if cond holds.
 	when := func(cond bool, items ...menuItem) []menuItem {
@@ -190,6 +199,9 @@ func menuSpecFor(dev bool, features []string) []menuItem {
 	}
 	// The Agent panel (ui/selection-menu, phase 2b) is part of the agents feature: a build without it has no item and no shortcut.
 	view = cat(view, when(has("agents"), sep, menuItem{Label: labelAgentPanel, Accel: "CmdOrCtrl+OptionOrAlt+A", Event: EventAgentPanel}))
+	if goos == "windows" {
+		return tidyBar(windowsBar(dev, has, when, cat, file, edit, view))
+	}
 	bar := []menuItem{
 		{Label: Name, Children: cat(
 			[]menuItem{{Label: labelAbout, Role: "About"}}, // the standard macOS panel; the build is the Inspector's Build tab
@@ -219,9 +231,45 @@ func menuSpecFor(dev bool, features []string) []menuItem {
 		{Label: "Minimise", Accel: "CmdOrCtrl+M", Role: "Minimise"},
 		{Label: "Zoom", Role: "Zoom"},
 	}})
+	return tidyBar(bar)
+}
+
+// tidyBar tidies the separators of every menu of the bar.
+func tidyBar(bar []menuItem) []menuItem {
 	for i := range bar {
 		bar[i].Children = tidySeparators(bar[i].Children)
 	}
+	return bar
+}
+
+// windowsBar is the menu bar in the window on Windows: File (with Settings… and Exit), Edit, View, Develop in dev
+// builds, Window and Help (Check for Updates…, About). Labels follow Windows: Exit, not Quit; no Hide items.
+func windowsBar(dev bool, has func(string) bool, when func(bool, ...menuItem) []menuItem, cat func(...[]menuItem) []menuItem,
+	file, edit, view []menuItem) []menuItem {
+	file = cat(file, []menuItem{
+		sep,
+		{Label: labelSettings, Accel: "CmdOrCtrl+,"},
+		sep,
+		{Label: labelExit, Role: "Quit"}, // Alt+F4 closes the window; Exit quits
+	})
+	bar := []menuItem{
+		{Label: "File", Children: file},
+		{Label: "Edit", Children: edit},
+		{Label: "View", Children: view},
+	}
+	if dev && has("developer") {
+		bar = append(bar, menuItem{Label: "Develop", Children: []menuItem{
+			{Label: "Reload", Accel: "CmdOrCtrl+R", Role: "Reload"},
+			{Label: "Toggle DevTools", Accel: "CmdOrCtrl+Shift+I", Role: "OpenDevTools"},
+		}})
+	}
+	bar = append(bar,
+		menuItem{Label: "Window", Children: []menuItem{{Label: "Minimise", Accel: "CmdOrCtrl+M", Role: "Minimise"}}},
+		menuItem{Label: "Help", Children: cat(
+			when(has("updates"), menuItem{Label: labelCheckUpdates}, sep),
+			[]menuItem{{Label: labelAbout, Role: "About"}},
+		)},
+	)
 	return bar
 }
 
@@ -263,7 +311,7 @@ func buildMenu(a *application.App, act menuActions, st *menuState, dev bool) *ap
 			act.zoom.set(z)
 		}
 	})
-	for _, top := range menuSpecFor(dev, activeFeatures()) {
+	for _, top := range menuSpecForOS(dev, activeFeatures(), runtime.GOOS) {
 		fillMenu(menu.AddSubmenu(top.Label), top.Children, act, st)
 	}
 	return menu

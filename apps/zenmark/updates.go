@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strconv"
 	"sync"
 	"time"
@@ -26,9 +27,13 @@ import (
 // is kit/updates; this file holds the state, the schedule and the quit hook.
 
 const (
-	releasePage     = "https://github.com/zenmark-org/zenmd/releases/latest"
-	dragNote        = "Drag Zenmark to Applications to finish the update"
-	firstCheckAfter = 30 * time.Second
+	releasePage = "https://github.com/zenmark-org/zenmd/releases/latest"
+	// appInstallerURL is the App Installer file of the latest release (packaging/windows, phase 3): Windows
+	// updates the MSIX from it, at launch and in the background.
+	appInstallerURL  = "https://github.com/zenmark-org/zenmd/releases/latest/download/Zenmark.appinstaller"
+	appInstallerNote = "Windows installs Zenmark's updates through App Installer. The update opens there."
+	dragNote         = "Drag Zenmark to Applications to finish the update"
+	firstCheckAfter  = 30 * time.Second
 )
 
 // updateClock is the time the schedule uses; tests fake it.
@@ -67,6 +72,10 @@ type updatesOptions struct {
 	Quit     func()
 	Writable func(target string) bool
 	Go       func(func())
+
+	// AppInstaller: the MSIX App Installer file does the updating (Windows). No schedule, no feed; Check for
+	// Updates… opens the file, which shows the update in App Installer.
+	AppInstaller bool
 }
 
 // Updates is the service. Make it with NewUpdates.
@@ -147,6 +156,7 @@ func NewUpdates(events EventSink, version, configDir, cacheDir string, quit func
 		StateDir: filepath.Join(configDir, "updates"), CacheDir: cacheDir, Quit: quit,
 	}
 	o.Keys = updates.BuiltInKeys()
+	o.AppInstaller = runtime.GOOS == "windows"
 	if open != nil {
 		o.Open = open
 	}
@@ -163,7 +173,7 @@ func (u *Updates) target() string { return updates.AppBundle(u.o.Exe) }
 // updates.check says). It also marks the app as running for `zenmd update`, and finds out whether this
 // launch follows an update. A build without the feature does nothing.
 func (u *Updates) Start() {
-	if requireFeature("updates") != nil {
+	if requireFeature("updates") != nil || u.o.AppInstaller {
 		return
 	}
 	os.MkdirAll(u.o.StateDir, 0o700)
@@ -256,6 +266,10 @@ func (u *Updates) UpdateStatus() (updates.Status, error) {
 func (u *Updates) CheckForUpdates() (updates.Status, error) {
 	if err := requireFeature("updates"); err != nil {
 		return updates.Status{}, err
+	}
+	if u.o.AppInstaller {
+		err := u.o.Open(appInstallerURL)
+		return updates.Status{Current: u.o.Version, State: updates.StateIdle, Note: appInstallerNote, Prefs: u.prefs()}, err
 	}
 	u.check(context.Background())
 	u.mu.Lock()
@@ -642,6 +656,10 @@ func (u *Updates) OnChange(fn func()) {
 // and checks at once.
 func (u *Updates) MenuAction(show func()) {
 	if requireFeature("updates") != nil {
+		return
+	}
+	if u.o.AppInstaller {
+		_ = u.o.Open(appInstallerURL)
 		return
 	}
 	u.adopt()

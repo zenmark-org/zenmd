@@ -10,6 +10,8 @@ export type TreeOptions = {
   onToggle(path: string, open: boolean): void;
   /** Short labels shown muted after a page's title (plugins' ctx.badge), by path. */
   badges?: Record<string, string>;
+  /** Pages with structure errors (never warnings or suggestions): each gets the error mark after its title. */
+  problems?: Set<string>;
   /**
    * The context menu was asked for on a row (right-click, ⌃-click, the context-menu key, ⇧F10): where to
    * put it, and the row to give the focus back to. Without it the browser's own menu stays.
@@ -143,6 +145,13 @@ function build(st: State, nodes: NavNode[], level: number, role: "tree" | "group
       const b = el("span", "zen-nav-badge", badge);
       b.title = badge;
       row.append(b);
+    }
+    if (n.kind === "page" && st.opts.problems?.has(n.path)) {
+      const m = el("span", "zen-nav-problem", "!");
+      m.setAttribute("role", "img");
+      m.setAttribute("aria-label", "Structure errors");
+      m.title = "Structure errors: see Problems in the Inspector";
+      row.append(m);
     }
     if (n.kind === "page" && n.path === st.opts.current) li.setAttribute("aria-current", "page");
     row.addEventListener("click", (e) => {

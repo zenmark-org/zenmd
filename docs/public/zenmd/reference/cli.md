@@ -16,11 +16,31 @@ Every `zenmd` command and what it does. `zenmd help` prints the same, and `zenmd
 | `zenmd init --blueprint <id> [folder]` | Start a folder from a blueprint (zenmd init site --techdocs works too). |
 | `zenmd init --list` | List the blueprints; --update <id> updates one; --dir prints their folder. |
 | `zenmd blueprint list` | List the blueprints. |
+| `zenmd blueprint show <id> [--json]` | Print what a blueprint is made of: its pages, page templates, layouts and plugins. |
 | `zenmd blueprint new <id> [--from <id>]` | Write a new blueprint into the blueprints folder. |
+| `zenmd blueprint check <id> [--json]` | Build a blueprint into a temporary folder and check it as zenmd check does, then print the notes on how it is made (page layouts instead of page templates, requires: that lacks what is used); exits 1 on errors. |
+| `zenmd blueprint save <id> [folder] [--pages all\|none\|<list>]` | Make a blueprint of a folder in use: sections from the links of its home page (index.md, else README.md), their page templates from its .zenmd.yml path rules, its .zen/templates copied; --pages says which pages are kept as starting pages (all, the default; none; or a comma list of paths from the folder); never overwrites a blueprint. |
+| `zenmd blueprint add-section <folder> --title <text> [--template <id>]` | Add a section to a folder in use (--folder <name> names its folder, else it comes from the title): its folder and index page, a link in the home page and the path rule in .zenmd.yml, and nothing else. |
 | `zenmd templates list [--json]` | List the page templates, grouped by category, where each comes from, and its version. |
-| `zenmd templates show <id>` | Print a page template's fields, structure and skeleton. |
+| `zenmd templates show <id>` | Print a page template's layout, plugins, the blueprints that use it, fields, structure and skeleton [--json]. |
 | `zenmd templates update <id>` | Bring a built-in page template to its newer version (zenmd init --update <id> does it for a blueprint). |
 | `zenmd templates --dir` | Print the templates folder (blueprints/, pages/). |
+| `zenmd catalog list [--available\|--installed\|--outdated] [--json]` | List the templates with their installed and newest fitting version, source and state (up to date, update, edited, available, needs Zenmark x, deleted; unsigned for a source with no key); --installed lists only what is on this Mac, with no catalog; the others read the catalogs the last check cached. |
+| `zenmd catalog search <words>` | Find templates in the cached catalogs whose id, name or description has all the words. |
+| `zenmd catalog show <id>` | Print a template's entry: version, source, what it needs, what changed, and the files of the installed copy. |
+| `zenmd catalog check` | Fetch the catalogs of the sources that are on (only index.json and its signature, and only now: nothing else asks); a failed check uses the cache; exits 0 when nothing is outdated and 10 when updates exist. |
+| `zenmd catalog install <id>[@<version>] [--source <name>] [--force]` | Download a template from a catalog, check its size, SHA-256, archive and manifest against the signed index, and install it with the page templates it names from the same source; a version that needs a later Zenmark is never installed; a lower version or a reinstall needs --force; a template you deleted comes back. |
+| `zenmd catalog install <path> [--yes] [--force] [--entry <file.json>]` | Install a blueprint or page template from a local folder or .tar.gz, and the page templates it names beside it; everything is checked before anything is written (archive rules, size, SHA-256 with --entry, manifest); it is not from a signed catalog, so it asks first, or takes --yes; an edited copy is kept and the new version goes to <id>.new. |
+| `zenmd catalog update <id>…\|--all [--dry-run]` | Install the newer version of the templates you name or of all: a copy you have not edited is replaced in place, an edited copy is kept and the new version goes to <id>.new, a deleted one stays deleted; --dry-run only says what it would do. |
+| `zenmd catalog use-new <id>` | Make <id>.new the template; your copy moves to <id>.old. |
+| `zenmd catalog keep-mine <id>` | Delete <id>.new and do not offer that version again (a newer one is offered). |
+| `zenmd catalog diff <id>` | List the files that differ between your copy and <id>.new (added, removed, changed), with a line diff for text files. |
+| `zenmd catalog sources` | List the catalog sources: name, address, whether signed, on or off, and the last check; official is always there. |
+| `zenmd catalog sources add <name> <url> --key <key>\|--unsigned` | Add a source to catalog.sources in config.yml (https only); the key is ed25519:<base64>; a source with no key is used only when added with --unsigned, and its templates are marked Unsigned. |
+| `zenmd catalog sources remove\|off\|on <name>` | Remove a source, or turn it off or on; the official source cannot be removed, only turned off. |
+| `zenmd catalog pack <folder> -o <dir> [--zen <range>] [--url-prefix <url>]` | For publishers: check a folder (--changes <text> adds the changes line) and write <id>-<version>.tar.gz and its index entry <id>-<version>.json into <dir>. |
+| `zenmd catalog index <dir> -o <index.json> [--sign-key-file <file>]` | For publishers (--source <name> names the catalog): build the catalog from the entries in <dir> and sign it (index.json.sig); the private key comes only from the file or the ZEN_CATALOG_KEY variable, never from a flag value. |
+| `zenmd new page <path> [--template <id>] [--title <text>] [--set <key=value>]` | Write a new page from a page template: the one named, else the one the folder's path rules give the path (not for index.md or README.md); .md is added, a dot between digits as in v0.2.0 is part of the name; the page's layout, required fields and skeleton come from the template; prints the new page's path and never replaces a file. |
 | `zenmd check [folder] [--no-structure] [--no-links] [--no-spelling] [--no-lini]` | Check every page against its page template and its layout's structure, and that its links and images lead to files of the folder; one line per problem, <page>:<line>: <severity>: <message>; exits 1 on errors. |
 | `zenmd search <text> [folder] [--case] [--word] [--hidden] [--json]` | Find text in every page of the folder, one line per match, <page>:<line>:<col>: <line>; exits 1 when nothing is found. |
 | `zenmd tree [folder] [--files] [--json] [--nav-folders auto\|off]` | Print the Pages tree (titles, paths in parentheses), or with --files the folder as it is on disk, with (other) or (hidden) after pages; --json for either. |
@@ -39,6 +59,7 @@ Every `zenmd` command and what it does. `zenmd help` prints the same, and `zenmd
 | `zenmd ask insert "<text>" --page <f.md> --line <n> [--agent <id>] [--yes]` | Ask an agent for new text to go after line n of the page, with the section it is in as context and the same guide and facts; prints the text, shows the problems it would add on standard error, and never writes the file. |
 | `zenmd ask edit\|insert … --page <f.md> --diff` | Print the change as a unified diff of the page (--- a/f.md, +++ b/f.md) instead of the whole new page, so that zenmd ask edit … --diff \| git apply works; nothing is printed when nothing changes. |
 | `zenmd ask --list` | List the agents and whether their program was found, or whether their server answers. |
+| `zenmd mcp [folder]` | Serve the folder (the current one by default) to an AI agent through MCP on standard input and output, read-only: list_pages, read_page, search, check, glossary and selection (the text shared with Share with Agents in Zenmark); opens no port and no window; add it with claude mcp add zenmark -- zenmd mcp '<folder>'. |
 | `zenmd release import [changelog] [--folder <dir>] [--force] [--dry-run]` | Write a release page for each version of a Keep a Changelog file (releases.changelog, default CHANGELOG.md) into releases.folder (default releases), and a draft for the unreleased changes; pages edited by hand are kept. |
 | `zenmd update [--check] [--yes]` | Check for a new version of Zenmark; --check only reports (exit 0 up to date, 10 an update is available, 1 an error); without it, download, check and install it, or tell the running app to install it when it quits; --yes skips the question; macOS app only. |
 | `zenmd help [--markdown]` | Show this help; --markdown prints the commands and options as a markdown reference. |
@@ -200,7 +221,8 @@ commands run from inside it.
 
 `cmd/zenmd` is a second `zenmd` with no app in it: no Wails, no cgo
 (`CGO_ENABLED=0 go build ./cmd/zenmd`, or `task build:cli`). It builds for
-Linux and for macOS ([Linux install](../getting-started/installation.md#install-zenmd-on-linux)).
+Linux, macOS and Windows ([Linux install](../getting-started/installation.md#install-zenmd-on-linux),
+[Windows install](../getting-started/installation.md#install-zenmd-on-windows)).
 `zenmd version` says `(command line)` after the version. It links no add-ons,
 so its `zenmd version` lists none.
 
@@ -214,7 +236,7 @@ with 2:
 
 `zenmd templates --dir` and `zenmd init --dir` print the folder on both builds.
 On Linux the settings folder is `$XDG_CONFIG_HOME/zenmark`, or `~/.config/zenmark`
-when that isn't set.
+when that isn't set. On Windows it is `%AppData%\zenmark`.
 
 ## Exit codes
 

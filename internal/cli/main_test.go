@@ -14,7 +14,9 @@ func TestMain(m *testing.M) {
 		panic(err)
 	}
 	os.Setenv("HOME", h)
+	os.Setenv("USERPROFILE", h)
 	os.Setenv("XDG_CONFIG_HOME", filepath.Join(h, ".config"))
+	os.Setenv("APPDATA", filepath.Join(h, ".config"))
 	code := m.Run()
 	os.RemoveAll(h)
 	os.Exit(code)

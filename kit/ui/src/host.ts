@@ -2,6 +2,7 @@
 // host interface the shared UI calls. An app's own Api (apps/zenmark/frontend/src/api)
 // extends KitHost with its own methods; the kit imports nothing from an app.
 import type { PluginStreamEvent, RuntimeHost } from "@zenmd/runtime";
+import type { Platform } from "./shell/platform";
 
 export type NavNode = { title: string; path: string; kind: "page" | "group" | "file"; children: NavNode[] }; // "file": an image of the Files view
 /** One row of the sidebar's Files view (ui/files-view): a folder (path ends in "/"), a page or an image as it is on disk. */
@@ -93,6 +94,10 @@ export type StructureProblem = {
   /** Where it comes from: "template how-to" or "layout post". */
   source: string;
 };
+/** Why a page follows a page template (engine/session.TemplateWhy). "layout": no template, only its layout's structure; "opt-out": template: false. */
+export type TemplateWhy = { source: "frontmatter" | "rule" | "option" | "layout" | "opt-out" | "none"; id?: string; rule?: string; layout?: string };
+/** One named section of the page's template and whether the page has it. depth 0 is the top level; line is 1-based, 0 when missing. */
+export type OutlineItem = { text: string; depth: number; present: boolean; optional: boolean; line: number; anchor: string };
 export type Page = {
   path: string; title: string; html: string;
   frontmatter: Record<string, unknown>; breadcrumb: Crumb[];
@@ -101,6 +106,10 @@ export type Page = {
   layout: PageLayoutRef;
   /** Structure problems of the page; a Go side that has none sends nothing. */
   structure?: StructureProblem[];
+  /** The page template the page follows and why (Page Info); absent from an older Go side. */
+  template?: TemplateWhy;
+  /** The template's named sections with what the page has (the editor's outline strip); [] when it follows none. */
+  outline?: OutlineItem[];
 };
 /** workspace:opening — progress while a folder opens; the last one has phase "done" or "failed". */
 export type OpenProgress = { name: string; phase: "reading" | "indexing" | "done" | "failed"; done: number; total: number };
@@ -159,6 +168,8 @@ export type LogEntry = { seq: number; time: number; level: LogLevel; source: "ap
 
 /** The storage, invoke, stream, cancel and openExternal calls (and the plugin events of `on`) are RuntimeHost, the runtime's side of this API. */
 export interface KitHost extends RuntimeHost {
+  /** The system the app runs on (packaging/windows): shortcut labels and the menu follow it (shell/platform.ts). Without it, macOS. */
+  platform?: Platform;
   /** The add-ons of this build, in a fixed order; known once the app's startup has answered. Without the list there are none. */
   addons?: readonly AddonInfo[];
   /** The assembly of this build (add-ons, plugins, layouts, templates, theme); known once startup has answered. Hosts without one omit it. */
@@ -214,6 +225,8 @@ export interface KitHost extends RuntimeHost {
   setNavHidden?(path: string, hidden: boolean): Promise<void>;
   /** The open folder as it is on disk, with the Pages tree's mark on each page (ui/files-view); without it there is no Files view. */
   fileTree?(): Promise<FileTree>;
+  /** The pages of the open folder with structure errors (not warnings or suggestions): the sidebar's error mark. */
+  structureErrors?(): Promise<string[]>;
   /** Finds text in every page of the open folder (ui/folder-search); without it there is no search view. */
   search?(query: string, o: SearchOptions): Promise<SearchResult>;
   revealInFinder?(path: string): Promise<void>;
@@ -245,6 +258,11 @@ export interface KitHost extends RuntimeHost {
   allowAgent?(id: string): Promise<void>;
   askAgent?(agent: string, r: AgentRequest): Promise<string>;
   cancelAgent?(id: string): Promise<void>;
+  /**
+   * Share with Agents (phase 3): shares the selected text of a page, with its path and title, with the agents that read this folder
+   * through `zenmd mcp`, for an hour or until the app quits. An empty text stops sharing. Sharing again replaces what was shared.
+   */
+  shareSelection?(path: string, title: string, text: string): Promise<void>;
   /** Reload (the sidebar button): the folder is scanned again, so files the watcher missed show up; the fresh workspace, null with no folder open. */
   reload?(): Promise<Workspace | null>;
   /** Also delivered when another window saved the page ("editor:saved"). */

@@ -18,3 +18,4 @@ bin/*.pkg
 dist/
 # The built browser runtime is committed: Go programs that import the engine embed it.
 !runtime/dist/
+wails_windows_*.syso
