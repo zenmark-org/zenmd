@@ -1,0 +1,97 @@
+/* recipe layout: cover, title, a row of facts, then the ingredients beside the method. Tokens only.
+   The facts look as the spec layout's do; the cover, title and labels as the post layout's. */
+[data-zen-layout="recipe"] .zl-recipe-pane { container-type: inline-size; }
+[data-zen-layout="recipe"] .zl-recipe {
+  max-width: 960px;
+  margin: 0 auto;
+  padding: var(--space-7) var(--space-6) 96px;
+  box-sizing: border-box;
+}
+[data-zen-layout="recipe"] .zl-recipe-cover {
+  display: block;
+  width: 100%;
+  max-height: 320px;
+  object-fit: cover;
+  margin: 0 0 var(--space-6);
+  border-radius: var(--radius);
+  background: var(--bg-subtle);
+}
+[data-zen-layout="recipe"] .zl-recipe-head {
+  margin: 0 0 var(--space-5);
+  padding-bottom: var(--space-4);
+  border-bottom: 1px solid var(--rule);
+}
+[data-zen-layout="recipe"] .zl-recipe-head h1 {
+  margin: 0 0 var(--space-4);
+  padding: 0;
+  border: 0;
+  font-size: 2.5rem;
+  line-height: 1.15;
+}
+[data-zen-layout="recipe"] .zl-recipe-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3) var(--space-6);
+  margin: 0;
+  font: 14px/1.5 var(--font-ui);
+}
+[data-zen-layout="recipe"] .zl-recipe-facts dt {
+  margin: 0 0 2px;
+  color: var(--fg-muted);
+  font-size: 11px;
+  font-weight: 400;
+  letter-spacing: .06em;
+  text-transform: uppercase;
+}
+[data-zen-layout="recipe"] .zl-recipe-facts dd { margin: 0; overflow-wrap: anywhere; }
+[data-zen-layout="recipe"] .zl-recipe-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  list-style: none;
+  margin: var(--space-4) 0 0;
+  padding: 0;
+  font: 12px/1 var(--font-ui);
+}
+[data-zen-layout="recipe"] .zl-recipe-tags li {
+  margin: 0;
+  padding: 5px 10px;
+  border: 1px solid var(--rule);
+  border-radius: 999px;
+  color: var(--fg-muted);
+}
+[data-zen-layout="recipe"] .zl-recipe-lead,
+[data-zen-layout="recipe"] .zl-recipe-text { max-width: 68ch; }
+[data-zen-layout="recipe"] .zl-recipe-cols {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0 var(--space-7);
+  align-items: start;
+}
+[data-zen-layout="recipe"] .zl-recipe-ingredients,
+[data-zen-layout="recipe"] .zl-recipe-method { min-width: 0; }
+[data-zen-layout="recipe"] .zl-recipe-source {
+  display: flex;
+  gap: var(--space-2);
+  margin-top: var(--space-6);
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--rule);
+  color: var(--fg-muted);
+  font: 13px/1.5 var(--font-ui);
+}
+[data-zen-layout="recipe"] .zl-recipe-source p { margin: 0; }
+
+@container (min-width: 720px) {
+  [data-zen-layout="recipe"] .zl-recipe-cols { grid-template-columns: minmax(200px, 1fr) minmax(0, 2fr); }
+}
+@container (max-width: 600px) {
+  [data-zen-layout="recipe"] .zl-recipe { padding: var(--space-5) var(--space-4) 64px; }
+  [data-zen-layout="recipe"] .zl-recipe-head h1 { font-size: 2rem; }
+}
+@media print {
+  [data-zen-layout="recipe"] .zl-recipe { max-width: none; padding: 0; }
+  [data-zen-layout="recipe"] .zl-recipe-cover { max-height: 5cm; margin-bottom: var(--space-4); }
+  [data-zen-layout="recipe"] .zl-recipe-head h1 { font-size: 1.75rem; }
+  [data-zen-layout="recipe"] .zl-recipe-cols { grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: 0 var(--space-6); }
+  [data-zen-layout="recipe"] .zl-recipe li { break-inside: avoid; }
+}

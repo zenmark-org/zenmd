@@ -144,6 +144,7 @@ in its frontmatter, or `template: false` to follow none.
 |---|---|
 | `tutorial`, `how-to`, `reference`, `explanation` | the four kinds of documentation |
 | `post` | a blog post or a note, with a date, an author and tags |
+| `recipe` | one recipe: servings and times, the ingredients and the numbered steps |
 | `lesson` | one course step, with a checklist that unlocks the next |
 | `adr` | an architecture decision: Context, Decision, Consequences |
 | `meeting` | meeting notes: Goal, Attendees, Agenda, Notes, Decisions and Actions as a task list |

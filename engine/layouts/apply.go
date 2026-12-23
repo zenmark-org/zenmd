@@ -17,6 +17,7 @@ import (
 	"golang.org/x/net/html"
 
 	"github.com/zenmark-org/zenmd/engine/plugins"
+	"github.com/zenmark-org/zenmd/engine/structure"
 )
 
 // maxOutput caps what a template may write.
@@ -97,8 +98,8 @@ type Data struct {
 }
 
 // Field returns the frontmatter field name, typed by its declaration in
-// layout.yml: string and text and image give a string, int an int, bool a
-// bool, date a *time.Time (nil when the page gives none) and list a []string.
+// layout.yml: string and text and image give a string, int an int, duration
+// an int of minutes, bool a bool, date a *time.Time (nil when the page gives none) and list a []string.
 // A missing field gives the empty value. A field the layout does not declare
 // is an error.
 func (d *Data) Field(name string) (any, error) {
@@ -310,7 +311,7 @@ func (l *Layout) fields(in Input, res *Result) map[string]any {
 			out[f.Name] = ""
 		case "image":
 			out[f.Name] = ""
-		case "int":
+		case "int", "duration":
 			out[f.Name] = 0
 		case "bool":
 			out[f.Name] = false
@@ -338,6 +339,12 @@ func (l *Layout) fields(in Input, res *Result) map[string]any {
 				out[f.Name] = n
 			} else {
 				bad("a whole number")
+			}
+		case "duration":
+			if n, ok := structure.ParseDuration(raw); ok {
+				out[f.Name] = n
+			} else {
+				bad("a duration such as 20m or 1h30m")
 			}
 		case "bool":
 			if b, ok := toBool(raw); ok {
@@ -474,7 +481,26 @@ func funcs(md func(string) (template.HTML, error)) template.FuncMap {
 			}
 			return "", fmt.Errorf("join: %T is not a list", list)
 		},
+		"duration": durationText,
 		"markdown": md,
+	}
+}
+
+// durationText adds minutes and writes them as 20 min, 2 h or 1 h 30 min; 0 is "".
+func durationText(minutes ...int) string {
+	n := 0
+	for _, m := range minutes {
+		n += m
+	}
+	switch h, m := n/60, n%60; {
+	case n <= 0:
+		return ""
+	case h == 0:
+		return fmt.Sprintf("%d min", m)
+	case m == 0:
+		return fmt.Sprintf("%d h", h)
+	default:
+		return fmt.Sprintf("%d h %d min", h, m)
 	}
 }
 

@@ -11,6 +11,7 @@ frontmatter fields and options it reads, and the sections it expects.
 | [article](article.md) | The reading view, the default. |
 | [landing](landing.md) | A folder's home, with cards for its pages. |
 | [post](post.md) | Blog posts, with a cover, date, author and tags. |
+| [recipe](recipe.md) | Recipes, with servings and times, and the ingredients beside the method. |
 | [wide](wide.md) | The whole pane, for wide tables and diagrams. |
 
 ## Technical documentation

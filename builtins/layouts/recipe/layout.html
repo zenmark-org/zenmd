@@ -1,0 +1,32 @@
+{{- $prep := .Field "prep"}}{{$cook := .Field "cook"}}{{$level := .Field "difficulty"}}
+{{- $side := lower (.Option "ingredients")}}{{$at := -1}}
+{{- range $i, $s := .Sections}}{{if and (lt $at 0) $s.Text (eq (lower $s.Text) $side)}}{{$at = $i}}{{end}}{{end -}}
+<div class="zl-recipe-pane">
+<article class="zl-recipe">
+  {{with .Field "cover"}}<img class="zl-recipe-cover" src="{{.}}" alt="">{{end}}
+  <header class="zl-recipe-head">
+    <h1>{{.Title}}</h1>
+    {{if or (.Field "servings") $prep $cook $level (.Field "cuisine")}}
+    <dl class="zl-recipe-facts">
+      {{with .Field "servings"}}<div><dt>Servings</dt><dd>{{.}}</dd></div>{{end}}
+      {{if $prep}}<div><dt>Prep</dt><dd>{{duration $prep}}</dd></div>{{end}}
+      {{if $cook}}<div><dt>Cook</dt><dd>{{duration $cook}}</dd></div>{{end}}
+      {{if and $prep $cook}}<div><dt>Total</dt><dd>{{duration $prep $cook}}</dd></div>{{end}}
+      {{if $level}}<div><dt>Difficulty</dt><dd>{{if eq $level "easy"}}Easy{{else if eq $level "medium"}}Medium{{else if eq $level "hard"}}Hard{{else}}{{$level}}{{end}}</dd></div>{{end}}
+      {{with .Field "cuisine"}}<div><dt>Cuisine</dt><dd>{{.}}</dd></div>{{end}}
+    </dl>
+    {{end}}
+    {{if or (.Field "diet") (.Field "tags")}}<ul class="zl-recipe-tags">{{range .Field "diet"}}<li>{{.}}</li>{{end}}{{range .Field "tags"}}<li>{{.}}</li>{{end}}</ul>{{end}}
+  </header>
+  {{if lt $at 0}}
+  <div class="zl-recipe-text">{{.Body}}</div>
+  {{else}}
+  <div class="zl-recipe-lead">{{range $i, $s := .Sections}}{{if lt $i $at}}{{$s.HTML}}{{end}}{{end}}</div>
+  <div class="zl-recipe-cols">
+    <div class="zl-recipe-ingredients">{{range $i, $s := .Sections}}{{if eq $i $at}}{{$s.HTML}}{{end}}{{end}}</div>
+    <div class="zl-recipe-method">{{range $i, $s := .Sections}}{{if gt $i $at}}{{$s.HTML}}{{end}}{{end}}</div>
+  </div>
+  {{end}}
+  {{with .Field "source"}}<footer class="zl-recipe-source"><span>Source</span>{{markdown .}}</footer>{{end}}
+</article>
+</div>
