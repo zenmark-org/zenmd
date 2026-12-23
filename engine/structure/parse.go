@@ -10,7 +10,7 @@ import (
 
 const maxTemplate = 256 * 1024
 
-var fieldTypes = map[string]bool{"string": true, "text": true, "int": true, "number": true, "bool": true, "date": true, "image": true, "list": true}
+var fieldTypes = map[string]bool{"string": true, "text": true, "int": true, "number": true, "bool": true, "date": true, "duration": true, "image": true, "list": true}
 
 // element kinds, with the option each one's plain value stands for and the options it takes.
 var kinds = map[string]struct {
@@ -115,7 +115,7 @@ func parseFields(n *yaml.Node, out map[string]Field) error {
 			}
 		}
 		if f.Type != "" && !fieldTypes[f.Type] {
-			return fmt.Errorf("field %s: type %q is not string, text, int, number, bool, date, image or list", name, f.Type)
+			return fmt.Errorf("field %s: type %q is not string, text, int, number, bool, date, duration, image or list", name, f.Type)
 		}
 		if f.Severity != "" && !validSeverity(f.Severity) {
 			return fmt.Errorf("field %s: severity must be error, warning or suggestion", name)

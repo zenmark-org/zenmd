@@ -42,7 +42,7 @@ const (
 )
 
 // Field is a frontmatter field a template reads. Type is string, text, int,
-// bool, date, image or list.
+// bool, date, duration, image or list.
 type Field struct{ Name, Type, Description string }
 
 // Option is a layout option (frontmatter `layoutOptions:`).
@@ -194,7 +194,7 @@ var (
 	yamlTypeRE  = regexp.MustCompile(` into \S+`)
 )
 
-var fieldTypes = map[string]bool{"string": true, "text": true, "int": true, "bool": true, "date": true, "image": true, "list": true}
+var fieldTypes = map[string]bool{"string": true, "text": true, "int": true, "bool": true, "date": true, "duration": true, "image": true, "list": true}
 
 // cleanYAML turns a yaml.v3 error into a short message.
 func cleanYAML(err error) string {
@@ -300,7 +300,7 @@ func parse(data []byte, folder string, f files, source string) (*Layout, error) 
 			return nil, fmt.Errorf("field name %q is not valid (want a name such as date or coverAlt)", n)
 		}
 		if !fieldTypes[fd.Type] {
-			return nil, fmt.Errorf("field %q: type %q is not string, text, int, bool, date, image or list", n, fd.Type)
+			return nil, fmt.Errorf("field %q: type %q is not string, text, int, bool, date, duration, image or list", n, fd.Type)
 		}
 		m.Fields = append(m.Fields, Field{Name: n, Type: fd.Type, Description: fd.Description})
 	}

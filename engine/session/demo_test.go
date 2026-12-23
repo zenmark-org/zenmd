@@ -319,7 +319,7 @@ func TestDemoFolder(t *testing.T) {
 		"features/index.md":         "features/reader.md,features/open-a-file.md,features/navigation.md,features/heading-rail.md,features/find.md,features/editor.md,features/inspector.md,features/printing.md,features/export.md,features/blueprints.md,features/developer.md,features/updates.md,features/agents.md",
 		"features/reader.md":        "features/markdown.md,features/myst.md",
 		"plugins/index.md":          "plugins/aside.md,plugins/callout.md,plugins/quote.md,plugins/text.md,plugins/todo.md,plugins/cards.md,plugins/dropdown.md,plugins/tabs.md,plugins/diagram.md,plugins/figure.md,plugins/lini.md,plugins/math.md,plugins/steps.md,plugins/table.md,plugins/codeblock.md,plugins/openapi.md,plugins/sandbox.md,plugins/include.md,plugins/specs.md,plugins/terms.md,plugins/xref.md,plugins/check.md,plugins/quiz.md,plugins/rating.md", // by category, as the index lists them
-		"layouts/index.md":          "layouts/article.md,layouts/landing.md,layouts/post.md,layouts/wide.md,layouts/docs.md,layouts/glossary/index.md,layouts/course.md,layouts/handout.md,layouts/slides.md",                                                                                                                                                                                                                                                              // by category, as the index lists them
+		"layouts/index.md":          "layouts/article.md,layouts/landing.md,layouts/post.md,layouts/recipe.md,layouts/wide.md,layouts/docs.md,layouts/glossary/index.md,layouts/course.md,layouts/handout.md,layouts/slides.md",                                                                                                                                                                                                                                                              // by category, as the index lists them
 		"layouts/glossary/index.md": "",                                                                                                                                                                                                                                                                                                                                                                                                                                    // the terms are not in the sidebar: layout: term hides them
 		"configuration/settings.md": "configuration/reference.md",
 		"features/blueprints.md":    "",
@@ -374,7 +374,7 @@ func TestDemoFolder(t *testing.T) {
 			t.Errorf("%s: warnings %v", p, w)
 		}
 		// Each layout's own page shows it; every other page is an article.
-		wantLayout := map[string]string{"layouts/docs.md": "docs", "layouts/post.md": "post", "layouts/index.md": "landing", "layouts/landing.md": "docs", "layouts/wide.md": "wide", "layouts/handout.md": "handout", "layouts/slides.md": "slides", "layouts/course.md": "course", "layouts/glossary/index.md": "glossary"}[p]
+		wantLayout := map[string]string{"layouts/docs.md": "docs", "layouts/post.md": "post", "layouts/recipe.md": "recipe", "layouts/index.md": "landing", "layouts/landing.md": "docs", "layouts/wide.md": "wide", "layouts/handout.md": "handout", "layouts/slides.md": "slides", "layouts/course.md": "course", "layouts/glossary/index.md": "glossary"}[p]
 		if strings.HasPrefix(p, "layouts/glossary/") && wantLayout == "" {
 			wantLayout = "term"
 		}

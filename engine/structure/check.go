@@ -112,6 +112,10 @@ func (c *checker) fields() {
 			default:
 				bad("a date such as 2026-11-17")
 			}
+		case "duration":
+			if _, ok := ParseDuration(v); !ok {
+				bad(durationWant)
+			}
 		case "list":
 			if _, ok := v.([]any); !ok {
 				bad("a list, such as [a, b]")
