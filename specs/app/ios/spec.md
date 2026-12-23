@@ -62,7 +62,7 @@ Each phase is useful alone and merges on its own.
 13. **What is said.** Headings, paragraphs, lists and callouts are read. Code, tables, maths and diagrams are announced in a few words ("Table, 4 rows") and skipped. A diagram or image with a caption or alt text has that read. Link addresses, footnote marks and frontmatter are never read.
 14. **Controls.** Play, pause, sentence back and forward, speed from 0.75× to 2×, a sleep timer, and **Continue to Next Page** (off by default).
 15. **Screen locked.** Sound continues with the phone locked or another app open. The Lock Screen, Control Centre and headphones control it. A call or alarm pauses it.
-16. **Voice.** It uses voices installed on the phone, with no network. The language comes from the page's `lang`, else the folder's, else the phone's. You pick a voice per language and hear a sample.
+16. **Voice.** It uses voices installed on the phone, with no network. The language comes from the page's `lang`, else the folder's, else English. You pick a voice per language and hear a sample.
 
 ### Phase 3: add by voice
 
@@ -75,7 +75,7 @@ Each phase is useful alone and merges on its own.
 :::
 :::
 
-17. **One tap.** **Add** is on every screen and starts recording at once. Words appear as you speak. **Done** saves; there is nothing else to fill in.
+17. **One tap.** **Add** is on every screen and starts recording at once. Words appear as you speak. It listens for English unless you choose another language in Settings. **Done** saves; there is nothing else to fill in.
 18. **Your words are the note.** Done writes one new file, `inbox/<date>-<time>.md`, with exactly the transcript. The title is its first words. If you began on a page, the note links back to it.
 19. **Never lost.** The recording is kept on the phone until its file is written. It survives a crash, a call or a full iCloud. If transcription fails, the note stays in Inbox with **Try Again**. After saving, the recording is deleted.
 20. **Tidy.** On phones with Apple Intelligence, a tidied version (punctuation, paragraphs, lists, check boxes) appears under your words. **Use Tidied** or **Keep Mine**; nothing changes until you choose. Other phones don't show it.
@@ -160,7 +160,7 @@ zenmd capture [folder] [--title <s>] [--about <page>] [--json]   # stdin becomes
 zenmd capture file <note> --to <page>[#heading]                  # append it to a page, remove the note
 ```
 
-Config: `capture.inbox` (default `inbox`), `speech.lang`, `speech.voice` (per
+Config: `capture.inbox` (default `inbox`), `speech.lang` (default `en`), `speech.voice` (per
 language), `speech.code` and `speech.tables` (`announce`, the default, or `read`).
 
 ```go
@@ -249,10 +249,8 @@ The mockup (`docs/wiki/ui/ios-mockup.html`) is the reference for spacing and loo
   2. A 50 KB page shows within 300 ms, and the app stays under 200 MB of memory.
   3. A folder picked in iCloud Drive opens after a restart, with files not yet downloaded.
   4. Listen runs 30 minutes with the phone locked.
-  5. A two-minute note is transcribed well enough to keep, in each language you will use.
-- **Open questions:**
-  1. Should Tidy ever replace your words without asking? This spec says no.
-  2. Which languages will you speak and listen in? This decides the transcriber and the voices to test.
+  5. A two-minute note is transcribed well enough to keep, in English.
+- **Decided by the owner, 23 December 2026:** content comes from folders in iCloud Drive; reading means on screen and aloud; English is the default language for speaking and listening; tidying always asks before it changes your words.
 - **zenmark.org gaps for phase 4:** the draft API lists publications, but its tokens are scoped `publish` only. Reading in the app needs a read scope and a way through the access gate without a browser sign-in. The content domain, gate and family details are still draft choices.
 - **App Store:** an Apple Developer account; microphone and speech usage texts; background audio. TestFlight first.
 - **Integration (done by the lead at merge):** the spec row in specs/README.md; an iPhone row in docs/wiki/ENGINE.md, "The apps"; `speech` and `capture` in `internal/cli/cli.go` and the CLI reference; the config keys in `engine/config`; the Voice rows in docs/wiki/ADDONS.md point here.
