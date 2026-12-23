@@ -21,6 +21,7 @@ import (
 	"github.com/zenmark-org/zenmd/builtins/plugins/dropdown"
 	"github.com/zenmark-org/zenmd/builtins/plugins/figure"
 	"github.com/zenmark-org/zenmd/builtins/plugins/include"
+	"github.com/zenmark-org/zenmd/builtins/plugins/ingredients"
 	"github.com/zenmark-org/zenmd/builtins/plugins/lini"
 	"github.com/zenmark-org/zenmd/builtins/plugins/math"
 	"github.com/zenmark-org/zenmd/builtins/plugins/quiz"
@@ -280,7 +281,7 @@ func demoDir() string {
 func TestDemoFolder(t *testing.T) {
 	demo := demoDir()
 	reg := plugins.NewRegistry()
-	for _, p := range []plugins.Plugin{codeblock.New(), diagram.New(), check.New(), rating.New(), callout.New(), figure.New(), table.New(), math.New(), tabs.New(), dropdown.New(), cards.New(), text.New(), quote.New(), aside.New(), include.New(), terms.New(), xref.New(), lini.New(), steps.New()} {
+	for _, p := range []plugins.Plugin{codeblock.New(), diagram.New(), check.New(), rating.New(), ingredients.New(), callout.New(), figure.New(), table.New(), math.New(), tabs.New(), dropdown.New(), cards.New(), text.New(), quote.New(), aside.New(), include.New(), terms.New(), xref.New(), lini.New(), steps.New()} {
 		if err := reg.Register(p); err != nil {
 			t.Fatal(err)
 		}
@@ -318,9 +319,9 @@ func TestDemoFolder(t *testing.T) {
 	sub := map[string]string{
 		"features/index.md":         "features/reader.md,features/open-a-file.md,features/navigation.md,features/heading-rail.md,features/find.md,features/editor.md,features/inspector.md,features/printing.md,features/export.md,features/blueprints.md,features/developer.md,features/updates.md,features/agents.md",
 		"features/reader.md":        "features/markdown.md,features/myst.md",
-		"plugins/index.md":          "plugins/aside.md,plugins/callout.md,plugins/quote.md,plugins/text.md,plugins/todo.md,plugins/cards.md,plugins/dropdown.md,plugins/tabs.md,plugins/diagram.md,plugins/figure.md,plugins/lini.md,plugins/math.md,plugins/steps.md,plugins/table.md,plugins/codeblock.md,plugins/openapi.md,plugins/sandbox.md,plugins/include.md,plugins/specs.md,plugins/terms.md,plugins/xref.md,plugins/check.md,plugins/quiz.md,plugins/rating.md", // by category, as the index lists them
-		"layouts/index.md":          "layouts/article.md,layouts/landing.md,layouts/post.md,layouts/recipe.md,layouts/wide.md,layouts/docs.md,layouts/glossary/index.md,layouts/course.md,layouts/handout.md,layouts/slides.md",                                                                                                                                                                                                                                                              // by category, as the index lists them
-		"layouts/glossary/index.md": "",                                                                                                                                                                                                                                                                                                                                                                                                                                    // the terms are not in the sidebar: layout: term hides them
+		"plugins/index.md":          "plugins/aside.md,plugins/callout.md,plugins/quote.md,plugins/text.md,plugins/todo.md,plugins/cards.md,plugins/dropdown.md,plugins/tabs.md,plugins/diagram.md,plugins/figure.md,plugins/lini.md,plugins/math.md,plugins/steps.md,plugins/table.md,plugins/codeblock.md,plugins/openapi.md,plugins/sandbox.md,plugins/include.md,plugins/specs.md,plugins/terms.md,plugins/xref.md,plugins/check.md,plugins/ingredients.md,plugins/quiz.md,plugins/rating.md", // by category, as the index lists them
+		"layouts/index.md":          "layouts/article.md,layouts/landing.md,layouts/post.md,layouts/recipe.md,layouts/wide.md,layouts/docs.md,layouts/glossary/index.md,layouts/course.md,layouts/handout.md,layouts/slides.md",                                                                                                                                                                                                                                                                   // by category, as the index lists them
+		"layouts/glossary/index.md": "",                                                                                                                                                                                                                                                                                                                                                                                                                                                           // the terms are not in the sidebar: layout: term hides them
 		"configuration/settings.md": "configuration/reference.md",
 		"features/blueprints.md":    "",
 		"templates/index.md":        "templates/page-templates.md,templates/blueprints.md",
@@ -525,7 +526,7 @@ func TestDemoMatchesAssembly(t *testing.T) {
 	allowed := func(set map[string]bool, id string) bool { return set == nil || set[id] }
 
 	// The block syntax of each plugin that has one, and the dialects' marks.
-	blockPlugin := map[string]string{"mermaid": "diagram", "diagram": "diagram", "check": "check", "quiz": "quiz", "quiz-results": "quiz", "sandbox": "sandbox", "rating": "rating", "rating-results": "rating"}
+	blockPlugin := map[string]string{"mermaid": "diagram", "diagram": "diagram", "check": "check", "quiz": "quiz", "quiz-results": "quiz", "sandbox": "sandbox", "rating": "rating", "rating-results": "rating", "ingredients": "ingredients"}
 	fence := regexp.MustCompile("(?m)^\\s*(?:```+|~~~+|:::+)\\s*(\\{[a-z-]+\\}|[A-Za-z][\\w-]*)")
 	// Words for features this build lacks (the showcase has them); the guide must not name them.
 	lacking := []string{".zen/plugins", ".zen/layouts"} // folder plugins and layouts (a folder's .zen/templates come with blueprints)
