@@ -58,6 +58,7 @@ page can never inject scripts into it.
 | Plugin | Does | On by default |
 |---|---|---|
 | [check](check.md) | a checklist block | yes |
+| [ingredients](ingredients.md) | a recipe's ingredients, scaled to the servings you pick | yes |
 | [quiz](quiz.md) | questions with saved answers and scores | yes |
 | [rating](rating.md) | star ratings kept on this Mac | yes |
 

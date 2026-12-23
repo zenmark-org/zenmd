@@ -1,6 +1,6 @@
 ---
 layout: spec
-status: in-progress
+status: done
 wave: 94
 depends-on: [plugins/recipe-layout, ui/plugin-kit]
 owns:
@@ -29,8 +29,8 @@ of the cookbook (#67).
    is not a whole number from 1 to 999 counts as not given; in the option it is an error in place of the block.
 3. **Reading a line.** The amount is what a list item starts with: `200 g`, `200g`, `1.5 l`, `1,5 l`, `1/2`, `1 1/2`,
    `½`, `1½`, and ranges (`2-3`, `2–3`, `2 to 3`). It may be bold. Anything else on the line stays as written.
-4. **A second measure** scales too, when the first has a unit and the second follows at once in brackets or after a
-   slash: `200 g (7 oz) flour`. In `2 tins (400 g each)` the first has no unit, so only the 2 scales.
+4. **A second measure** scales too, when the first has a unit and the second follows at once in brackets, after a
+   slash or a joining word: `200 g (7 oz) flour`, `1 cup plus 2 tbsp`, `1 lb 4 oz`. In `2 tins (400 g each)` the first has no unit, so only the 2 scales.
 5. **Not an amount:** `salt`, `a pinch of salt`, `1-inch piece`, `70% chocolate`, `00 flour`. They stay as written, with
    no warning.
 6. **An unclear amount:** `1.500 g` or `1,500 g` can mean two things, and `1/0` nothing. It stays as written, does not

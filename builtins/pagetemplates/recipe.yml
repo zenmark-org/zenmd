@@ -2,8 +2,9 @@ id: recipe
 name: Recipe
 description: "One recipe: servings and times, the ingredients and the numbered steps"
 category: pages
-version: 1.0.0
+version: 1.1.0
 layout: recipe
+plugins: [ingredients]
 fields:
   title:      { required: true }
   servings:   { type: int, required: true, default: "4" }
@@ -27,8 +28,10 @@ skeleton: |
 
   ## Ingredients
 
+  :::ingredients
   - 200 g of the first ingredient
   - 1 tbsp of the second ingredient
+  :::
 
   ## Method
 

@@ -48,6 +48,10 @@ layoutOptions: { ingredients: Ingrediente }
 What comes before that section stays above the two columns, and what comes
 after it goes beside it. A page without the section reads as one column.
 
+To let the reader change the servings, put the list in an
+[ingredients](../plugins/ingredients.md) block. The `recipe` page template
+starts with one.
+
 ## What `zenmd check` expects
 
 | Rule | Severity |

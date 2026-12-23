@@ -92,6 +92,9 @@ func TestAmounts(t *testing.T) {
 		"1 28-oz tin":             amt(`data-amount="1"`, "1") + " 28-oz tin",
 		"2 x 400 g tins":          amt(`data-amount="2"`, "2") + " x 400 g tins",
 		"200 g (70% cocoa) dark":  amt(`data-amount="200" data-kind="metric"`, "200") + " g (70% cocoa) dark",
+		"200 g - 300 g rice":      amt(`data-amount="200" data-kind="metric"`, "200") + " g - " + amt(`data-amount="300" data-kind="metric"`, "300") + " g rice",
+		"1 cup plus 2 tbsp milk":  amt(`data-amount="1"`, "1") + " cup plus " + amt(`data-amount="2"`, "2") + " tbsp milk",
+		"1 lb 4 oz beef":          amt(`data-amount="1"`, "1") + " lb " + amt(`data-amount="4"`, "4") + " oz beef",
 		"3":                       amt(`data-amount="3"`, "3"),
 		"2 gherkins":              amt(`data-amount="2"`, "2") + " gherkins",
 	} {

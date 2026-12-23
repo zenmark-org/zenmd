@@ -66,7 +66,7 @@ the reference docs list them grouped. The list is fixed, in this order, in
 | `figures` | Figures and data | figures, tables, math, diagrams, charts |
 | `code` | Code | code blocks, runnable code, API references |
 | `links` | Links and reuse | includes, cross-references, terms |
-| `interactive` | Interactive | checks, quizzes, ratings |
+| `interactive` | Interactive | checks, quizzes, ratings, ingredients that scale |
 | `other` | Other | a plugin that names no category, or an unknown one |
 
 An external plugin sets `category:` in `plugin.yml`; case is ignored, and an
@@ -87,6 +87,7 @@ type Context struct {
     Pages     func(glob string) []PageInfo        // the folder's pages that match glob, with their frontmatter; built-ins only; nil without a folder
     Output    string            // what the page is for: "site" (zenmd export site), "print" (print and PDF), "" (the app's reading view, zenmd check)
     Export    map[string]string // the export options of this render, by key without "export." ("lini": "static", "scheme": "dark"); nil when Output is ""
+    Frontmatter map[string]any  // the page's frontmatter; built-ins only, in block and inline hooks
 }
 
 type Block  struct{ Name, Body string; Attrs map[string]string; Fenced bool }
@@ -316,6 +317,7 @@ Unknown plugin ids and unknown options produce a warning in the page
 | `codeblock` | alpha | none (HTML hook over every `pre > code`) | syntax colouring in Go (chroma, CSS classes only), plus Copy and Wrap buttons in each block |
 | `diagram` | alpha | `mermaid`, `diagram` | emits a placeholder; a vendored mermaid script renders it in the page |
 | `steps` | alpha | `steps` | a container: the step list as a numbered list and the figure; its script hides later steps' parts (`data-id`/`id`) and animates them in with the Web Animations API |
+| `ingredients` | 0.1 | `ingredients` | a recipe's ingredient list that scales: Go marks the amount each item starts with, the script draws the servings control and keeps the choice per page. The base servings come from the block or the page (`Context.Frontmatter`) |
 | `todo` | 0.1 | `todo` | a marked gap still to write: a quiet dashed box in the reader, left out of exports unless drafts are on (`Context.Export["drafts"]`); a page check lists every todo as a suggestion |
 | `specs` | 0.1 | `spec-board` | the spec book: a board of the specs under `specs/` by status or wave, from their frontmatter (static HTML); a page check reports unknown, late or circular dependencies, `owns` overlapping within a wave and missing test files. Uses `Context.Pages` and `PageCheckHook`; `specs.css` defines the shared `.zen-status` badge |
 | `lini` | alpha | `lini` | emits a placeholder; the vendored lini-wasm compiler draws it in the page (needs `'wasm-unsafe-eval'`) |
