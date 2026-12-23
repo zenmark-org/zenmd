@@ -93,7 +93,7 @@ func TestRecipeCSS(t *testing.T) {
 		t.Fatal(err)
 	}
 	css := string(b)
-	mustHave(t, css, "container-type: inline-size", "@container", "@media print")
+	mustHave(t, css, "container-type: inline-size", "@container", "@media print", "container-type: normal")
 	if m := regexp.MustCompile(`#[0-9a-fA-F]{3,8}\b|rgba?\(`).FindString(css); m != "" {
 		t.Errorf("a colour that is not a token: %s", m)
 	}
