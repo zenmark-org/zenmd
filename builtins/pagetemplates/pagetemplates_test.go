@@ -163,3 +163,24 @@ func TestKindsOfPageTemplates(t *testing.T) {
 		}
 	}
 }
+
+// The recipe page template: the recipe layout, and a skeleton that passes its own check.
+func TestRecipeTemplate(t *testing.T) {
+	data, err := fs.ReadFile(FS, "recipe.yml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	tpl, err := structure.Parse("recipe", data)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var sk struct{ Layout, Skeleton string }
+	_ = yaml.Unmarshal(data, &sk)
+	if sk.Layout != "recipe" {
+		t.Errorf("layout %q", sk.Layout)
+	}
+	page := "---\nservings: 4\n---\n" + strings.ReplaceAll(sk.Skeleton, "{{title}}", "Soup")
+	if ps := structure.Check(structure.Analyse([]byte(page)), tpl, nil); len(ps) != 0 {
+		t.Errorf("the skeleton does not pass its own check: %+v", ps)
+	}
+}
