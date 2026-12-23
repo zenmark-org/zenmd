@@ -1,0 +1,127 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-340.2398 -202 680.4795 404" width="680.4795" height="404" class="lini lini-scope-877da05a">
+  <style>
+    .lini-scope-877da05a, .lini-scope-877da05a text { font-family: "Google Sans", system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; }
+    .lini-scope-877da05a { font-size: 15px; font-weight: 500; color: black; }
+    .lini-scope-877da05a .lini-canvas { fill: white; }
+    .lini-scope-877da05a .lini-block { fill: none; stroke: none; stroke-width: 2; stroke-dasharray: none; }
+    .lini-scope-877da05a .lini-cyl { fill: white; stroke: #444; stroke-width: 2; stroke-dasharray: none; }
+    .lini-scope-877da05a .lini-line { fill: none; stroke: #444; stroke-width: 2; stroke-dasharray: none; }
+    .lini-scope-877da05a .lini-text { fill: currentColor; stroke: none; text-anchor: middle; }
+    .lini-scope-877da05a .lini-icon { fill: rgba(0, 0, 0, 0.16); stroke: #444; stroke-width: 2; stroke-dasharray: none; }
+    .lini-scope-877da05a .lini-box { fill: white; stroke: #444; stroke-width: 2; }
+    .lini-scope-877da05a .lini-link { fill: none; stroke: #444; stroke-width: 2; stroke-dasharray: none; }
+    .lini-scope-877da05a .lini-link-dashed { stroke-dasharray: 7,5.5; }
+    .lini-scope-877da05a .lini-sequence-message { fill: currentColor; stroke: none; text-anchor: middle; font-size: 13px; font-weight: normal; }
+    .lini-scope-877da05a .lini-marker { fill: #444; stroke: none; }
+  </style>
+  <defs/>
+  <rect class="lini-canvas" x="-340.2398" y="-202" width="680.4795" height="404"/>
+  <g class="lini-scene">
+    <g class="lini-node lini-line" style="stroke: #b8476e" transform="translate(0,0)">
+      <line x1="-289.2398" y1="-120" x2="-289.2398" y2="182"/>
+    </g>
+    <g class="lini-node lini-line" style="stroke: #0085b3" transform="translate(0,0)">
+      <line x1="-132.0078" y1="-129" x2="-132.0078" y2="182"/>
+    </g>
+    <g class="lini-node lini-line" style="stroke: #6e62cc" transform="translate(0,0)">
+      <line x1="60.8972" y1="-129" x2="60.8972" y2="182"/>
+    </g>
+    <g class="lini-node lini-line" style="stroke: #9f6900" transform="translate(0,0)">
+      <line x1="262.1498" y1="-129" x2="262.1498" y2="182"/>
+    </g>
+    <g class="lini-node lini-block" style="fill: #cff6ff; stroke: #0085b3" transform="translate(-132.0078,5)">
+      <rect x="-5" y="-98" width="10" height="196" rx="0" ry="0"/>
+    </g>
+    <g class="lini-node lini-block" style="fill: #eaebff; stroke: #6e62cc" transform="translate(60.8972,-55)">
+      <rect x="-5" y="-12" width="10" height="24" rx="0" ry="0"/>
+    </g>
+    <g class="lini-node lini-block" style="fill: #cff6ff; stroke: #0085b3" transform="translate(-128.0078,10)">
+      <rect x="-5" y="-25" width="10" height="50" rx="0" ry="0"/>
+    </g>
+    <g class="lini-node lini-block" style="fill: #feedca; stroke: #9f6900" transform="translate(262.1498,96)">
+      <rect x="-5" y="-85" width="10" height="170" rx="0" ry="0"/>
+    </g>
+    <g class="lini-node lini-block" style="fill: #cff6ff; stroke: #0085b3" transform="translate(-132.0078,156)">
+      <rect x="-5" y="-25" width="10" height="50" rx="0" ry="0"/>
+    </g>
+    <g class="lini-node lini-block" style="fill: #feedca; stroke: #9f6900" transform="translate(266.1498,169)">
+      <rect x="-5" y="-12" width="10" height="24" rx="0" ry="0"/>
+    </g>
+    <g class="lini-node lini-icon" data-id="you" style="fill: #ffe3ec; stroke: #b8476e" transform="translate(-289.2398,-151)">
+      <g transform="scale(0.2422) translate(-128 -128)">
+        <g fill="#ffe3ec" stroke="none">
+          <circle cx="128" cy="96" r="64"/>
+        </g>
+        <g fill="none" stroke="#b8476e" stroke-width="8.2581" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="128" cy="96" r="64"/>
+          <path d="M32,216c19.37-33.47,54.55-56,96-56s76.63,22.53,96,56"/>
+        </g>
+      </g>
+    </g>
+    <g class="lini-node lini-box lini-block" data-id="app" style="fill: #cff6ff; stroke: #0085b3" transform="translate(-132.0078,-155.5)">
+      <rect x="-48.7425" y="-25.5" width="97.485" height="51" rx="8" ry="8"/>
+      <text class="lini-text" x="0" y="0" dy="0.358em">Zenmark</text>
+    </g>
+    <g class="lini-node lini-box lini-block" data-id="speech" style="fill: #eaebff; stroke: #6e62cc" transform="translate(60.8972,-155.5)">
+      <rect x="-82.1625" y="-25.5" width="164.325" height="51" rx="8" ry="8"/>
+      <text class="lini-text" x="0" y="0" dy="0.358em">On-device speech</text>
+    </g>
+    <g class="lini-node lini-cyl" data-id="folder" style="fill: #feedca; stroke: #9f6900" transform="translate(262.1498,-155.5)">
+      <path d="M -57.09 -20.4 L -57.09 20.4 A 57.09 5.1 0 0 0 57.09 20.4 L 57.09 -20.4 A 57.09 5.1 0 0 0 -57.09 -20.4 Z"/>
+      <ellipse cx="0" cy="-20.4" rx="57.09" ry="5.1"/>
+      <text class="lini-text" x="0" y="1.59" dy="0.358em">Your folder</text>
+    </g>
+  </g>
+  <g class="lini-links">
+    <g class="lini-link" data-from="you" data-to="app">
+      <path d="M -289.2398 -94 L -141.5078 -94"/>
+      <polygon class="lini-marker lini-marker-arrow" points="-137.5078,-94 -146.5078,-89.5 -146.5078,-98.5"/>
+      <text class="lini-sequence-message" x="-210.6238" y="-105.5" dy="0.358em">tap Add, talk</text>
+    </g>
+    <g class="lini-link" data-from="app" data-to="speech">
+      <path d="M -126.0078 -68 L 51.3972 -68"/>
+      <polygon class="lini-marker lini-marker-arrow" points="55.3972,-68 46.3972,-63.5 46.3972,-72.5"/>
+      <text class="lini-sequence-message" x="-35.5553" y="-79.5" dy="0.358em">audio</text>
+    </g>
+    <g class="lini-link lini-link-dashed" data-from="speech" data-to="app">
+      <path d="M 54.8972 -42 L -122.5078 -42"/>
+      <polygon class="lini-marker lini-marker-arrow" points="-126.5078,-42 -117.5078,-46.5 -117.5078,-37.5"/>
+      <text class="lini-sequence-message" x="-35.5553" y="-53.5" dy="0.358em">words, as you speak</text>
+    </g>
+    <g class="lini-link" data-from="you" data-to="app">
+      <path d="M -289.2398 -16 L -137.5078 -16"/>
+      <polygon class="lini-marker lini-marker-arrow" points="-133.5078,-16 -142.5078,-11.5 -142.5078,-20.5"/>
+      <text class="lini-sequence-message" x="-210.6238" y="-27.5" dy="0.358em">Done</text>
+    </g>
+    <g class="lini-link" data-from="app" data-to="folder">
+      <path d="M -122.0078 10 L 252.6498 10"/>
+      <polygon class="lini-marker lini-marker-arrow" points="256.6498,10 247.6498,14.5 247.6498,5.5"/>
+      <text class="lini-sequence-message" x="65.071" y="-1.5" dy="0.358em">new file in inbox/</text>
+    </g>
+    <g class="lini-link lini-link-dashed" data-from="app" data-to="you">
+      <path d="M -134.0078 36 L -285.7398 36"/>
+      <polygon class="lini-marker lini-marker-arrow" points="-289.7398,36 -280.7398,31.5 -280.7398,40.5"/>
+      <text class="lini-sequence-message" x="-210.6238" y="24.5" dy="0.358em">Saved</text>
+    </g>
+    <g class="lini-link" data-from="app" data-to="app">
+      <path d="M -126.0078 62 L -118.0078 62 A 8 8 0 0 1 -110.0078 70 L -110.0078 70 A 8 8 0 0 1 -118.0078 78 L -122.5078 78"/>
+      <polygon class="lini-marker lini-marker-arrow" points="-126.5078,78 -117.5078,73.5 -117.5078,82.5"/>
+      <text class="lini-sequence-message" x="-75.6733" y="50.5" dy="0.358em">tidy, on device</text>
+    </g>
+    <g class="lini-link lini-link-dashed" data-from="app" data-to="you">
+      <path d="M -138.0078 104 L -285.7398 104"/>
+      <polygon class="lini-marker lini-marker-arrow" points="-289.7398,104 -280.7398,99.5 -280.7398,108.5"/>
+      <text class="lini-sequence-message" x="-210.6238" y="92.5" dy="0.358em">yours and the tidied one</text>
+    </g>
+    <g class="lini-link" data-from="you" data-to="app">
+      <path d="M -289.2398 130 L -141.5078 130"/>
+      <polygon class="lini-marker lini-marker-arrow" points="-137.5078,130 -146.5078,134.5 -146.5078,125.5"/>
+      <text class="lini-sequence-message" x="-210.6238" y="118.5" dy="0.358em">Add to a page</text>
+    </g>
+    <g class="lini-link" data-from="app" data-to="folder">
+      <path d="M -126.0078 156 L 256.6498 156"/>
+      <polygon class="lini-marker lini-marker-arrow" points="260.6498,156 251.6498,160.5 251.6498,151.5"/>
+      <text class="lini-sequence-message" x="65.071" y="144.5" dy="0.358em">append, if unchanged</text>
+    </g>
+  </g>
+</svg>
