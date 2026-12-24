@@ -1,0 +1,12 @@
+// Importing a photo: read it, check the page, save it.
+{ layout: sequence; gap: 26 90; }
+
+|icon#you| "user" { width: 62; stroke: --rose-deep; fill: --rose-wash; }
+|box#app| "Zenmark" { fill: --sky-wash; stroke: --sky-deep; padding: 18; }
+|box#agent| "Your agent" { fill: --purple-wash; stroke: --purple-deep; padding: 18; }
+|cyl#folder| "Your cookbook" { fill: --amber-wash; stroke: --amber-deep; padding: 18; }
+
+you -> app "choose a photo"
+app -> app "prepare the photo"
+app -> agent "photo, template, categories"
+agent --> app "page, category, unsure"
