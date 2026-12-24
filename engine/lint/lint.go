@@ -119,6 +119,11 @@ func New(valePath string) *Linter {
 // possibly unsaved) with the workspace root as working directory. It uses
 // root/.vale.ini when present, else zen's default config.
 func (l *Linter) Lint(ctx context.Context, root, path string, content []byte) ([]Alert, error) {
+	return l.lint(ctx, root, path, content, func() (string, error) { return configFor(root) })
+}
+
+// lint runs vale on content with the config that config returns.
+func (l *Linter) lint(ctx context.Context, root, path string, content []byte, config func() (string, error)) ([]Alert, error) {
 	if l == nil || l.path == "" || !isExec(l.path) {
 		return nil, ErrUnavailable
 	}
@@ -129,7 +134,7 @@ func (l *Linter) Lint(ctx context.Context, root, path string, content []byte) ([
 	if fi, err := os.Stat(root); root == "" || err != nil || !fi.IsDir() {
 		return nil, fmt.Errorf("lint: workspace root %q is not a directory", root)
 	}
-	cfg, err := configFor(root)
+	cfg, err := config()
 	if err != nil {
 		return nil, err
 	}
@@ -295,7 +300,8 @@ func parse(data, content []byte) ([]Alert, error) {
 }
 
 // position resolves a vale alert to rune columns of the original line.
-// Vale's spans are 1-based inclusive rune columns; when the match is not
+// Vale reports a spelling word as the dictionary's conversions (ICONV) left it, so for our rule the word is taken from
+// the page. Vale's spans are 1-based inclusive rune columns; when the match is not
 // found there (byte columns, or drift), the occurrence of Match nearest to
 // the span is used, and otherwise the span is clamped to the line.
 func position(v valeAlert, lines []string) Alert {
@@ -312,9 +318,20 @@ func position(v valeAlert, lines []string) Alert {
 			return col >= 1 && col-1+m <= len(runes) && string(runes[col-1:col-1+m]) == v.Match
 		}
 		col := 0
+		// converted takes the page's own word as the match, when the dictionary changed it.
+		converted := func(from, to int) {
+			word := string(runes[from-1 : to])
+			a.Message = strings.Replace(a.Message, "'"+v.Match+"'", "'"+word+"'", 1)
+			a.Match, col, m = word, from, to-from+1
+		}
+		ours := v.Check == spellingCheck
 		switch {
 		case at(start):
 			col = start
+		case ours && start >= 1 && start-1+m <= len(runes) && fold(runes[start-1:start-1+m]) == fold([]rune(v.Match)):
+			converted(start, start-1+m)
+		case ours && end <= len(runes) && wholeWord(runes, start-1, end):
+			converted(start, end)
 		case start >= 1 && start-1 <= len(line) && strings.HasPrefix(line[start-1:], v.Match) && utf8.ValidString(line[:start-1]):
 			col = utf8.RuneCountInString(line[:start-1]) + 1 // byte column
 		default:
