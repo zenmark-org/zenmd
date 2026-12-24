@@ -15,7 +15,6 @@ optional script).
 | **changelog** | release notes: each `##` version becomes a card with date and badges (Added / Fixed / Security) |
 | **newsletter** | issue number, date, sections as columns on wide screens |
 | **resume** | two-column CV: sidebar with contact/skills fields, timeline for experience |
-| **recipe** | ingredients panel beside steps, servings scaler, step checkboxes (storage) |
 
 ## Knowledge and work
 

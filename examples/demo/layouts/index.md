@@ -26,6 +26,7 @@ has these layouts, grouped by what they are for.
 | [article](article.md) | the reading view, the default |
 | [landing](landing.md) | the home page of a folder, with cards for its pages; this page uses it |
 | [post](post.md) | blog posts, with a cover, date, author and tags |
+| [recipe](recipe.md) | recipes, with servings and times, and the ingredients beside the method |
 | [wide](wide.md) | the whole pane, for wide tables and diagrams |
 
 ## Technical documentation

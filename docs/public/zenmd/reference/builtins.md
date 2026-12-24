@@ -74,6 +74,7 @@ sections it expects; the list is in [Layouts](layouts/index.md).
 | [`article`](layouts/article.md) | The reading view, the default. |
 | [`landing`](layouts/landing.md) | A folder's home, with cards for its pages. |
 | [`post`](layouts/post.md) | Blog posts, with a cover, date, author and tags. |
+| [`recipe`](layouts/recipe.md) | Recipes, with servings and times, and the ingredients beside the method. |
 | [`wide`](layouts/wide.md) | The whole pane, for wide tables and diagrams. |
 
 ### Technical documentation

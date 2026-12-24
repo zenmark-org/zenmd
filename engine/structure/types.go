@@ -23,7 +23,7 @@ const MaxPattern = 200
 
 // Field is a frontmatter field a template or layout asks for.
 type Field struct {
-	Type     string // string, text, int, number, bool, date, image or list; "" for any
+	Type     string // string, text, int, number, bool, date, duration, image or list; "" for any
 	Required bool
 	Enum     []string
 	Pattern  string

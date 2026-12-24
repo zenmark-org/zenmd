@@ -1,0 +1,41 @@
+id: recipe
+name: Recipe
+description: "One recipe: servings and times, the ingredients and the numbered steps"
+category: pages
+version: 1.0.0
+layout: recipe
+fields:
+  title:      { required: true }
+  servings:   { type: int, required: true, default: "4" }
+  prep:       { type: duration }                       # 20m
+  cook:       { type: duration }                       # 1h30m; the total is worked out
+  difficulty: { type: string, enum: [easy, medium, hard] }
+  cuisine:    { type: string }
+  diet:       { type: list }                           # vegetarian, vegan, gluten-free
+  tags:       { type: list }
+  cover:      { type: image }
+  source:     { type: string }                         # where it comes from, as text or a markdown link
+structure:
+  - section: { heading: Ingredients, severity: warning }
+  - section: { heading: Method, severity: warning, contains: [ { list: { type: ordered, severity: warning } } ] }
+rules:
+  image-alt: true
+skeleton: |
+  # {{title}}
+
+  One or two sentences about the dish: what it is, and when to make it.
+
+  ## Ingredients
+
+  - 200 g of the first ingredient
+  - 1 tbsp of the second ingredient
+
+  ## Method
+
+  1. The first step
+  2. The second step
+  3. The third step
+
+  ## Tips
+
+  What to swap, how to store it, what goes with it. Remove this section if there is nothing to add.

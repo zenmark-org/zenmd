@@ -1,7 +1,7 @@
 ---
 layout: spec
 status: draft
-wave: 93
+wave: 100
 depends-on: []
 owns: ["apps/ios/**", "engine/speech/**", "engine/capture/**", "internal/cli/speech.go", "internal/cli/speech_test.go", "internal/cli/capture.go", "internal/cli/capture_test.go", "docs/wiki/ui/ios-mockup.html", ".github/workflows/ios.yml"]
 target: Later
@@ -17,10 +17,10 @@ never gets in its way.
 
 | Phase | Wave | What you get |
 |---|---|---|
-| 0 | 93 | A trial on a real iPhone that proves the risky parts (Notes, Trial) |
-| 1 | 94 | Read: open a folder, read and search it offline |
-| 2 | 95 | Listen: any page read aloud, with the sentence marked |
-| 3 | 96 | Add: voice notes into the folder |
+| 0 | 100 | A trial on a real iPhone that proves the risky parts (Notes, Trial) |
+| 1 | 101 | Read: open a folder, read and search it offline |
+| 2 | 102 | Listen: any page read aloud, with the sentence marked |
+| 3 | 103 | Add: voice notes into the folder |
 | 4 | later | Your zenmark.org library as a second shelf |
 
 Each phase is useful alone and merges on its own.

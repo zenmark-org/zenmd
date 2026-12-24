@@ -53,6 +53,7 @@ also matches no folder), `?` one character.
 | `article` | nothing | the default reading column; adds no wrapper | | |
 | `docs` | template, CSS | documentation: contents rail (h2, h3), Previous / Next, Edit link | | `toc`, `edit` (bool, true) |
 | `post` | template, CSS | posts and notes: cover, title, date · author · reading time, tags, Previous / Next | `date`, `author`, `cover` (image), `tags` (list) | `reading` (bool, true) |
+| `recipe` | template, CSS | one recipe: cover, title, a row of facts (servings, prep, cook, total, difficulty, cuisine), labels, then the Ingredients section beside the sections after it (stacked on a narrow pane), and the source | `servings` (int), `prep`, `cook` (duration), `difficulty`, `cuisine`, `diet`, `tags` (list), `cover` (image), `source` (text or a markdown link) | `ingredients` (the heading of the side section, `Ingredients`) |
 | `landing` | template, CSS | a folder's home: hero (title, `tagline`, cover) then a card for each page under it | `tagline`, `cover` | `cards` (bool, true) |
 | `wide` | template, CSS | full pane width for tables, diagrams, dashboards | | |
 | `handout` | template, CSS | printable one-pager: a paper sheet on screen, print rules | `date`, `author` | `paper` (`a4` or `letter`) |
@@ -116,7 +117,8 @@ problem and never used):
 - `title:` names one of the layout's `fields`, or is a pattern such as
   `"v{{version}}"` whose `{{…}}` are its fields; one that names an unknown
   field is refused;
-- field types: `string`, `text`, `int`, `bool`, `date`, `image`, `list`; names
+- field types: `string`, `text`, `int`, `bool`, `date`, `duration`, `image`,
+  `list`; names
   start with a lower-case letter and use letters, digits, `_` and `-`;
 - option types: `string`, `bool`, `int`, `map`, `list` with a default of that
   type (as in `plugin.yml`);
@@ -189,6 +191,7 @@ fails to run puts a warning on the page and `article` is used.
 |---|---|
 | `.Content` | the rendered page body (HTML) |
 | `.Body` | the page body without its leading H1: use it when the layout draws the title itself (`<h1>{{.Title}}</h1>`), so the title shows once |
+| `.Sections` | `[]` of `{ID, Text, HTML}`: `.Body` split at its h2 headings, each with its heading; the text before the first h2 is a section with no `ID` and `Text`. Put together, they are `.Body` |
 | `.Title`, `.Path` | the page title, and its workspace-relative path |
 | `.Breadcrumb` | `[]` of `{Title, Path}`, from the sidebar |
 | `.TOC` | `[]` of `{Level, ID, Text}`: the h2 to h4 headings that have an id |
@@ -200,14 +203,18 @@ fails to run puts a warning on the page and `article` is used.
 
 Field types: `string`, `text` and `image` give a string (an image is resolved to
 a workspace URL, or kept when it is an `https` address; anything else is a page
-warning and an empty value), `int` an int, `bool` a bool, `date` a `*time.Time`
+warning and an empty value), `int` an int, `duration` whole minutes
+(`20m`, `20 min`, `1h30m`, `2 hours`, or a number of minutes; 0 when not set),
+`bool` a bool, `date` a `*time.Time`
 (`nil` when the page gives none, so `{{with .Field "date"}}` works) and `list`
 a list of text (a single text counts as a list of one). A missing field is the
 empty value. A value of the wrong type is a page warning and the empty value.
 
 Functions, and no others besides Go's built-in template ones: `date` (formats a
 date or a date text, `{{date .}}` gives `17 November 2026`; a layout can be
-given, `{{date . "2006-01-02"}}`; nothing gives an empty text), `upper`,
+given, `{{date . "2006-01-02"}}`; nothing gives an empty text), `duration` (adds
+minutes and writes them, `{{duration (.Field "prep") (.Field "cook")}}` gives
+`1 h 30 min`; 0 gives an empty text), `upper`,
 `lower`, `join` (`{{join .Tags ", "}}`) and `markdown` (renders a text with the
 page's own markdown pipeline: `{{markdown (.Field "intro")}}`). A template
 cannot read files or reach the network. Output is limited to 4 MB.
