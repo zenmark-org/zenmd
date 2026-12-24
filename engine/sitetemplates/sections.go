@@ -703,10 +703,14 @@ func (t Template) generate(vals map[string]string) ([]generated, string, error) 
 		}
 		idx = append(idx, kvs...)
 		text := strings.TrimRight(b, "\n") + "\n"
-		// the sidebar is built from links; a glossary lists its terms itself
-		if pages := activePages(s.Pages, vals); len(pages) > 0 && layout != "glossary" {
+		// the sidebar is built from links; a glossary lists its terms itself, and an index with an order takes
+		// its folder's pages (nav: { children: folder }), so links would only repeat its cards
+		if pages := activePages(s.Pages, vals); len(pages) > 0 && layout != "glossary" && s.Order == "" {
 			var links []string
 			for _, p := range pages {
+				if hasOwnIndex(p, pages) {
+					continue // the index of its subfolder lists it
+				}
 				links = append(links, fmt.Sprintf("- [%s](%s)", replace(p.Title, vals), replace(p.File, vals)))
 			}
 			text += "\n" + strings.Join(links, "\n") + "\n"
@@ -782,6 +786,20 @@ func (t Template) generate(vals map[string]string) ([]generated, string, error) 
 		frag.WriteString("\n# Pages in these folders follow a page template (.zen/templates).\ntemplates:\n" + strings.Join(rules, "\n") + "\n")
 	}
 	return out, frag.String(), nil
+}
+
+// hasOwnIndex reports whether p is in a subfolder of the section whose index.md is one of pages too.
+func hasOwnIndex(p Page, pages []Page) bool {
+	dir := path.Dir(p.File)
+	if dir == "." || path.Base(p.File) == "index.md" {
+		return false
+	}
+	for _, q := range pages {
+		if q.File == dir+"/index.md" {
+			return true
+		}
+	}
+	return false
 }
 
 // templatedPage writes a page that names its page template: template: in its frontmatter, then the

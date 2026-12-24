@@ -1,0 +1,27 @@
+id: technique
+name: Cooking technique
+description: "One basic that recipes link to: what it is for, the steps and common mistakes"
+category: pages
+version: 1.0.0
+layout: docs
+fields:
+  title: { required: true }
+  tags:  { type: list }
+structure:
+  - section: { heading: Steps, severity: warning, contains: [ { list: { type: ordered, severity: warning } } ] }
+rules:
+  image-alt: true
+skeleton: |
+  # {{title}}
+
+  What it is, and which dishes need it.
+
+  ## Steps
+
+  1. The first step
+  2. The second step
+  3. How to tell that it is done
+
+  ## Common mistakes
+
+  - What goes wrong, and how to save it. Remove this section if there is nothing to add.

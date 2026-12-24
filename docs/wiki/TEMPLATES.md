@@ -33,6 +33,7 @@ Blueprint…, ⇧⌘N) copies into a new or existing folder. Spec:
 zenmd init --blueprint techdocs docs  # Technical documentation (Diátaxis)
 zenmd init --blueprint learning course # A learning path
 zenmd init --blueprint planner plans  # A planner
+zenmd init --blueprint cookbook recipes # A cookbook
 zenmd blueprint list                  # what is there (zenmd init --list too)
 zenmd blueprint new mine --from techdocs  # start your own, in the blueprints folder
 zenmd init --dir                      # where the blueprints folder is
@@ -163,11 +164,13 @@ files: [CONTRIBUTING.md]     # other files, copied as they are
 
 - A folder's home is its `index.md` (any case), with `README.md` as the fallback when there is none; `index.md` wins when both exist. This holds for the root and for every folder. Blueprints write `index.md`.
 - `index: { layout: landing, tagline: "..." }`, `{ template: overview }` or `{ layout: glossary }` change the index page.
+- An index links the section's starting pages, because the sidebar is built from links. It does not when the section has an `order:` (the index then lists its folder, `nav: { children: folder }`), and it leaves out a page in a subfolder that has its own `index.md` among the pages.
 - A starting page with its own `layout:` keeps it and follows no template.
 - A starting page can name its own `template:` (a page template id): it is made from that template's skeleton and defaults, and `template: <id>` is written in its frontmatter, so it follows that template and not the section's path rule. The template must be in the blueprint's `templates:`. `layout:` and `template:` together are an error.
 - A starting page can list `files:` (blueprint files, relative to the section's folder). They are made only when the page is (its `when:`); a listed file the blueprint does not have is an error. The techdocs blueprint uses both for its API reference: `reference/api.md` (the `api-reference` template) and `reference/openapi.yaml`, made with the `api` ask.
 - The `release-notes` page template is a release page: layout `release`, the fields `version` (required), `date` (required, today by default) and `name` (optional), and a skeleton of just Added, Changed and Fixed. It has no `title` and no H1: the version is the page's title (see `title:` in docs/wiki/LAYOUTS.md), and the file is named after it, `releases/v0.1.0.md`, titled v0.1.0 (the layout's `title: "v{{version}}"`). The releases index shows each release as a card with its version, date and name.
 - The `recipe` page template is one recipe per page, in the `recipe` layout: an introduction, Ingredients, Method (numbered steps) and optional Tips. `title` and `servings` are required; `prep`, `cook`, `difficulty`, `cuisine`, `diet`, `tags`, `cover` and `source` are optional.
+- The `technique` page template is a cooking basic that recipes link to: what it is for, Steps, and optional Common mistakes. The `menu` page template is the dishes of a meal or a week: Courses with links to recipes, and optional Ahead of time. Both use the `docs` layout and come with the Cookbook blueprint.
 - The `troubleshooting` page template is one problem per page, in the `troubleshooting` layout: the H1 is the problem in the reader's words, then a paragraph on when it happens, Symptoms (a list), Cause, Solution (numbered steps), and optional Check that it's fixed and Related. Its optional fields are `error` (the exact message, shown as code under the title), `versions`, `fixed-in` and `tags`. techdocs has a Troubleshooting section (`troubleshooting/`) between Reference and Releases.
 - In skeletons and titles: `{{title}}`, `{{author}}`, `{{today}}`, any `ask:` key and the `set:` fields. `{{sections}}` in a template is a link to every section.
 - The built-in page templates are in `builtins/pagetemplates/`. A blueprint's own `.zen/templates/<id>.yml` wins.
