@@ -52,6 +52,11 @@ Every `zenmd` command and what it does. `zenmd help` prints the same, and `zenmd
 | `zenmd dictionary add <word>… [--global]` | Add words to the dictionary of this folder (dictionary: in .zenmd.yml), or with --global of every folder (config.yml); spelling alerts on them are dropped. |
 | `zenmd dictionary remove <word>… [--global]` | Take words out of the dictionary. |
 | `zenmd dictionary list [--global] [--json]` | List the words, one per line (both files, or only config.yml with --global); --json prints a JSON list. |
+| `zenmd spelling list [--json]` | List the spelling languages: English, the installed ones and the offered ones, and which are on in this folder; --json prints a JSON list. |
+| `zenmd spelling install ro` | Download Romanian (0.6 MB), check it, try it with Vale and turn it on for all folders. |
+| `zenmd spelling add <file> [--name <name>] [--id <id>]` | Add your own dictionary and turn it on: a .dic with its .aff beside it, or a .txt word list; the id is the file's name (fr_FR.dic is fr). |
+| `zenmd spelling remove <id>` | Delete a language and take it out of config.yml; English stays. |
+| `zenmd spelling use <id>… [--folder]` | Choose the languages that are on (spelling.languages), for all folders (config.yml) or with --folder for this one (.zenmd.yml). |
 | `zenmd ask explain\|fix\|"<question>" [--agent <id>] [--title <text>] [--yes]` | Ask a command-line agent you have installed, or a model server on this Mac (agents: in config.yml), about the text on standard input and print its answer; explain and fix alone are the actions, anything else is a question; the first use asks for permission, which is remembered; --yes sends without asking, once. |
 | `zenmd ask "<question>" --page <file.md> [--agent <id>] [--yes]` | Ask the question with that page as context (its first 48,000 characters, never its path) instead of text on standard input; each call stands alone, with no conversation. |
 | `zenmd ask edit "<instruction>" [--page <file.md>] [--agent <id>] [--yes]` | Ask an agent to change the text on standard input as the instruction says, as Edit… does in the editor, and print the new text (a leading <think> section and a lone code fence are removed); with --page it changes that file's whole text (at most 48,000 characters, never cut); it never writes the file: redirect the output. |

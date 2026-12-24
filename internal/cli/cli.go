@@ -295,6 +295,8 @@ func Run(args []string, cwd string, stdout, stderr io.Writer, launch Launcher, b
 			return runGlossary(args[i+1:], cwd, stdout, stderr, launch)
 		case flags && first && arg == "dictionary":
 			return runDictionary(args[i+1:], cwd, stdout, stderr)
+		case flags && first && arg == "spelling":
+			return runSpelling(args[i+1:], cwd, stdout, stderr)
 		case flags && first && arg == "import":
 			return runImport(args[i+1:], cwd, stdout, stderr)
 		case flags && first && arg == "ask":
