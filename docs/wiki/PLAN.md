@@ -118,6 +118,16 @@ type Startup   = { workspace: Workspace | null; page: string; mode: "read" | "ed
 interface Api {
   startup(): Promise<Startup>;
   pickFolder(): Promise<Workspace | null>;          // native folder dialog
+  // New from Photo or File… (engine/page-import): Go keeps the files and the draft under an id.
+  pickImport(): Promise<ImportFiles>;               // native file dialog; id "" when cancelled
+  importTemplateFor(folder): Promise<string>;
+  importPrompt(id, options): Promise<string>;       // the exact text startImport sends
+  importAllow(id, options): Promise<void>;
+  startImport(id, options): Promise<string>;        // request id; answer as agent:output
+  importDraft(id): Promise<ImportDraft>;
+  importName(id, folder, name): Promise<string>;
+  saveImport(id, save): Promise<string>;            // the page's path; all or nothing
+  cancelImport(id): Promise<void>;
   page(path: string): Promise<Page>;
   source(path: string): Promise<string>;
   preview(path: string, content: string): Promise<Page>;   // render unsaved text
