@@ -1,6 +1,6 @@
 ---
 layout: spec
-status: draft
+status: in-progress
 wave: 97
 depends-on: [ui/selection-menu, engine/templates-blueprints, ui/new-page, plugins/recipe-layout, plugins/ingredients, plugins/cookbook-blueprint]
 owns:
