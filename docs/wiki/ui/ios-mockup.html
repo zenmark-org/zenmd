@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Zenmark for iPhone: mockup</title>
+<style>
+/* Tokens from runtime/src/css/tokens.css. Reference for specs/app/ios: spacing and look, not code. */
+:root{--bg:#fff;--bg-subtle:#f5f5f4;--fg:#111;--fg-muted:#6b6b6b;--rule:#e2e2e0;--btn-bg:#ececeb;--pbg:#111;--pfg:#fff;
+--body:"New York","Source Serif 4","Iowan Old Style",Georgia,serif;--ui:-apple-system,"SF Pro Text",Inter,system-ui,sans-serif}
+.dark{--bg:#0b0b0b;--bg-subtle:#161616;--fg:#ededed;--fg-muted:#9a9a9a;--rule:#2a2a2a;--btn-bg:#232323;--pbg:#ededed;--pfg:#0b0b0b}
+*{box-sizing:border-box}body{margin:0;background:#d9d9d7;font:15px/1.4 var(--ui);display:flex;flex-wrap:wrap;gap:32px;padding:32px;justify-content:center}
+.s{width:390px;height:844px;background:var(--bg);color:var(--fg);position:relative;overflow:hidden;display:flex;flex-direction:column;border-radius:36px}
+.st{height:50px;flex:none;display:flex;justify-content:space-between;padding:18px 30px 0;font-weight:600;font-size:15px}
+.top{height:48px;flex:none;display:flex;align-items:center;gap:4px;padding:0 8px;border-bottom:1px solid var(--rule)}
+.top b{flex:1;text-align:center;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.i{width:44px;height:44px;display:grid;place-items:center;flex:none}svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
+.main{flex:1;overflow:hidden;padding:0 20px}
+.bar{flex:none;height:84px;border-top:1px solid var(--rule);display:flex;justify-content:space-around;padding:8px 12px 0;background:var(--bg)}
+.bar div{width:68px;text-align:center;font-size:11px;color:var(--fg-muted)}.bar svg{display:block;margin:4px auto 3px;color:var(--fg)}
+.bar .add i{display:grid;place-items:center;width:44px;height:44px;margin:-4px auto 0;border-radius:50%;background:var(--pbg);color:var(--pfg)}.bar .add svg{margin:0;color:inherit}
+h1{font:600 30px/1.2 var(--body);margin:20px 0 12px}h2{font:600 22px/1.3 var(--body);margin:22px 0 8px}
+.p{font:18px/1.6 var(--body);margin:0 0 14px}.muted{color:var(--fg-muted)}
+.row{display:flex;align-items:center;min-height:52px;border-bottom:1px solid var(--rule);font-size:17px;gap:10px}.row small{margin-left:auto;color:var(--fg-muted);font-size:14px}
+.lab{font-size:13px;color:var(--fg-muted);margin:22px 0 4px;font-weight:600}
+.btn{display:grid;place-items:center;height:48px;border-radius:6px;background:var(--btn-bg);font-size:16px;font-weight:500;padding:0 16px}.pri{background:var(--pbg);color:var(--pfg)}
+mark{background:var(--btn-bg);color:inherit;box-shadow:0 0 0 3px var(--btn-bg);border-radius:2px}
+.card{background:var(--bg-subtle);border-radius:6px;padding:14px 16px;margin:8px 0}
+.player{flex:none;border-top:1px solid var(--rule);background:var(--bg-subtle);padding:12px 20px 30px}
+.ctl{display:flex;align-items:center;justify-content:space-between;margin-top:6px}.ctl .i{font-size:15px;font-weight:600}.play{width:60px;height:60px;border-radius:50%;background:var(--pbg);color:var(--pfg);display:grid;place-items:center}
+.ln{height:3px;background:var(--rule);border-radius:2px;margin:10px 0 6px}.ln i{display:block;height:3px;background:var(--fg);width:34%;border-radius:2px}
+.wave{display:flex;gap:4px;align-items:center;justify-content:center;height:64px}.wave i{width:4px;border-radius:2px;background:var(--fg)}
+.box{width:22px;height:22px;border:1.5px solid var(--fg);border-radius:4px;flex:none}
+</style></head><body>
+<svg style="display:none">
+<symbol id="back" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></symbol><symbol id="list" viewBox="0 0 24 24"><path d="M4 6h16M4 12h10M4 18h13"/></symbol>
+<symbol id="find" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6"/><path d="M16 16l4 4"/></symbol>
+<symbol id="ear" viewBox="0 0 24 24"><path d="M4 10v4h4l5 4V6L8 10zM16.5 9a4 4 0 010 6M19 6.500a8 8 0 010 11"/></symbol>
+<symbol id="mic" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.500 11.500a6.500 6.500 0 0013 0M12 18v3"/></symbol>
+<symbol id="pause" viewBox="0 0 24 24"><path d="M9 6v12M15 6v12"/></symbol><symbol id="prev" viewBox="0 0 24 24"><path d="M18 6l-8 6 8 6zM6 6v12"/></symbol><symbol id="next" viewBox="0 0 24 24"><path d="M6 6l8 6-8 6zM18 6v12"/></symbol>
+<symbol id="x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol><symbol id="go" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></symbol></svg>
+
+<section class="s" id="pages"><div class="st"><span>9:41</span></div><div class="top"><span class="i"></span><b>House book</b><span class="i"><svg><use href="#find"/></svg></span></div>
+<div class="main"><div class="lab">Continue</div><div class="card"><div style="font:600 19px/1.3 var(--body)">Bleeding the radiators</div><div class="muted" style="margin-top:4px">Heating · 3 minutes left</div></div>
+<div class="row" style="margin-top:8px"><b style="font-weight:600">Inbox</b><small>2 voice notes</small></div>
+<div class="lab">Pages</div><div class="row">Heating<small><svg style="transform:rotate(90deg);width:18px"><use href="#go"/></svg></small></div>
+<div class="row" style="padding-left:20px">Bleeding the radiators</div><div class="row" style="padding-left:20px">Boiler service log</div><div class="row">Garden<small><svg style="width:18px"><use href="#go"/></svg></small></div><div class="row">Kitchen<small><svg style="width:18px"><use href="#go"/></svg></small></div><div class="row">Paint colours</div></div>
+<div class="bar" style="justify-content:center"><div class="add"><i><svg><use href="#mic"/></svg></i>Add</div></div></section>
+
+<section class="s" id="read"><div class="st"><span>9:41</span></div><div class="top"><span class="i"><svg><use href="#back"/></svg></span><b>Heating</b><span class="i" style="font:600 18px var(--body)">Aa</span></div>
+<div class="main"><h1>Bleeding the radiators</h1><p class="p">Do this once a year, in October, before the heating goes on. A radiator that is warm at the bottom and cold at the top has air in it.</p>
+<h2>What you need</h2><p class="p" style="margin-bottom:6px">The brass key from the hall drawer, and a cloth.</p>
+<div class="card" style="border-left:3px solid var(--fg)"><b style="font-weight:600">Warning</b><div style="margin-top:4px">Switch the heating off and wait an hour. The water is hot.</div></div>
+<h2>Steps</h2><p class="p">Start with the radiator nearest the boiler. Hold the cloth under the valve and turn the key a quarter turn to the left.</p><p class="p">When water comes instead of air, close it.</p></div>
+<div class="bar"><div><svg><use href="#list"/></svg>Contents</div><div><svg><use href="#find"/></svg>Find</div><div><svg><use href="#ear"/></svg>Listen</div><div class="add"><i><svg><use href="#mic"/></svg></i>Add</div></div></section>
+
+<section class="s dark" id="listen"><div class="st"><span>9:41</span></div><div class="top"><span class="i"><svg><use href="#back"/></svg></span><b>Heating</b><span class="i" style="font:600 18px var(--body)">Aa</span></div>
+<div class="main"><h1>Bleeding the radiators</h1><p class="p">Do this once a year, in October, before the heating goes on. <mark>A radiator that is warm at the bottom and cold at the top has air in it.</mark></p><h2>What you need</h2><p class="p">The brass key from the hall drawer, and a cloth.</p><h2>Steps</h2><p class="p">Start with the radiator nearest the boiler. Hold the cloth under the valve and turn the key a quarter turn.</p></div>
+<div class="player"><div style="display:flex;align-items:center"><b style="font-weight:600;flex:1">Bleeding the radiators</b></div><div class="ln"><i></i></div><div class="muted" style="display:flex;justify-content:space-between;font-size:13px"><span>0:52</span><span>3 min left</span></div>
+<div class="ctl"><span class="i">1.2×</span><span class="i"><svg><use href="#prev"/></svg></span><span class="play"><svg><use href="#pause"/></svg></span><span class="i"><svg><use href="#next"/></svg></span><span class="i"><svg><use href="#mic"/></svg></span></div></div></section>
+
+<section class="s" id="add"><div class="st"><span>9:41</span></div><div class="top"><span class="i"><svg><use href="#x"/></svg></span><b>New note</b><span class="i"></span></div>
+<div class="main"><div class="muted" style="margin:18px 0 6px">About: Bleeding the radiators</div><p class="p" style="font-size:21px;line-height:1.5">The one in the back bedroom needed two goes this year. The valve is stiff, so buy a spare before next October <span class="muted">and check the pressure on</span></p></div>
+<div style="padding:0 20px 34px"><div class="wave" id="w"></div><div style="text-align:center;margin:4px 0 18px;font-variant-numeric:tabular-nums">0:14 · Recording</div><div style="display:grid;grid-template-columns:1fr 2fr;gap:10px"><div class="btn">Pause</div><div class="btn pri">Done</div></div></div></section>
+
+<section class="s" id="saved"><div class="st"><span>9:41</span></div><div class="top"><span class="i"><svg><use href="#back"/></svg></span><b>Inbox</b><span class="i"></span></div>
+<div class="main"><h1 style="font-size:26px">The one in the back bedroom</h1><div class="muted">Today 9:41 · about <u>Bleeding the radiators</u></div>
+<p class="p" style="margin-top:14px">The one in the back bedroom needed two goes this year. The valve is stiff, so buy a spare before next October and check the pressure on the boiler after.</p>
+<div class="lab">Tidied version</div><div class="card"><p class="p" style="margin:0 0 8px">The back bedroom radiator needed two goes this year. The valve is stiff.</p><div class="p" style="margin:0"><div style="display:flex;gap:10px;align-items:center"><span class="box"></span>Buy a spare valve before October</div><div style="display:flex;gap:10px;align-items:center;margin-top:6px"><span class="box"></span>Check the boiler pressure after</div></div></div>
+<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px"><div class="btn">Keep mine</div><div class="btn">Use tidied</div></div></div>
+<div style="padding:0 20px 34px"><div class="btn pri">Add to a page…</div></div></section>
+<script>document.getElementById("w").innerHTML=[14,22,36,20,48,60,34,18,28,52,40,24,44,58,30,16,26,46,22,12].map(h=>`<i style="height:${h}px"></i>`).join("")</script>
+</body></html>

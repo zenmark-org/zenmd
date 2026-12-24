@@ -1,0 +1,124 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-318.8725 -211.5 622.5135 385.5" width="622.5135" height="385.5" class="lini lini-scope-b31c3444">
+  <style>
+    .lini-scope-b31c3444, .lini-scope-b31c3444 text { font-family: "Google Sans", system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; }
+    .lini-scope-b31c3444 { font-size: 15px; font-weight: 500; color: black; }
+    .lini-scope-b31c3444 .lini-canvas { fill: white; }
+    .lini-scope-b31c3444 .lini-block { fill: none; stroke: none; stroke-width: 2; stroke-dasharray: none; }
+    .lini-scope-b31c3444 .lini-cyl { fill: white; stroke: #444; stroke-width: 2; stroke-dasharray: none; }
+    .lini-scope-b31c3444 .lini-text { fill: currentColor; stroke: none; text-anchor: middle; }
+    .lini-scope-b31c3444 .lini-box { fill: white; stroke: #444; stroke-width: 2; }
+    .lini-scope-b31c3444 .lini-group { fill: rgba(0, 0, 0, 0.03); stroke: rgba(0, 0, 0, 0.4); stroke-width: 1; stroke-dasharray: 5,4; }
+    .lini-scope-b31c3444 .lini-caption { color: rgba(0, 0, 0, 0.5); font-size: 12px; font-weight: 400; }
+    .lini-scope-b31c3444 .lini-dev { fill: #cff6ff; stroke: #00547e; color: #00547e; }
+    .lini-scope-b31c3444 .lini-eng { fill: #cdf9f4; stroke: #005d56; color: #005d56; }
+    .lini-scope-b31c3444 .lini-voice { fill: #ffe3ec; stroke: #811442; color: #811442; }
+    .lini-scope-b31c3444 .lini-store { fill: #feedca; stroke: #6d3b00; color: #6d3b00; }
+    .lini-scope-b31c3444 .lini-link { fill: none; stroke: #747474; stroke-width: 2; stroke-dasharray: none; }
+    .lini-scope-b31c3444 .lini-link-label { fill: currentColor; stroke: none; text-anchor: middle; font-size: 11px; font-weight: 400; }
+    .lini-scope-b31c3444 .lini-cut-bg { fill: white; stroke: none; }
+    .lini-scope-b31c3444 .lini-cut { fill: black; stroke: none; }
+    .lini-scope-b31c3444 .lini-marker { fill: #444; stroke: none; }
+    .lini-scope-b31c3444 .lini-link .lini-marker { fill: #747474; }
+    .lini-scope-b31c3444 .lini-style-read { stroke: #008e85; }
+    .lini-scope-b31c3444 .lini-style-read .lini-marker { fill: #008e85; }
+    .lini-scope-b31c3444 .lini-style-listen { stroke: #6e62cc; }
+    .lini-scope-b31c3444 .lini-style-listen .lini-marker { fill: #6e62cc; }
+    .lini-scope-b31c3444 .lini-style-add { stroke: #b8476e; }
+    .lini-scope-b31c3444 .lini-style-add .lini-marker { fill: #b8476e; }
+  </style>
+  <defs/>
+  <rect class="lini-canvas" x="-318.8725" y="-211.5" width="622.5135" height="385.5"/>
+  <g class="lini-scene">
+    <g class="lini-node lini-row lini-block" transform="translate(0,-121.5)">
+      <rect x="-232.0675" y="-28.5" width="464.135" height="57" rx="0" ry="0"/>
+      <g class="lini-node lini-dev lini-box lini-block" data-id="mac" transform="translate(-135.52,0)">
+        <rect x="-95.5475" y="-27.5" width="191.095" height="55" rx="8" ry="8"/>
+        <text class="lini-text" x="0" y="0" dy="0.358em">Zenmark on your Mac</text>
+      </g>
+      <g class="lini-node lini-store lini-cyl" data-id="icloud" transform="translate(136.5475,0)">
+        <path d="M -94.52 -22 L -94.52 22 A 94.52 5.5 0 0 0 94.52 22 L 94.52 -22 A 94.52 5.5 0 0 0 -94.52 -22 Z"/>
+        <ellipse cx="0" cy="-22" rx="94.52" ry="5.5"/>
+        <text class="lini-text" x="0" y="1.71" dy="0.358em">Folder in iCloud Drive</text>
+      </g>
+    </g>
+    <g class="lini-node lini-group lini-block" data-id="phone" transform="translate(0,50.5)">
+      <rect x="-262.3725" y="-99" width="524.745" height="198" rx="8" ry="8"/>
+      <g class="lini-node lini-row lini-block" transform="translate(0,-50.5)">
+        <rect x="-242.3725" y="-28.5" width="484.745" height="57" rx="0" ry="0"/>
+        <g class="lini-node lini-store lini-cyl" data-id="mirror" transform="translate(-178.3075,0)">
+          <path d="M -63.065 -22 L -63.065 22 A 63.065 5.5 0 0 0 63.065 22 L 63.065 -22 A 63.065 5.5 0 0 0 -63.065 -22 Z"/>
+          <ellipse cx="0" cy="-22" rx="63.065" ry="5.5"/>
+          <text class="lini-text" x="0" y="1.71" dy="0.358em">Offline copy</text>
+        </g>
+        <g class="lini-node lini-eng lini-box lini-block" data-id="engine" transform="translate(25.695,0)">
+          <rect x="-68.9375" y="-27.5" width="137.875" height="55" rx="8" ry="8"/>
+          <text class="lini-text" x="0" y="0" dy="0.358em">zenmd engine</text>
+        </g>
+        <g class="lini-node lini-dev lini-box lini-block" data-id="page" transform="translate(204.0025,0)">
+          <rect x="-37.37" y="-27.5" width="74.74" height="55" rx="8" ry="8"/>
+          <text class="lini-text" x="0" y="0" dy="0.358em">Page</text>
+        </g>
+      </g>
+      <g class="lini-node lini-row lini-block" transform="translate(0,50.5)">
+        <rect x="-239.755" y="-28.5" width="479.51" height="57" rx="0" ry="0"/>
+        <g class="lini-node lini-voice lini-box lini-block" data-id="mic" transform="translate(-181.2925,0)">
+          <rect x="-57.4625" y="-27.5" width="114.925" height="55" rx="8" ry="8"/>
+          <text class="lini-text" x="0" y="0" dy="0.358em">Voice note</text>
+        </g>
+        <g class="lini-node lini-eng lini-box lini-block" data-id="script" transform="translate(15.9,0)">
+          <rect x="-67.73" y="-27.5" width="135.46" height="55" rx="8" ry="8"/>
+          <text class="lini-text" x="0" y="0" dy="0.358em">Speech script</text>
+        </g>
+        <g class="lini-node lini-dev lini-box lini-block" data-id="player" transform="translate(197.1925,0)">
+          <rect x="-41.5625" y="-27.5" width="83.125" height="55" rx="8" ry="8"/>
+          <text class="lini-text" x="0" y="0" dy="0.358em">Player</text>
+        </g>
+      </g>
+      <g class="lini-node lini-caption lini-block" transform="translate(-220.7625,-113)">
+        <rect x="-41.61" y="-6" width="83.22" height="12" rx="0" ry="0"/>
+        <text class="lini-text" x="0" y="0" dy="0.358em">On your iPhone</text>
+      </g>
+    </g>
+  </g>
+  <g class="lini-links">
+    <g class="lini-link" data-from="mac" data-to="icloud">
+      <path d="M -35.4725 -121.5 L 37.5275 -121.5"/>
+      <polygon class="lini-marker lini-marker-arrow" points="-39.4725,-121.5 -30.4725,-126 -30.4725,-117"/>
+      <polygon class="lini-marker lini-marker-arrow" points="41.5275,-121.5 32.5275,-117 32.5275,-126"/>
+    </g>
+    <g class="lini-link lini-style-read" data-from="icloud" data-to="phone.mirror">
+      <mask id="lini-label-cut-3e527621" maskUnits="userSpaceOnUse" x="-280.8725" y="-168" width="411.42" height="170"><rect class="lini-cut-bg" x="-280.8725" y="-168" width="411.42" height="170"/><rect class="lini-cut" x="-184.0435" y="-173.15" width="31.262" height="14.3"/></mask>
+      <path d="M 128.5475 -150 L 128.5475 -150 A 16 16 0 0 0 112.5475 -166 L -262.8725 -166 A 16 16 0 0 0 -278.8725 -150 L -278.8725 -16 A 16 16 0 0 0 -262.8725 0 L -245.8725 0" mask="url(#lini-label-cut-3e527621)"/>
+      <polygon class="lini-marker lini-marker-arrow" points="-241.8725,0 -250.8725,4.5 -250.8725,-4.5"/>
+      <text class="lini-link-label" x="-168.4125" y="-166" dy="0.358em">copy</text>
+    </g>
+    <g class="lini-link lini-style-read" data-from="phone.mirror" data-to="phone.engine">
+      <path d="M -114.2425 0 L -47.7425 0"/>
+      <polygon class="lini-marker lini-marker-arrow" points="-43.7425,0 -52.7425,4.5 -52.7425,-4.5"/>
+    </g>
+    <g class="lini-link lini-style-read" data-from="phone.engine" data-to="phone.page">
+      <path d="M 95.6325 0 L 162.1325 0"/>
+      <polygon class="lini-marker lini-marker-arrow" points="166.1325,0 157.1325,4.5 157.1325,-4.5"/>
+    </g>
+    <g class="lini-link lini-style-listen" data-from="phone.engine" data-to="phone.script">
+      <path d="M 20.7975 28.5 L 20.7975 69"/>
+      <polygon class="lini-marker lini-marker-arrow" points="20.7975,73 16.2975,64 25.2975,64"/>
+    </g>
+    <g class="lini-link lini-style-listen" data-from="phone.script" data-to="phone.player">
+      <path d="M 84.63 101 L 151.13 101"/>
+      <polygon class="lini-marker lini-marker-arrow" points="155.13,101 146.13,105.5 146.13,96.5"/>
+    </g>
+    <g class="lini-link lini-style-listen" data-from="phone.player" data-to="phone.page">
+      <mask id="lini-label-cut-9e606a74" maskUnits="userSpaceOnUse" x="237.755" y="-2" width="22.6175" height="105"><rect class="lini-cut-bg" x="237.755" y="-2" width="22.6175" height="105"/><rect class="lini-cut" x="233.804" y="44.6588" width="49.137" height="14.3"/></mask>
+      <path d="M 239.755 101 L 242.3725 101 A 16 16 0 0 0 258.3725 85 L 258.3725 12.5 A 12.5 12.5 0 0 0 245.8725 0 L 245.8725 0" mask="url(#lini-label-cut-9e606a74)"/>
+      <polygon class="lini-marker lini-marker-arrow" points="241.8725,0 250.8725,-4.5 250.8725,4.5"/>
+      <text class="lini-link-label" x="258.3725" y="51.8088" dy="0.358em">highlight</text>
+    </g>
+    <g class="lini-link lini-style-add" data-from="phone.mic" data-to="icloud">
+      <mask id="lini-label-cut-77eba1c7" maskUnits="userSpaceOnUse" x="-296.8725" y="-184" width="443.42" height="287"><rect class="lini-cut-bg" x="-296.8725" y="-184" width="443.42" height="287"/><rect class="lini-cut" x="-184.0435" y="-173.15" width="31.262" height="14.3"/><rect class="lini-cut" x="-250.5952" y="-189.15" width="44.748" height="14.3"/></mask>
+      <path d="M -239.755 101 L -278.8725 101 A 16 16 0 0 1 -294.8725 85 L -294.8725 -150 A 32 32 0 0 1 -262.8725 -182 L 116.0475 -182 A 28.5 28.5 0 0 1 144.5475 -153.5 L 144.5475 -153.5" mask="url(#lini-label-cut-77eba1c7)"/>
+      <polygon class="lini-marker lini-marker-arrow" points="144.5475,-149.5 140.0475,-158.5 149.0475,-158.5"/>
+      <text class="lini-link-label" x="-228.2212" y="-182" dy="0.358em">new file</text>
+    </g>
+  </g>
+</svg>
