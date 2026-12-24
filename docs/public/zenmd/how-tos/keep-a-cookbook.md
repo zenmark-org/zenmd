@@ -14,7 +14,7 @@ scale to the number of people you cook for.
    ```sh
    zenmd new page recipes/soups/bean-soup.md --template recipe --set prep=15m --set cook=40m
    ```
-   It shows on the category's page and in the sidebar by itself.
+   It shows on the category's page and in the sidebar by itself. From a photo or a text file, choose **File › New from Photo or File…**: see [Import a recipe](import-a-recipe.md).
 3. Write the ingredients inside `:::ingredients`, one per line, amount first. The servings above the list scale them. See [ingredients](../reference/plugins/ingredients.md).
 4. Add photos. Put them in an `images` folder beside the recipe. The dish goes in the frontmatter, as `cover: images/bean-soup.jpg`. A step's photo goes under the step, as `![Chopped vegetables](images/bean-soup-1.jpg)`, indented like the step's text.
 5. Plan a meal: make a page in `menus/` and link each dish to its recipe.

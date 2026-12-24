@@ -38,6 +38,7 @@ const (
 type menuActions struct {
 	NewSite, NewPage, Open, Settings   func()
 	OpenEnclosing, CloseFolder         func()
+	ImportPage                         func()
 	BuildWebsite, PrintPage, PrintSite func()
 	Find, FindNext, FindPrevious       func()
 	// InstallCLI is Zenmark > Install Command Line Tool…; it calls refresh when it is done, so the
@@ -75,6 +76,8 @@ func (a menuActions) forLabel(label string) func() {
 		return a.FindPrevious
 	case labelNewPage:
 		return a.NewPage
+	case labelImportPage:
+		return a.ImportPage
 	case labelOpen:
 		return a.Open
 	case labelOpenEnclosing:
@@ -112,6 +115,7 @@ const (
 	labelSelectionActions = "Selection Actions…"
 	labelAgentPanel       = "Agent Panel"
 	labelNewPage          = "New Page…"
+	labelImportPage       = "New from Photo or File…"
 	labelOpen             = "Open…"
 	labelOpenEnclosing    = "Open Enclosing Folder"
 	labelCloseFolder      = "Close Folder"
@@ -160,6 +164,7 @@ func menuSpecForOS(dev bool, features []string, goos string) []menuItem {
 	file := cat(
 		when(has("newsite"), menuItem{Label: labelNewSite, Accel: "CmdOrCtrl+Shift+N"}, sep),
 		when(has("editor"), menuItem{Label: labelNewPage, Accel: "CmdOrCtrl+N"}),
+		when(has("editor") && has("agents"), menuItem{Label: labelImportPage}),
 		[]menuItem{
 			{Label: labelOpen, Accel: "CmdOrCtrl+O"},
 			{Label: labelOpenEnclosing, Accel: "CmdOrCtrl+Shift+O"},

@@ -4,7 +4,7 @@
 // editor under a small header.
 import type { Api, NavNode, Workspace } from "../api";
 import {
-  AGENT_BUTTON, AGENT_PANEL, applyAppTheme, button, closeWindowKey, createAgentPanel, createSidePanelHost, icon, OPEN_AGENT_SETTINGS, createHistory, createInspector, fileName, FIND_ON_PAGE, INSPECTOR_CONSOLE, createLayout, createOpening, createStore, developerEnabled, el, followDeveloper, hasFeature, isSingle, mountPreview, mountSingleSidebar, reloadKey, shellAction, windowTitle,
+  AGENT_BUTTON, AGENT_PANEL, applyAppTheme, button, closeWindowKey, createAgentPanel, createSidePanelHost, icon, OPEN_AGENT_SETTINGS, createHistory, createInspector, fileName, FIND_ON_PAGE, INSPECTOR_CONSOLE, createLayout, createOpening, createStore, developerEnabled, el, followDeveloper, hasFeature, isSingle, mountPreview, mountSingleSidebar, reloadKey, shellAction, showStatus, windowTitle,
   type AgentPanel, type Ctx, type Feature, type Inspector, type Layout, type SidePanelHost, type Store,
 } from "@zenmd/kit";
 import { navSideRow, railSwitchRow } from "@zenmd/kit/shell/layout";
@@ -20,6 +20,7 @@ import { registerBuildSite } from "./buildsite";
 import { installPagePrint } from "@zenmd/runtime/print/page";
 import { installImageZoom, type ImageZoom } from "@zenmd/runtime/zoom/zoom";
 import { openNewPage, type NewPageDialog } from "./newpage";
+import { openImportPage, type ImportPageDialog } from "./importpage";
 import { openNewTerm, type NewTermDialog } from "./newterm";
 import { openAddSection, type BlueprintDialog } from "./blueprintactions";
 import { openNewSite, type NewSiteDialog, type SiteApi } from "./newsite";
@@ -257,6 +258,7 @@ export function createShell(root: HTMLElement, { api, features, search, random =
     settings = null;
     homeSettings = false;
     newPage?.close();
+    importPage?.close();
     addSection?.close();
     newTerm?.close();
     agentPanel?.destroy();
@@ -282,6 +284,33 @@ export function createShell(root: HTMLElement, { api, features, search, random =
       },
       onClose: () => { newPage = null; },
     });
+  }
+
+  let importPage: ImportPageDialog | null = null;
+  let importPicking = false;
+  /** File › New from Photo or File…: the file chooser, then the import dialog (engine/page-import). */
+  async function showImportPage(): Promise<void> {
+    const can = () => !destroyed && kind.kind === "main" && !!layout && !importPage && !newPage && hasFeature(api, "editor") && hasFeature(api, "agents") && !isSingle(store.get().workspace);
+    if (!can() || importPicking) return;
+    importPicking = true;
+    const root = store.get().workspace?.root;
+    const path = store.get().path;
+    try {
+      const files = await api.pickImport();
+      if (!files.id) return;
+      if (!can() || store.get().workspace?.root !== root) return void (await api.cancelImport(files.id));
+      importPage = openImportPage({
+        api, doc, files,
+        folder: path.includes("/") ? path.slice(0, path.lastIndexOf("/") + 1) : "",
+        onSaved: (saved) => navigate(saved),
+        onClose: () => { importPage = null; },
+        onSetUpAgent: () => { openSettings(); settings?.open("agents"); },
+      });
+    } catch (err) {
+      showStatus(doc, err instanceof Error ? err.message : String(err), { error: true });
+    } finally {
+      importPicking = false;
+    }
   }
 
   let addSection: BlueprintDialog | null = null;
@@ -726,7 +755,7 @@ export function createShell(root: HTMLElement, { api, features, search, random =
       e.stopImmediatePropagation();
       return;
     }
-    if (e.key === "Escape" && settings && !newPage && !e.defaultPrevented) {
+    if (e.key === "Escape" && settings && !newPage && !importPage && !e.defaultPrevented) {
       e.preventDefault();
       closeSettings();
       return;
@@ -760,6 +789,7 @@ export function createShell(root: HTMLElement, { api, features, search, random =
   // Go closes the editor windows before it opens another folder.
   // ⌘N with the focus in the Agent panel starts a new conversation there; anywhere else it is File › New Page….
   const offNewPage = api.on("menu:new-page", () => { if (agentPanel?.hasFocus()) agentPanel.newConversation(); else showNewPage(); });
+  const offImportPage = api.on("menu:new-from-file", () => void showImportPage());
   // File › New from Blueprint… works from the welcome screen and from an open folder.
   const offNewSite = siteApi ? siteApi.on("menu:new-site", () => showNewSite()) : () => {};
   // Zen › Settings… (⌘,) from any window: Go shows the main window first.
@@ -841,6 +871,7 @@ export function createShell(root: HTMLElement, { api, features, search, random =
       doc.removeEventListener("keydown", onKey);
       offWorkspace();
       offNewPage();
+      offImportPage();
       offNewSite();
       newSite?.close();
       offSettings();

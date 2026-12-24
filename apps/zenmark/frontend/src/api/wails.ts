@@ -619,6 +619,47 @@ const api: Api = {
     const list = ((await call(Zen.Agents())) as Raw[] | null) ?? [];
     return list.map((x) => { const a: Raw = x ?? {}; return { id: String(a.id ?? ""), command: String(a.command ?? ""), found: Boolean(a.found), default: Boolean(a.default), allowed: Boolean(a.allowed), preset: Boolean(a.preset), kind: a.kind === "endpoint" ? "endpoint" as const : a.kind === "preset" || a.preset ? "preset" as const : "run" as const, endpoint: a.endpoint ? String(a.endpoint) : undefined, model: a.model ? String(a.model) : undefined, ...(typeof a.maxTokens === "number" && a.maxTokens > 0 ? { maxTokens: a.maxTokens } : {}) }; });
   },
+  async pickImport() {
+    const r = ((await call(Zen.PickImport())) as Raw | null) ?? {};
+    return {
+      id: String(r.id ?? ""),
+      kind: r.kind === "text" ? "text" as const : "photos" as const,
+      files: ((r.files as Raw[] | null) ?? []).map((f) => ({ name: String(f?.name ?? ""), photo: String(f?.photo ?? "") })),
+      templates: ((r.templates as Raw[] | null) ?? []).map((t) => ({ id: String(t?.id ?? ""), name: String(t?.name ?? ""), dish: Boolean(t?.dish), original: Boolean(t?.original) })),
+      keepOriginal: Boolean(r.keepOriginal),
+    };
+  },
+  async importTemplateFor(folder) {
+    return String((await call(Zen.ImportTemplateFor(folder))) ?? "");
+  },
+  async importPrompt(id, o) {
+    return String((await call(Zen.ImportPrompt(id, o))) ?? "");
+  },
+  async importAllow(id, o) {
+    await call(Zen.ImportAllow(id, o));
+  },
+  async startImport(id, o) {
+    return String((await call(Zen.StartImport(id, o))) ?? "");
+  },
+  async importDraft(id) {
+    const r = ((await call(Zen.ImportDraft(id))) as Raw | null) ?? {};
+    return {
+      folder: String(r.folder ?? ""),
+      name: String(r.name ?? ""),
+      text: String(r.text ?? ""),
+      folders: ((r.folders as Raw[] | null) ?? []).map((f) => ({ path: String(f?.path ?? ""), title: String(f?.title ?? "") })),
+      check: strings(r.check),
+    };
+  },
+  async importName(id, folder, name) {
+    return String((await call(Zen.ImportName(id, folder, name))) ?? "");
+  },
+  async saveImport(id, s) {
+    return String((await call(Zen.SaveImport(id, s))) ?? "");
+  },
+  async cancelImport(id) {
+    await call(Zen.CancelImport(id));
+  },
   async agentPrompt(r) {
     return String((await call(Zen.AgentPrompt(r as never))) ?? "");
   },
@@ -730,7 +771,7 @@ const api: Api = {
       if (list.length) fn(list);
     });
   },
-  on(event: "workspace:changed" | "page:changed" | "workspace:opened" | "page:draft" | "plugin:stream" | "plugins:changed" | "layouts:changed" | "menu:new-page" | "menu:settings" | "menu:close-folder" | "workspace:opening" | "menu:new-site" | "menu:build-website" | "build:progress" | "pdf:export" | "menu:print-page" | "menu:find" | "menu:find-next" | "menu:find-previous" | "menu:zoom-in" | "menu:zoom-out" | "menu:zoom-reset" | "menu:search-folder" | "menu:selection-actions" | "menu:agent-panel" | "dictionary:changed" | "agents:changed" | "catalog:changed" | "menu:updates" | "updates:changed" | "agent:output", fn: (p: any) => void): () => void {
+  on(event: "workspace:changed" | "page:changed" | "workspace:opened" | "page:draft" | "plugin:stream" | "plugins:changed" | "layouts:changed" | "menu:new-page" | "menu:new-from-file" | "menu:settings" | "menu:close-folder" | "workspace:opening" | "menu:new-site" | "menu:build-website" | "build:progress" | "pdf:export" | "menu:print-page" | "menu:find" | "menu:find-next" | "menu:find-previous" | "menu:zoom-in" | "menu:zoom-out" | "menu:zoom-reset" | "menu:search-folder" | "menu:selection-actions" | "menu:agent-panel" | "dictionary:changed" | "agents:changed" | "catalog:changed" | "menu:updates" | "updates:changed" | "agent:output", fn: (p: any) => void): () => void {
     if (event === "agent:output") {
       return Events.On("agent:output", (e: { data: unknown }) => {
         const d = payload(e.data) as { id?: unknown; text?: unknown; done?: unknown; error?: unknown } | null;
@@ -741,6 +782,7 @@ const api: Api = {
     if (event === "menu:updates") return Events.On("menu:updates", () => fn(undefined));
     if (event === "updates:changed") return Events.On("updates:changed", (e: { data: unknown }) => fn(updateStatus(payload(e.data) as Raw)));
     if (event === "menu:new-page") return Events.On("menu:new-page", () => fn(undefined));
+    if (event === "menu:new-from-file") return Events.On("menu:new-from-file", () => fn(undefined));
     if (event === "menu:settings") return Events.On("menu:settings", () => fn(undefined));
     if (event === "menu:close-folder") return Events.On("menu:close-folder", () => fn(undefined));
     if (event === "menu:new-site") return Events.On("menu:new-site", () => fn(undefined));

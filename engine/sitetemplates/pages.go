@@ -52,6 +52,7 @@ type PageTemplate struct {
 	Fields                                 []PageField
 	Outline                                []OutlineItem // its structure:, empty without one
 	Skeleton                               string
+	ImportHint                             string // import: { hint }, a hint for the agent that reads a photo or a file (engine/page-import)
 	Update                                 string // a newer built-in version than the installed copy ("" for none)
 	Err                                    string // the file cannot be read: why
 }
@@ -65,6 +66,7 @@ type pageDoc struct {
 	Category    any       `yaml:"category"`
 	Plugins     yaml.Node `yaml:"plugins"`
 	Skeleton    string    `yaml:"skeleton"`
+	Import      yaml.Node `yaml:"import"`
 	Fields      yaml.Node `yaml:"fields"`
 	Structure   yaml.Node `yaml:"structure"`
 }
@@ -90,6 +92,12 @@ func parsePage(id string, data []byte) PageTemplate {
 		return PageTemplate{ID: id, Name: id, Err: err.Error()}
 	}
 	p.Plugins = plugins
+	var imp struct {
+		Hint string `yaml:"hint"`
+	}
+	if d.Import.Decode(&imp) == nil { // anything else than a mapping with a hint is no hint
+		p.ImportHint = strings.TrimSpace(imp.Hint)
+	}
 	if p.Name == "" {
 		p.Name = id
 	}

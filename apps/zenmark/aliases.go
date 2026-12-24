@@ -71,6 +71,8 @@ const (
 	// EventNewPage asks the main window to show the New Page dialog (File >
 	// New Page…, Cmd+N). No payload.
 	EventNewPage = "menu:new-page"
+	// EventImportPage asks the main window to start New from Photo or File… (File menu, engine/page-import). No payload.
+	EventImportPage = "menu:new-from-file"
 	// EventBuildWebsite asks the main window to show the Build Website dialog
 	// (File > Build Website…, Shift+Cmd+B). No payload.
 	EventBuildWebsite = "menu:build-website"

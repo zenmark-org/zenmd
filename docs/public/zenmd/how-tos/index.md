@@ -7,6 +7,7 @@ tagline: Steps for one real task
 - [Start from a blueprint](start-from-a-blueprint.md)
 - [Plan work with specs](plan-work-with-specs.md)
 - [Keep a cookbook](keep-a-cookbook.md)
+- [Import a recipe from a photo or a file](import-a-recipe.md)
 - [Export a website](export-a-website.md)
 - [Export a PDF](export-a-pdf.md)
 - [Open one file](open-one-file.md)

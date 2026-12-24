@@ -22,6 +22,16 @@ func SetCheck(src []byte, id string, on bool) ([]byte, error) {
 	if !isCheck(id) {
 		return nil, fmt.Errorf("%q is not a check", id)
 	}
+	return setSwitch(src, "check", id, on)
+}
+
+// SetImportKeepOriginal sets import.keep-original in the text of a config file, as SetCheck sets a check.
+func SetImportKeepOriginal(src []byte, on bool) ([]byte, error) {
+	return setSwitch(src, "import", "keep-original", on)
+}
+
+// setSwitch sets the boolean <section>.<id> and changes nothing else.
+func setSwitch(src []byte, section, id string, on bool) ([]byte, error) {
 	bom, text := "", string(src)
 	if strings.HasPrefix(text, "\xEF\xBB\xBF") {
 		bom, text = text[:3], text[3:]
@@ -51,12 +61,12 @@ func SetCheck(src []byte, id string, on bool) ([]byte, error) {
 	var out []fmLine
 	switch {
 	case len(doc.Content) == 0:
-		out = appendLines(lines, fmLine{"check:", eol}, block("  "))
+		out = appendLines(lines, fmLine{section + ":", eol}, block("  "))
 	case doc.Content[0].Kind != yaml.MappingNode:
 		return nil, errors.New("the settings file must be a mapping of settings; edit it by hand")
 	default:
 		var err error
-		out, err = editCheck(lines, doc.Content[0], id, on, eol, block, appendLines)
+		out, err = editCheck(lines, doc.Content[0], section, id, on, eol, block, appendLines)
 		if err != nil {
 			return nil, err
 		}
@@ -65,31 +75,31 @@ func SetCheck(src []byte, id string, on bool) ([]byte, error) {
 		}
 	}
 	result := bom + joinLines(out)
-	if err := checkCheckEdit(text, result[len(bom):], id, on); err != nil {
+	if err := checkCheckEdit(text, result[len(bom):], section, id, on); err != nil {
 		return nil, err
 	}
 	return []byte(result), nil
 }
 
 // editCheck returns the new lines, or nil when nothing changes.
-func editCheck(lines []fmLine, top *yaml.Node, id string, on bool, eol string,
+func editCheck(lines []fmLine, top *yaml.Node, section, id string, on bool, eol string,
 	block func(string) fmLine, appendLines func([]fmLine, ...fmLine) []fmLine) ([]fmLine, error) {
 
 	var key, val *yaml.Node
 	for i := 0; i+1 < len(top.Content); i += 2 {
-		if top.Content[i].Value == "check" {
+		if top.Content[i].Value == section {
 			key, val = top.Content[i], top.Content[i+1]
 		}
 	}
 	if key == nil {
-		return appendLines(lines, fmLine{"check:", eol}, block("  ")), nil
+		return appendLines(lines, fmLine{section + ":", eol}, block("  ")), nil
 	}
 	if val.Kind == yaml.AliasNode || val.Anchor != "" || key.Anchor != "" {
-		return nil, errors.New("check in the settings file uses an alias; edit it by hand")
+		return nil, errors.New(section + " in the settings file uses an alias; edit it by hand")
 	}
 	at := key.Line - 1
 	if at < 0 || at >= len(lines) {
-		return nil, errors.New("could not place check in the settings file; edit it by hand")
+		return nil, errors.New("could not place " + section + " in the settings file; edit it by hand")
 	}
 	value := strconv.FormatBool(on)
 	nl := func(l fmLine) string {
@@ -102,13 +112,13 @@ func editCheck(lines []fmLine, top *yaml.Node, id string, on bool, eol string,
 	switch {
 	case val.Kind == yaml.ScalarNode && val.Tag == "!!null":
 		out := append([]fmLine(nil), lines...)
-		out[at] = fmLine{"check:", nl(lines[at])}
+		out[at] = fmLine{section + ":", nl(lines[at])}
 		return splice(out, at+1, at+1, []fmLine{block("  ")}), nil
 
 	case val.Kind == yaml.MappingNode && val.Style&yaml.FlowStyle != 0:
 		l := lines[at].text
 		if strings.Count(l, "{") != strings.Count(l, "}") {
-			return nil, errors.New("check in the settings file spans several lines; edit it by hand")
+			return nil, errors.New(section + " in the settings file spans several lines; edit it by hand")
 		}
 		var kept []*yaml.Node
 		found := false
@@ -131,7 +141,7 @@ func editCheck(lines []fmLine, top *yaml.Node, id string, on bool, eol string,
 			return nil, err
 		}
 		out := append([]fmLine(nil), lines...)
-		out[at] = fmLine{"check: " + string(bytes.TrimSpace(b)), nl(lines[at])}
+		out[at] = fmLine{section + ": " + string(bytes.TrimSpace(b)), nl(lines[at])}
 		return out, nil
 
 	case val.Kind == yaml.MappingNode:
@@ -145,14 +155,14 @@ func editCheck(lines []fmLine, top *yaml.Node, id string, on bool, eol string,
 				continue
 			}
 			if v.Kind != yaml.ScalarNode || v.Anchor != "" {
-				return nil, errors.New("check." + id + " in the settings file is not a simple value; edit it by hand")
+				return nil, errors.New(section + "." + id + " in the settings file is not a simple value; edit it by hand")
 			}
 			if b, ok := boolOf(v); ok && b == on {
 				return nil, nil
 			}
 			d := k.Line - 1
 			if d < 0 || d >= len(lines) || v.Line != k.Line {
-				return nil, errors.New("could not place check." + id + " in the settings file; edit it by hand")
+				return nil, errors.New("could not place " + section + "." + id + " in the settings file; edit it by hand")
 			}
 			_, rest, _ := strings.Cut(lines[d].text, ":")
 			_, comment := splitComment(rest)
@@ -162,7 +172,7 @@ func editCheck(lines []fmLine, top *yaml.Node, id string, on bool, eol string,
 		}
 		return splice(append([]fmLine(nil), lines...), at+1, at+1, []fmLine{block(indent)}), nil
 	}
-	return nil, errors.New("check in the settings file must be a mapping; edit it by hand")
+	return nil, errors.New(section + " in the settings file must be a mapping; edit it by hand")
 }
 
 func boolOf(n *yaml.Node) (bool, bool) {
@@ -173,8 +183,8 @@ func boolOf(n *yaml.Node) (bool, bool) {
 	return b, true
 }
 
-// checkCheckEdit decodes both texts and requires the only difference to be check.<id>.
-func checkCheckEdit(before, after, id string, on bool) error {
+// checkCheckEdit decodes both texts and requires the only difference to be <section>.<id>.
+func checkCheckEdit(before, after, section, id string, on bool) error {
 	b, err := decodeMap([]byte(before))
 	if err != nil {
 		return errors.New("the settings file is not valid YAML; edit it by hand")
@@ -189,12 +199,12 @@ func checkCheckEdit(before, after, id string, on bool) error {
 	if a == nil {
 		a = map[string]any{}
 	}
-	m, _ := b["check"].(map[string]any)
+	m, _ := b[section].(map[string]any)
 	if m == nil {
 		m = map[string]any{}
 	}
 	m[id] = on
-	b["check"] = m
+	b[section] = m
 	if !reflect.DeepEqual(a, b) {
 		return errors.New("the change to the settings file could not be made safely; edit it by hand")
 	}

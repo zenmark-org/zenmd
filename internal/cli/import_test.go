@@ -1,0 +1,211 @@
+package cli
+
+import (
+	"bytes"
+	"image"
+	"image/jpeg"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/zenmark-org/zenmd/builtins/blueprints"
+	"github.com/zenmark-org/zenmd/builtins/pagetemplates"
+	"github.com/zenmark-org/zenmd/engine/sitetemplates"
+)
+
+const importAnswer = `---
+_folder: Soups
+_unsure: ["the salt"]
+prep: 15m
+cook: 1h
+---
+# Bean soup
+
+A thick soup for a cold day.
+
+## Ingredients
+
+:::ingredients
+- 500 g white beans
+- 1 onion
+:::
+
+## Method
+
+1. Soak the beans overnight.
+2. Cook them with the onion.
+`
+
+// importEnv is a throwaway home with a command-line agent that answers with the file answer, and a fresh cookbook.
+type importEnv struct {
+	*askEnv
+	root, answer, note string
+}
+
+func newImportEnv(t *testing.T) *importEnv {
+	t.Helper()
+	e := &importEnv{askEnv: newAskEnv(t)}
+	e.answer = filepath.Join(e.bin, "answer")
+	e.say(importAnswer)
+	e.script("agent", "cat > '"+e.input+"'\ntouch '"+e.marker+"'\ncat '"+e.answer+"'\n")
+	list, _ := sitetemplates.Builtins(blueprints.FS)
+	i := slices.IndexFunc(list, func(x sitetemplates.Template) bool { return x.ID == "cookbook" })
+	if i < 0 {
+		t.Fatal("no cookbook")
+	}
+	list[i].PageSource = pagetemplates.FS
+	e.root = filepath.Join(t.TempDir(), "book")
+	if _, err := sitetemplates.Create(list[i], e.root, map[string]string{"title": "Our kitchen", "examples": "false"}); err != nil {
+		t.Fatal(err)
+	}
+	e.note = filepath.Join(t.TempDir(), "voice-note.md")
+	e.put(e.note, "bean soup, 500 g white beans, one onion")
+	return e
+}
+
+func (e *importEnv) put(path, text string) {
+	if err := os.WriteFile(path, []byte(text), 0o644); err != nil {
+		e.t.Fatal(err)
+	}
+}
+
+func (e *importEnv) say(answer string) { e.put(e.answer, answer) }
+
+func (e *importEnv) photo(name string) string {
+	var b bytes.Buffer
+	if err := jpeg.Encode(&b, image.NewRGBA(image.Rect(0, 0, 30, 20)), nil); err != nil {
+		e.t.Fatal(err)
+	}
+	p := filepath.Join(e.t.TempDir(), name)
+	e.put(p, b.String())
+	return p
+}
+
+func (e *importEnv) run(args ...string) (int, string, string) {
+	var out, errOut bytes.Buffer
+	code := Run(append([]string{"import"}, args...), e.root, &out, &errOut, nil, nil, nil, nil)
+	return code, out.String(), errOut.String()
+}
+
+func TestImportPrint(t *testing.T) {
+	e := newImportEnv(t)
+	// not allowed and no terminal: nothing is sent
+	code, out, errText := e.run(e.note)
+	if code != 1 || out != "" || e.ran() || !strings.Contains(errText, "--yes") {
+		t.Fatalf("%d %q %q", code, out, errText)
+	}
+	code, out, errText = e.run(e.note, "--yes")
+	if code != 0 || !strings.HasPrefix(out, "---\nlayout: recipe\n") || !strings.Contains(out, "# Bean soup\n") {
+		t.Fatalf("%d %q %q", code, out, errText)
+	}
+	for _, want := range []string{"recipes/soups/bean-soup.md", "To check", "Servings: not in the file, set to 4", "the salt"} {
+		if !strings.Contains(errText, want) {
+			t.Errorf("stderr lacks %q: %s", want, errText)
+		}
+	}
+	if _, err := os.Stat(filepath.Join(e.root, "recipes/soups/bean-soup.md")); err == nil {
+		t.Error("print wrote the page")
+	}
+	if !strings.Contains(e.sent(), "500 g white beans, one onion") {
+		t.Errorf("sent %q", e.sent())
+	}
+}
+
+func TestImportSave(t *testing.T) {
+	e := newImportEnv(t)
+	code, out, errText := e.run(e.note, "--save", "--yes")
+	if code != 0 || out != "recipes/soups/bean-soup.md\n" {
+		t.Fatalf("%d %q %q", code, out, errText)
+	}
+	code, out, _ = e.run(e.note, "--save", "--yes", "--folder", "recipes/mains", "--name", "stew")
+	if code != 0 || out != "recipes/mains/stew.md\n" {
+		t.Fatalf("%d %q", code, out)
+	}
+	// no category fits: exit 1, nothing written, the folders listed
+	e.say(strings.Replace(importAnswer, "_folder: Soups", "_folder: Puddings", 1))
+	code, out, errText = e.run(e.note, "--save", "--yes", "--name", "lost")
+	if code != 1 || out != "" || !strings.Contains(errText, "--folder") || !strings.Contains(errText, "recipes/soups") || !strings.Contains(errText, "recipes/desserts") {
+		t.Fatalf("%d %q %q", code, out, errText)
+	}
+	if m, _ := filepath.Glob(filepath.Join(e.root, "*", "*", "lost.md")); len(m) > 0 {
+		t.Error("written")
+	}
+	code, _, errText = e.run(e.note, "--folder", "recipes/nowhere", "--yes")
+	if code != 1 || !strings.Contains(errText, "recipes/soups") {
+		t.Errorf("%d %q", code, errText)
+	}
+}
+
+func TestImportRefusals(t *testing.T) {
+	e := newImportEnv(t)
+	for _, c := range []struct {
+		args []string
+		code int
+		msg  string
+	}{
+		{nil, 2, "zenmd import"},
+		{[]string{"--bogus", e.note}, 2, "unknown option"},
+		{[]string{e.note, "--template"}, 2, "--template"},
+		{[]string{"a.pdf", "--yes"}, 1, "JPEG, PNG"},
+		{[]string{e.note, e.note, "--yes"}, 1, "one text file"},
+		{[]string{e.note, "--template", "nope", "--yes"}, 2, "nope"},
+		{[]string{e.photo("a.jpg"), "--yes"}, 1, "This agent gets text only. Choose another agent for photos."},
+	} {
+		code, out, errText := e.run(c.args...)
+		if code != c.code || out != "" || !strings.Contains(errText, c.msg) || e.ran() {
+			t.Errorf("%v: %d %q %q", c.args, code, out, errText)
+		}
+	}
+	if code, out, _ := e.run("--help"); code != 0 || !strings.Contains(out, "--keep-original") {
+		t.Errorf("help: %d %s", code, out)
+	}
+}
+
+// A fake agent's recipe saved in a fresh cookbook has no problems in zenmd check: with a dish photo, the original kept
+// and a source.
+func TestCookbook(t *testing.T) {
+	e := newImportEnv(t)
+	// the claude preset takes photos: a script that answers as it does
+	line := `{"type":"result","is_error":false,"result":"` + strings.NewReplacer(`\`, `\\`, `"`, `\"`, "\n", `\n`).Replace(
+		strings.Replace(importAnswer, "prep: 15m", "prep: 15m\nsource: Bunica's notebook", 1)) + `"}`
+	e.put(e.answer, line+"\n")
+	e.script("claude", "cat > '"+e.input+"'\ncat '"+e.answer+"'\n")
+	e.config("agents:\n  default: c\n  commands:\n    c: { preset: claude }\n")
+	t.Setenv("PATH", e.bin+string(os.PathListSeparator)+os.Getenv("PATH"))
+	code, out, errText := e.run(e.photo("page.jpg"), "--dish", e.photo("dish.jpg"), "--keep-original", "--save", "--yes")
+	if code != 0 || out != "recipes/soups/bean-soup.md\n" {
+		t.Fatalf("%d %q %q", code, out, errText)
+	}
+	page, err := os.ReadFile(filepath.Join(e.root, "recipes/soups/bean-soup.md"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"cover: images/bean-soup.jpg", "../../assets/originals/bean-soup.jpg", "Bunica's notebook"} {
+		if !strings.Contains(string(page), want) {
+			t.Errorf("lacks %q:\n%s", want, page)
+		}
+	}
+	var checkOut, checkErr bytes.Buffer
+	code = Run([]string{"check", "--severity", "suggestion"}, e.root, &checkOut, &checkErr, nil, nil, nil, nil)
+	if code != 0 || strings.Contains(checkOut.String(), "recipes/soups/bean-soup.md") {
+		t.Errorf("check: %d\n%s%s", code, checkOut.String(), checkErr.String())
+	}
+	// the config key keeps the original without the flag
+	e.put(filepath.Join(e.root, ".zenmd.yml"), string(must(os.ReadFile(filepath.Join(e.root, ".zenmd.yml"))))+"\nimport:\n  keep-original: true\n")
+	code, out, errText = e.run(e.photo("page.jpg"), "--save", "--yes", "--name", "again")
+	if code != 0 {
+		t.Fatalf("%d %q %q", code, out, errText)
+	}
+	if _, err := os.Stat(filepath.Join(e.root, "assets/originals/again.jpg")); err != nil {
+		t.Error("import.keep-original was not read")
+	}
+}
+
+func must[T any](v T, err error) T {
+	if err != nil {
+		panic(err)
+	}
+	return v
+}

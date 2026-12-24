@@ -5,6 +5,8 @@ category: pages
 version: 1.2.0
 layout: recipe
 plugins: [ingredients]
+import:
+  hint: "One ingredient per line inside :::ingredients, amount first. One action per step in Method."
 fields:
   title:      { required: true }
   servings:   { type: int, required: true, default: "4" }

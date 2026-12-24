@@ -121,6 +121,10 @@ When a request is done:
 
 An answer that did not finish is never offered to Replace: a request that failed, was cancelled, was cut at the size limit or stopped because the agent was silent for two minutes shows its message instead, with **Try Again**. One request runs at a time; the others wait, and say so.
 
+## Make a page from a photo or a file
+
+**File › New from Photo or File…** (and `zenmd import`) hands a photo or a text file to the same agent and turns the answer into a page you check before it is saved. See [Import a recipe from a photo or a file](import-a-recipe.md). A photo has its own permission: an agent you allowed to receive text asks once more before its first photo.
+
 ## Check and manage agents
 
 Settings › Agents lists the agents of `config.yml` on the left. The right shows the command (or the server's address and model), whether its program was found (or whether the server answers), and four buttons:

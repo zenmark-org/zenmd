@@ -64,6 +64,7 @@ func TestMenuSpecProduction(t *testing.T) {
 		"New from Blueprint… [CmdOrCtrl+Shift+N]",
 		"-",
 		"New Page… [CmdOrCtrl+N]",
+		"New from Photo or File…",
 		"Open… [CmdOrCtrl+O]",
 		"Open Enclosing Folder [CmdOrCtrl+Shift+O]",
 		"Close Folder [CmdOrCtrl+Shift+W]",
@@ -144,7 +145,7 @@ func TestMenuRolesAndCustomItems(t *testing.T) {
 		"About Zenmark": "About", "Hide Zenmark": "Hide", "Hide Others": "HideOthers", "Show All": "UnHide", "Quit Zenmark": "Quit",
 		"Undo": "Undo", "Redo": "Redo", "Cut": "Cut", "Copy": "Copy", "Paste": "Paste", "Select All": "SelectAll",
 		"Minimise": "Minimise", "Zoom": "Zoom",
-		"Settings…": "", "New Page…": "", "Open…": "", "Open Enclosing Folder": "", "Close Folder": "",
+		"Settings…": "", "New Page…": "", "New from Photo or File…": "", "Open…": "", "Open Enclosing Folder": "", "Close Folder": "",
 	} {
 		if got, ok := roles[label]; !ok || got != role {
 			t.Errorf("%s: role %q (present %v), want %q", label, got, ok, role)
@@ -156,6 +157,7 @@ func TestMenuActions(t *testing.T) {
 	var calls []string
 	act := menuActions{
 		NewPage:       func() { calls = append(calls, "new") },
+		ImportPage:    func() { calls = append(calls, "import") },
 		Open:          func() { calls = append(calls, "open") },
 		OpenEnclosing: func() { calls = append(calls, "enclosing") },
 		Settings:      func() { calls = append(calls, "settings") },
@@ -168,14 +170,14 @@ func TestMenuActions(t *testing.T) {
 		FindNext:      func() { calls = append(calls, "find-next") },
 		FindPrevious:  func() { calls = append(calls, "find-previous") },
 	}
-	for _, label := range []string{"New Page…", "Open…", "Open Enclosing Folder", "Settings…", "New from Blueprint…", "Website…", "Print Page…", "PDF…", "Close Folder", "Find…", "Find Next", "Find Previous"} {
+	for _, label := range []string{"New Page…", "New from Photo or File…", "Open…", "Open Enclosing Folder", "Settings…", "New from Blueprint…", "Website…", "Print Page…", "PDF…", "Close Folder", "Find…", "Find Next", "Find Previous"} {
 		f := act.forLabel(label)
 		if f == nil {
 			t.Fatalf("no action for %s", label)
 		}
 		f()
 	}
-	if got := strings.Join(calls, ","); got != "new,open,enclosing,settings,site,build,print-page,print-site,close,find,find-next,find-previous" {
+	if got := strings.Join(calls, ","); got != "new,import,open,enclosing,settings,site,build,print-page,print-site,close,find,find-next,find-previous" {
 		t.Fatalf("calls = %s", got)
 	}
 	if act.forLabel("Quit Zenmark") != nil {
@@ -358,13 +360,13 @@ func TestMenuWithoutEditor(t *testing.T) {
 		t.Fatal("the editor menu lost New Page…")
 	}
 	for _, l := range without {
-		if strings.HasPrefix(l, "New Page") {
+		if strings.HasPrefix(l, "New Page") || strings.HasPrefix(l, "New from Photo") {
 			t.Errorf("read-only menu has %q", l)
 		}
 	}
 	var want []string
 	for _, l := range with {
-		if !strings.HasPrefix(l, "New Page") {
+		if !strings.HasPrefix(l, "New Page") && !strings.HasPrefix(l, "New from Photo") {
 			want = append(want, l)
 		}
 	}
@@ -388,11 +390,11 @@ func TestMenuPerFeature(t *testing.T) {
 		feature string
 		gone    []string // rows (prefix) that must not be there without the feature
 	}{
-		{"reader", []string{"Selection Actions…"}}, // the selection menu (ui/selection-menu)
-		{"agents", []string{"Agent Panel"}},        // the agent panel (ui/selection-menu, phase 2b)
+		{"reader", []string{"Selection Actions…"}},                     // the selection menu (ui/selection-menu)
+		{"agents", []string{"Agent Panel", "New from Photo or File…"}}, // the agent panel (ui/selection-menu, phase 2b)
 		{"nav", []string{"Search in Folder…"}},
 		{"find", []string{"> Find", "  Find…", "  Find Next", "  Find Previous"}},
-		{"editor", []string{"New Page…"}},
+		{"editor", []string{"New Page…", "New from Photo or File…"}},
 		{"inspector", nil},
 		{"print", []string{"Print Page…", "  PDF…"}},
 		{"export", []string{"> Export", "  Website…", "  PDF…"}},

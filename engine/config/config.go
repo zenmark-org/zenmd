@@ -50,6 +50,7 @@ type Config struct {
 	dialects   []string            // markdown.dialects of the folder's .zenmd.yml
 	logo       string              // logo: a folder-relative image path (the folder's, else the global one)
 	navFolders string              // nav.folders: "off" turns folder groups in the sidebar off; "" and "auto" leave them on
+	importKeep bool                // import.keep-original: keep the original of an imported page (engine/page-import)
 	checks     map[string]bool     // check: the switches the files set (spelling, structure, links, lini); a missing one is on
 	releases   Releases            // releases: the defaults of zenmd release import (the folder's .zenmd.yml)
 	dictionary []string            // dictionary: the words of both files (dictionary_edit.go)
@@ -678,6 +679,8 @@ func (c *Config) loadFile(path string, global bool) {
 			c.dialects = parseMarkdown(v, warn)
 		case "check":
 			c.parseCheck(v, warn)
+		case "import":
+			c.parseImport(v, warn)
 		case "nav":
 			c.parseNav(v, warn)
 		case "dictionary":

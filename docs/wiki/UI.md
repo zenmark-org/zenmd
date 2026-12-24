@@ -153,6 +153,15 @@ Spacing scale 4/8/12/16/24/32/48. Radius 6px. No shadows except the modal.
   top bar after 150 ms. Error: message in the page area with a Retry button.
   File changed on disk: page re-renders in place, scroll position kept.
 
+- **New from Photo or File… (File menu, specs/engine/page-import).** The New
+  Page dialog's frame, wider (960px): Template, Category and Name on top (Agent too
+  when there is more than one), the original on the left (photos page with ‹ ›,
+  each marked Recipe text or Dish photo; click to zoom) and the page on the
+  right: To check as Inspector problem rows, then the rendered page with a Source
+  toggle. The columns stack under 900px. Read, Stop, Try Again, then Save (⌘↩);
+  Esc asks before it throws away a page that was read. A photo's first use shows
+  the pictures in the Agent panel's permission dialog.
+
 ### 3. Editor
 
 The editor opens in its own window (Edit or ⌘E on a page); the main window
