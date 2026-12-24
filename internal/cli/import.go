@@ -13,6 +13,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/zenmark-org/zenmd/builtins"
 	"github.com/zenmark-org/zenmd/engine/agents"
 	"github.com/zenmark-org/zenmd/engine/config"
 	"github.com/zenmark-org/zenmd/engine/pageimport"
@@ -124,7 +125,7 @@ func runImport(args []string, cwd string, stdout, stderr io.Writer) int {
 	if rel, err := filepath.Rel(dir, cwd); err == nil && rel != "." {
 		here = filepath.ToSlash(rel)
 	}
-	o := pageimport.Options{Root: dir, Template: templateID, Name: name, Dish: dish, Files: files, GlobalPath: gp, Cache: &pageimport.Cache{}}
+	o := pageimport.Options{PageTemplates: builtins.PageTemplates(), Plugins: builtins.Plugins(), Root: dir, Template: templateID, Name: name, Dish: dish, Files: files, GlobalPath: gp, Cache: &pageimport.Cache{}}
 	if o.Template == "" {
 		if o.Template = pageimport.DefaultTemplate(o, here); o.Template == "" {
 			return fail(stderr, usageError("choose a page template with --template; zenmd templates list shows them"))

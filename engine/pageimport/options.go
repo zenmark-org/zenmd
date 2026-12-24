@@ -1,6 +1,11 @@
 package pageimport
 
-import "sync"
+import (
+	"io/fs"
+	"sync"
+
+	"github.com/zenmark-org/zenmd/engine/plugins"
+)
 
 // Options are one import.
 type Options struct {
@@ -13,12 +18,24 @@ type Options struct {
 	// KeepOriginal saves the prepared photos in assets/originals/ and links to them from source.
 	KeepOriginal bool
 
+	// PageTemplates are the built-in page templates and Plugins the built-in plugins: the app and the command line set
+	// them (engine packages don't import builtins). Nil is none.
+	PageTemplates fs.FS
+	Plugins       *plugins.Registry
 	// GlobalPath is config.yml ("" for none): where your own page templates are.
 	GlobalPath string
 	// Cache keeps the prepared photos, so that what is shown, sent and saved is the same; nil prepares each time.
 	Cache *Cache
 	// Problems is what zenmd check finds in the page text at rel (a path in the folder); nil opens the folder to ask.
 	Problems func(rel, text string) []string
+}
+
+// plugins are the manifests of the build's plugins.
+func (o Options) plugins() []plugins.Manifest {
+	if o.Plugins == nil {
+		return nil
+	}
+	return o.Plugins.All()
 }
 
 // Folder is a category: a folder of the folder with an index page. Path "." is the top.

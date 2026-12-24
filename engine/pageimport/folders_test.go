@@ -1,6 +1,7 @@
 package pageimport
 
 import (
+	"github.com/zenmark-org/zenmd/builtins"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -15,7 +16,7 @@ func TestFolders(t *testing.T) {
 		t.Fatal(err)
 	}
 	write(t, filepath.Join(root, "recipes/.hidden/index.md"), "# Hidden\n")
-	got, err := Folders(Options{Root: root, Template: "recipe"})
+	got, err := Folders(Options{PageTemplates: builtins.PageTemplates(), Plugins: builtins.Plugins(), Root: root, Template: "recipe"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -27,16 +28,16 @@ func TestFolders(t *testing.T) {
 	bare := t.TempDir()
 	write(t, filepath.Join(bare, ".zenmd.yml"), "templates:\n  \"recipes/**\": recipe\n")
 	write(t, filepath.Join(bare, "recipes/index.md"), "# Recipes\n")
-	got, _ = Folders(Options{Root: bare, Template: "recipe"})
+	got, _ = Folders(Options{PageTemplates: builtins.PageTemplates(), Plugins: builtins.Plugins(), Root: bare, Template: "recipe"})
 	if !reflect.DeepEqual(got, []Folder{{"recipes", "Recipes"}}) {
 		t.Errorf("bare = %v", got)
 	}
 	// no rule for the template: every folder with an index page
-	got, _ = Folders(Options{Root: bare, Template: "how-to"})
+	got, _ = Folders(Options{PageTemplates: builtins.PageTemplates(), Plugins: builtins.Plugins(), Root: bare, Template: "how-to"})
 	if !reflect.DeepEqual(got, []Folder{{"recipes", "Recipes"}}) {
 		t.Errorf("no rule = %v", got)
 	}
-	got, _ = Folders(Options{Root: t.TempDir(), Template: "how-to"})
+	got, _ = Folders(Options{PageTemplates: builtins.PageTemplates(), Plugins: builtins.Plugins(), Root: t.TempDir(), Template: "how-to"})
 	if !reflect.DeepEqual(got, []Folder{{".", "Top of the folder"}}) {
 		t.Errorf("empty = %v", got)
 	}

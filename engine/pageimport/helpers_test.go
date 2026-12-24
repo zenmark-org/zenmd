@@ -3,6 +3,7 @@ package pageimport
 import (
 	"bytes"
 	"encoding/binary"
+	"github.com/zenmark-org/zenmd/builtins"
 	"image"
 	"image/color"
 	"image/jpeg"
@@ -108,7 +109,7 @@ func photoFile(t *testing.T, dir, name string) string {
 func options(t *testing.T) Options {
 	t.Helper()
 	root := cookbook(t)
-	return Options{Root: root, Template: "recipe", Files: []string{photoFile(t, t.TempDir(), "IMG_secretname.jpg")}}
+	return Options{PageTemplates: builtins.PageTemplates(), Plugins: builtins.Plugins(), Root: root, Template: "recipe", Files: []string{photoFile(t, t.TempDir(), "IMG_secretname.jpg")}}
 }
 
 const answer = `---

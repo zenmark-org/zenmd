@@ -7,7 +7,6 @@ import (
 	"path/filepath"
 	"slices"
 
-	"github.com/zenmark-org/zenmd/builtins"
 	"github.com/zenmark-org/zenmd/engine/config"
 	"github.com/zenmark-org/zenmd/engine/sitetemplates"
 	"github.com/zenmark-org/zenmd/engine/structure"
@@ -30,7 +29,7 @@ func templatesDir(globalPath string) string {
 }
 
 func pages(o Options) []sitetemplates.PageTemplate {
-	list, _ := sitetemplates.ListPages(templatesDir(o.GlobalPath), builtins.PageTemplates(), o.Root)
+	list, _ := sitetemplates.ListPages(templatesDir(o.GlobalPath), o.PageTemplates, o.Root)
 	return list
 }
 
@@ -60,7 +59,7 @@ func load(o Options) (template, error) {
 	if t.page.Err != "" {
 		return template{}, errors.New("page template " + o.Template + " is not valid: " + t.page.Err)
 	}
-	data, _, ok := sitetemplates.FindPage(templatesDir(o.GlobalPath), builtins.PageTemplates(), o.Root, o.Template)
+	data, _, ok := sitetemplates.FindPage(templatesDir(o.GlobalPath), o.PageTemplates, o.Root, o.Template)
 	if !ok {
 		return template{}, fmt.Errorf("there is no page template %q: %w", o.Template, ErrNoTemplate)
 	}

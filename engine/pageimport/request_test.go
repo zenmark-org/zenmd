@@ -1,6 +1,7 @@
 package pageimport
 
 import (
+	"github.com/zenmark-org/zenmd/builtins"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -113,7 +114,7 @@ func TestTemplateIsData(t *testing.T) {
 
 func TestDefaultTemplate(t *testing.T) {
 	root := cookbook(t)
-	o := Options{Root: root}
+	o := Options{PageTemplates: builtins.PageTemplates(), Plugins: builtins.Plugins(), Root: root}
 	for folder, want := range map[string]string{"recipes": "recipe", "recipes/soups": "recipe", "techniques": "technique", "": "recipe", "other": ""} {
 		if got := DefaultTemplate(o, folder); got != want {
 			t.Errorf("%q: %q, want %q", folder, got, want)

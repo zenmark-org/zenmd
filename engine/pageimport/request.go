@@ -7,7 +7,6 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/zenmark-org/zenmd/builtins"
 	"github.com/zenmark-org/zenmd/engine/agents"
 	"github.com/zenmark-org/zenmd/engine/plugins"
 )
@@ -57,7 +56,7 @@ func Request(o Options) (agents.Request, error) {
 		}
 	}
 
-	data := templateData(t, folders)
+	data := templateData(o, t, folders)
 	mark := agents.DataMarker(data, text)
 	name := oneLine(t.page.Name, 60)
 
@@ -91,7 +90,7 @@ func Request(o Options) (agents.Request, error) {
 
 // templateData is the part of the request that comes from the template and the folder: fields, headings, hint,
 // skeleton, plugin syntax and category titles.
-func templateData(t template, folders []Folder) string {
+func templateData(o Options, t template, folders []Folder) string {
 	var b strings.Builder
 	b.WriteString("\nFields:\n")
 	for _, f := range t.page.Fields {
@@ -123,7 +122,7 @@ func templateData(t template, folders []Folder) string {
 		b.WriteString("\nHint: " + oneLine(h, 1000) + "\n")
 	}
 	b.WriteString("\nThe skeleton of the page (replace its example text):\n" + strings.TrimRight(clip(t.page.Skeleton, 8000), "\n") + "\n")
-	for _, m := range builtins.Plugins().All() {
+	for _, m := range o.plugins() {
 		if !slices.Contains(t.page.Plugins, m.ID) {
 			continue
 		}

@@ -20,6 +20,9 @@ func (s *Session) CanImport() error {
 // SaveImported runs save with the root of the open folder, under CanImport. The watcher shows what was written. The
 // error is not logged here: it may name the page.
 func (s *Session) SaveImported(save func(root string) (string, error)) (string, error) {
+	if err := s.writable(); err != nil {
+		return "", err
+	}
 	if err := s.CanImport(); err != nil {
 		return "", err
 	}

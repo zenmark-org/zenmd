@@ -282,6 +282,7 @@ var execAllowed = map[string]string{
 	"engine/extplugins/exec.go":           "program backends: refused by extplugins.Available(\"program\") in the App Store build",
 	"builtins/plugins/sandbox/sandbox.go": "the container plugin: refused by extplugins.Available(\"sandbox\") in the App Store build",
 	"engine/agents/run.go":                "the agents feature: removed in the App Store build (kit/assembly FeaturesFor); starts the command-line agent the user named in config.yml",
+	"engine/pageimport/photo.go":          "New from Photo or File needs the agents feature, removed in the App Store build; runs /usr/bin/sips by full path to convert HEIC and WebP",
 	"kit/desktop/finder.go":               "/usr/bin/open for Show in Finder and the settings fallback, only on chosen or container paths; to become NSWorkspace before submission",
 }
 

@@ -14,6 +14,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/zenmark-org/zenmd/builtins"
 	"github.com/zenmark-org/zenmd/engine/agents"
 	"github.com/zenmark-org/zenmd/engine/config"
 	"github.com/zenmark-org/zenmd/engine/pageimport"
@@ -173,7 +174,8 @@ func (z *Zen) PickImport() (r ImportFiles, err error) {
 	if err != nil {
 		return r, err
 	}
-	o := pageimport.Options{Root: root, GlobalPath: z.globalPath, Cache: &pageimport.Cache{}}
+	o := z.pageImport(root)
+	o.Cache = &pageimport.Cache{}
 	for _, f := range files {
 		file := ImportFile{Name: filepath.Base(f)}
 		if kind == pageimport.KindPhotos {
@@ -199,18 +201,24 @@ func (z *Zen) PickImport() (r ImportFiles, err error) {
 	return r, nil
 }
 
+// pageImport is what every import in the folder root has: the build's templates and plugins, and config.yml.
+func (z *Zen) pageImport(root string) pageimport.Options {
+	return pageimport.Options{Root: root, GlobalPath: z.globalPath, PageTemplates: builtins.PageTemplates(), Plugins: builtins.Plugins()}
+}
+
 // ImportTemplateFor is the template the dialog preselects for the folder of the page being read; "" when you choose.
 func (z *Zen) ImportTemplateFor(folder string) string {
 	root := z.importRoot()
 	if root == "" || requireImport() != nil {
 		return ""
 	}
-	return pageimport.DefaultTemplate(pageimport.Options{Root: root, GlobalPath: z.globalPath}, strings.Trim(folder, "/"))
+	return pageimport.DefaultTemplate(z.pageImport(root), strings.Trim(folder, "/"))
 }
 
 // importOptions are the engine's options for the job.
 func (z *Zen) importOptions(j importJob, o ImportOptions) (pageimport.Options, error) {
-	out := pageimport.Options{Root: j.root, Template: o.Template, Files: j.files, GlobalPath: z.globalPath, Cache: j.cache}
+	out := z.pageImport(j.root)
+	out.Template, out.Files, out.Cache = o.Template, j.files, j.cache
 	if o.Dish >= 0 {
 		if o.Dish >= len(j.files) || j.kind != pageimport.KindPhotos {
 			return out, errors.New("Choose the dish photo among the photos.")

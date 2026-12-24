@@ -11,7 +11,6 @@ import (
 
 	"gopkg.in/yaml.v3"
 
-	"github.com/zenmark-org/zenmd/builtins"
 	"github.com/zenmark-org/zenmd/engine/agents"
 	"github.com/zenmark-org/zenmd/engine/session"
 	"github.com/zenmark-org/zenmd/engine/structure"
@@ -49,7 +48,7 @@ func Parse(o Options, answer string) (Draft, error) {
 	fm, body := split(answer)
 
 	a := allowed{}
-	for _, m := range builtins.Plugins().All() {
+	for _, m := range o.plugins() {
 		if slices.Contains(t.page.Plugins, m.ID) {
 			a.blocks = append(a.blocks, m.Blocks...)
 			a.inlines = append(a.inlines, m.Inlines...)
@@ -162,6 +161,7 @@ type OffList struct {
 	Folders []Folder
 }
 
+// Error says which folder is not a category and which are.
 func (e *OffList) Error() string {
 	var paths []string
 	for _, f := range e.Folders {
