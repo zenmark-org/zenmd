@@ -57,7 +57,7 @@ func newImportEnv(t *testing.T) *importEnv {
 	}
 	list[i].PageSource = pagetemplates.FS
 	e.root = filepath.Join(t.TempDir(), "book")
-	if _, err := sitetemplates.Create(list[i], e.root, map[string]string{"title": "Our kitchen", "examples": "true"}); err != nil {
+	if _, err := sitetemplates.Create(list[i], e.root, map[string]string{"title": "Our kitchen", "examples": "false"}); err != nil {
 		t.Fatal(err)
 	}
 	e.note = filepath.Join(t.TempDir(), "voice-note.md")
