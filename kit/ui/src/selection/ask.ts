@@ -406,6 +406,8 @@ export type ConfirmAgentOptions = {
   /** The agent's id; "" is the default one. */
   agent: string;
   request: AgentRequest;
+  /** Pictures sent with the text, as data: addresses (engine/page-import): the dialog shows them. */
+  photos?: string[];
   /** Called with the dialog once it is open (so a cancelled request can close it). */
   onOpen?(dialog: { close(): void }): void;
 };
@@ -456,6 +458,12 @@ export async function confirmAgentUse(o: ConfirmAgentOptions): Promise<boolean> 
         ? "Zenmark starts it with its tools turned off. You are asked once for this command; changing it asks again."
         : "This is a command of your own: it may have tools of its own, which Zenmark cannot prevent. You are asked once for this command; changing it asks again.");
     box.querySelector(".zen-confirm-message")!.after(command, sent, caveat);
+    if (o.photos?.length) {
+      const pictures = el("div", "zen-agent-photos");
+      pictures.append(...o.photos.map((src, i) => Object.assign(el("img"), { src, alt: `Photo ${i + 1} that will be sent` })));
+      const where = server ? "These photos are sent with the text, and stay on this Mac." : "These photos are sent with the text.";
+      sent.before(el("p", "zen-confirm-message", where), pictures);
+    }
     o.onOpen?.(d);
   });
 }

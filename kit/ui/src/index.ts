@@ -36,3 +36,5 @@ export { mountPreview, type PreviewApi, type PreviewOptions } from "./print/prev
 export { clearMarks, flash, issueList, markText, renderPanel, type LintPanel } from "./lint";
 export { bindFind, createFind, domFinder, findInText, findSpans, textareaFinder, type Find, type FindApi, type FindEvents, type Finder } from "./find";
 export { createInspector, INSPECTOR_CONSOLE, inspectorKey, pageStats, type Inspector, type InspectorOptions, type InspectorPanel, type PageStats } from "./inspector";
+export { confirmDialog } from "./nav/menu";
+export { showStatus } from "./selection/status";

@@ -70,6 +70,20 @@ export type BlueprintNode = {
 /** What a blueprint is made of, in sidebar order, and what it needs: worked out from its page templates. */
 export type BlueprintTree = { nodes: BlueprintNode[]; needs: BlueprintNeeds; written: BlueprintNeeds; missing: BlueprintNeeds; notes: string[] };
 /** A page template (Settings › Templates): where it comes from, its fields, structure outline and skeleton. */
+/** New from Photo or File… (engine/page-import): what was chosen; id is "" when the choosing was cancelled. */
+export type ImportFiles = {
+  id: string;
+  kind: "photos" | "text";
+  /** A photo is its prepared picture as a data: address; "" for a text file. */
+  files: { name: string; photo: string }[];
+  templates: { id: string; name: string; dish: boolean; original: boolean }[];
+  keepOriginal: boolean;
+};
+/** agent "" is the default one; dish is the index of the dish photo, -1 for none. */
+export type ImportOptions = { agent: string; template: string; dish: number };
+export type ImportDraft = { folder: string; name: string; text: string; folders: { path: string; title: string }[]; check: string[] };
+export type ImportSave = { folder: string; name: string; text: string; keepOriginal: boolean };
+
 export type PageTemplate = {
   id: string; name: string; description: string; version: string; layout: string;
   /** The plugins its structure uses, beside its layout. */
@@ -393,6 +407,23 @@ export interface Api extends KitHost {
   on(event: "menu:zoom-in" | "menu:zoom-out" | "menu:zoom-reset" | "menu:search-folder", fn: () => void): () => void;
   /** Edit › Selection Actions… (⇧⌘A) and a word added to or removed from the dictionary, in any window (ui/selection-menu). */
   on(event: "menu:selection-actions" | "menu:agent-panel" | "dictionary:changed" | "agents:changed", fn: () => void): () => void;
+  /** New from Photo or File…: the file chooser, then the files kept under an id (engine/page-import). */
+  pickImport(): Promise<ImportFiles>;
+  /** The template the path rules give a page of folder; "" when you choose. */
+  importTemplateFor(folder: string): Promise<string>;
+  /** The exact text startImport sends. */
+  importPrompt(id: string, options: ImportOptions): Promise<string>;
+  /** Allows the agent what this import sends: photos have their own permission. */
+  importAllow(id: string, options: ImportOptions): Promise<void>;
+  /** Reads the files: the request's id at once, the answer as agent:output events. */
+  startImport(id: string, options: ImportOptions): Promise<string>;
+  importDraft(id: string): Promise<ImportDraft>;
+  /** name, or name-2 and so on when it is taken in folder. */
+  importName(id: string, folder: string, name: string): Promise<string>;
+  /** Writes the page and its pictures, or nothing; the page's path. */
+  saveImport(id: string, save: ImportSave): Promise<string>;
+  cancelImport(id: string): Promise<void>;
+  on(event: "menu:new-from-file", fn: () => void): () => void;
   /** What a running agent printed, a piece at a time, then its end (ui/selection-menu, phase 2). */
   on(event: "agent:output", fn: (e: AgentOutput) => void): () => void;
 }
