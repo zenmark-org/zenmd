@@ -44,9 +44,10 @@ Phase 1 is useful alone. Phase 2 gets its details, and its rows below, before it
 2. **One page per import**, from 1 to 6 photos (a recipe over two pages) or one text file, not both. More, or another type, is
    refused with the types that work.
 3. **Text or dish photo.** Each photo is marked **Recipe text** (the default) or **Dish photo**. At most one is the dish
-   photo. It becomes the page's `cover` and is never sent to the agent. The choice shows only when the template has an
-   `image` field.
-4. **The template** is the one the folder's path rules give the page being read, so in a cookbook it is Recipe. Otherwise you choose.
+   photo. It is saved as `images/<name>.jpg` beside the page, becomes the page's `cover`, and is never sent to the
+   agent. The choice shows only when the template has an `image` field.
+4. **The template** is the one the folder's path rules give the page being read, so in a cookbook it is Recipe. On a page
+   at the top with no rule it is the first rule's template. Otherwise you choose. With more than one agent set up, you can choose that too.
 
 ### Read
 
@@ -164,7 +165,12 @@ func (s *Store) AllowedImages(a Agent) bool               // a permission of its
 func (s *Store) AllowImages(a Agent) error
 
 package pageimport
-type Options struct { Root, Template, Folder, Name, Dish string; Files []string; KeepOriginal bool }
+type Options struct {
+	Root, Template, Folder, Name, Dish string
+	Files                              []string
+	KeepOriginal                       bool
+	// and what the host gives: the built-in templates and plugins, config.yml, a photo cache, the problem check
+}
 type Folder struct { Path, Title string }
 type Draft struct {
 	Folder, Name, Text string    // Folder is "" when none fits
@@ -177,7 +183,7 @@ func Save(o Options, d Draft) (page string, err error)    // all the files or no
 ```
 
 App service: `PickImport() (ImportFiles, error)`, `ImportPrompt(id, options)`, `StartImport(id, options)` (streams through
-`agent:output`), `ImportDraft(id)`, `SaveImport(id, draft)`, `CancelImport(id)`.
+`agent:output`), `ImportDraft(id)`, `SaveImport(id, draft)`, `CancelImport(id)`, `ImportTemplateFor(folder)`, `ImportAllow(id, options)`, `ImportName(id, folder, name)`.
 
 ## Tests
 
@@ -244,6 +250,7 @@ Claude Code and with one local vision model. Compare every amount with the origi
 
 - **Out of scope:** importing from a web address (the engine does not fetch); translating or converting units; cutting the
   dish out of a page photo; several recipes in one go; changing an existing page from a photo; reading text in photos without an agent.
+- **Phase 1 is built.** The check by hand on a Mac (Tests) is still to do: real photos, HEIC and WebP through `sips`, and the file chooser.
 - **iPhone (app/ios).** Agents don't run there. A voice note is already a text file in `inbox/`, so phase 1 can turn it into
   a recipe on the Mac. A photo from the phone can take the same way later.
 - **Recipe pictures.** The dish photo goes in the template's `image` field, `cover` today. If the recipe layout's picture work

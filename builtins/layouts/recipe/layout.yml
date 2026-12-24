@@ -1,5 +1,5 @@
 id: recipe
-version: 0.1.0
+version: 0.2.0
 description: "A recipe: servings, times and difficulty at the top, and the ingredients beside the method"
 category: pages
 template: layout.html
@@ -12,7 +12,7 @@ fields:
   cuisine:    { type: string, description: "Where the dish is from, such as Romanian" }
   diet:       { type: list, description: "Diets it fits, such as vegetarian; shown as labels" }
   tags:       { type: list, description: Other labels }
-  cover:      { type: image, description: Image of the folder shown above the title }
+  cover:      { type: image, description: "A photo of the dish, shown above the title" }
   source:     { type: string, description: "Where the recipe comes from, as text or a markdown link" }
 options:
   ingredients: { type: string, default: Ingredients, description: "The heading of the section shown beside the method" }
@@ -32,9 +32,11 @@ structure:
   rules:
     image-alt: true
 help:
-  summary: "A recipe page: an optional cover, the title, a row of facts, and the Ingredients section beside the rest of the recipe (stacked on a narrow pane). Frontmatter: servings (number), prep and cook (20m, 1h30m; the total is worked out), difficulty (easy, medium, hard), cuisine, diet and tags (lists), cover, source (text or a markdown link). Option: ingredients, the heading of the section shown at the side (default Ingredients)."
+  summary: "A recipe page: a cover photo, the title, a row of facts, and the Ingredients section beside the rest. Frontmatter: servings, prep and cook (20m, 1h30m; the total is worked out), difficulty (easy, medium, hard), cuisine, diet and tags (lists), cover (a photo of the dish), source (text or a markdown link). An image inside a numbered step is shown under it. Option: ingredients, the heading of the section at the side (default Ingredients)."
   snippets:
     - title: A recipe
       markdown: "---\nlayout: recipe\nservings: 4\nprep: 15m\ncook: 40m\ndifficulty: easy\ntags: [soup]\n---\n# Bean soup\n\nA thick soup for a cold day.\n\n## Ingredients\n\n- 500 g cooked white beans\n- 2 carrots\n- 1 onion\n- 1.5 l water\n\n## Method\n\n1. Chop the carrots and the onion, and soften them in a little oil.\n2. Add the beans and the water, and simmer for 30 minutes.\n3. Season, and serve hot.\n"
+    - title: A recipe with photos
+      markdown: "---\nlayout: recipe\nservings: 4\ncover: images/cover.png\n---\n# Bean soup\n\n## Ingredients\n\n- 500 g cooked white beans\n\n## Method\n\n1. Chop the vegetables.\n\n   ![Chopped vegetables on a board](images/cover.png)\n\n2. Add the beans, and simmer.\n"
     - title: A recipe in another language
       markdown: "---\nlayout: recipe\nlayoutOptions: { ingredients: Ingrediente }\nservings: 2\nprep: 10m\n---\n# Salată de roșii\n\n## Ingrediente\n\n- 4 roșii\n- 1 ceapă\n\n## Mod de preparare\n\n1. Taie roșiile și ceapa.\n2. Amestecă și adaugă sare.\n"
