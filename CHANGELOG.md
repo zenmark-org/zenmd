@@ -7,6 +7,7 @@ follows [Semantic Versioning](https://semver.org) (see docs/wiki/VERSIONING.md).
 ## [Unreleased]
 
 ### Added
+- `make setup` installs what building Zenmark needs (the Wails CLI, Task, the frontend's packages) and says what is missing; safe to run again.
 - A recipe layout and page template: servings, times and difficulty at the top, ingredients beside the method; layouts and page templates have a `duration` field type, and layouts can split a page into its sections (plugins/recipe-layout, #67).
 - `:::ingredients` scales a recipe: pick the servings and every amount follows; the choice is kept per page (plugins/ingredients, #67).
 - A Cookbook blueprint (New from Blueprint, `zenmd init --blueprint cookbook`): recipes by category, techniques and menus, with page templates for each (plugins/cookbook-blueprint, #67).

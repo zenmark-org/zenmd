@@ -19,15 +19,12 @@ Website: [zenmark.org](https://zenmark.org) · Code: [github.com/zenmark-org/zen
 
 ## Quick start
 
-Requires macOS 13+, Go 1.26+, Node 22+, the Wails CLI and Task:
-
-```sh
-go install github.com/wailsapp/wails/v3/cmd/wails3@v3.1.0
-go install github.com/go-task/task/v3/cmd/task@latest
-```
+Requires macOS 13+ with the Xcode command line tools, Go 1.26+ and Node 22.12+.
+`make setup` installs the rest (the Wails CLI, Task and the frontend's packages):
 
 ```sh
 git clone https://github.com/zenmark-org/zenmd && cd zenmd
+make setup            # once; prints one more command when ~/go/bin is not on your PATH
 task build            # frontend, runtime and bin/zenmd
 task install          # links zenmd (and the old name zen) into ~/.local/bin
 zenmd examples/showcase   # open the full feature tour (examples/demo is the Zenmark guide)
@@ -50,6 +47,7 @@ verify" warning: `task darwin:sign:notarize` (see [docs/wiki/DISTRIBUTION.md](do
 
 | Command | What it does |
 |---|---|
+| `make setup` | Install or refresh the build tools; safe to run again |
 | `task build` | Build the frontend, the runtime and `bin/zenmd` |
 | `task dev` | Run the app with live reload |
 | `task test` | Go and frontend tests (what CI runs) |
