@@ -58,6 +58,9 @@ func NewStore(dir string) *Store { return &Store{path: StorePath(dir)} }
 type storeFile struct {
 	Version int               `json:"version"`
 	Allowed map[string]string `json:"allowed"`
+	// Images is the permission to receive photos, an entry of its own; Sees is the models that passed the picture check.
+	Images map[string]string `json:"images,omitempty"`
+	Sees   map[string]bool   `json:"sees,omitempty"`
 }
 
 // read is the file; a missing or damaged one has no permissions.
@@ -110,9 +113,12 @@ func (s *Store) Forget(id string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	f := s.read()
-	if _, ok := f.Allowed[id]; !ok {
+	_, text := f.Allowed[id]
+	_, photos := f.Images[id]
+	if !text && !photos {
 		return nil
 	}
 	delete(f.Allowed, id)
+	delete(f.Images, id)
 	return s.write(f)
 }

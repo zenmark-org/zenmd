@@ -29,9 +29,9 @@ type Message struct {
 }
 
 type chatBody struct {
-	Model    string    `json:"model,omitempty"`
-	Messages []Message `json:"messages"`
-	Stream   bool      `json:"stream"`
+	Model    string `json:"model,omitempty"`
+	Messages []any  `json:"messages"` // a Message, or with photos one whose content is parts
+	Stream   bool   `json:"stream"`
 	// MaxTokens is always sent: a server that is not told caps the answer itself (mlx_lm.server: 512), and a reasoning
 	// model can spend all of it thinking.
 	MaxTokens int `json:"max_tokens"`
@@ -165,7 +165,7 @@ func askEndpoint(ctx context.Context, a Agent, r Request, out io.Writer, l Limit
 	if ctx.Err() != nil {
 		return ErrCancelled
 	}
-	body, err := json.Marshal(chatBody{Model: a.Model, Messages: msgs, Stream: true, MaxTokens: a.Limit()})
+	body, err := json.Marshal(chatBody{Model: a.Model, Messages: chatMessagesWith(msgs, r.Images), Stream: true, MaxTokens: a.Limit()})
 	if err != nil {
 		return &Failure{"Zenmark could not make the request."}
 	}

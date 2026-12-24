@@ -51,6 +51,8 @@ type Request struct {
 	// markers come from it, so a conversation's page block is the same bytes every turn, and a text cannot know them. Empty
 	// (or not hex) uses the program's own secret, per run.
 	Marker string `json:"marker,omitempty"`
+	// Images are the photos of an import (engine/page-import), made in Go: the frontend cannot give them.
+	Images []Image `json:"-"`
 }
 
 // Turn is one finished question and its answer.
@@ -484,6 +486,14 @@ func Prompt(r Request) (string, error) {
 		return chatPrompt(r)
 	case ActionEdit, ActionInsert:
 		return assistPrompt(r, true)
+	case ActionImport:
+		if strings.TrimSpace(r.Text) == "" {
+			return "", errors.New("There is nothing to import.")
+		}
+		if utf8.RuneCountInString(r.Text) > MaxImportPrompt {
+			return "", fmt.Errorf("The import is longer than %s characters, which is the most Zenmark sends.", group(MaxImportPrompt))
+		}
+		return r.Text, nil
 	}
 	text := strings.ToValidUTF8(r.Text, "�")
 	if strings.TrimSpace(text) == "" {

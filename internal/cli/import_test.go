@@ -6,8 +6,13 @@ import (
 	"image/jpeg"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
+
+	"github.com/zenmark-org/zenmd/builtins/blueprints"
+	"github.com/zenmark-org/zenmd/builtins/pagetemplates"
+	"github.com/zenmark-org/zenmd/engine/sitetemplates"
 )
 
 const importAnswer = `---
@@ -45,12 +50,16 @@ func newImportEnv(t *testing.T) *importEnv {
 	e.answer = filepath.Join(e.bin, "answer")
 	e.say(importAnswer)
 	e.script("agent", "cat > '"+e.input+"'\ntouch '"+e.marker+"'\ncat '"+e.answer+"'\n")
-	base := t.TempDir()
-	var out, errOut bytes.Buffer
-	if code := Run([]string{"init", "--template", "cookbook", "book"}, base, &out, &errOut, nil, nil, nil, nil); code != 0 {
-		t.Fatalf("init: %d %s %s", code, out.String(), errOut.String())
+	list, _ := sitetemplates.Builtins(blueprints.FS)
+	i := slices.IndexFunc(list, func(x sitetemplates.Template) bool { return x.ID == "cookbook" })
+	if i < 0 {
+		t.Fatal("no cookbook")
 	}
-	e.root = filepath.Join(base, "book")
+	list[i].PageSource = pagetemplates.FS
+	e.root = filepath.Join(t.TempDir(), "book")
+	if _, err := sitetemplates.Create(list[i], e.root, map[string]string{"title": "Our kitchen", "examples": "true"}); err != nil {
+		t.Fatal(err)
+	}
 	e.note = filepath.Join(t.TempDir(), "voice-note.md")
 	e.put(e.note, "bean soup, 500 g white beans, one onion")
 	return e

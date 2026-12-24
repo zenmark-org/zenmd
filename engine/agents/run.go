@@ -9,6 +9,7 @@ import (
 	"io"
 	"os"
 	"os/exec"
+	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -88,6 +89,9 @@ func Ask(ctx context.Context, a Agent, r Request, out io.Writer) error {
 // AskWith is Ask with limits of its own.
 func AskWith(ctx context.Context, a Agent, r Request, out io.Writer, limits Limits) error {
 	l := limits.filled()
+	if len(r.Images) > 0 && !a.TakesImages() {
+		return ErrTextOnly
+	}
 	// A line of the answer that repeats a marker of the prompt is removed as it streams (behaviour 84).
 	filter := newMarkerFilter(out)
 	out = filter
@@ -120,10 +124,20 @@ func AskWith(ctx context.Context, a Agent, r Request, out io.Writer, limits Limi
 	})
 	defer st.timer.Stop()
 
-	cmd := exec.CommandContext(runCtx, a.Found, a.Run[1:]...)
+	args := a.Run[1:]
+	var stdin io.Reader = strings.NewReader(prompt)
+	if len(r.Images) > 0 {
+		line, err := claudeInput(prompt, r.Images)
+		if err != nil {
+			return &Failure{"Zenmark could not make the request."}
+		}
+		args = append(slices.Clone(args), "--input-format", "stream-json")
+		stdin = bytes.NewReader(line)
+	}
+	cmd := exec.CommandContext(runCtx, a.Found, args...)
 	cmd.Dir = dir
 	cmd.Env = Environ(a)
-	cmd.Stdin = strings.NewReader(prompt)
+	cmd.Stdin = stdin
 	cmd.Stdout = (*outSink)(st)
 	cmd.Stderr = (*errSink)(st)
 	// cmd.Cancel can run as soon as Start has begun, before the container is known.

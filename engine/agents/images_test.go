@@ -43,7 +43,9 @@ func recordAgent(t *testing.T) (Agent, string) {
 	t.Helper()
 	file := filepath.Join(t.TempDir(), "got")
 	t.Setenv("ZEN_HELPER_FILE", file)
-	return streamAgent(t, "record", "ZEN_HELPER_FILE"), file
+	a := streamAgent(t, "record", "ZEN_HELPER_FILE")
+	a.Run = append(a.Run, "--") // the test binary takes what follows as arguments, not as flags of its own
+	return a, file
 }
 
 func TestClaudeInput(t *testing.T) {
