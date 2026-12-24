@@ -79,6 +79,13 @@ func TestHelperAgent(t *testing.T) {
 		// the prompt's markers would make zenmark remove the line: the test puts the hyphens back (unmark)
 		b, _ := json.Marshal(map[string]any{"args": os.Args[1:], "stdin": strings.ReplaceAll(in.String(), "ZENMARK-DATA-", "ZENMARK_DATA_"), "cwd": cwd, "env": env, "entries": names})
 		out(string(b))
+	case "record":
+		// keeps what it was sent, and answers as the claude preset
+		raw, _ := io.ReadAll(os.Stdin)
+		b, _ := json.Marshal(map[string]any{"args": os.Args[1:], "stdin": string(raw)})
+		os.WriteFile(os.Getenv("ZEN_HELPER_FILE"), b, 0o600)
+		out(delta("ok"))
+		out(result(false, "ok"))
 	case "answer":
 		out("The answer.")
 	case "echo-marker":
