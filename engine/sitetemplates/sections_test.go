@@ -210,6 +210,29 @@ func TestSectionsNewestFirstAndSet(t *testing.T) {
 	}
 }
 
+// An index links only what the sidebar would not find by itself: nothing in a section with an order, whose
+// index takes its folder's pages, and not a page that the index of its own subfolder lists.
+func TestIndexLinksOnlyWhatItMust(t *testing.T) {
+	m := strings.Replace(sectionsManifest, "      - { file: installation.md, title: Installation }\n", `      - { file: installation.md, title: Installation }
+      - { file: mac/index.md, title: On a Mac }
+      - { file: mac/brew.md, title: With Homebrew }
+      - { file: linux/apt.md, title: With apt }
+`, 1)
+	target, _ := buildSections(t, m, nil)
+	if idx := read(t, target, "releases/index.md"); strings.Contains(idx, "](") {
+		t.Errorf("links in an index with an order:\n%s", idx)
+	}
+	idx := read(t, target, "getting-started/index.md")
+	for _, w := range []string{"(installation.md)", "(mac/index.md)", "(linux/apt.md)"} {
+		if !strings.Contains(idx, w) {
+			t.Errorf("no link %s:\n%s", w, idx)
+		}
+	}
+	if strings.Contains(idx, "brew.md") {
+		t.Errorf("mac/index.md lists brew.md, and so does the section's index:\n%s", idx)
+	}
+}
+
 func TestSectionsCopyPageTemplates(t *testing.T) {
 	target, _ := buildSections(t, sectionsManifest, nil)
 	if got := read(t, target, ".zen/templates/tutorial.yml"); !strings.Contains(got, "id: tutorial") || !strings.Contains(got, "{{title}}") {

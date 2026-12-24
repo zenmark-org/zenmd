@@ -9,6 +9,7 @@ follows [Semantic Versioning](https://semver.org) (see docs/wiki/VERSIONING.md).
 ### Added
 - A recipe layout and page template: servings, times and difficulty at the top, ingredients beside the method; layouts and page templates have a `duration` field type, and layouts can split a page into its sections (plugins/recipe-layout, #67).
 - `:::ingredients` scales a recipe: pick the servings and every amount follows; the choice is kept per page (plugins/ingredients, #67).
+- A Cookbook blueprint (New from Blueprint, `zenmd init --blueprint cookbook`): recipes by category, techniques and menus, with page templates for each (plugins/cookbook-blueprint, #67).
 - Settings › Templates shows available templates and updates, with Install, Update and Use the New Version; New from Blueprint can download a blueprint (engine/template-catalog, phase 3).
 - A signed Windows installer with updates: an MSIX bundle (x64, arm64) with Open with for markdown files and `zenmd` on the PATH, kept up to date by App Installer (packaging/windows, phase 3).
 - Zenmark for Windows: the app on WebView2, with the menu bar in the window, Ctrl shortcuts and labels, and one running app that opens what a second launch is given (packaging/windows, phase 2).

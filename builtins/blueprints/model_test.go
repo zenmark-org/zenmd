@@ -17,16 +17,17 @@ import (
 
 // modelBlueprints follow the blueprint model (specs/engine/blueprint-hierarchy): every page from a
 // page template, no requires:, no loose page files.
-var modelBlueprints = []string{"techdocs", "learning", "planner"}
+var modelBlueprints = []string{"techdocs", "learning", "planner", "cookbook"}
 
 // wantNeeds is what each one's blueprint.yml used to write as requires:, now worked out (at least).
 var wantNeeds = map[string]enginetemplates.Needs{
 	"techdocs": {Layouts: []string{"glossary"}, Plugins: []string{"codeblock"}},
 	"learning": {Layouts: []string{"landing", "course", "term", "glossary"}, Plugins: []string{"quiz", "check"}},
 	"planner":  {Layouts: []string{"landing", "wide"}, Plugins: []string{"diagram"}},
+	"cookbook": {Layouts: []string{"landing", "recipe", "docs"}, Plugins: []string{"ingredients"}},
 }
 
-var wantVersion = map[string]string{"techdocs": "2.12.0", "learning": "1.4.0", "planner": "1.4.0"}
+var wantVersion = map[string]string{"techdocs": "2.12.0", "learning": "1.4.0", "planner": "1.4.0", "cookbook": "1.0.0"}
 
 func builtinLayoutNeeds() func(string) []string {
 	reg := builtins.Layouts("test")

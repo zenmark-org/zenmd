@@ -59,7 +59,7 @@ func assemblyLayouts(version string) *enginelayouts.Registry {
 
 // assemblyTemplates holds the built-in blueprints this app includes.
 func assemblyTemplates() fs.FS {
-	f, err := blueprints.Sub("techdocs", "learning", "planner", "specbook")
+	f, err := blueprints.Sub("techdocs", "learning", "planner", "specbook", "cookbook")
 	if err != nil {
 		panic(err)
 	}
@@ -82,7 +82,7 @@ var assemblyInfo = session.BuildInfo{
 	Features:  []string{"reader", "nav", "inspector", "developer", "find", "editor", "print", "export", "newsite", "updates", "agents"},
 	Plugins:   []string{"codeblock", "diagram", "check", "quiz", "sandbox", "rating", "ingredients", "callout", "figure", "table", "math", "tabs", "dropdown", "cards", "text", "quote", "aside", "include", "terms", "xref", "lini", "steps", "openapi", "specs", "todo"},
 	Layouts:   []string{"article", "docs", "post", "recipe", "landing", "wide", "handout", "term", "glossary", "release", "troubleshooting", "spec", "slides", "course"},
-	Templates: []string{"techdocs", "learning", "planner", "specbook"},
+	Templates: []string{"techdocs", "learning", "planner", "specbook", "cookbook"},
 	Dialects:  []string{"myst", "comment"},
 	Theme:     "default",
 }

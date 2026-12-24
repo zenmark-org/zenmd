@@ -68,7 +68,7 @@ zenmd [folder|file.md]                 # open in the app
 zenmd edit page.md                     # open in the editor
 zenmd export site [folder] [-o dir]    # a static website (portable by default; --hosted for a web server); zenmd build is the same
 zenmd export pdf [folder] [-o file]    # the whole folder as one PDF (macOS); --drafts, --section <page>, --no-cover
-zenmd init --blueprint techdocs [folder] # start a folder from a blueprint (learning, planner)
+zenmd init --blueprint techdocs [folder] # start a folder from a blueprint (learning, planner, cookbook)
 zenmd version
 ```
 

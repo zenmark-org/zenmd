@@ -189,3 +189,26 @@ func TestRecipeTemplate(t *testing.T) {
 		t.Errorf("the skeleton does not pass its own check: %+v", ps)
 	}
 }
+
+// The technique and menu page templates of the cookbook: their skeletons pass their own check, and a page
+// without the section they ask for does not.
+func TestCookbookTemplates(t *testing.T) {
+	for id, section := range map[string]string{"technique": "Steps", "menu": "Courses"} {
+		data, err := fs.ReadFile(FS, id+".yml")
+		if err != nil {
+			t.Fatal(err)
+		}
+		tpl, err := structure.Parse(id, data)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var sk struct{ Skeleton string }
+		_ = yaml.Unmarshal(data, &sk)
+		if ps := structure.Check(structure.Analyse([]byte(strings.ReplaceAll(sk.Skeleton, "{{title}}", "T"))), tpl, nil); len(ps) != 0 {
+			t.Errorf("%s: the skeleton does not pass its own check: %+v", id, ps)
+		}
+		if ps := structure.Check(structure.Analyse([]byte("# T\n\nText.\n")), tpl, nil); len(ps) != 1 || !strings.Contains(ps[0].Message, section) {
+			t.Errorf("%s: %+v", id, ps)
+		}
+	}
+}

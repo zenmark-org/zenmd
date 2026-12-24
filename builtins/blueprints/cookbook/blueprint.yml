@@ -1,0 +1,48 @@
+id: cookbook
+name: Cookbook
+description: Recipes by category with servings that scale, basic techniques, and menus for a meal or a week
+version: 1.0.0
+order: 50
+ask:
+  title: { label: Cookbook title, default: "{{folder}}" }
+  examples: { label: "Include example pages", type: boolean, default: true }
+ignore: [".DS_Store"]
+layout: landing
+home:
+  title: "{{title}}"
+  template: home
+  tagline: "Recipes, the techniques behind them, and menus"
+sections:
+  - id: recipes
+    title: Recipes
+    folder: recipes
+    template: recipe
+    index: { template: section-index, tagline: "Everything we cook, by category" }
+    # A category is a folder with an index page, which lists the recipes beside it (nav: children: folder).
+    pages:
+      - { file: breakfast/index.md, title: Breakfast, template: section-index, set: { nav: "{ children: folder, sort: title }" } }
+      - { file: starters/index.md, title: Starters, template: section-index, set: { nav: "{ children: folder, sort: title }" } }
+      - { file: soups/index.md, title: Soups, template: section-index, set: { nav: "{ children: folder, sort: title }" } }
+      - { file: mains/index.md, title: Mains, template: section-index, set: { nav: "{ children: folder, sort: title }" } }
+      - { file: sides/index.md, title: Sides, template: section-index, set: { nav: "{ children: folder, sort: title }" } }
+      - { file: desserts/index.md, title: Desserts, template: section-index, set: { nav: "{ children: folder, sort: title }" } }
+      - { file: baking/index.md, title: Baking, template: section-index, set: { nav: "{ children: folder, sort: title }" } }
+      - { file: drinks/index.md, title: Drinks, template: section-index, set: { nav: "{ children: folder, sort: title }" } }
+      - { file: mains/example-recipe.md, title: Example recipe, when: examples, example: true, set: { prep: 20m, cook: 40m, difficulty: easy } }
+  - id: techniques
+    title: Techniques
+    folder: techniques
+    template: technique
+    order: title
+    index: { template: section-index, tagline: "Basics that recipes link to" }
+    pages:
+      - { file: example-technique.md, title: Example technique, when: examples, example: true }
+  - id: menus
+    title: Menus
+    folder: menus
+    template: menu
+    order: title
+    index: { template: section-index, tagline: "Recipes for a meal or a week" }
+    pages:
+      - { file: example-menu.md, title: Example menu, when: examples, example: true }
+templates: [recipe, technique, menu, section-index]

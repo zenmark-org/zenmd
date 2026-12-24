@@ -1,0 +1,14 @@
+# Settings for this cookbook. Edit freely: zen reads this file again when it changes.
+# The page layout and the page template rules (templates:) are added below
+# when the cookbook is made.
+version: 1
+
+# The look of a page that names no layout: a file you drop into recipes/ is shown
+# as a recipe. The first match wins.
+layouts:
+  "**/index.md": landing
+  "recipes/**": recipe
+  "techniques/**": docs
+  "menus/**": docs
+
+# zenmd export site (or File › Export › Website) writes the website to exports/html.

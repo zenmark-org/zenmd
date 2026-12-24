@@ -10,6 +10,7 @@ questions (the title, the author) and pick an empty folder.
 | Technical documentation | An overview home page, Getting started, How-tos, Explanation, Reference, Troubleshooting, Releases and Glossary |
 | Learning path | courses with steps, quizzes and checklists, a glossary and a guide to writing a path |
 | Planner | a roadmap, weekly plans, decision records, meeting notes and an ideas list |
+| Cookbook | recipes by category with servings that scale, cooking techniques, and menus |
 
 ## What a blueprint is made of
 
