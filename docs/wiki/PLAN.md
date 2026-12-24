@@ -112,7 +112,7 @@ type Page      = { path: string; title: string; html: string;
                    assets: { css: string[]; js: string[] }; warnings: string[] };
 type Alert      = { line: number; col: number; endCol: number; severity: "error" | "warning" | "suggestion";
                    check: string; message: string; match: string };
-type LintResult = { available: boolean; alerts: Alert[] };   // available=false: no Vale or switched off
+type LintResult = { available: boolean; alerts: Alert[]; missing?: string };   // available=false: no Vale or switched off; missing: a spelling language that is not installed
 type Startup   = { workspace: Workspace | null; page: string; mode: "read" | "edit" };
 
 interface Api {
