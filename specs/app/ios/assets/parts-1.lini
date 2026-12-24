@@ -1,0 +1,30 @@
+// Zenmark for iPhone: the same folder on both sides, the engine inside the app.
+{
+  direction: column; gap: 44; padding: 24;
+  |-| { stroke: --gray-deep; }
+
+  |dev::box| { fill: --sky-wash; stroke: --sky-ink; color: --sky-ink; }
+  |eng::box| { fill: --teal-wash; stroke: --teal-ink; color: --teal-ink; }
+  |store::cyl| { fill: --amber-wash; stroke: --amber-ink; color: --amber-ink; }
+
+  .read { stroke: --teal-deep; }
+}
+
+|row| { gap: 80; align: center; } [
+  |dev#mac| "Zenmark on your Mac"
+  |store#icloud| "Folder in iCloud Drive"
+]
+
+|group#phone| { direction: column; gap: 44; } [
+  |caption| "On your iPhone"
+  |row| { gap: 70; align: center; } [
+    |store#mirror| "Offline copy"
+    |eng#engine| "zenmd engine"
+    |dev#page| "Page"
+  ]
+]
+
+mac <-> icloud
+icloud -> phone.mirror "copy" .read
+phone.mirror -> phone.engine .read
+phone.engine -> phone.page .read

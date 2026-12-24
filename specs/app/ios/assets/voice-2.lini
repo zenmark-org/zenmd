@@ -1,0 +1,14 @@
+// A voice note: record, save what was said, then offer a tidied version.
+{ layout: sequence; gap: 26 60; }
+
+|icon#you| "user" { width: 62; stroke: --rose-deep; fill: --rose-wash; }
+|box#app| "Zenmark" { fill: --sky-wash; stroke: --sky-deep; padding: 18; }
+|box#speech| "On-device speech" { fill: --purple-wash; stroke: --purple-deep; padding: 18; }
+|cyl#folder| "Your folder" { fill: --amber-wash; stroke: --amber-deep; padding: 18; }
+
+you -> app "tap Add, talk"
+app -> speech "audio"
+speech --> app "words, as you speak"
+you -> app "Done"
+app -> folder "new file in inbox/"
+app --> you "Saved"

@@ -1,0 +1,19 @@
+// A voice note: record, save what was said, then offer a tidied version.
+// Lines ending in "// @N" appear from step N on.
+{ layout: sequence; gap: 26 60; }
+
+|icon#you| "user" { width: 62; stroke: --rose-deep; fill: --rose-wash; }
+|box#app| "Zenmark" { fill: --sky-wash; stroke: --sky-deep; padding: 18; }
+|box#speech| "On-device speech" { fill: --purple-wash; stroke: --purple-deep; padding: 18; }
+|cyl#folder| "Your folder" { fill: --amber-wash; stroke: --amber-deep; padding: 18; }
+
+you -> app "tap Add, talk"
+app -> speech "audio"
+speech --> app "words, as you speak"
+you -> app "Done" // @2
+app -> folder "new file in inbox/" // @2
+app --> you "Saved" // @2
+app -> app "tidy, on device" // @3
+app --> you "yours and the tidied one" // @3
+you -> app "Add to a page" // @3
+app -> folder "append, if unchanged" // @3
