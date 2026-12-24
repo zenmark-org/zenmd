@@ -1,6 +1,6 @@
 ---
 layout: spec
-status: draft
+status: in-progress
 wave: 99
 depends-on: [ui/lint, ui/check-settings, ui/selection-menu, kit/addons]
 owns:
