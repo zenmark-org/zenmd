@@ -55,7 +55,7 @@ func noProblems(t *testing.T, root string) {
 }
 
 func TestCookbookPages(t *testing.T) {
-	examples := []string{"recipes/mains/example-recipe.md", "techniques/example-technique.md", "menus/example-menu.md"}
+	examples := []string{"recipes/soups/bean-soup.md", "techniques/example-technique.md", "menus/example-menu.md"}
 	for _, on := range []string{"true", "false"} {
 		root := freshCookbook(t, on)
 		for _, f := range examples {
@@ -82,7 +82,7 @@ func TestCookbookPages(t *testing.T) {
 		}
 		for _, c := range cookbookCategories {
 			want := 0
-			if c == "mains" && on == "true" {
+			if c == "soups" && on == "true" {
 				want = 1
 			}
 			if n := cards("recipes/" + c + "/index.md"); n != want {
@@ -101,15 +101,38 @@ func TestCookbookPages(t *testing.T) {
 	}
 }
 
+// The example recipe has its pictures, only when it is made, and they are shown.
+func TestCookbookExampleRecipe(t *testing.T) {
+	pics := []string{"bean-soup.svg", "bean-soup-1.svg", "bean-soup-2.svg", "bean-soup-3.svg"}
+	with, without := freshCookbook(t, "true"), freshCookbook(t, "false")
+	for _, f := range pics {
+		if !exists(with, "recipes/soups/images/"+f) || exists(without, "recipes/soups/images/"+f) {
+			t.Errorf("%s is not made with the examples only", f)
+		}
+	}
+	p, err := specbookSession(t, with).Page("recipes/soups/bean-soup.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, w := range append(pics, "zl-recipe-cover", "zl-recipe-cols", "Cook</dt><dd>40 min") {
+		if !strings.Contains(p.HTML, w) {
+			t.Errorf("no %q in:\n%s", w, p.HTML)
+		}
+	}
+	if len(p.Warnings) != 0 || strings.Contains(p.HTML, "{{") {
+		t.Errorf("warnings %v", p.Warnings)
+	}
+}
+
 // A recipe file without frontmatter gets the recipe layout and a card on its category's page.
 func TestCookbookNewRecipe(t *testing.T) {
 	root := freshCookbook(t, "false")
-	src := "# Bean soup\n\nThick.\n\n## Ingredients\n\n- 200 g beans\n\n## Method\n\n1. Boil.\n"
-	if err := os.WriteFile(filepath.Join(root, "recipes", "soups", "bean-soup.md"), []byte(src), 0o644); err != nil {
+	src := "# Lentil soup\n\nThick.\n\n## Ingredients\n\n- 200 g beans\n\n## Method\n\n1. Boil.\n"
+	if err := os.WriteFile(filepath.Join(root, "recipes", "soups", "lentil-soup.md"), []byte(src), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	s := specbookSession(t, root)
-	p, err := s.Page("recipes/soups/bean-soup.md")
+	p, err := s.Page("recipes/soups/lentil-soup.md")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -117,7 +140,7 @@ func TestCookbookNewRecipe(t *testing.T) {
 		t.Errorf("layout %s", p.Layout.Name)
 	}
 	idx, _ := s.Page("recipes/soups/index.md")
-	if !strings.Contains(idx.HTML, "<strong>Bean soup</strong>") {
+	if !strings.Contains(idx.HTML, "<strong>Lentil soup</strong>") {
 		t.Errorf("no card:\n%s", idx.HTML)
 	}
 }

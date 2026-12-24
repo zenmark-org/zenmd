@@ -1,7 +1,7 @@
 id: cookbook
 name: Cookbook
 description: Recipes by category with servings that scale, basic techniques, and menus for a meal or a week
-version: 1.0.0
+version: 1.1.0
 order: 50
 ask:
   title: { label: Cookbook title, default: "{{folder}}" }
@@ -28,7 +28,48 @@ sections:
       - { file: desserts/index.md, title: Desserts, template: section-index, set: { nav: "{ children: folder, sort: title }" } }
       - { file: baking/index.md, title: Baking, template: section-index, set: { nav: "{ children: folder, sort: title }" } }
       - { file: drinks/index.md, title: Drinks, template: section-index, set: { nav: "{ children: folder, sort: title }" } }
-      - { file: mains/example-recipe.md, title: Example recipe, when: examples, example: true, set: { prep: 20m, cook: 40m, difficulty: easy } }
+      - file: soups/bean-soup.md
+        title: Bean soup
+        when: examples
+        example: true
+        files: [soups/images/bean-soup.svg, soups/images/bean-soup-1.svg, soups/images/bean-soup-2.svg, soups/images/bean-soup-3.svg]
+        set: { cover: images/bean-soup.svg, prep: 20m, cook: 40m, difficulty: easy }
+        body: |
+          # {{title}}
+
+          A thick soup for a cold day. It is better the day after.
+
+          ## Ingredients
+
+          :::ingredients
+          - 500 g cooked white beans
+          - 2 carrots
+          - 1 onion
+          - 1 red pepper
+          - 2 tbsp sunflower oil
+          - 1.5 l water
+          - a handful of parsley
+          :::
+
+          ## Method
+
+          1. Chop the carrots, the onion and the pepper into small cubes.
+
+             ![Chopped carrots, onion and pepper on a board](images/bean-soup-1.svg)
+
+          2. Warm the oil in a large pot, and soften the vegetables for 10 minutes.
+
+             ![The vegetables softening in a pot](images/bean-soup-2.svg)
+
+          3. Add the beans and the water, and simmer for 30 minutes.
+
+             ![The beans simmering in the pot](images/bean-soup-3.svg)
+
+          4. Season with salt, and serve with the parsley and bread.
+
+          ## Tips
+
+          Mash a few spoons of beans against the side of the pot for a thicker soup. It keeps for three days in the fridge.
   - id: techniques
     title: Techniques
     folder: techniques

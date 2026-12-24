@@ -25,7 +25,7 @@ template in New Page, or run
 | `cuisine` | text | Where the dish is from. |
 | `diet` | list | Diets it fits, such as `vegetarian`, shown as labels. |
 | `tags` | list | Other labels, shown after the diets. |
-| `cover` | image | A picture of the folder, or an `https` address, shown above the title. |
+| `cover` | image | A photo of the dish, from the folder or an `https` address, shown above the title. |
 | `source` | text or a markdown link | Where the recipe comes from, shown at the end. |
 
 Each part is left out when its field isn't set. A duration is written `20m`,
@@ -51,6 +51,25 @@ after it goes beside it. A page without the section reads as one column.
 To let the reader change the servings, put the list in an
 [ingredients](../plugins/ingredients.md) block. The `recipe` page template
 starts with one.
+
+## Photos
+
+`cover` shows the dish above the title, at the recipe's full width and cut to
+twice as wide as it is high.
+
+For a photo of a step, write an image inside the step, on its own line and
+indented like the step's text:
+
+```markdown
+1. Chop the vegetables.
+
+   ![Chopped vegetables on a board](images/bean-soup-1.jpg)
+
+2. Add the beans, and simmer.
+```
+
+Photos of steps are all shown at one size, three wide by two high. To show one
+at its own shape, use a [figure](../plugins/figure.md) with a `width`.
 
 ## What `zenmd check` expects
 

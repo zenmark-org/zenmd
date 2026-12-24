@@ -47,6 +47,7 @@ type Page struct {
 	Template            string   // page template id: the page's skeleton, and template: in its frontmatter
 	Files               []string // blueprint files in the section's folder made only with this page
 	Set                 []KV     // frontmatter fields, in file order
+	Body                string   // the page's text, in place of its template's skeleton
 	When                string   // the key of a boolean ask: the page is made, and linked, only when it is true
 	Example             bool     // an example page: example: true in its frontmatter and a first line that says so
 }
@@ -232,6 +233,8 @@ func parsePages(what string, v *yaml.Node) ([]Page, error) {
 						err = fmt.Errorf("%s page files: %q must be a plain path inside the section folder", what, f)
 					}
 				}
+			case "body":
+				p.Body, err = text("page body", x)
 			case "when":
 				p.When, err = text("page when", x)
 				if err == nil && !askKeyRE.MatchString(p.When) {
@@ -660,6 +663,9 @@ func (t Template) generate(vals map[string]string) ([]generated, string, error) 
 			} else {
 				content = frontmatter(append([]KV(nil), set...)) + "# " + ptitle + "\n"
 			}
+			if p.Body != "" {
+				content = withBody(content, pageBody(p, ptitle, set, vals))
+			}
 			if p.Example {
 				content = markExample(content)
 			}
@@ -758,6 +764,9 @@ func (t Template) generate(vals map[string]string) ([]generated, string, error) 
 					// the layout comes from the folder's default unless the template differs (sectionPage)
 				}
 			}
+			if p.Body != "" {
+				content = withBody(content, pageBody(p, ptitle, set, vals))
+			}
 			if p.Example {
 				content = markExample(content)
 			}
@@ -800,6 +809,31 @@ func hasOwnIndex(p Page, pages []Page) bool {
 		}
 	}
 	return false
+}
+
+// withBody puts text in place of what follows the frontmatter of content.
+func withBody(content, text string) string {
+	text = strings.TrimRight(text, "\n") + "\n"
+	if strings.HasPrefix(content, "---\n") {
+		if i := strings.Index(content, "\n---\n"); i >= 0 {
+			return content[:i+len("\n---\n")] + text
+		}
+	}
+	return text
+}
+
+// pageBody is p's own body with its placeholders filled in: the values of the site, its set: fields and its title.
+func pageBody(p Page, title string, set []KV, vals map[string]string) string {
+	v := make(map[string]string, len(vals)+len(set)+2)
+	for k, x := range vals {
+		v[k] = x
+	}
+	v["site"] = vals["title"]
+	for _, kv := range set {
+		v[kv.Key] = kv.Value
+	}
+	v["title"] = title
+	return replace(p.Body, v)
 }
 
 // templatedPage writes a page that names its page template: template: in its frontmatter, then the

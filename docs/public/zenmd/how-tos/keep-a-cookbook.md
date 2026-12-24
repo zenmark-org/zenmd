@@ -16,7 +16,8 @@ scale to the number of people you cook for.
    ```
    It shows on the category's page and in the sidebar by itself.
 3. Write the ingredients inside `:::ingredients`, one per line, amount first. The servings above the list scale them. See [ingredients](../reference/plugins/ingredients.md).
-4. Plan a meal: make a page in `menus/` and link each dish to its recipe.
+4. Add photos. Put them in an `images` folder beside the recipe. The dish goes in the frontmatter, as `cover: images/bean-soup.jpg`. A step's photo goes under the step, as `![Chopped vegetables](images/bean-soup-1.jpg)`, indented like the step's text.
+5. Plan a meal: make a page in `menus/` and link each dish to its recipe.
 
 You can also drop your own markdown files into a category folder. They show as
 recipes, and Problems lists what a recipe still lacks, such as the servings.

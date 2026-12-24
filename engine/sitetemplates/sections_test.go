@@ -713,3 +713,19 @@ func TestHomePageTemplateRefused(t *testing.T) {
 		t.Errorf("a listed template on a home page: %v", err)
 	}
 }
+
+// body: is a starting page's text in place of the skeleton; the template still gives the frontmatter.
+func TestPageBody(t *testing.T) {
+	m := strings.Replace(sectionsManifest, "{ file: \"0.1.0.md\", title: \"First release\", set: { version: 0.1.0, name: First release } }",
+		"{ file: \"0.1.0.md\", title: \"First release\", example: true, set: { version: 0.1.0 }, body: \"# {{title}} {{version}}\\n\\nOf {{product}}.\\n\" }", 1)
+	target, _ := buildSections(t, m, nil)
+	got := read(t, target, "releases/0.1.0.md")
+	for _, w := range []string{"layout: release", "date: 2026-11-17", ExampleNote, "\n---\n# First release 0.1.0\n\nOf Zed.\n"} {
+		if !strings.Contains(got, w) {
+			t.Errorf("no %q in:\n%s", w, got)
+		}
+	}
+	if strings.Contains(got, "## Added") {
+		t.Errorf("the skeleton is still there:\n%s", got)
+	}
+}
