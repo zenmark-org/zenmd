@@ -1,0 +1,21 @@
+// Installing a language, then checking a page with it.
+// Lines ending in "// @N" appear from step N on.
+{ layout: sequence; gap: 26 90; }
+
+|icon#you| "user" { width: 62; stroke: --rose-deep; fill: --rose-wash; }
+|box#app| "Zenmark" { fill: --sky-wash; stroke: --sky-deep; padding: 18; }
+|box#site| "npm registry" { fill: --purple-wash; stroke: --purple-deep; padding: 18; }
+|cyl#store| "Your languages" { fill: --amber-wash; stroke: --amber-deep; padding: 18; }
+|box#vale| "Vale" { fill: --teal-wash; stroke: --teal-deep; padding: 18; }
+
+you -> app "Install Romanian"
+app -> site "one pinned file"
+site --> app "words and licence"
+app -> app "checksum, limits, flags" // @2
+app -> vale "try it on one line" // @2
+vale --> app "it loads" // @2
+app -> store "save and turn on" // @2
+you -> app "open a page" // @3
+app -> vale "page, English, Romanian" // @3
+vale --> app "words in neither" // @3
+app --> you "marks them" // @3

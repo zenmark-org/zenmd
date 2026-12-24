@@ -1,0 +1,12 @@
+// Installing a language: download it.
+{ layout: sequence; gap: 26 90; }
+
+|icon#you| "user" { width: 62; stroke: --rose-deep; fill: --rose-wash; }
+|box#app| "Zenmark" { fill: --sky-wash; stroke: --sky-deep; padding: 18; }
+|box#site| "npm registry" { fill: --purple-wash; stroke: --purple-deep; padding: 18; }
+|cyl#store| "Your languages" { fill: --amber-wash; stroke: --amber-deep; padding: 18; }
+|box#vale| "Vale" { fill: --teal-wash; stroke: --teal-deep; padding: 18; }
+
+you -> app "Install Romanian"
+app -> site "one pinned file"
+site --> app "words and licence"
