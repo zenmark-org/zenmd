@@ -127,9 +127,10 @@ func Run(opts Options) error {
 				NewSite:      showAndEmit(win, sink, EventNewSite),
 				BuildWebsite: showAndEmit(win, sink, EventBuildWebsite),
 				// Print Page goes to the window that has the focus (main or editor).
-				PrintPage: func() { _ = z.PrintPage() },
-				PrintSite: func() { _ = z.PrintSite() },
-				NewPage:   newPageAction(win, sink),
+				PrintPage:  func() { _ = z.PrintPage() },
+				PrintSite:  func() { _ = z.PrintSite() },
+				NewPage:    newPageAction(win, sink),
+				ImportPage: showAndEmit(win, sink, EventImportPage),
 				// Find goes to the window in front: every window gets the event, the focused one acts.
 				Find:         emitAction(sink, EventFind),
 				FindNext:     emitAction(sink, EventFindNext),

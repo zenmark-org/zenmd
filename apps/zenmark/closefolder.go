@@ -12,6 +12,7 @@ func (z *Zen) CloseFolder() (r0 bool, err error) {
 		return false, err
 	}
 	z.page = ""
+	z.dropImports()
 	z.folderOpened(false)
 	z.setLaunchErr(nil)
 	return true, nil

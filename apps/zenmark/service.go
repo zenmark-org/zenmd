@@ -64,6 +64,7 @@ type Zen struct {
 
 	globalPath  string        // config.yml: the agents and their permission file are read beside it (agents.go)
 	agentRuns   agentRuns     // the agents that are running
+	imports     imports       // the chosen files and drafts of New from Photo or File… (importpage.go)
 	share       sharing       // the selection shared with agents (share.go)
 	agentLimits agents.Limits // the limits of an agent run; zero fields are the defaults (tests make them small)
 	ro          bool          // read-only: no editor windows, no config files (kit/features)
@@ -135,6 +136,7 @@ func newZen(o zenOptions) (*Zen, error) {
 }
 
 func (z *Zen) close() {
+	z.dropImports()
 	z.agentRuns.stopAll() // an agent does not outlive the app
 	z.stopCatalogSchedule()
 	z.unshare() // nor does what was shared with them
