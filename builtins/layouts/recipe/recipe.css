@@ -10,7 +10,7 @@
 [data-zen-layout="recipe"] .zl-recipe-cover {
   display: block;
   width: 100%;
-  max-height: 320px;
+  aspect-ratio: 2 / 1;
   object-fit: cover;
   margin: 0 0 var(--space-6);
   border-radius: var(--radius);
@@ -70,6 +70,18 @@
 }
 [data-zen-layout="recipe"] .zl-recipe-ingredients,
 [data-zen-layout="recipe"] .zl-recipe-method { min-width: 0; }
+/* The photo of a step: under its text, one size for photos of any shape. */
+[data-zen-layout="recipe"] ol > li > img:not([width]),
+[data-zen-layout="recipe"] ol > li > p > img:not([width]) {
+  display: block;
+  width: 100%;
+  max-width: 360px;
+  aspect-ratio: 3 / 2;
+  object-fit: cover;
+  margin: var(--space-3) 0 var(--space-4);
+  border-radius: var(--radius);
+  background: var(--bg-subtle);
+}
 [data-zen-layout="recipe"] .zl-recipe-source {
   display: flex;
   gap: var(--space-2);
@@ -92,7 +104,9 @@
   /* A size container has no width of its own, and the printed page sizes itself by its content. */
   [data-zen-layout="recipe"] .zl-recipe-pane { container-type: normal; }
   [data-zen-layout="recipe"] .zl-recipe { max-width: none; padding: 0; }
-  [data-zen-layout="recipe"] .zl-recipe-cover { max-height: 5cm; margin-bottom: var(--space-4); }
+  [data-zen-layout="recipe"] .zl-recipe-cover { aspect-ratio: auto; height: 5cm; margin-bottom: var(--space-4); }
+  [data-zen-layout="recipe"] ol > li > img:not([width]),
+  [data-zen-layout="recipe"] ol > li > p > img:not([width]) { max-width: 4.5cm; margin: var(--space-2) 0; }
   [data-zen-layout="recipe"] .zl-recipe-head h1 { font-size: 1.75rem; }
   [data-zen-layout="recipe"] .zl-recipe-cols { grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: 0 var(--space-6); }
   [data-zen-layout="recipe"] .zl-recipe li { break-inside: avoid; }

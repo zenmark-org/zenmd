@@ -2,7 +2,7 @@ id: recipe
 name: Recipe
 description: "One recipe: servings and times, the ingredients and the numbered steps"
 category: pages
-version: 1.1.0
+version: 1.2.0
 layout: recipe
 plugins: [ingredients]
 fields:
@@ -24,7 +24,7 @@ rules:
 skeleton: |
   # {{title}}
 
-  One or two sentences about the dish: what it is, and when to make it.
+  One or two sentences about the dish: what it is, and when to make it. For a photo at the top, add `cover: images/dish.jpg` to the lines above the title.
 
   ## Ingredients
 
@@ -36,7 +36,7 @@ skeleton: |
   ## Method
 
   1. The first step
-  2. The second step
+  2. The second step. For a photo of it, write `![What it shows](images/step.jpg)` on its own line under the step, indented like this text
   3. The third step
 
   ## Tips
