@@ -130,6 +130,13 @@ func TestNoAff(t *testing.T) {
 	}
 }
 
+func TestMissingFile(t *testing.T) {
+	_, err := store(t).Add(context.Background(), filepath.Join(t.TempDir(), "nope.dic"), "", "", nil)
+	if err == nil || err.Error() != "nope.dic: no such file" {
+		t.Errorf("err = %v", err)
+	}
+}
+
 func TestWordList(t *testing.T) {
 	s, src := store(t), t.TempDir()
 	p := write(t, filepath.Join(src, "medical-terms.txt"), "\xEF\xBB\xBFstenoză\r\n\r\n  heart attack \nstenoză\nw/v\n")
@@ -203,6 +210,10 @@ func TestEncoding(t *testing.T) {
 		{"legacy named", "SET ISO8859-2\n", "1\nca\xbe\n", true},
 		{"no SET", "TRY abc\n", "1\ncaf\xe9\n", true},
 		{"UTF-8 named but not", "SET UTF-8\n", "1\ncaf\xe9\n", false},
+		{"UTF-8 with byte flags, as Hungarian", "SET UTF-8\nAF 1\nAF \xd6V\nSFX \xd6 Y 1\nSFX \xd6 0 k .\n", "1\nh\u00e1z/1\n", true},
+		{"byte flags in the words file", "SET UTF-8\n", "1\nh\u00e1z/\xd6\n", true},
+		{"not a dictionary", "SET UTF-8\n", "%PDF-1.7\nx\n", false},
+		{"empty", "SET UTF-8\n", "", false},
 		{"unknown encoding", "SET EBCDIC\n", "1\nx\n", false},
 		{"UTF-16", "SET UTF-8\n", "\xff\xfe1\x00\n\x00x\x00\n\x00", false},
 	}

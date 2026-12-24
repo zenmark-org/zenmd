@@ -25,7 +25,7 @@ A **language** is a full word list. [My Dictionary and a folder's dictionary](ac
    zenmd spelling list
    ```
 
-A language is turned on for all folders when you install or add it. Zenmark uses it the next time it checks a page.
+A language is turned on for all folders when you install or add it. If a folder is already open in Zenmark, close and open it again to use the new language.
 
 ## Choose the languages
 

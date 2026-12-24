@@ -85,6 +85,9 @@ func sum(b []byte) string {
 
 // pairOf is the .dic and the .aff of a Hunspell pair, given either one.
 func pairOf(path string) (dic, aff string, err error) {
+	if _, err := os.Lstat(path); errors.Is(err, fs.ErrNotExist) {
+		return "", "", fmt.Errorf("%s: no such file", filepath.Base(path))
+	}
 	ext := filepath.Ext(path)
 	other := ".aff"
 	if strings.EqualFold(ext, ".aff") {
@@ -158,6 +161,9 @@ func wordList(b []byte) ([]byte, error) {
 
 // prepare checks a Hunspell pair and makes the copy Vale reads.
 func prepare(id string, aff, dic []byte) ([]byte, []byte, error) {
+	if first, _, _ := bytes.Cut(bytes.TrimPrefix(dic, bom), []byte("\n")); len(first) == 0 || first[0] < '0' || first[0] > '9' {
+		return nil, nil, errors.New("it is not a Hunspell dictionary: its first line must be the number of words")
+	}
 	enc := setOf(aff)
 	if err := checkEncoding(enc, aff, dic); err != nil {
 		return nil, nil, err
@@ -183,7 +189,7 @@ func setOf(aff []byte) string {
 	return ""
 }
 
-func checkEncoding(enc string, files ...[]byte) error {
+func checkEncoding(enc string, aff, dic []byte) error {
 	known := enc == "" // Hunspell's default, ISO8859-1
 	for _, p := range []string{"UTF8", "ISO8859", "KOI8", "CP125", "MICROSOFTCP125", "TIS620"} {
 		known = known || strings.HasPrefix(enc, p)
@@ -191,9 +197,20 @@ func checkEncoding(enc string, files ...[]byte) error {
 	if !known {
 		return fmt.Errorf("its encoding %q is not supported", enc[:min(len(enc), 32)])
 	}
-	for _, b := range files {
-		if bytes.IndexByte(b, 0) >= 0 || (enc == "UTF8" && !utf8.Valid(b)) {
-			return errors.New("it is not in the encoding its .aff names")
+	for _, b := range [][]byte{aff, dic} {
+		if bytes.IndexByte(b, 0) >= 0 {
+			return errors.New("it is not a text file")
+		}
+	}
+	// Only the words: flags are bytes, and the Hungarian .aff names some that are not UTF-8.
+	if enc == "UTF8" {
+		for _, line := range bytes.Split(dic, []byte("\n")) {
+			if s, ok := dicFlags(line); ok {
+				line = line[:s.from]
+			}
+			if !utf8.Valid(line) {
+				return errors.New("its words are not in UTF-8, the encoding its .aff names")
+			}
 		}
 	}
 	return nil

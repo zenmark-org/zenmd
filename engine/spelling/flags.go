@@ -16,8 +16,8 @@ import (
 
 // flagType is the FLAG directive: how a run of flags is read.
 type flagType struct {
-	kind string // "", "UTF-8", "long" or "num"
-	utf8 bool   // the .aff is UTF-8: a default flag is a character
+	kind string // "", "UTF-8", "long" or "num"; "" is one byte a flag, as Hunspell and Vale read it, also in UTF-8 files
+	utf8 bool   // the .aff is UTF-8: a new flag must not be half a character
 }
 
 func (t flagType) split(s string) []string {
@@ -33,7 +33,7 @@ func (t flagType) split(s string) []string {
 		for len(s) > 1 {
 			out, s = append(out, s[:2]), s[2:]
 		}
-	case t.kind == "UTF-8" || t.utf8:
+	case t.kind == "UTF-8":
 		for len(s) > 0 {
 			_, n := utf8.DecodeRuneInString(s)
 			out, s = append(out, s[:n]), s[n:]
@@ -44,6 +44,14 @@ func (t flagType) split(s string) []string {
 		}
 	}
 	return out
+}
+
+// class is the flag a class header or rule names: the first one, so the first byte of a longer name.
+func (t flagType) class(s string) string {
+	if f := t.split(s); len(f) > 0 {
+		return f[0]
+	}
+	return s
 }
 
 // add is the run of flags s with the flags more after it.
@@ -90,13 +98,13 @@ func (t flagType) unused(used map[string]bool) (string, error) {
 				return string(f), nil
 			}
 		}
-		if t.kind == "UTF-8" || t.utf8 {
+		if t.kind == "UTF-8" {
 			for r := rune(0x100); r < 0x2000; r++ {
 				if pick(string(r)) {
 					return string(r), nil
 				}
 			}
-		} else {
+		} else if !t.utf8 {
 			for b := 0xA1; b <= 0xFF; b++ {
 				if f := string([]byte{byte(b)}); pick(f) {
 					return f, nil
@@ -238,7 +246,7 @@ func separateFlags(aff, dic []byte) ([]byte, []byte, error) {
 	left := map[string]int{}
 	for i, r := range rules {
 		line := affLines[r.n]
-		kind, flag := text(line, r.fields[0]), text(line, r.fields[1])
+		kind, flag := text(line, r.fields[0]), t.class(text(line, r.fields[1]))
 		used[flag] = true
 		if kind == "PFX" {
 			prefix[flag] = true
@@ -337,7 +345,7 @@ func separateFlags(aff, dic []byte) ([]byte, []byte, error) {
 			}
 		}
 		if text(line, r.fields[0]) == "PFX" {
-			if n, ok := renamed[text(line, r.fields[1])]; ok {
+			if n, ok := renamed[t.class(text(line, r.fields[1]))]; ok {
 				line = replace(line, r.fields[1], n)
 			}
 		}

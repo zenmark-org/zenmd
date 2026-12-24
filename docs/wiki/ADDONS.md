@@ -80,7 +80,7 @@ first add-on that needs a hook adds it, in its own spec.
 | Idea | What it does | Needs |
 |---|---|---|
 | **Grammar** (`languagetool`) | Grammar and style checks beyond Vale, in many languages, through the same marks and Linting tab | a LanguageTool server helper (Java runtime) or its HTTP API; the linter hook from kit/addons |
-| **Dictionaries** | Extra spelling languages for Vale (Hunspell dictionaries) | depends on `vale`; dictionary files as helpers |
+| **Dictionaries** | Not an add-on: built as spelling languages, [engine/spelling-languages](../../specs/engine/spelling-languages/spec.md) (phase 1, the command line, done; Settings next) | part of `vale` |
 | **Translate** | Translate a page or selection into a sibling file (`page.fr.md`) | a local model or a provider; writes into the workspace |
 
 ### Electronics

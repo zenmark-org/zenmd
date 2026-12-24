@@ -73,7 +73,8 @@ the files you add, because that is what those files are called.
 
 ### Checking a file before it is kept
 
-14. **Limits:** a `.dic` or `.txt` of at most 20 MB, an `.aff` of at most 4 MB, regular files only, in an encoding the `.aff` names or UTF-8.
+14. **Limits:** a `.dic` or `.txt` of at most 20 MB, an `.aff` of at most 4 MB, regular files only, in an encoding the `.aff`
+    names or UTF-8. A `.dic` starts with its number of words.
 15. **Shared flags are separated.** When a prefix class and a suffix class use one flag, Zenmark gives the prefix class a flag of
     its own in the installed copy (see Notes). Your file is not changed.
 16. **A trial run:** Vale loads the language and checks one line. If it fails, nothing is installed and the reason is shown.
@@ -231,6 +232,10 @@ Checks                 │ Spelling and style
 
 ## Notes
 
+- **Phase 1 is built.** Phase 2 also has to reload the settings of open windows: a folder that is open does not see a change the
+  command line makes to `config.yml` until it is opened again.
+- **Details settled while building:** an empty list turns only spelling off, and Vale's other checks stay; with a page `lang`, the word
+  lists that are on count, not every installed one; the cedilla row is a suggestion named `Zenmark.Letters`.
 - **Tested on 24 December 2026** with Vale 3.25.1, the version Zenmark bundles, and the Romanian file above:
   - Vale keeps one affix class per flag. The Romanian file uses 11 flags for a prefix and a suffix class at once, so one
     replaces the other. On 3,156 words from the Romanian manual pages, Vale marked 373 that Hunspell accepts, such as *acesta* and *afișează*.
@@ -242,6 +247,7 @@ Checks                 │ Spelling and style
 - **Known limit:** with Romanian on, *café* and *naïve* on an English page are marked, because Vale's filter no longer hides them. My Dictionary takes them.
 - **Out of scope:** guessing a page's language; suggested spellings; `zenmd check` running Vale (it does not today); LibreOffice
   `.oxt` files; Romanian grammar; more offered languages (each is a row in a table, once tested).
+- **Also tried on real files:** Romanian installed from the registry, and 14 other dictionaries added and loaded by Vale.
 - **Integration (done by the lead at merge):** `spelling` in `internal/cli/cli.go` and the CLI reference; the `spelling:` key in
   `engine/config/config.go` and the configuration reference; the store and trial run in `addons/vale`; the api files and the fake; the Problems row
   in `kit/ui/src/inspector/problems.ts`; docs/wiki/{ADDONS,PLAN,UI}.md; the row in specs/README.md.

@@ -14,6 +14,7 @@ tagline: Steps for one real task
 - [Move through a page](move-through-a-page.md)
 - [Add a glossary term](add-a-glossary-term.md)
 - [Act on selected text](act-on-selected-text.md)
+- [Check spelling in your language](check-spelling-in-your-language.md)
 - [Ask an agent about selected text](ask-an-agent.md)
 - [Let an agent read a folder](let-an-agent-read-a-folder.md)
 - [Write blocks other viewers hide](write-blocks-other-viewers-hide.md)
