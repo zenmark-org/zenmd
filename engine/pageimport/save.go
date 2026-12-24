@@ -60,9 +60,11 @@ func slug(s string) string {
 	return out
 }
 
+// exists reports whether p is there. A path that cannot be looked at (a file where a folder should be, a name that is too
+// long) counts as free: writing it then fails with the reason, where trying -2, -3 and so on would never end.
 func exists(p string) bool {
 	_, err := os.Lstat(p)
-	return !errors.Is(err, fs.ErrNotExist)
+	return err == nil
 }
 
 // FreeName is name, or name-2, -3 and so on, so that neither the page nor its picture replaces a file of folder.

@@ -321,7 +321,7 @@ h4.zen-plugin-help-title { font-size: 14px; }
 @media (max-width: 480px) { .zen-newpage-layouts { grid-template-columns: 1fr; } }
 
 /* The photos of the first use (engine/page-import). */
-.zen-agent-photos { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.zen-agent-photos { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-bottom: var(--space-2); }
 .zen-agent-photos img { max-width: 120px; max-height: 120px; border: 1px solid var(--rule); border-radius: var(--radius); }
 
 /* The loader while a folder opens (shell/opening.ts). */

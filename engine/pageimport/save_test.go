@@ -199,3 +199,16 @@ func TestKeepOriginal(t *testing.T) {
 		t.Error("kept")
 	}
 }
+
+// A file where a folder should be is an error, not a search for a free name that never ends.
+func TestFileInTheWay(t *testing.T) {
+	o := options(t)
+	o.Dish = photoFile(t, t.TempDir(), "dish.jpg")
+	write(t, filepath.Join(o.Root, "recipes/soups/images"), "a file")
+	if page, err := Save(o, draft(t, o)); err == nil {
+		t.Errorf("saved %s", page)
+	}
+	if _, err := os.Stat(filepath.Join(o.Root, "recipes/soups/bean-soup.md")); err == nil {
+		t.Error("the page was written without its picture")
+	}
+}

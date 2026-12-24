@@ -2,6 +2,7 @@
    page side by side. */
 .zen-import { display: flex; flex-direction: column; width: min(960px, 100%); max-height: calc(100vh - 12vh - 16px); }
 .zen-import [hidden] { display: none; }
+.zen-import input[type="radio"], .zen-import input[type="checkbox"] { accent-color: var(--fg); }
 .zen-import-top { display: flex; flex-wrap: wrap; gap: var(--space-3); }
 .zen-import-field { flex: 1 1 160px; min-width: 0; }
 .zen-import-field .zen-newpage-label { margin-top: 0; }
@@ -15,7 +16,7 @@
 .zen-import-role { display: flex; justify-content: center; gap: var(--space-4); margin-top: var(--space-2); }
 .zen-import-role label, .zen-import-keep { display: inline-flex; align-items: center; gap: var(--space-1); }
 .zen-import-file { font-family: var(--font-mono); overflow-wrap: anywhere; }
-.zen-import-status { margin: 0; color: var(--fg-muted); }
+.zen-import-status { margin: 0 0 var(--space-2); color: var(--fg-muted); }
 .zen-import-stream, .zen-import-plain { margin: var(--space-2) 0 0; white-space: pre-wrap; overflow-wrap: anywhere; font: 12px var(--font-mono); }
 .zen-import-stream { max-height: 40vh; overflow: auto; }
 .zen-import-check { list-style: none; margin: 0 0 var(--space-3); padding: 0; }
