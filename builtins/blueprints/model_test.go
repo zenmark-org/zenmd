@@ -27,7 +27,7 @@ var wantNeeds = map[string]enginetemplates.Needs{
 	"cookbook": {Layouts: []string{"landing", "recipe", "docs"}, Plugins: []string{"ingredients"}},
 }
 
-var wantVersion = map[string]string{"techdocs": "2.12.0", "learning": "1.4.0", "planner": "1.4.0", "cookbook": "1.0.0"}
+var wantVersion = map[string]string{"techdocs": "2.12.0", "learning": "1.4.0", "planner": "1.4.0", "cookbook": "1.1.0"}
 
 func builtinLayoutNeeds() func(string) []string {
 	reg := builtins.Layouts("test")

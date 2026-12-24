@@ -72,7 +72,7 @@ func TestReleaseNotesTemplate(t *testing.T) {
 	if strings.Contains(src, "# {{title}}") || strings.Contains(src, "\n  title:") || strings.Contains(src, "version: 1.0.0\nlayout") {
 		t.Errorf("release-notes has a title or an H1 or the old version:\n%s", src)
 	}
-	if !strings.Contains(src, "\nversion: 1.1.0\n") {
+	if !strings.Contains(src, "\nversion: 1.2.0\n", "cover: images/dish.jpg", "](images/step.jpg)") {
 		t.Errorf("release-notes version must be bumped to 1.1.0 (installed copies get the update):\n%s", src)
 	}
 }
@@ -176,7 +176,7 @@ func TestRecipeTemplate(t *testing.T) {
 	}
 	var sk struct{ Layout, Skeleton string }
 	_ = yaml.Unmarshal(data, &sk)
-	for _, w := range []string{"\nversion: 1.1.0\n", "\nplugins: [ingredients]\n", "  :::ingredients\n  - "} {
+	for _, w := range []string{"\nversion: 1.2.0\n", "cover: images/dish.jpg", "](images/step.jpg)", "\nplugins: [ingredients]\n", "  :::ingredients\n  - "} {
 		if !strings.Contains(string(data), w) {
 			t.Errorf("recipe lacks %q", w)
 		}

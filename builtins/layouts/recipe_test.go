@@ -126,3 +126,24 @@ func TestRecipeStructure(t *testing.T) {
 		}
 	}
 }
+
+// The cover and a step's photo have one shape whatever the photo's, on screen and in print.
+func TestRecipePhotos(t *testing.T) {
+	p := page(t, nil, "---\nlayout: recipe\ncover: https://example.com/c.png\n---\n# Soup\n\n## Ingredients\n\n- beans\n\n## Method\n\n1. Chop.\n\n   ![Chopped](https://example.com/1.png)\n\n2. Boil.\n")
+	if !regexp.MustCompile(`(?s)zl-recipe-method.*<ol>.*<li>.*<p><img src="https://example.com/1.png" alt="Chopped"`).MatchString(p.HTML) {
+		t.Errorf("the photo is not in its step:\n%s", p.HTML)
+	}
+	b, err := files.ReadFile("recipe/recipe.css")
+	if err != nil {
+		t.Fatal(err)
+	}
+	screen, print, _ := strings.Cut(string(b), "@media print")
+	for _, w := range []string{"aspect-ratio: 2 / 1", "ol > li > p > img:not([width])", "aspect-ratio: 3 / 2"} {
+		if !strings.Contains(screen, w) {
+			t.Errorf("no %q", w)
+		}
+	}
+	if !strings.Contains(print, "img:not([width]) { max-width: 4.5cm") {
+		t.Error("print keeps the photos at screen size")
+	}
+}
