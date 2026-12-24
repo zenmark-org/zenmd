@@ -59,6 +59,7 @@ Each plugin has a page with its names, options and an example; the list is in
 | Plugin | What it does | Written as | MyST names |
 |---|---|---|---|
 | [`check`](plugins/check.md) | Checklists that remember what you ticked. | `- [ ] item` in `:::check` | `check` |
+| [`ingredients`](plugins/ingredients.md) | A recipe's ingredients, scaled to the servings you pick. | `:::ingredients` | `ingredients` |
 | [`quiz`](plugins/quiz.md) | Questions with answers and feedback. | `:::quiz` | `quiz` |
 | [`rating`](plugins/rating.md) | One to five stars (or up to ten), kept on this Mac. | `:::rating` | `rating` |
 

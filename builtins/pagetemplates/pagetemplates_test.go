@@ -176,6 +176,11 @@ func TestRecipeTemplate(t *testing.T) {
 	}
 	var sk struct{ Layout, Skeleton string }
 	_ = yaml.Unmarshal(data, &sk)
+	for _, w := range []string{"\nversion: 1.1.0\n", "\nplugins: [ingredients]\n", "  :::ingredients\n  - "} {
+		if !strings.Contains(string(data), w) {
+			t.Errorf("recipe lacks %q", w)
+		}
+	}
 	if sk.Layout != "recipe" {
 		t.Errorf("layout %q", sk.Layout)
 	}

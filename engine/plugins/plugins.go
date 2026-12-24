@@ -183,6 +183,9 @@ type Context struct {
 	// "lini". A plugin that finds problems for Problems and zenmd check (the lini tool's errors) keeps quiet
 	// when its own is off. It is nil where the page has no config: every check counts as on.
 	Checks map[string]bool
+	// Frontmatter is the page's own frontmatter, a copy whose keys the hook may change. It is set for the
+	// block and inline hooks of built-in plugins only, and nil for every other plugin and without frontmatter.
+	Frontmatter map[string]any
 }
 
 // PageInfo is one page of the open folder as Context.Pages gives it.

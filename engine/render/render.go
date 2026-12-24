@@ -172,6 +172,7 @@ func (r *Renderer) Render(pagePath string, src []byte) (Page, error) {
 			st.warnings = append(st.warnings, fmt.Sprintf("dialect %s is not in this build", id))
 		}
 	}
+	st.meta = meta
 	st.subs = substitutionsOf(meta)
 	var fields map[string]string
 	for _, d := range st.dialects {

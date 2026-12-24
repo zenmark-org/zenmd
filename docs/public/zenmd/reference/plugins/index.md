@@ -14,6 +14,7 @@ them in one table, with the MyST names each one owns.
 | [quiz](quiz.md) | Questions with answers and scores. |
 | [sandbox](sandbox.md) | Code you can run, in a container. |
 | [rating](rating.md) | Star ratings. |
+| [ingredients](ingredients.md) | Ingredients that scale with the servings. |
 | [callout](callout.md) | Notes, tips, warnings and version notes. |
 | [figure](figure.md) | Figures and images. |
 | [table](table.md) | Tables with captions. |

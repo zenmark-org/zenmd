@@ -1,0 +1,10 @@
+/* :::ingredients — the servings bar over the list. The frame and buttons are the plugin kit's; the list is page text. */
+.zi-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0 0 1em; padding: 6px 8px; }
+.zi-label { font-weight: 600; }
+.zi-count { min-width: 1.5em; text-align: center; font-variant-numeric: tabular-nums; }
+.zi-note { flex-basis: 100%; margin: 0; color: var(--lint-error); font-size: 13px; }
+.zi-list > :first-child { margin-top: 0; }
+@media print {
+  .zi-bar { padding: 0; border: 0; background: none; }
+  .zi-control, .zi-note { display: none; }
+}

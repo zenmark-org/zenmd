@@ -217,6 +217,7 @@ Each name belongs to one built-in plugin, and each plugin has a page here.
 
 - [`check`](../plugins/check.md): `{check}`
 - [`diagram`](../plugins/diagram.md): `{mermaid}`
+- [`ingredients`](../plugins/ingredients.md): `{ingredients}`
 - [`rating`](../plugins/rating.md): `{rating}`, `{rating-results}`
 - [`quiz`](../plugins/quiz.md): `{quiz}`, `{quiz-results}`
 - [`sandbox`](../plugins/sandbox.md): `{sandbox}`

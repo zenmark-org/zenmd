@@ -10,6 +10,7 @@ import (
 	"html"
 	"io"
 	"io/fs"
+	"maps"
 	"os"
 	"path/filepath"
 	"sort"
@@ -48,6 +49,7 @@ type state struct {
 	pluginWarns map[string]int         // plugin id -> Context.Warn warnings kept on this page
 	warnSeen    map[string]bool        // warnings already added through Context.Warn
 	closed      bool                   // the page is built: Context.Warn adds nothing
+	meta        map[string]any         // the page's frontmatter (Context.Frontmatter)
 	subs        map[string]string      // the page's frontmatter substitutions (a dialect's {{ key }})
 	exts        dialects.Extensions    // the extensions the folder turned on for the dialects; nil until asked
 	notes       map[string]bool        // dialect warnings already given on this page
@@ -109,6 +111,9 @@ func (st *state) ctx(id string) plugins.Context {
 	if rt, ok := st.r.links.(rooter); ok && rt.Root() != "" {
 		root := rt.Root()
 		c.ReadFile = func(p string) ([]byte, error) { return readFolderFile(root, st.path, p) }
+	}
+	if st.meta != nil && st.builtin(id) {
+		c.Frontmatter = maps.Clone(st.meta)
 	}
 	if st.r.pages != nil && st.builtin(id) {
 		c.Pages = func(glob string) []plugins.PageInfo {

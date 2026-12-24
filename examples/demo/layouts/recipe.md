@@ -16,6 +16,7 @@ the top, and the ingredients stay beside the method.
 
 ## Ingredients
 
+:::ingredients
 - 500 g cooked white beans
 - 2 carrots
 - 1 onion
@@ -27,6 +28,7 @@ the top, and the ingredients stay beside the method.
 
 - a handful of parsley
 - pickled red onion
+:::
 
 ## Method
 
@@ -35,6 +37,9 @@ the top, and the ingredients stay beside the method.
 3. Add the beans and the water. Simmer for 30 minutes.
 4. Mash a few spoons of beans against the side of the pot to thicken the soup.
 5. Season with salt. Serve with the parsley and the pickled onion.
+
+Pick another number of servings above the list and the amounts follow; see
+[Ingredients](../plugins/ingredients.md).
 
 ## How this page is written
 
