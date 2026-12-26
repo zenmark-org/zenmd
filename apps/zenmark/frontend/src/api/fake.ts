@@ -809,8 +809,8 @@ export function createFakeApi(options: FakeOptions = {}): FakeApi {
       api.broadcasts.push({ event: "editor:draft", payload: { path, content } });
     },
     lint: (path, content) => call("lint", [path, content], () => {
-      const r = typeof api.lintResult === "function" ? api.lintResult(path, content) : api.lintResult;
-      return { available: r.available, alerts: r.alerts.map((a) => ({ ...a })) };
+      const r = typeof api.lintResult === "function" ? api.lintResult(path, content || (sources[path] ?? "")) : api.lintResult;
+      return { available: r.available, alerts: r.alerts.filter((a) => !dictionary.has(a.match)).map((a) => ({ ...a })) };
     }),
     pageInfo: (path) => call("pageInfo", [path], () => ({
       path, absPath: `${(startup.workspace ?? sampleWorkspace()).root}/${path}`, size: new TextEncoder().encode(need(path)).length,

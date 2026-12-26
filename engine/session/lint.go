@@ -1,15 +1,18 @@
 package session
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"io/fs"
 	"os"
+	"slices"
 	"strings"
 	"sync"
 
 	"github.com/zenmark-org/zenmd/engine/config"
 	"github.com/zenmark-org/zenmd/engine/lint"
+	"github.com/zenmark-org/zenmd/engine/spelling"
 	"github.com/zenmark-org/zenmd/engine/workspace"
 )
 
@@ -31,6 +34,8 @@ type LintAlert struct {
 type LintResult struct {
 	Available bool        `json:"available"`
 	Alerts    []LintAlert `json:"alerts"`
+	// Missing is the language the page is to be checked in that is not installed: nothing was checked.
+	Missing string `json:"missing,omitempty"`
 }
 
 // TextLinter is what Lint asks for alerts: *lint.Linter (Vale), or a fake in tests.
@@ -122,7 +127,7 @@ func (s *Session) lint(l TextLinter, path, content string) (LintResult, error) {
 		}
 		src = []byte(content)
 	}
-	root, cfg := s.ws.Root(), s.cfg
+	root, cfg, globalPath := s.ws.Root(), s.cfg, s.globalPath
 	s.mu.Unlock()
 
 	fm, _, _ := config.SplitFrontmatter(src)
@@ -130,13 +135,37 @@ func (s *Session) lint(l TextLinter, path, content string) (LintResult, error) {
 		return lintOff(), nil
 	}
 
-	alerts, err := l.Lint(context.Background(), root, path, src)
+	var alerts []lint.Alert
+	var err error
+	cedillas := false
+	// A folder with its own .vale.ini keeps full control: the languages do not apply.
+	if ll, ok := l.(languageLinter); ok && !lint.HasOwnConfig(root) {
+		store := spelling.StoreFor(globalPath)
+		ids, missing := pageLanguages(cfg, store, fm)
+		if missing != "" {
+			out := lintOff()
+			out.Missing = missing
+			return out, nil
+		}
+		cedillas = slices.Contains(ids, "ro") && len(src) <= lint.MaxContent
+		alerts, err = ll.LintLanguages(context.Background(), root, path, src, lint.Languages{Dir: store.Dir, IDs: ids})
+	} else {
+		alerts, err = l.Lint(context.Background(), root, path, src)
+	}
 	if errors.Is(err, lint.ErrUnavailable) {
 		return lintOff(), nil
 	}
 	if err != nil {
 		msg := strings.ReplaceAll(err.Error(), root+string(os.PathSeparator), "")
 		return LintResult{}, errors.New(strings.ReplaceAll(msg, root, "."))
+	}
+	if cedillas {
+		if row, ok := cedillaRow(src); ok {
+			at, _ := slices.BinarySearchFunc(alerts, row, func(a, b lint.Alert) int {
+				return cmp.Or(cmp.Compare(a.Line, b.Line), cmp.Compare(a.Col, b.Col))
+			})
+			alerts = slices.Insert(slices.Clone(alerts), at, row)
+		}
 	}
 	out := LintResult{Available: true, Alerts: make([]LintAlert, 0, len(alerts))}
 	var marked []string

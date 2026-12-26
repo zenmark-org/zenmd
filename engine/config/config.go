@@ -55,6 +55,7 @@ type Config struct {
 	releases   Releases            // releases: the defaults of zenmd release import (the folder's .zenmd.yml)
 	dictionary []string            // dictionary: the words of both files (dictionary_edit.go)
 	dictSet    map[string]struct{} // the words as InDictionary compares them; built by Load
+	spelling   []string            // spelling.languages (spelling.go): the folder's, else the global one; nil when not set
 	catalog    CatalogSettings     // catalog: the template sources of config.yml (catalog.go); a folder cannot set them
 	agents     AgentSettings       // agents: the command-line agents of config.yml (agents.go); a folder cannot set them
 
@@ -683,6 +684,8 @@ func (c *Config) loadFile(path string, global bool) {
 			c.parseImport(v, warn)
 		case "nav":
 			c.parseNav(v, warn)
+		case "spelling":
+			c.parseSpelling(v, warn)
 		case "dictionary":
 			c.dictionary = append(c.dictionary, parseDictionary(v, warn)...)
 		case "releases":

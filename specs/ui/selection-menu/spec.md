@@ -32,7 +32,10 @@ It is built in three phases. Each one is useful alone and merges on its own:
    or ⌃-click on the selection opens the selection menu at the pointer.
    ⇧F10, the context-menu key and Edit › Selection Actions… (⇧⌘A) open it under the
    end of the selection. Nothing appears on its own when text is selected.
-2. Without a selection, outside it, or with ⇧ held while right-clicking, the
+   On a word that spelling marks, the same gestures work without a selection: the word is
+   selected and the menu opens for it (in the editor also with the caret in the word, by
+   keyboard). This needs a build and host that can add words. A selection under the pointer wins.
+2. Otherwise, without a selection, outside it, or with ⇧ held while right-clicking, the
    system's own menu opens as today, with Look Up, spelling and Services.
 3. Opening the menu keeps the selection. Closing it returns the focus and the
    selection to where they were. The editor's undo history is not touched.

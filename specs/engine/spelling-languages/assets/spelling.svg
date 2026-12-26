@@ -1,0 +1,142 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-451.0975 -215 902.195 430" width="902.195" height="430" class="lini lini-scope-3019f125">
+  <style>
+    @layer lini.defaults {
+      :root, .lini-scope-3019f125 { color-scheme: light dark; --lini-amber-deep: light-dark(#9f6900, #dba200); --lini-amber-wash: light-dark(#feedca, #35280a); --lini-fg: light-dark(black, #e8e8ea); --lini-fill: light-dark(white, #26262b); --lini-font-family: "Google Sans", system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; --lini-font-weight: 500; --lini-icon-fill: light-dark(rgba(0, 0, 0, 0.16), rgba(255, 255, 255, 0.18)); --lini-link-font-weight: 400; --lini-purple-deep: light-dark(#6e62cc, #a39cff); --lini-purple-wash: light-dark(#eaebff, #282741); --lini-rose-deep: light-dark(#b8476e, #f880a5); --lini-rose-wash: light-dark(#ffe3ec, #3c2028); --lini-sky-deep: light-dark(#0085b3, #00c0f0); --lini-sky-wash: light-dark(#cff6ff, #0a2f3a); --lini-stroke: light-dark(#444, #9aa0a6); --lini-teal-deep: light-dark(#008e85, #00cabe); --lini-teal-wash: light-dark(#cdf9f4, #07312e); --lini-text-color: var(--lini-fg); }
+      .lini-scope-3019f125[data-theme="dark"], [data-theme="dark"] .lini-scope-3019f125 { color-scheme: dark; }
+      .lini-scope-3019f125[data-theme="light"], [data-theme="light"] .lini-scope-3019f125 { color-scheme: light; }
+    }
+    .lini-scope-3019f125, .lini-scope-3019f125 text { font-family: var(--lini-font-family); }
+    .lini-scope-3019f125 { font-size: 15px; font-weight: var(--lini-font-weight); color: var(--lini-text-color); }
+    .lini-scope-3019f125 .lini-block { fill: none; stroke: none; stroke-width: 2; stroke-dasharray: none; }
+    .lini-scope-3019f125 .lini-cyl { fill: var(--lini-fill); stroke: var(--lini-stroke); stroke-width: 2; stroke-dasharray: none; }
+    .lini-scope-3019f125 .lini-line { fill: none; stroke: var(--lini-stroke); stroke-width: 2; stroke-dasharray: none; }
+    .lini-scope-3019f125 .lini-text { fill: currentColor; stroke: none; text-anchor: middle; }
+    .lini-scope-3019f125 .lini-icon { fill: var(--lini-icon-fill); stroke: var(--lini-stroke); stroke-width: 2; stroke-dasharray: none; }
+    .lini-scope-3019f125 .lini-box { fill: var(--lini-fill); stroke: var(--lini-stroke); stroke-width: 2; }
+    .lini-scope-3019f125 .lini-link { fill: none; stroke: var(--lini-stroke); stroke-width: 2; stroke-dasharray: none; }
+    .lini-scope-3019f125 .lini-link-dashed { stroke-dasharray: 7,5.5; }
+    .lini-scope-3019f125 .lini-sequence-message { fill: currentColor; stroke: none; text-anchor: middle; font-size: 13px; font-weight: normal; }
+    .lini-scope-3019f125 .lini-marker { fill: var(--lini-stroke); stroke: none; }
+  </style>
+  <defs/>
+  <g class="lini-scene">
+    <g class="lini-node lini-line" style="stroke: var(--lini-rose-deep)" transform="translate(0,0)">
+      <line x1="-400.0975" y1="-133" x2="-400.0975" y2="195"/>
+    </g>
+    <g class="lini-node lini-line" style="stroke: var(--lini-sky-deep)" transform="translate(0,0)">
+      <line x1="-229.355" y1="-142" x2="-229.355" y2="195"/>
+    </g>
+    <g class="lini-node lini-line" style="stroke: var(--lini-purple-deep)" transform="translate(0,0)">
+      <line x1="-26.115" y1="-142" x2="-26.115" y2="195"/>
+    </g>
+    <g class="lini-node lini-line" style="stroke: var(--lini-amber-deep)" transform="translate(0,0)">
+      <line x1="200.1725" y1="-142" x2="200.1725" y2="195"/>
+    </g>
+    <g class="lini-node lini-line" style="stroke: var(--lini-teal-deep)" transform="translate(0,0)">
+      <line x1="397.03" y1="-142" x2="397.03" y2="195"/>
+    </g>
+    <g class="lini-node lini-block" style="fill: var(--lini-sky-wash); stroke: var(--lini-sky-deep)" transform="translate(-229.355,44)">
+      <rect x="-5" y="-150" width="10" height="300" rx="0" ry="0"/>
+    </g>
+    <g class="lini-node lini-block" style="fill: var(--lini-purple-wash); stroke: var(--lini-purple-deep)" transform="translate(-26.115,-68)">
+      <rect x="-5" y="-12" width="10" height="24" rx="0" ry="0"/>
+    </g>
+    <g class="lini-node lini-block" style="fill: var(--lini-teal-wash); stroke: var(--lini-teal-deep)" transform="translate(397.03,26)">
+      <rect x="-5" y="-12" width="10" height="24" rx="0" ry="0"/>
+    </g>
+    <g class="lini-node lini-block" style="fill: var(--lini-amber-wash); stroke: var(--lini-amber-deep)" transform="translate(200.1725,130)">
+      <rect x="-5" y="-64" width="10" height="128" rx="0" ry="0"/>
+    </g>
+    <g class="lini-node lini-block" style="fill: var(--lini-sky-wash); stroke: var(--lini-sky-deep)" transform="translate(-225.355,130)">
+      <rect x="-5" y="-38" width="10" height="76" rx="0" ry="0"/>
+    </g>
+    <g class="lini-node lini-block" style="fill: var(--lini-teal-wash); stroke: var(--lini-teal-deep)" transform="translate(397.03,130)">
+      <rect x="-5" y="-12" width="10" height="24" rx="0" ry="0"/>
+    </g>
+    <g class="lini-node lini-icon" data-id="you" style="fill: var(--lini-rose-wash); stroke: var(--lini-rose-deep)" transform="translate(-400.0975,-164)">
+      <g transform="scale(0.2422) translate(-128 -128)">
+        <g fill="var(--lini-rose-wash)" stroke="none">
+          <circle cx="128" cy="96" r="64"/>
+        </g>
+        <g fill="none" stroke="var(--lini-rose-deep)" stroke-width="8.2581" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="128" cy="96" r="64"/>
+          <path d="M32,216c19.37-33.47,54.55-56,96-56s76.63,22.53,96,56"/>
+        </g>
+      </g>
+    </g>
+    <g class="lini-node lini-box lini-block" data-id="app" style="fill: var(--lini-sky-wash); stroke: var(--lini-sky-deep)" transform="translate(-229.355,-168.5)">
+      <rect x="-48.7425" y="-25.5" width="97.485" height="51" rx="8" ry="8"/>
+      <text class="lini-text" x="0" y="0" dy="0.358em">Zenmark</text>
+    </g>
+    <g class="lini-node lini-box lini-block" data-id="site" style="fill: var(--lini-purple-wash); stroke: var(--lini-purple-deep)" transform="translate(-26.115,-168.5)">
+      <rect x="-62.4975" y="-25.5" width="124.995" height="51" rx="8" ry="8"/>
+      <text class="lini-text" x="0" y="0" dy="0.358em">npm registry</text>
+    </g>
+    <g class="lini-node lini-cyl" data-id="store" style="fill: var(--lini-amber-wash); stroke: var(--lini-amber-deep)" transform="translate(200.1725,-168.5)">
+      <path d="M -71.79 -20.4 L -71.79 20.4 A 71.79 5.1 0 0 0 71.79 20.4 L 71.79 -20.4 A 71.79 5.1 0 0 0 -71.79 -20.4 Z"/>
+      <ellipse cx="0" cy="-20.4" rx="71.79" ry="5.1"/>
+      <text class="lini-text" x="0" y="1.59" dy="0.358em">Your languages</text>
+    </g>
+    <g class="lini-node lini-box lini-block" data-id="vale" style="fill: var(--lini-teal-wash); stroke: var(--lini-teal-deep)" transform="translate(397.03,-168.5)">
+      <rect x="-33.0675" y="-25.5" width="66.135" height="51" rx="8" ry="8"/>
+      <text class="lini-text" x="0" y="0" dy="0.358em">Vale</text>
+    </g>
+  </g>
+  <g class="lini-links">
+    <g class="lini-link" data-from="you" data-to="app">
+      <path d="M -400.0975 -107 L -238.855 -107"/>
+      <polygon class="lini-marker lini-marker-arrow" points="-234.855,-107 -243.855,-102.5 -243.855,-111.5"/>
+      <text class="lini-sequence-message" x="-314.7262" y="-118.5" dy="0.358em">Install Romanian</text>
+    </g>
+    <g class="lini-link" data-from="app" data-to="site">
+      <path d="M -223.355 -81 L -35.615 -81"/>
+      <polygon class="lini-marker lini-marker-arrow" points="-31.615,-81 -40.615,-76.5 -40.615,-85.5"/>
+      <text class="lini-sequence-message" x="-127.735" y="-92.5" dy="0.358em">one pinned file</text>
+    </g>
+    <g class="lini-link lini-link-dashed" data-from="site" data-to="app">
+      <path d="M -32.115 -55 L -219.855 -55"/>
+      <polygon class="lini-marker lini-marker-arrow" points="-223.855,-55 -214.855,-59.5 -214.855,-50.5"/>
+      <text class="lini-sequence-message" x="-127.735" y="-66.5" dy="0.358em">words and licence</text>
+    </g>
+    <g class="lini-link" data-from="app" data-to="app">
+      <path d="M -223.355 -29 L -215.355 -29 A 8 8 0 0 1 -207.355 -21 L -207.355 -21 A 8 8 0 0 1 -215.355 -13 L -219.855 -13"/>
+      <polygon class="lini-marker lini-marker-arrow" points="-223.855,-13 -214.855,-17.5 -214.855,-8.5"/>
+      <text class="lini-sequence-message" x="-150.0365" y="-40.5" dy="0.358em">checksum, limits, flags</text>
+    </g>
+    <g class="lini-link" data-from="app" data-to="vale">
+      <path d="M -223.355 13 L 387.53 13"/>
+      <polygon class="lini-marker lini-marker-arrow" points="391.53,13 382.53,17.5 382.53,8.5"/>
+      <text class="lini-sequence-message" x="83.8375" y="1.5" dy="0.358em">try it on one line</text>
+    </g>
+    <g class="lini-link lini-link-dashed" data-from="vale" data-to="app">
+      <path d="M 391.03 39 L -219.855 39"/>
+      <polygon class="lini-marker lini-marker-arrow" points="-223.855,39 -214.855,34.5 -214.855,43.5"/>
+      <text class="lini-sequence-message" x="83.8375" y="27.5" dy="0.358em">it loads</text>
+    </g>
+    <g class="lini-link" data-from="app" data-to="store">
+      <path d="M -223.355 65 L 190.6725 65"/>
+      <polygon class="lini-marker lini-marker-arrow" points="194.6725,65 185.6725,69.5 185.6725,60.5"/>
+      <text class="lini-sequence-message" x="-14.5912" y="53.5" dy="0.358em">save and turn on</text>
+    </g>
+    <g class="lini-link" data-from="you" data-to="app">
+      <path d="M -400.0975 91 L -234.855 91"/>
+      <polygon class="lini-marker lini-marker-arrow" points="-230.855,91 -239.855,95.5 -239.855,86.5"/>
+      <text class="lini-sequence-message" x="-314.7262" y="79.5" dy="0.358em">open a page</text>
+    </g>
+    <g class="lini-link" data-from="app" data-to="vale">
+      <path d="M -219.355 117 L 387.53 117"/>
+      <polygon class="lini-marker lini-marker-arrow" points="391.53,117 382.53,121.5 382.53,112.5"/>
+      <text class="lini-sequence-message" x="83.8375" y="105.5" dy="0.358em">page, English, Romanian</text>
+    </g>
+    <g class="lini-link lini-link-dashed" data-from="vale" data-to="app">
+      <path d="M 391.03 143 L -215.855 143"/>
+      <polygon class="lini-marker lini-marker-arrow" points="-219.855,143 -210.855,138.5 -210.855,147.5"/>
+      <text class="lini-sequence-message" x="83.8375" y="131.5" dy="0.358em">words in neither</text>
+    </g>
+    <g class="lini-link lini-link-dashed" data-from="app" data-to="you">
+      <path d="M -231.355 169 L -396.5975 169"/>
+      <polygon class="lini-marker lini-marker-arrow" points="-400.5975,169 -391.5975,164.5 -391.5975,173.5"/>
+      <text class="lini-sequence-message" x="-314.7262" y="157.5" dy="0.358em">marks them</text>
+    </g>
+  </g>
+</svg>

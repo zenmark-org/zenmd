@@ -21,6 +21,7 @@ it, and a page's frontmatter wins over both.
 | `releases.changelog` | path | `CHANGELOG.md` | The Keep a Changelog file `zenmd release import` reads, relative to the folder. |
 | `releases.folder` | path | `releases` | The folder `zenmd release import` writes release pages into. It must be inside the folder. |
 | `import.keep-original` | `true`/`false` | `false` | Whether New from Photo or File… starts with **Keep the original** on: the prepared photo is saved in `assets/originals/` and linked from `source`. Zenmark writes it to the folder's `.zenmd.yml` when you change the checkbox. See [Import a recipe](../how-tos/import-a-recipe.md). |
+| `spelling.languages` | list of language ids | `[en]` | The languages pages are spell checked in, such as `[en, ro]`. A word is right when any of them knows it. The folder's list replaces the global `config.yml` list, and a page's `lang` replaces both. An empty list turns spelling off. A folder with its own `.vale.ini` ignores it. Install languages and change the list with `zenmd spelling`. See [Check spelling in your language](../how-tos/check-spelling-in-your-language.md). |
 | `dictionary` | list of words | none | Words the spelling check accepts, such as `[Zenmark, kubectl]`. The folder's list and the global `config.yml` list are added together. A word has no white space and is at most 100 characters. A lower-case word also covers its capitalised form; a word with a capital covers only that spelling. `zenmd dictionary add` and `remove` edit it and keep the file's comments, and so does the selection menu. See [Act on selected text](../how-tos/act-on-selected-text.md). |
 | `markdown.dialects` | list | `[]` | Dialects read besides CommonMark and GFM: `myst`, and `comment` (plugin blocks written as HTML comments). |
 | `templates` | map | none | Path rules: which page template new pages in a folder start from, such as `"how-tos/**": how-to`. |
@@ -54,6 +55,7 @@ A check that is off is not computed and not shown: no Problems rows, no squiggle
 | `nav.hidden` | `true`/`false` | Leave it out of the sidebar. |
 | `nav.children` | `folder` | List every page of the folder under this index. |
 | `nav.sort` | `title` or `newest-first` | How those children are sorted. |
+| `lang` | language id | The language the page is in. It is spell checked in that language and your word lists only; `ro-RO` means `ro`. Exported websites use it too. |
 | `draft` | `true`/`false` | Leave it out of exports unless `--drafts` is given. |
 | `template` | id or `false` | The page template it follows, or none. |
 | `plugins.<id>` | `true`/`false`/options | A plugin for this page only. |
