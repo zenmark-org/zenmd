@@ -213,7 +213,8 @@ Everything in app/ios, Security applies unchanged.
 
 ## Notes
 
-- **Assumed, not yet confirmed by the owner:** each app covers both iPhone and iPad; reading first, so no page editor.
+- **Decided by the owner, 26 December 2026:** reading and notes first, so no page editor on iPad. An editor would get its own spec.
+- **Assumed, not yet confirmed by the owner:** each app covers both iPhone and iPad.
 - **Out of scope:** a page editor; drawing or marking up pages with Apple Pencil; two pages in one window (use two windows); dragging notes onto pages; an iPad-only layout for slides; the Mac app on iPad.
 - **Paths:** `kit/ios` follows the desktop's `kit/desktop`. The structure is being set in app/ios; if it lands under another name, the paths here follow it.
 - **Compared with app/ios:** its out-of-scope line for iPad layouts now points here.
