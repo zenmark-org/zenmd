@@ -1,4 +1,4 @@
-package main
+package bridge
 
 import (
 	"bytes"
@@ -17,7 +17,11 @@ import (
 	"testing"
 	"time"
 
+	"github.com/zenmark-org/zenmd/builtins"
+	"github.com/zenmark-org/zenmd/engine/dialects"
 	"github.com/zenmark-org/zenmd/engine/extplugins"
+	"github.com/zenmark-org/zenmd/engine/layouts"
+	"github.com/zenmark-org/zenmd/engine/plugins"
 	"github.com/zenmark-org/zenmd/engine/scriptplugins"
 	"github.com/zenmark-org/zenmd/engine/session"
 )
@@ -26,16 +30,49 @@ var examples = []string{"demo", "showcase"}
 
 func example(name string) string { return filepath.Join("..", "..", "..", "examples", name) }
 
-// opened is a bridge with dir open; its data folder is a temporary one.
-func opened(t *testing.T, dir string) *bridge {
+// testConfig is an app with every built-in and every iOS feature.
+func testConfig() Config {
+	return Config{
+		Info:     session.BuildInfo{App: "test", Features: []string{"reader", "nav", "find", "listen", "capture"}},
+		Plugins:  builtins.Plugins,
+		Layouts:  builtins.Layouts,
+		Dialects: builtins.Dialects,
+	}
+}
+
+// opened is a bridge with one folder open; its data folder is a temporary one.
+type opened struct {
+	*Bridge
+	id int64
+}
+
+func (o opened) call(method, params string) []byte { return o.Bridge.Call(o.id, method, params) }
+
+func (o opened) serve(path string) (int, string, []byte) { return o.Bridge.Serve(o.id, path) }
+
+// session is the engine's session behind o.
+func (o opened) session() *session.Session { return o.lookup(o.id).s }
+
+// openIn opens dir in b and fails the test when that does not work.
+func openIn(t *testing.T, b *Bridge, dir, data string) opened {
 	t.Helper()
-	b := &bridge{}
-	t.Cleanup(b.Close)
-	out := b.Open(dir, t.TempDir())
+	out := b.Open(dir, data)
 	if msg := errorOf(out); msg != "" {
 		t.Fatalf("open %s: %s", dir, msg)
 	}
-	return b
+	var v struct {
+		Session int64 `json:"session"`
+	}
+	if err := json.Unmarshal(out, &v); err != nil || v.Session < 1 {
+		t.Fatalf("open %s: %s", dir, out)
+	}
+	t.Cleanup(func() { b.CloseSession(v.Session) })
+	return opened{b, v.Session}
+}
+
+func openFolder(t *testing.T, dir string) opened {
+	t.Helper()
+	return openIn(t, New(testConfig()), dir, t.TempDir())
 }
 
 func errorOf(out []byte) string {
@@ -68,9 +105,9 @@ func pagesOf(ns []session.NavNode) []string {
 	return out
 }
 
-func call[T any](t *testing.T, b *bridge, method, params string) T {
+func call[T any](t *testing.T, b opened, method, params string) T {
 	t.Helper()
-	out := b.Call(method, params)
+	out := b.call(method, params)
 	if msg := errorOf(out); msg != "" {
 		t.Fatalf("%s %s: %s", method, params, msg)
 	}
@@ -102,14 +139,14 @@ func equalJSON(t *testing.T, what string, got []byte, want any) {
 func TestSameAsSession(t *testing.T) {
 	for _, name := range examples {
 		t.Run(name, func(t *testing.T) {
-			b := opened(t, example(name))
-			s := session.New(session.Options{ConfigDir: t.TempDir(), Registry: newRegistry(), Watch: true})
+			b := openFolder(t, example(name))
+			s := session.New(session.Options{ConfigDir: t.TempDir(), Registry: newRegistry(builtins.Plugins), Watch: true})
 			defer s.Close()
 			if err := s.Open(example(name)); err != nil {
 				t.Fatal(err)
 			}
 			tree := s.Workspace().Tree
-			equalJSON(t, "tree", b.Call("tree", "{}"), tree)
+			equalJSON(t, "tree", b.call("tree", "{}"), tree)
 			paths := pagesOf(tree)
 			if len(paths) < 5 {
 				t.Fatalf("only %d pages", len(paths))
@@ -119,14 +156,14 @@ func TestSameAsSession(t *testing.T) {
 				if err != nil {
 					t.Fatal(err)
 				}
-				equalJSON(t, "page "+p, b.Call("page", pathParams(p)), want)
+				equalJSON(t, "page "+p, b.call("page", pathParams(p)), want)
 			}
 			for _, q := range []string{"the", "Zenmark", "layout", "no such words anywhere"} {
 				want, err := s.Search(t.Context(), q, session.SearchOptions{})
 				if err != nil {
 					t.Fatal(err)
 				}
-				equalJSON(t, "search "+q, b.Call("search", `{"query":"`+q+`"}`), want)
+				equalJSON(t, "search "+q, b.call("search", `{"query":"`+q+`"}`), want)
 			}
 		})
 	}
@@ -135,7 +172,7 @@ func TestSameAsSession(t *testing.T) {
 func TestExcludedPlugins(t *testing.T) {
 	dir := t.TempDir()
 	write(t, dir, "a.md", "# T\n\n~~~sandbox {image=python cmd=\"python main.py\" file=main.py editable}\nprint(\"a <b>\")\n~~~\n")
-	b := opened(t, dir)
+	b := openFolder(t, dir)
 	pg := call[session.Page](t, b, "page", pathParams("a.md"))
 	if !strings.Contains(pg.HTML, "zen-sandbox") || !strings.Contains(pg.HTML, "print") {
 		t.Fatalf("the source is not shown: %s", pg.HTML)
@@ -154,8 +191,8 @@ func TestExcludedPlugins(t *testing.T) {
 		}
 	}
 	// A folder's own plugins are never trusted, and no program is started for them.
-	b = opened(t, example("showcase"))
-	for _, p := range b.current().Plugins() {
+	b = openFolder(t, example("showcase"))
+	for _, p := range b.session().Plugins() {
 		if p.Source == "folder" && p.Status == "on" {
 			t.Errorf("folder plugin %s is on", p.ID)
 		}
@@ -184,25 +221,25 @@ func snapshot(t *testing.T, dir string) string {
 }
 
 func TestHostMethodsOnly(t *testing.T) {
-	empty := &bridge{}
+	empty := New(testConfig())
 	for _, m := range []string{"tree", "page", "search", "storageGet"} {
-		if errorOf(empty.Call(m, `{}`)) == "" {
+		if errorOf(empty.Call(1, m, `{}`)) == "" {
 			t.Errorf("%s with no folder gave no error", m)
 		}
 	}
 	dir := t.TempDir()
 	write(t, dir, "a.md", "# A\n")
 	before := snapshot(t, dir)
-	b := opened(t, dir)
+	b := openFolder(t, dir)
 	for _, m := range []string{"", "save", "Save", "source", "preview", "build", "pluginInvoke", "pluginStream", "pluginTrust", "open", "Page"} {
-		if got := errorOf(b.Call(m, `{"path":"a.md","content":"x"}`)); got != "unknown method" {
+		if got := errorOf(b.call(m, `{"path":"a.md","content":"x"}`)); got != "unknown method" {
 			t.Errorf("%q: %q", m, got)
 		}
 	}
 	for _, c := range [][2]string{{"page", "not json"}, {"page", `{"path":"../x.md"}`}, {"page", `{"path":"none.md"}`},
 		{"storageGet", `{"kind":"session","id":"quiz","key":"k"}`}, {"storageGet", `{"kind":"plugin","id":"../x","key":"k"}`},
 		{"storageSet", `{"kind":"plugin","id":"quiz","key":"../k","value":"1"}`}, {"storageSet", `{"kind":"plugin","id":"quiz","key":"k","value":"{"}`}} {
-		if msg := errorOf(b.Call(c[0], c[1])); msg == "" || strings.Contains(msg, dir) {
+		if msg := errorOf(b.call(c[0], c[1])); msg == "" || strings.Contains(msg, dir) {
 			t.Errorf("%v: %q", c, msg)
 		}
 	}
@@ -211,7 +248,7 @@ func TestHostMethodsOnly(t *testing.T) {
 		if got := call[string](t, b, "storageGet", `{`+base+`,"key":"k"}`); got != "null" {
 			t.Errorf("empty get %q", got)
 		}
-		if got := string(b.Call("storageSet", `{`+base+`,"key":"k","value":"{\"a\":1}"}`)); got != "null" {
+		if got := string(b.call("storageSet", `{`+base+`,"key":"k","value":"{\"a\":1}"}`)); got != "null" {
 			t.Errorf("set %q", got)
 		}
 		if got := call[string](t, b, "storageGet", `{`+base+`,"key":"k"}`); got != `{"a":1}` {
@@ -245,10 +282,10 @@ func fixture(t *testing.T) string {
 }
 
 func TestServe(t *testing.T) {
-	b := opened(t, fixture(t))
+	b := openFolder(t, fixture(t))
 	get := func(p string, status int) (string, string) {
 		t.Helper()
-		st, mime, body := b.Serve(p)
+		st, mime, body := b.serve(p)
 		if st != status {
 			t.Errorf("%s: status %d, want %d: %.200s", p, st, status, body)
 		}
@@ -301,7 +338,7 @@ func TestServe(t *testing.T) {
 	if mime, img := get("/_ws/img/my%20pic.png?v=1", 200); mime != "image/png" || img != nulBytes {
 		t.Errorf("image %q %q", mime, img)
 	}
-	if _, m, _ := b.Serve("/_ws/evil.js"); strings.Contains(m, "javascript") {
+	if _, m, _ := b.serve("/_ws/evil.js"); strings.Contains(m, "javascript") {
 		t.Errorf("a folder's script is served as a script: %s", m)
 	}
 	for _, p := range []string{"", "/", "/a.md", "/page/", "/page/none.md", "/page/img/my%20pic.png", "/_print/site", "/_ws/none.png",
@@ -312,7 +349,7 @@ func TestServe(t *testing.T) {
 			t.Errorf("%s leaks", p)
 		}
 	}
-	if st, _, _ := (&bridge{}).Serve("/page/a.md"); st != 404 {
+	if st, _, _ := New(testConfig()).Serve(1, "/page/a.md"); st != 404 {
 		t.Errorf("no folder: %d", st)
 	}
 }
@@ -323,7 +360,7 @@ func TestPageAssetsServed(t *testing.T) {
 	script := regexp.MustCompile(`^/_(plugins|layouts)/([^?]+)`)
 	image := regexp.MustCompile(`src="(/_ws/[^"]+)"`)
 	for _, name := range examples {
-		b := opened(t, example(name))
+		b := openFolder(t, example(name))
 		for _, p := range pagesOf(call[[]session.NavNode](t, b, "tree", "{}")) {
 			pg := call[session.Page](t, b, "page", pathParams(p))
 			urls := slices.Clone(pg.Assets.CSS)
@@ -338,11 +375,11 @@ func TestPageAssetsServed(t *testing.T) {
 				urls = append(urls, m[1])
 			}
 			for _, u := range urls {
-				if st, _, _ := b.Serve(u); st != 200 {
+				if st, _, _ := b.serve(u); st != 200 {
 					t.Errorf("%s %s: %s is %d", name, p, u, st)
 				}
 			}
-			if st, _, _ := b.Serve(pageURL(p)); st != 200 {
+			if st, _, _ := b.serve(pageURL(p)); st != 200 {
 				t.Errorf("%s %s: %d", name, p, st)
 			}
 		}
@@ -361,7 +398,7 @@ func TestCSPMatchesHostedSite(t *testing.T) {
 		t.Fatal(err)
 	}
 	re := regexp.MustCompile(`http-equiv="Content-Security-Policy" content="([^"]*)"`)
-	_, _, doc := opened(t, dir).Serve("/page/a.md")
+	_, _, doc := openFolder(t, dir).serve("/page/a.md")
 	site, got := re.FindSubmatch(html), re.FindSubmatch(doc)
 	if site == nil || got == nil || !bytes.HasPrefix(got[1], site[1]) {
 		t.Errorf("policy:\n site %s\n got  %s", site, got)
@@ -380,51 +417,86 @@ func TestGuards(t *testing.T) {
 }
 
 func TestConcurrent(t *testing.T) {
-	b := opened(t, example("demo"))
+	b := New(testConfig())
 	data := t.TempDir()
+	shared := openIn(t, b, example("demo"), data)
 	var wg sync.WaitGroup
 	for i := range 8 {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
-			for j := range 6 {
-				if i == 0 && j%2 == 0 {
-					if msg := errorOf(b.Open(example("demo"), data)); msg != "" {
-						t.Error(msg)
+			for j := range 4 {
+				// Every worker uses the shared session, and opens and closes its own, often of the same folder.
+				out := b.Open(example("demo"), data)
+				var v struct {
+					Session int64 `json:"session"`
+				}
+				if err := json.Unmarshal(out, &v); err != nil || v.Session == 0 {
+					t.Errorf("open: %s", out)
+					return
+				}
+				for _, o := range []opened{shared, {b, v.Session}} {
+					if st, _, _ := o.serve("/page/README.md"); st != 200 {
+						t.Errorf("status %d", st)
+					}
+					for _, c := range [][2]string{{"tree", "{}"}, {"search", `{"query":"the"}`}, {"page", pathParams("README.md")},
+						{"storageSet", fmt.Sprintf(`{"kind":"plugin","id":"quiz","key":"k%d","value":"%d"}`, i, j)}} {
+						if msg := errorOf(o.call(c[0], c[1])); msg != "" {
+							t.Errorf("%s: %s", c[0], msg)
+						}
 					}
 				}
-				if st, _, _ := b.Serve("/page/README.md"); st != 200 {
-					t.Errorf("status %d", st)
+				// Close it while calls on it run: each answers in full or says there is no folder.
+				var calls sync.WaitGroup
+				for range 3 {
+					calls.Add(1)
+					go func() {
+						defer calls.Done()
+						if msg := errorOf(b.Call(v.Session, "page", pathParams("README.md"))); msg != "" && msg != session.ErrNoWorkspace.Error() {
+							t.Error(msg)
+						}
+						if st, _, _ := b.Serve(v.Session, "/page/README.md"); st != 200 && st != 404 {
+							t.Errorf("status %d", st)
+						}
+					}()
 				}
-				for _, c := range [][2]string{{"tree", "{}"}, {"search", `{"query":"the"}`}, {"page", pathParams("README.md")},
-					{"storageSet", fmt.Sprintf(`{"kind":"plugin","id":"quiz","key":"k%d","value":"%d"}`, i, j)}} {
-					if msg := errorOf(b.Call(c[0], c[1])); msg != "" {
-						t.Errorf("%s: %s", c[0], msg)
-					}
-				}
+				b.CloseSession(v.Session)
+				calls.Wait()
 			}
 		}()
 	}
 	wg.Wait()
 }
 
-func TestReopen(t *testing.T) {
+func TestTwoSessions(t *testing.T) {
 	root, data := t.TempDir(), t.TempDir()
 	write(t, root, "one/README.md", "# A\n")
 	write(t, root, "one/only.md", "# Only\n")
+	write(t, root, "one/pic.png", "one")
 	write(t, root, "two/README.md", "# B\n")
-	b := &bridge{}
-	t.Cleanup(b.Close)
-	if got := string(b.Open(filepath.Join(root, "one"), data)); got != `{"name":"one","home":"README.md"}` {
-		t.Fatalf("open: %s", got)
+	b := New(testConfig())
+	out := b.Open(filepath.Join(root, "one"), data)
+	if string(out) != `{"session":1,"name":"one","home":"README.md"}` {
+		t.Fatalf("open: %s", out)
 	}
-	if got := string(b.Open(filepath.Join(root, "two"), data)); got != `{"name":"two","home":"README.md"}` {
-		t.Fatalf("reopen: %s", got)
+	one := opened{b, 1}
+	two := openIn(t, b, filepath.Join(root, "two"), data)
+	if two.id != 2 {
+		t.Fatalf("second session is %d", two.id)
 	}
-	if st, _, _ := b.Serve("/page/only.md"); st != 404 {
-		t.Errorf("the first folder is still served: %d", st)
+	// Opening a second folder leaves the first, and neither reaches the other.
+	for _, p := range []string{"/page/only.md", "/_ws/pic.png"} {
+		if st, _, _ := one.serve(p); st != 200 {
+			t.Errorf("one %s: %d", p, st)
+		}
+		if st, _, _ := two.serve(p); st != 404 {
+			t.Errorf("two %s: %d", p, st)
+		}
 	}
-	// A folder that does not open leaves the open one, and names no full path.
+	if msg := errorOf(two.call("page", pathParams("only.md"))); msg == "" {
+		t.Error("the second session reads the first folder")
+	}
+	// A folder that does not open takes no number, leaves the others and names no full path.
 	for _, bad := range []string{filepath.Join(root, "none"), "", filepath.Join(root, "one", "README.md")} {
 		if msg := errorOf(b.Open(bad, data)); msg == "" || strings.Contains(msg, root) {
 			t.Errorf("open %q: %q", bad, msg)
@@ -433,8 +505,146 @@ func TestReopen(t *testing.T) {
 	if errorOf(b.Open(filepath.Join(root, "one"), "")) == "" {
 		t.Error("opened with no data folder")
 	}
-	if st, _, _ := b.Serve("/page/README.md"); st != 200 {
-		t.Errorf("the open folder is gone: %d", st)
+	// The same folder may be open twice; closing one keeps the other.
+	again := openIn(t, b, filepath.Join(root, "one"), data)
+	if again.id != 3 {
+		t.Errorf("third session is %d", again.id)
+	}
+	b.CloseSession(one.id)
+	if st, _, _ := again.serve("/page/only.md"); st != 200 {
+		t.Errorf("the other window lost its folder: %d", st)
+	}
+}
+
+func TestClosedSession(t *testing.T) {
+	dir := t.TempDir()
+	write(t, dir, "README.md", "# A\n")
+	b := New(testConfig())
+	o := openIn(t, b, dir, t.TempDir())
+	b.CloseSession(o.id)
+	b.CloseSession(o.id) // twice and unknown numbers are harmless
+	b.CloseSession(99)
+	other := openIn(t, b, dir, t.TempDir())
+	if other.id == o.id {
+		t.Fatal("a number was used again")
+	}
+	for _, id := range []int64{o.id, 0, -1, 99} {
+		for _, m := range []string{"tree", "page", "search", "storageGet", "storageSet", "storageKeys"} {
+			if got := errorOf(b.Call(id, m, `{"path":"README.md","query":"A","kind":"plugin","id":"quiz","key":"k","value":"1"}`)); got != session.ErrNoWorkspace.Error() {
+				t.Errorf("session %d %s: %q", id, m, got)
+			}
+		}
+		for _, p := range []string{"/page/README.md", "/_ws/README.md", "/_zen/zen.js"} {
+			if st, _, body := b.Serve(id, p); st != 404 || strings.Contains(string(body), "# A") {
+				t.Errorf("session %d %s: %d %s", id, p, st, body)
+			}
+		}
+	}
+}
+
+// A session closed while a call runs waits for that call.
+func TestCloseWaitsForCall(t *testing.T) {
+	dir := t.TempDir()
+	write(t, dir, "README.md", "# A\n")
+	b := New(testConfig())
+	o := openIn(t, b, dir, t.TempDir())
+	running, release := make(chan struct{}), make(chan struct{})
+	called := make(chan bool)
+	go func() {
+		called <- b.use(o.id, func(*session.Session) {
+			close(running)
+			<-release
+		})
+	}()
+	<-running
+	closed := make(chan struct{})
+	go func() {
+		b.CloseSession(o.id)
+		close(closed)
+	}()
+	select {
+	case <-closed:
+		t.Error("closed while a call was running")
+	case <-time.After(100 * time.Millisecond):
+	}
+	close(release)
+	<-closed
+	if !<-called {
+		t.Error("the running call lost its session")
+	}
+}
+
+func TestUsesConfig(t *testing.T) {
+	dir := t.TempDir()
+	write(t, dir, "a.md", "---\nlayout: recipe\n---\n# A\n\n~~~quiz\nq: x?\n- [x] y\n~~~\n")
+	write(t, dir, "b.md", "---\nlayout: docs\n---\n# B\n")
+	write(t, dir, "sand.md", "~~~sandbox {image=python file=main.py}\nprint(1)\n~~~\n")
+	c := testConfig()
+	c.Info.Features = []string{"reader"} // no find
+	c.Info.Version = "9.9"
+	c.Plugins = func() *plugins.Registry {
+		r, err := builtins.PluginsFor([]string{"codeblock", "sandbox"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return r
+	}
+	c.Layouts = func(version string) *layouts.Registry {
+		r, err := builtins.LayoutsFor(version, []string{"recipe"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return r
+	}
+	c.Dialects = func() *dialects.Registry {
+		r, err := dialects.NewRegistry()
+		if err != nil {
+			t.Fatal(err)
+		}
+		return r
+	}
+	b := openIn(t, New(c), dir, t.TempDir())
+	var ids []string
+	for _, p := range b.session().Plugins() {
+		if p.Source == "builtin" {
+			ids = append(ids, p.ID)
+		}
+	}
+	if !slices.Equal(ids, []string{"codeblock", "sandbox"}) {
+		t.Errorf("plugins %v", ids)
+	}
+	ids = nil
+	for _, l := range b.session().Layouts() {
+		if l.Source == "builtin" {
+			ids = append(ids, l.ID)
+		}
+	}
+	if !slices.Equal(ids, []string{"article", "recipe"}) {
+		t.Errorf("layouts %v", ids)
+	}
+	pg := call[session.Page](t, b, "page", pathParams("a.md"))
+	if pg.Layout.Name != "recipe" || strings.Contains(pg.HTML, "zen-quiz") {
+		t.Errorf("recipe without quiz: %+v %s", pg.Layout, pg.HTML)
+	}
+	pg = call[session.Page](t, b, "page", pathParams("b.md"))
+	if pg.Layout.Name != "article" || len(pg.Warnings) == 0 {
+		t.Errorf("a layout outside the app: %+v %v", pg.Layout, pg.Warnings)
+	}
+	// The Config's sandbox is still only its source where programs are refused.
+	pg = call[session.Page](t, b, "page", pathParams("sand.md"))
+	if extplugins.Available("sandbox") != nil && !strings.Contains(pg.HTML, sandboxNote) {
+		t.Errorf("sandbox: %s", pg.HTML)
+	}
+	if got := errorOf(b.call("search", `{"query":"A"}`)); got != "unknown method" {
+		t.Errorf("search without find: %q", got)
+	}
+	var info session.BuildInfo
+	if err := json.Unmarshal(b.Info(), &info); err != nil || info.App != "test" || info.Version != "9.9" || !slices.Equal(info.Features, []string{"reader"}) {
+		t.Errorf("info %s: %v", b.Info(), err)
+	}
+	// Lists are never null: Swift decodes them as arrays.
+	if strings.Contains(string(b.Info()), "null") {
+		t.Errorf("info has null: %s", b.Info())
 	}
 }
 
@@ -453,12 +663,12 @@ func largePage() string {
 	return s.String()
 }
 
-func median(t *testing.T, b *bridge, url string) time.Duration {
+func median(t *testing.T, b opened, url string) time.Duration {
 	t.Helper()
 	var times []time.Duration
 	for range 9 {
 		start := time.Now()
-		if st, _, _ := b.Serve(url); st != 200 {
+		if st, _, _ := b.serve(url); st != 200 {
 			t.Fatalf("%s: %d", url, st)
 		}
 		times = append(times, time.Since(start))
@@ -472,11 +682,11 @@ func TestLargePage(t *testing.T) {
 	src := largePage()
 	write(t, dir, "large.md", src)
 	write(t, dir, "other.md", "# Other\n")
-	b := opened(t, dir)
+	b := openFolder(t, dir)
 	t.Logf("large page, %d bytes: median %v", len(src), median(t, b, "/page/large.md"))
 
 	start := time.Now()
-	demo := opened(t, example("demo"))
+	demo := openFolder(t, example("demo"))
 	t.Logf("open examples/demo: %v", time.Since(start))
 	var all []time.Duration
 	for _, p := range pagesOf(call[[]session.NavNode](t, demo, "tree", "{}")) {
