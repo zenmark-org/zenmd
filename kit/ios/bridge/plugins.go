@@ -1,4 +1,4 @@
-package main
+package bridge
 
 import (
 	"io/fs"
@@ -20,14 +20,18 @@ func init() { scriptplugins.SetHelperCommand(os.DevNull) }
 // sandboxNote is the line a sandbox block shows where containers cannot run.
 const sandboxNote = "Sandbox code does not run on iPhone, because iOS apps cannot start containers."
 
-// newRegistry is the built-in plugins of a session. Where the build refuses the sandbox (the appstore tag), its
+// newRegistry is the plugins of a session: those of the app (nil: the engine's default set). Where the build refuses the sandbox (the appstore tag), its
 // block only shows the source: the engine's gate does not reach the built-in plugin by itself.
-func newRegistry() *plugins.Registry {
-	base := session.DefaultPlugins()
+func newRegistry(app func() *plugins.Registry) *plugins.Registry {
+	if app == nil {
+		app = session.DefaultPlugins
+	}
+	base := app()
 	if extplugins.Available("sandbox") == nil {
 		return base
 	}
 	r := plugins.NewRegistry()
+	r.SetAssetVersion(base.AssetVersion())
 	for _, p := range base.Plugins() {
 		if p.Manifest().ID == "sandbox" {
 			p = sourceOnly{p}

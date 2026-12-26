@@ -3,6 +3,7 @@
 // templates and theme; the build includes exactly that (specs/kit/assembly).
 //
 //	app: zenmark
+//	platform: desktop   # the default, or ios (specs/kit/ios)
 //	features: all   # or a list: reader, nav, find, editor, inspector, print, export, newsite, developer, updates, agents
 //	addons: [vale]
 //	plugins: all
@@ -30,6 +31,7 @@ import (
 // Assembly is one app's make-up. Lists are in the order the app shows them.
 type Assembly struct {
 	App                                                     string
+	Platform                                                string   // PlatformDesktop or PlatformIOS; "" in an Assembly built in code means desktop
 	Features, Addons, Plugins, Layouts, Templates, Dialects []string // Dialects: the markdown dialects (engine/dialects); a missing key means none
 	Theme                                                   string
 	Notices                                                 []string // old names still in use, such as templates: for blueprints:
@@ -47,6 +49,25 @@ type Catalog struct {
 	// FeatureNeeds says which features a feature requires; AddonNeeds which
 	// features an add-on requires. Check reads both.
 	FeatureNeeds, AddonNeeds map[string][]string
+	// IOSFeatures and IOSFeatureNeeds are Features and FeatureNeeds of an assembly with platform: ios.
+	IOSFeatures     []string
+	IOSFeatureNeeds map[string][]string
+}
+
+// The platforms an app is built for.
+const (
+	PlatformDesktop = "desktop"
+	PlatformIOS     = "ios"
+)
+
+const noAddonsOnIOS = "add-ons are not possible on ios: an add-on is a program the app would have to start, and iOS apps cannot start programs"
+
+// features are the features of a platform and what each needs.
+func (c Catalog) features(platform string) ([]string, map[string][]string) {
+	if platform == PlatformIOS {
+		return c.IOSFeatures, c.IOSFeatureNeeds
+	}
+	return c.Features, c.FeatureNeeds
 }
 
 // DefaultTheme is the look of every app until themes exist.
@@ -95,8 +116,21 @@ func parse(data []byte, cat Catalog) (Assembly, error) {
 		return a, errors.New("assembly must be a mapping with keys app, features, addons, plugins, layouts, blueprints, dialects and theme")
 	}
 	m := doc.Content[0]
-	a.Features = slices.Clone(cat.Features) // a missing features key means all, so an old file never makes an app read-only
-	featuresAll := !hasKey(m, "features")
+	// platform comes first, wherever it is written: it decides what features and all mean.
+	a.Platform = PlatformDesktop
+	if v := value(m, "platform"); v != nil {
+		p, err := scalar("platform", v)
+		if err != nil {
+			return Assembly{}, err
+		}
+		if p != PlatformDesktop && p != PlatformIOS {
+			return Assembly{}, fmt.Errorf("unknown platform %q; known platforms: %s, %s", p, PlatformDesktop, PlatformIOS)
+		}
+		a.Platform = p
+	}
+	features, _ := cat.features(a.Platform)
+	a.Features = slices.Clone(features) // a missing features key means all, so an old file never makes an app read-only
+	featuresAll := value(m, "features") == nil
 	seen := map[string]bool{}
 	for i := 0; i+1 < len(m.Content); i += 2 {
 		k, v := m.Content[i].Value, m.Content[i+1]
@@ -106,12 +140,13 @@ func parse(data []byte, cat Catalog) (Assembly, error) {
 		seen[k] = true
 		var err error
 		switch k {
+		case "platform": // read above
 		case "app":
 			a.App, err = scalar(k, v)
 		case "theme":
 			a.Theme, err = scalar(k, v)
 		case "features":
-			a.Features, err = list(k, v, cat.Features)
+			a.Features, err = list(k, v, features)
 			featuresAll = isAll(v)
 		case "addons":
 			a.Addons, err = list(k, v, cat.Addons)
@@ -132,7 +167,11 @@ func parse(data []byte, cat Catalog) (Assembly, error) {
 		case "dialects":
 			a.Dialects, err = list(k, v, cat.Dialects)
 		default:
-			err = fmt.Errorf("unknown key %q; known keys: app, features, addons, plugins, layouts, blueprints, dialects, theme", k)
+			keys := "app, features, addons, plugins, layouts, blueprints, dialects, theme"
+			if a.Platform == PlatformIOS {
+				keys = "app, platform, features, addons, plugins, layouts, blueprints, dialects, theme"
+			}
+			err = fmt.Errorf("unknown key %q; known keys: %s", k, keys)
 		}
 		if err != nil {
 			return Assembly{}, err
@@ -162,13 +201,14 @@ func FeaturesFor(features []string, channel string) []string {
 	return slices.DeleteFunc(slices.Clone(features), func(f string) bool { return f == "updates" || f == "agents" })
 }
 
-func hasKey(m *yaml.Node, key string) bool {
+// value is the node of a key of the mapping m, nil when m does not have it.
+func value(m *yaml.Node, key string) *yaml.Node {
 	for i := 0; i+1 < len(m.Content); i += 2 {
 		if m.Content[i].Value == key {
-			return true
+			return m.Content[i+1]
 		}
 	}
-	return false
+	return nil
 }
 
 // isAll reports whether a list value is `all` or [all].
@@ -226,17 +266,32 @@ var kinds = []struct{ key, one, many string }{
 // Check verifies ids (known to the catalog, none twice), the theme and the
 // dependencies: a template that needs a layout or plugin the assembly lacks, a
 // layout that needs a plugin, and templates without any layout. The fallback
-// layout article is always present.
+// layout article is always present. The features are those of the platform, and iOS takes no add-ons.
 func Check(a Assembly, cat Catalog) error {
 	if !ValidID(a.App) {
 		return fmt.Errorf("app %q must be an id such as zenmark (lower case letters, digits and -)", a.App)
 	}
+	platform := a.Platform
+	switch platform {
+	case "":
+		platform = PlatformDesktop
+	case PlatformDesktop, PlatformIOS:
+	default:
+		return fmt.Errorf("unknown platform %q; known platforms: %s, %s", platform, PlatformDesktop, PlatformIOS)
+	}
+	if platform == PlatformIOS && len(a.Addons) > 0 {
+		return errors.New(noAddonsOnIOS)
+	}
+	features, featureNeeds := cat.features(platform)
 	lists := [][]string{a.Features, a.Addons, a.Plugins, a.Layouts, a.Templates, a.Dialects}
-	known := [][]string{cat.Features, cat.Addons, cat.Plugins, cat.Layouts, cat.Templates, cat.Dialects}
+	known := [][]string{features, cat.Addons, cat.Plugins, cat.Layouts, cat.Templates, cat.Dialects}
 	for i, k := range kinds {
 		seen := map[string]bool{}
 		for _, id := range lists[i] {
 			if !ValidID(id) || !slices.Contains(known[i], id) {
+				if k.key == "features" && platform == PlatformIOS {
+					return fmt.Errorf("unknown feature %q for platform ios; known ios features: %s", id, strings.Join(known[i], ", "))
+				}
 				return fmt.Errorf("unknown %s %q; known %s: %s", k.one, id, k.many, strings.Join(known[i], ", "))
 			}
 			if seen[id] {
@@ -251,7 +306,7 @@ func Check(a Assembly, cat Catalog) error {
 
 	var problems []string
 	for _, f := range a.Features {
-		for _, need := range cat.FeatureNeeds[f] {
+		for _, need := range featureNeeds[f] {
 			if !slices.Contains(a.Features, need) {
 				problems = append(problems, fmt.Sprintf("feature %s needs feature %s", f, need))
 			}

@@ -1,4 +1,4 @@
-package main
+package bridge
 
 import (
 	"bytes"
@@ -32,8 +32,17 @@ func cleanPath(p string) bool {
 	return !slices.ContainsFunc(strings.Split(p, "/"), func(s string) bool { return s == "" || s == "." || s == ".." })
 }
 
-// Serve answers a URL path of the web view, percent-encoded as in the URL and with or without a query.
-func (b *bridge) Serve(raw string) (status int, mime string, body []byte) {
+// Serve answers a URL path of the web view of a session, percent-encoded as in the URL and with or without a query.
+// A session that is closed or unknown has nothing: 404 for every path.
+func (b *Bridge) Serve(id int64, raw string) (status int, mime string, body []byte) {
+	return guardServe(func() (int, string, []byte) {
+		status, mime, body := notFound()
+		b.use(id, func(s *session.Session) { status, mime, body = serve(s, raw) })
+		return status, mime, body
+	})
+}
+
+func serve(s *session.Session, raw string) (int, string, []byte) {
 	raw, _, _ = strings.Cut(raw, "?")
 	p, err := url.PathUnescape(raw)
 	if err != nil || !strings.HasPrefix(p, "/") || !cleanPath(p[1:]) {
@@ -44,12 +53,6 @@ func (b *bridge) Serve(raw string) (status int, mime string, body []byte) {
 		return runtimeFile("zen.js", "text/javascript; charset=utf-8")
 	case "/_zen/zen.css":
 		return runtimeFile("zen.css", "text/css; charset=utf-8")
-	}
-	b.mu.RLock()
-	defer b.mu.RUnlock()
-	s := b.current()
-	if s == nil {
-		return notFound()
 	}
 	if rel, ok := strings.CutPrefix(p, "/page/"); ok {
 		return document(s, rel)
