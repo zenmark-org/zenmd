@@ -6,7 +6,7 @@ import (
 	"testing"
 )
 
-var iosFeatures = []string{"reader", "nav", "find", "listen", "capture"}
+var wantIOSFeatures = []string{"reader", "nav", "find", "listen", "capture"}
 
 func builtinLoad(t *testing.T, content string) (Assembly, error) {
 	t.Helper()
@@ -22,7 +22,7 @@ func TestPlatformFeatures(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !reflect.DeepEqual(c.IOSFeatures, iosFeatures) {
+	if !reflect.DeepEqual(c.IOSFeatures, wantIOSFeatures) {
 		t.Errorf("iOS features %v", c.IOSFeatures)
 	}
 	if !reflect.DeepEqual(c.Features, testFeatures) {
@@ -40,7 +40,7 @@ func TestPlatformFeatures(t *testing.T) {
 		"app: x\nfeatures: [all]\nplatform: ios\n",
 	} {
 		a, err := builtinLoad(t, y)
-		if err != nil || a.Platform != "ios" || !reflect.DeepEqual(a.Features, iosFeatures) {
+		if err != nil || a.Platform != "ios" || !reflect.DeepEqual(a.Features, wantIOSFeatures) {
 			t.Errorf("%q: %q %v, %v", y, a.Platform, a.Features, err)
 		}
 	}
@@ -51,7 +51,7 @@ func TestPlatformFeatures(t *testing.T) {
 		}
 	}
 	// nav, find, listen and capture need reader.
-	for _, f := range iosFeatures[1:] {
+	for _, f := range wantIOSFeatures[1:] {
 		_, err := builtinLoad(t, "app: x\nplatform: ios\nfeatures: ["+f+"]\n")
 		if want := "feature " + f + " needs feature reader"; err == nil || !strings.Contains(err.Error(), want) {
 			t.Errorf("%s alone: %v, want %q", f, err, want)
@@ -80,7 +80,7 @@ func TestPlatformFeatures(t *testing.T) {
 	}
 	// newsite, blueprints and layouts rules do not get in the way of an iOS assembly.
 	a, err = builtinLoad(t, "app: x\nplatform: ios\nfeatures: all\nplugins: all\nlayouts: all\nblueprints: []\ndialects: all\n")
-	if err != nil || !reflect.DeepEqual(a.Features, iosFeatures) || len(a.Templates) != 0 {
+	if err != nil || !reflect.DeepEqual(a.Features, wantIOSFeatures) || len(a.Templates) != 0 {
 		t.Errorf("full ios: %+v, %v", a, err)
 	}
 }

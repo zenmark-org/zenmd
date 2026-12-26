@@ -1,0 +1,10 @@
+# What Cookbook for iPhone and iPad is built from (specs/kit/ios, specs/kit/assembly). After editing, run
+# go run ./kit/assembly/cmd/gen apps/ios/cookbook (apps/ios/build.sh does too) and commit assembly_gen.go.
+app: cookbook
+platform: ios
+features: all
+plugins: all
+layouts: [article, recipe, wide]
+blueprints: []
+dialects: all
+theme: default

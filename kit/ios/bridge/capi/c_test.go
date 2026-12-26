@@ -29,7 +29,7 @@ static void serve(const char *what, long long session, char *path) {
 	long long length = -1;
 	unsigned char *body = ZMServe(session, path, &status, &mime, &length);
 	printf("%s %d %s %lld %s", what, status, mime, length, body ? "body" : "null");
-	if (strstr(path, "pic")) {
+	if (path && strstr(path, "pic")) {
 		printf(" ");
 		for (long long i = 0; i < length; i++) printf("%02x", body[i]);
 	}
