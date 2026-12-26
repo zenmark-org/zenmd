@@ -664,3 +664,164 @@ test("a failed Stop Sharing is an alert too, and a host without shareSelection h
   await settle();
   expect(labels()).not.toContain("Share with Agents");
 });
+
+// ---- A word spelling marks: the menu opens for it without selecting it first
+
+const MARKED = '<p id="m">Hello <mark class="zen-lint zen-lint-error" data-zen-word="Teh">Teh</mark> world, <mark class="zen-lint zen-lint-warning">very</mark> much</p>';
+const spelt = (r: Reader) => r.article.querySelector<HTMLElement>("mark[data-zen-word]")!;
+
+test("reader: right-click on a misspelt word with no selection selects it and opens the menu for it", async () => {
+  const r = reader(MARKED);
+  r.mount();
+  const e = contextmenu(spelt(r));
+  expect(e.defaultPrevented).toBe(true);
+  expect(document.getSelection()!.toString()).toBe("Teh");
+  expect(menu()!.style.left).toBe("40px");
+  expect(menu()!.style.top).toBe("50px");
+  await settle();
+  expect(labels()).toContain("Add “Teh” to This Folder's Dictionary");
+  click("Add “Teh” to My Dictionary");
+  await settle();
+  expect(addWord).toHaveBeenCalledWith("Teh", true);
+});
+
+for (const [name, init] of PRESSES) {
+  test(`reader, ${name}: the press selected the word, or part of it: our menu for the whole misspelt word`, () => {
+    const r = reader(MARKED);
+    r.mount();
+    press(spelt(r), init);
+    select(spelt(r).firstChild!, 0, 2); // what the web view does
+    expect(contextmenu(spelt(r), init).defaultPrevented).toBe(true);
+    expect(document.getSelection()!.toString()).toBe("Teh");
+    expect(menu()).not.toBeNull();
+  });
+}
+
+test("reader: a selection the user made under the pointer wins over the marked word", async () => {
+  const r = reader(MARKED);
+  r.mount();
+  select(r.p, 0, r.p.childNodes.length);
+  press(spelt(r));
+  expect(contextmenu(spelt(r)).defaultPrevented).toBe(true);
+  expect(document.getSelection()!.toString()).toContain("Hello Teh world");
+  await settle();
+  expect(selectionInfo).toHaveBeenCalledWith("docs/page.md", expect.stringContaining("Hello"));
+});
+
+test("reader: Esc leaves the misspelt word selected and returns the focus", () => {
+  const r = reader(MARKED);
+  r.mount();
+  document.getElementById("before")!.focus();
+  contextmenu(spelt(r));
+  document.activeElement!.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
+  expect(menu()).toBeNull();
+  expect(document.getSelection()!.toString()).toBe("Teh");
+  expect(document.activeElement!.id).toBe("before");
+});
+
+test("reader: the system's menu for another check's mark, ⇧, chrome, and a stale or split mark", () => {
+  const r = reader(MARKED + '<div data-zen-ui><mark class="zen-lint" data-zen-word="ui">ui</mark></div>'
+    + '<p><mark class="zen-lint" data-zen-word="teh">te</mark><b><mark class="zen-lint" data-zen-word="teh">h</mark></b></p>');
+  r.mount();
+  const marks = Array.from(r.article.querySelectorAll<HTMLElement>("mark"));
+  const [spelling, other, chrome, half, rest] = marks;
+  expect(contextmenu(other).defaultPrevented).toBe(false);
+  expect(contextmenu(spelling, { shiftKey: true }).defaultPrevented).toBe(false);
+  expect(contextmenu(chrome).defaultPrevented).toBe(false);
+  expect(contextmenu(half).defaultPrevented).toBe(false);
+  expect(contextmenu(rest).defaultPrevented).toBe(false);
+  spelling.textContent = "The"; // edited since it was marked
+  expect(contextmenu(spelling).defaultPrevented).toBe(false);
+  expect(menu()).toBeNull();
+  expect(document.getSelection()!.toString()).toBe("");
+});
+
+test("reader: the system's menu when the word cannot be added", () => {
+  const without: KitHost[] = [
+    makeHost(["reader", "nav", "find"]),
+    { ...makeHost(), addWord: undefined } as KitHost,
+    { ...makeHost(), selectionInfo: undefined } as KitHost,
+  ];
+  for (const host of without) {
+    const r = reader(MARKED);
+    r.mount({ host });
+    expect(contextmenu(spelt(r)).defaultPrevented).toBe(false);
+    expect(document.getSelection()!.toString()).toBe("");
+  }
+});
+
+function editorWith(o: Partial<SelectionMenuOptions> = {}) {
+  const ta = document.createElement("textarea");
+  ta.value = "one Teh three";
+  document.body.append(ta);
+  const wordAt = vi.fn((x: number, _y: number) => (x === 40 ? { start: 4, end: 7 } : null));
+  const wordAtCaret = vi.fn((caret: number) => (caret >= 4 && caret <= 7 ? { start: 4, end: 7, x: 70, y: 90 } : null));
+  mountSelectionMenu({ doc: document, host: makeHost(), where: "editor", target: ta, page: () => ({ path: "p.md", title: "P" }), wordAt, wordAtCaret, ...o });
+  ta.focus();
+  ta.setSelectionRange(0, 0);
+  return { ta, wordAt };
+}
+const range = (ta: HTMLTextAreaElement) => [ta.selectionStart, ta.selectionEnd];
+
+test("editor: right-click on a misspelt word selects it and opens the menu; Esc keeps it selected", async () => {
+  const { ta, wordAt } = editorWith();
+  expect(contextmenu(ta).defaultPrevented).toBe(true);
+  expect(wordAt).toHaveBeenCalledWith(40, 50);
+  expect(range(ta)).toEqual([4, 7]);
+  await settle();
+  expect(labels()).toContain("Add “Teh” to My Dictionary");
+  document.activeElement!.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
+  expect(document.activeElement).toBe(ta);
+  expect(range(ta)).toEqual([4, 7]);
+});
+
+for (const [name, init] of PRESSES) {
+  test(`editor, ${name}: the press selected a word on a mark: our menu for the misspelt word`, () => {
+    const { ta } = editorWith();
+    press(ta, init);
+    ta.setSelectionRange(4, 6);
+    expect(contextmenu(ta, init).defaultPrevented).toBe(true);
+    expect(range(ta)).toEqual([4, 7]);
+  });
+}
+
+test("editor: a selection the user made wins; off a mark, with ⇧ or without the dictionary: the system's menu", async () => {
+  const one = editorWith();
+  one.ta.setSelectionRange(0, 3);
+  press(one.ta);
+  contextmenu(one.ta);
+  expect(range(one.ta)).toEqual([0, 3]);
+  await settle();
+  expect(labels()).toContain("Add “one” to My Dictionary");
+  menu()!.remove();
+
+  const two = editorWith();
+  expect(contextmenu(two.ta, { clientX: 5 }).defaultPrevented).toBe(false);
+  expect(contextmenu(two.ta, { shiftKey: true }).defaultPrevented).toBe(false);
+  const three = editorWith({ host: { ...makeHost(), addWord: undefined } as KitHost });
+  expect(contextmenu(three.ta).defaultPrevented).toBe(false);
+  expect(range(three.ta)).toEqual([0, 0]);
+});
+
+test("editor: the keys and Selection Actions… open the menu for the misspelt word at the caret, at that word", () => {
+  const { ta } = editorWith();
+  for (const open of [
+    () => ta.dispatchEvent(new KeyboardEvent("keydown", { key: "F10", shiftKey: true, bubbles: true, cancelable: true })),
+    () => ta.dispatchEvent(new KeyboardEvent("keydown", { key: "ContextMenu", bubbles: true, cancelable: true })),
+    () => listeners["menu:selection-actions"](),
+  ]) {
+    ta.focus();
+    ta.setSelectionRange(7, 7); // at the word's edge
+    open();
+    expect(range(ta)).toEqual([4, 7]);
+    expect(menu()!.style.left).toBe("70px");
+    expect(menu()!.style.top).toBe("90px");
+    menu()!.remove();
+  }
+  ta.focus();
+  ta.setSelectionRange(1, 1);
+  const e = new KeyboardEvent("keydown", { key: "F10", shiftKey: true, bubbles: true, cancelable: true });
+  ta.dispatchEvent(e);
+  expect(e.defaultPrevented).toBe(false);
+  expect(menu()).toBeNull();
+});
