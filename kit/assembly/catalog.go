@@ -24,6 +24,11 @@ var featureNeeds = map[string][]string{
 	"agents": {"reader", "inspector"},
 }
 
+// iosFeatures are the optional pieces of an iPhone and iPad app (specs/kit/ios); capture is Add by voice.
+var iosFeatures = []string{"reader", "nav", "find", "listen", "capture"}
+
+var iosFeatureNeeds = map[string][]string{"nav": {"reader"}, "find": {"reader"}, "listen": {"reader"}, "capture": {"reader"}}
+
 // addonNeeds says which features an add-on requires (vale's Linting tab shows
 // only when the inspector is also there).
 var addonNeeds = map[string][]string{"vale": {"reader"}}
@@ -37,17 +42,19 @@ var knownAddons = []string{"lini", "vale"}
 // and templates declare they need.
 func BuiltinCatalog() (Catalog, error) {
 	c := Catalog{
-		Features:      append([]string(nil), knownFeatures...),
-		FeatureNeeds:  cloneNeeds(featureNeeds),
-		AddonNeeds:    cloneNeeds(addonNeeds),
-		Addons:        append([]string(nil), knownAddons...),
-		Plugins:       append([]string(nil), builtins.PluginIDs...),
-		Layouts:       append([]string(nil), layouts.IDs...),
-		Templates:     append([]string(nil), blueprints.IDs...),
-		Dialects:      append([]string(nil), builtins.DialectIDs...),
-		Themes:        []string{DefaultTheme},
-		LayoutNeeds:   map[string]Needs{},
-		TemplateNeeds: map[string]Needs{},
+		Features:        append([]string(nil), knownFeatures...),
+		FeatureNeeds:    cloneNeeds(featureNeeds),
+		IOSFeatures:     append([]string(nil), iosFeatures...),
+		IOSFeatureNeeds: cloneNeeds(iosFeatureNeeds),
+		AddonNeeds:      cloneNeeds(addonNeeds),
+		Addons:          append([]string(nil), knownAddons...),
+		Plugins:         append([]string(nil), builtins.PluginIDs...),
+		Layouts:         append([]string(nil), layouts.IDs...),
+		Templates:       append([]string(nil), blueprints.IDs...),
+		Dialects:        append([]string(nil), builtins.DialectIDs...),
+		Themes:          []string{DefaultTheme},
+		LayoutNeeds:     map[string]Needs{},
+		TemplateNeeds:   map[string]Needs{},
 	}
 	for _, l := range layouts.All() {
 		m := l.Manifest()

@@ -1,0 +1,11 @@
+# What Zenmark for iPhone and iPad is built from (specs/kit/ios, specs/kit/assembly). After editing, run
+# go run ./kit/assembly/cmd/gen apps/ios/zenmark (apps/ios/build.sh does too) and commit assembly_gen.go.
+# No blueprints: iOS makes no sites.
+app: zenmark
+platform: ios
+features: all
+plugins: all
+layouts: all
+blueprints: []
+dialects: all
+theme: default

@@ -2,7 +2,7 @@
 layout: spec
 status: draft
 wave: 104
-depends-on: [app/ios]
+depends-on: [app/ios, kit/ios]
 owns: ["kit/ios/**", "apps/ios/**", "engine/capture/**", "internal/cli/capture.go", "internal/cli/capture_test.go", "docs/wiki/ui/ipad-mockup.html"]
 target: Later
 branch: feature/app-ipad

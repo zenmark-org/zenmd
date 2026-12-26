@@ -61,7 +61,7 @@ theme: default
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := Assembly{App: "demo", Features: testFeatures, Addons: []string{"vale"}, Plugins: []string{"codeblock", "quiz", "check"},
+	want := Assembly{App: "demo", Platform: "desktop", Features: testFeatures, Addons: []string{"vale"}, Plugins: []string{"codeblock", "quiz", "check"},
 		Layouts: []string{"article", "docs", "landing", "course"}, Templates: []string{"learning"}, Theme: "default"}
 	if !reflect.DeepEqual(a, want) {
 		t.Errorf("got %+v\nwant %+v", a, want)
