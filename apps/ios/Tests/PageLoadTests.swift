@@ -1,5 +1,5 @@
 import XCTest
-@testable import ZenmarkTrial
+@testable import ZenmarkKit
 
 @MainActor
 final class PageLoadTests: XCTestCase {
@@ -36,21 +36,13 @@ final class PageLoadTests: XCTestCase {
         return text
     }
 
-    private func open(_ files: [String: String]) async throws {
-        let folder = try Fixtures.temporaryFolder("pages")
-        for (path, text) in files {
-            try Fixtures.write(text, to: path, in: folder)
-        }
-        _ = try await Engine.shared.open(folder: folder, dataFolder: Fixtures.temporaryFolder("data"))
-    }
-
     func testFiftyKilobytePageLoadTime() async throws {
         let page = PageLoadTests.mixedPage()
-        try await open(["long.md": page])
+        let folder = try await Fixtures.open(["long.md": page])
         var finish: [Int] = []
         var paint: [Int] = []
         for _ in 0..<5 {
-            let harness = WebHarness()
+            let harness = WebHarness(folder: folder)
             let start = CFAbsoluteTimeGetCurrent()
             finish.append(try await harness.load(page: "long.md"))
             let end = Date().addingTimeInterval(10)
@@ -76,8 +68,8 @@ final class PageLoadTests: XCTestCase {
     }
 
     private func assertFigure(block: String, selector: String, name: String) async throws {
-        try await open(["figure.md": "# Figure\n\n```\(name)\n\(block)\n```\n"])
-        let harness = WebHarness()
+        let folder = try await Fixtures.open(["figure.md": "# Figure\n\n```\(name)\n\(block)\n```\n"])
+        let harness = WebHarness(folder: folder)
         defer { harness.close() }
         _ = try await harness.load(page: "figure.md")
         let start = CFAbsoluteTimeGetCurrent()
@@ -92,10 +84,12 @@ final class PageLoadTests: XCTestCase {
     }
 
     func testLiniFigureDraws() async throws {
+        try XCTSkipUnless(Engine.info.plugins.contains("lini"), "this app has no lini plugin")
         try await assertFigure(block: "|box#a| \"Open\"\n|box#b| \"Read\"\na -> b", selector: ".zen-lini .zen-lini-svg svg", name: "lini")
     }
 
     func testMermaidFigureDraws() async throws {
+        try XCTSkipUnless(Engine.info.plugins.contains("diagram"), "this app has no diagram plugin")
         try await assertFigure(block: "graph LR; Page --> Layout --> Reader", selector: ".zen-diagram .zen-diagram-svg svg", name: "mermaid")
     }
 }

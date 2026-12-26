@@ -1,6 +1,6 @@
 import AVFoundation
 import XCTest
-@testable import ZenmarkTrial
+@testable import ZenmarkKit
 
 final class SpeechOutTests: XCTestCase {
     func testThreeSentencesAreWrittenToAudio() async throws {
