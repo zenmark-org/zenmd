@@ -1,7 +1,7 @@
 import Foundation
 import WebKit
 
-/// Answers zenmark://app/... from the engine.
+/// Answers zenmark://app/... from one open folder, fixed when the web view is made.
 @MainActor
 final class PageScheme: NSObject, WKURLSchemeHandler {
     nonisolated static let scheme = "zenmark"
@@ -17,18 +17,24 @@ final class PageScheme: NSObject, WKURLSchemeHandler {
         return components.url ?? URL(string: "zenmark://app/")!
     }
 
-    static func configuration(engine: Engine) -> WKWebViewConfiguration {
+    /// A page's path as it stands in a URL.
+    nonisolated static func encoded(_ path: String) -> String {
+        path.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? path
+    }
+
+    static func configuration(folder: Folder) -> WKWebViewConfiguration {
         let configuration = WKWebViewConfiguration()
-        configuration.setURLSchemeHandler(PageScheme(engine: engine), forURLScheme: scheme)
+        configuration.setURLSchemeHandler(PageScheme(folder: folder), forURLScheme: scheme)
         return configuration
     }
 
-    private let engine: Engine
+    /// Held so that the session stays open while the web view and its tasks live.
+    private let folder: Folder
     /// Tasks that still wait for an answer. A stopped task is taken out and is never called again.
     private var live: [ObjectIdentifier: UUID] = [:]
 
-    init(engine: Engine) {
-        self.engine = engine
+    init(folder: Folder) {
+        self.folder = folder
     }
 
     func webView(_ webView: WKWebView, start urlSchemeTask: any WKURLSchemeTask) {
@@ -40,7 +46,7 @@ final class PageScheme: NSObject, WKURLSchemeHandler {
             var served = Served(status: 404, mime: "text/plain", data: Data())
             if let url = url, url.host == "app" {
                 let path = URLComponents(url: url, resolvingAgainstBaseURL: false)?.percentEncodedPath ?? ""
-                served = await self.engine.serve(path)
+                served = await self.folder.serve(path)
             }
             guard self.live[key] == token else { return }
             self.live[key] = nil

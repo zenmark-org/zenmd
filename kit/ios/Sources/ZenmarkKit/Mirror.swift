@@ -1,4 +1,3 @@
-import CryptoKit
 import Foundation
 
 /// Remembers the picked folder across restarts.
@@ -40,21 +39,15 @@ enum FolderMirror {
     /// Hidden files are skipped, except the folder's settings, which the engine needs.
     private static let keptHidden: Set<String> = [".zenmd.yml", ".zen.yml", ".zen-templates.yml"]
 
-    /// Where the copy of a folder lives. The last component keeps the folder's name.
-    static func destination(for source: URL) throws -> URL {
-        let support = try FileManager.default.url(for: .applicationSupportDirectory, in: .userDomainMask,
-                                                  appropriateFor: nil, create: true)
-        let digest = SHA256.hash(data: Data(source.standardizedFileURL.path.utf8))
-        let id = digest.prefix(8).map { String(format: "%02x", $0) }.joined()
-        return support.appendingPathComponent("Mirrors", isDirectory: true)
-            .appendingPathComponent(id, isDirectory: true)
-            .appendingPathComponent(source.lastPathComponent, isDirectory: true)
-    }
+    /// Two windows may open the same folder: one copy runs at a time.
+    private static let copying = NSLock()
 
     /// Brings destination up to date with source. It blocks while iCloud downloads,
     /// so it must not run on the main thread.
     static func sync(from source: URL, to destination: URL,
                      progress: ((Report) -> Void)? = nil) throws -> Report {
+        copying.lock()
+        defer { copying.unlock() }
         let scoped = source.startAccessingSecurityScopedResource()
         defer { if scoped { source.stopAccessingSecurityScopedResource() } }
 

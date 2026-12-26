@@ -1,16 +1,32 @@
-# Zenmark for iPhone: the trial
+# Zenmark on iPhone and iPad
 
-Phase 0 of [specs/app/ios/spec.md](../../specs/app/ios/spec.md): a bare app that opens a folder,
-shows a page, reads it aloud and records one note.
+The apps of [specs/kit/ios](../../specs/kit/ios/spec.md). The engine is the desktop's, the screens
+are `kit/ios` (the Swift package ZenmarkKit), and each app is a folder here: its assembly, a
+generated Go file and one Swift file. They are still the trial of phase 0 of
+[specs/app/ios](../../specs/app/ios/spec.md).
 
 ## Build
 
-Needs a Mac with Xcode 26, Go, and an iPhone on iOS 26.
+Needs a Mac with Xcode 26, Go, and an iPhone or iPad on iOS 26.
 
-1. `apps/ios/bridge/build.sh` builds the engine into `apps/ios/build/ZMBridge.xcframework`.
+1. `apps/ios/build.sh` builds each app's engine into `apps/ios/build/<app>/Engine.xcframework`.
+   Name apps to build only those: `apps/ios/build.sh cookbook`.
 2. Open `apps/ios/Zenmark.xcodeproj`.
-3. Target ZenmarkTrial, Signing & Capabilities: choose your team. Change the bundle id if it is taken.
-4. Choose your iPhone and Run. Product ▸ Test runs the measurements; lines start with `TRIAL`.
+3. Target Zenmark (or Cookbook), Signing & Capabilities: choose your team. Change the bundle id if it is taken.
+4. Choose the scheme and your iPhone, and Run. Product ▸ Test runs the tests and measurements;
+   lines start with `TRIAL`.
+
+Both archives are called `libZMEngine.a`. If Xcode links the other app's engine after you switch
+schemes, use Product ▸ Clean Build Folder.
+
+## Add an app
+
+1. Make `apps/ios/<app>/` with an `app-assembly.yml` (`app: <app>`, `platform: ios`).
+2. Generate its Go file and add its `main.go`, as in `apps/ios/cookbook`.
+3. Add `apps/ios/<app>/App/<Name>App.swift`: a `ZenmarkScene` with a `Brand` of its name and tint.
+4. In Xcode, duplicate a target and its test target. Set the bundle id, the display name, its `App`
+   folder and `build/<app>/Engine.xcframework`; add a shared scheme.
+5. `apps/ios/build.sh <app>`, then run the scheme.
 
 ## The five trial points
 

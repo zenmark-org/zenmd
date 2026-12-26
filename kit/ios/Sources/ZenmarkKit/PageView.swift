@@ -47,6 +47,7 @@ final class PageModel: ObservableObject {
 }
 
 struct PageView: UIViewRepresentable {
+    let folder: Folder
     let path: String
     @ObservedObject var model: PageModel
     /// Milliseconds from load() to didFinish.
@@ -57,7 +58,7 @@ struct PageView: UIViewRepresentable {
     }
 
     func makeUIView(context: Context) -> WKWebView {
-        let configuration = PageScheme.configuration(engine: Engine.shared)
+        let configuration = PageScheme.configuration(folder: folder)
         let webView = WKWebView(frame: .zero, configuration: configuration)
         webView.navigationDelegate = context.coordinator
         webView.uiDelegate = context.coordinator

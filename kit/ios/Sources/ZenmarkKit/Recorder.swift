@@ -106,11 +106,13 @@ final class Recorder: ObservableObject {
     @Published private(set) var kept: URL?
 
     private let results: TrialResults
+    private let folders: DataFolders
     private var recorder: AVAudioRecorder?
 
-    init(results: TrialResults) {
+    init(results: TrialResults, folders: DataFolders) {
         self.results = results
-        if let folder = try? Recorder.folder() {
+        self.folders = folders
+        if let folder = try? folders.recordings() {
             let left = try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)
             kept = left?.first
         }
@@ -122,16 +124,6 @@ final class Recorder: ObservableObject {
             // A call or an alarm: keep what there is and transcribe it.
             Task { @MainActor in await self?.stop() }
         }
-    }
-
-    private static func folder() throws -> URL {
-        let support = try FileManager.default.url(for: .applicationSupportDirectory, in: .userDomainMask,
-                                                  appropriateFor: nil, create: true)
-        let folder = support.appendingPathComponent("Recordings", isDirectory: true)
-        // "Unless open" lets a recording go on writing when the phone locks.
-        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true,
-                                                attributes: [.protectionKey: FileProtectionType.completeUnlessOpen])
-        return folder
     }
 
     /// Only ever called from a tap.
@@ -146,7 +138,7 @@ final class Recorder: ObservableObject {
             try session.setCategory(.record, mode: .default)
             try? session.setAllowHapticsAndSystemSoundsDuringRecording(true)
             try session.setActive(true)
-            let url = try Recorder.folder().appendingPathComponent("note-\(Int(Date().timeIntervalSince1970)).caf")
+            let url = try folders.recordings().appendingPathComponent("note-\(Int(Date().timeIntervalSince1970)).caf")
             let settings: [String: Any] = [
                 AVFormatIDKey: Int(kAudioFormatLinearPCM),
                 AVSampleRateKey: 16_000.0,

@@ -1,0 +1,4 @@
+module ZMBridge {
+    header "ZMBridge.h"
+    export *
+}
