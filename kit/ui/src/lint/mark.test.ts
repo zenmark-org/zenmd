@@ -56,15 +56,25 @@ describe("markText", () => {
     expect(ms).toHaveLength(3);
     expect(got.map((m) => m?.title)).toEqual(["Vale.Spelling: first", "Vale.Spelling: second", "Vale.Spelling: fourth"]);
     expect(a.querySelectorAll("p")[0].innerHTML).toBe(
-      '<mark class="zen-lint zen-lint-error" title="Vale.Spelling: first">teh</mark> one <mark class="zen-lint zen-lint-error" title="Vale.Spelling: second">teh</mark> two',
+      '<mark class="zen-lint zen-lint-error" title="Vale.Spelling: first" data-zen-word="teh">teh</mark> one <mark class="zen-lint zen-lint-error" title="Vale.Spelling: second" data-zen-word="teh">teh</mark> two',
     );
     expect((a.querySelectorAll("p")[1].firstElementChild as HTMLElement | null)?.title).toBe("Vale.Spelling: fourth");
+  });
+
+  it("puts the misspelt word on a spelling mark only", () => {
+    const a = article("<p>Teh and very</p>");
+    const got = markText(a, [
+      alert({ match: "Teh", check: "Zenmark.Spelling" }),
+      alert({ col: 9, endCol: 12, match: "very", check: "Vale.Weasel" }),
+    ]);
+    expect(got[0]!.getAttribute("data-zen-word")).toBe("Teh");
+    expect(got[1]!.hasAttribute("data-zen-word")).toBe(false);
   });
 
   it("respects word boundaries", () => {
     const a = article("<p>tehran and teh</p>");
     markText(a, [alert({ match: "teh" })]);
-    expect(a.querySelector("p")!.innerHTML).toBe('tehran and <mark class="zen-lint zen-lint-error" title="Vale.Spelling: Did you really mean \'teh\'?">teh</mark>');
+    expect(a.querySelector("p")!.innerHTML).toBe('tehran and <mark class="zen-lint zen-lint-error" title="Vale.Spelling: Did you really mean \'teh\'?" data-zen-word="teh">teh</mark>');
   });
 
   it("joins alerts on the same text into one mark", () => {

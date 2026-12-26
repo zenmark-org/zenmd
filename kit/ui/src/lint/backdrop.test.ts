@@ -264,3 +264,52 @@ describe("paint", () => {
     expect(bd.mirror.childNodes.length).toBe(0);
   });
 });
+
+// The selection menu asks which misspelt word is under the pointer or at the caret. There is no layout here, so each
+// mark gets a box of its own: 10px a character on one line, 20px high.
+describe("backdrop: the misspelt word at a point or at the caret", () => {
+  const box = (left: number, right: number) => ({ left, right, top: 0, bottom: 20, x: left, y: 0, width: right - left, height: 20 }) as DOMRect;
+  function layout(mirror: HTMLElement, text: () => string) {
+    for (const m of Array.from(mirror.querySelectorAll<HTMLElement>("mark"))) {
+      const at = text().indexOf(m.textContent!);
+      m.getClientRects = () => [box(at * 10, (at + m.textContent!.length) * 10)] as unknown as DOMRectList;
+    }
+  }
+  const spelling = alert({ col: 5, endCol: 7, match: "Teh" });
+  const style = alert({ col: 9, endCol: 12, match: "very", check: "Vale.Weasel" });
+  function marked() {
+    const s = setup("one Teh very");
+    s.bd.update([spelling, style]);
+    layout(s.bd.mirror, () => s.ta.value);
+    return s;
+  }
+
+  it("finds the word of a spelling mark under the pointer, and nothing for another check's mark or plain text", () => {
+    const { bd } = marked();
+    expect(bd.wordAt(55, 10)).toEqual({ start: 4, end: 7 });
+    expect(bd.wordAt(95, 10)).toBeNull();
+    expect(bd.wordAt(15, 10)).toBeNull();
+    expect(bd.wordAt(55, 40)).toBeNull();
+  });
+
+  it("finds the word with the caret inside it or at its edge, with the end of its box", () => {
+    const { bd } = marked();
+    for (const caret of [4, 5, 7]) expect(bd.wordAtCaret(caret), String(caret)).toEqual({ start: 4, end: 7, x: 70, y: 20 });
+    for (const caret of [3, 8, 10]) expect(bd.wordAtCaret(caret), String(caret)).toBeNull();
+  });
+
+  it("has no word when the marked text is no longer the alert's", () => {
+    const { bd, ta } = setup("one Teh");
+    bd.update([alert({ col: 5, endCol: 7, match: "Tha" })]);
+    layout(bd.mirror, () => ta.value);
+    expect(bd.wordAt(55, 10)).toBeNull();
+    expect(bd.wordAtCaret(5)).toBeNull();
+  });
+
+  it("has no word after the word was edited", () => {
+    const { bd, ta } = marked();
+    type(ta, "one Txeh very");
+    expect(bd.wordAt(55, 10)).toBeNull();
+    expect(bd.wordAtCaret(5)).toBeNull();
+  });
+});

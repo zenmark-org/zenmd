@@ -2,7 +2,7 @@
 // mirrors its text, wrapping, padding and scroll, and underlines alert ranges.
 // The caret and selection stay the textarea's own.
 import type { Alert } from "../host";
-import { makeMark } from "./mark";
+import { makeMark, spellingAlert } from "./mark";
 
 export type Backdrop = {
   /** The wrapper now holding the mirror and the textarea, where the textarea was. */
@@ -17,6 +17,10 @@ export type Backdrop = {
   /** Current [start, end) of alert i, null when it is gone or was never placed. */
   range(i: number): [number, number] | null;
   mark(i: number): HTMLElement | null;
+  /** The misspelt word drawn at (x, y) in client pixels: the mirror is behind the textarea, so no event reaches its marks. */
+  wordAt(x: number, y: number): { start: number; end: number } | null;
+  /** The misspelt word with the caret inside it or at its edge, and where its end is, in client pixels. */
+  wordAtCaret(caret: number): { start: number; end: number; x: number; y: number } | null;
   /** Focuses the textarea, selects alert i and scrolls it into view. */
   select(i: number): void;
   /**
@@ -95,6 +99,8 @@ export function backdrop(ta: HTMLTextAreaElement, opts: BackdropOptions = {}): B
   let text = ta.value;
   let marks: HTMLElement[] = [];
   let selected: { start: number; end: number } | null = null;
+  /** The mark elements of each range as last drawn: highlighting can split one range over several. */
+  let drawn = new Map<Range, HTMLElement[]>();
 
   /** Moves ranges computed for `from` onto `to`; ranges touching the edit are dropped. */
   function remap(from: string, to: string, list: Range[]): Range[] {
@@ -120,6 +126,7 @@ export function backdrop(ta: HTMLTextAreaElement, opts: BackdropOptions = {}): B
   function render(): void {
     ensureSynced();
     marks = [];
+    drawn = new Map();
     if (!ranges.length && !decorated && !selected) {
       mirror.replaceChildren();
       return;
@@ -184,6 +191,9 @@ export function backdrop(ta: HTMLTextAreaElement, opts: BackdropOptions = {}): B
         const m = makeMark(doc, r.alerts.map((i) => alerts[i]));
         m.append(node);
         for (const i of r.alerts) if (!marks[i]) marks[i] = m;
+        const pieces = drawn.get(r);
+        if (pieces) pieces.push(m);
+        else drawn.set(r, [m]);
         node = m;
       }
       put(node);
@@ -246,6 +256,13 @@ export function backdrop(ta: HTMLTextAreaElement, opts: BackdropOptions = {}): B
     if (!synced || (cs && shape(cs) !== synced)) sync();
   }
 
+  /** The ranges whose text is still exactly the word a spelling alert is about, with their mark elements. */
+  function misspelt(): [Range, HTMLElement[]][] {
+    refresh();
+    return Array.from(drawn).filter(([r]) => spellingAlert(r.alerts.map((i) => alerts[i]))?.match === text.slice(r.start, r.end));
+  }
+  const rectsOf = (pieces: HTMLElement[]) => pieces.flatMap((m) => Array.from(m.getClientRects?.() ?? []));
+
   const onInput = () => refresh();
   ta.addEventListener("input", onInput);
   ta.addEventListener("scroll", syncScroll);
@@ -293,6 +310,25 @@ export function backdrop(ta: HTMLTextAreaElement, opts: BackdropOptions = {}): B
       return r ? [r.start, r.end] : null;
     },
     mark: (i) => marks[i] ?? null,
+    wordAt(x, y) {
+      const hit = misspelt().find(([, pieces]) => rectsOf(pieces).some((r) => x >= r.left && x <= r.right && y >= r.top && y <= r.bottom));
+      return hit ? { start: hit[0].start, end: hit[0].end } : null;
+    },
+    wordAtCaret(caret) {
+      const hit = misspelt().find(([r]) => caret >= r.start && caret <= r.end);
+      if (!hit) return null;
+      const [range, pieces] = hit;
+      const rects = rectsOf(pieces);
+      const last = rects[rects.length - 1] ?? ta.getBoundingClientRect();
+      let [x, y] = [last.right, last.bottom];
+      // A word scrolled out of sight: the menu stays by the textarea.
+      const box = ta.getBoundingClientRect();
+      if (box.width > 0 && box.height > 0) {
+        x = Math.min(Math.max(x, box.left), box.right);
+        y = Math.min(Math.max(y, box.top), box.bottom);
+      }
+      return { start: range.start, end: range.end, x, y };
+    },
     select(i) {
       refresh();
       const r = ranges.find((x) => x.alerts.includes(i));

@@ -22,11 +22,19 @@ export function worst(alerts: Alert[]): Severity {
   return alerts.map((a) => severityOf(a.severity)).reduce((w, s) => (RANK[s] > RANK[w] ? s : w), "suggestion" as Severity);
 }
 
+/** The first alert of a spelling check, as the engine knows one: its name ends in .Spelling. */
+export function spellingAlert(alerts: Alert[]): Alert | undefined {
+  return alerts.find((a) => a.check.endsWith(".Spelling"));
+}
+
 /** A mark for alerts; text is added by the caller. */
 export function makeMark(doc: Document, alerts: Alert[]): HTMLElement {
   const m = doc.createElement("mark");
   m.className = `zen-lint zen-lint-${worst(alerts)}`;
   m.setAttribute("title", alerts.map(titleOf).join("\n"));
+  // The misspelt word, so that the selection menu can tell whether the mark's text is still all of it.
+  const spelling = spellingAlert(alerts);
+  if (spelling) m.setAttribute("data-zen-word", spelling.match);
   return m;
 }
 
