@@ -40,7 +40,7 @@ final class MirrorTests: XCTestCase {
         let copy = try Fixtures.temporaryFolder("copy")
         let before = try snapshot(source)
 
-        let report = try Mirror.sync(from: source, to: copy)
+        let report = try FolderMirror.sync(from: source, to: copy)
 
         XCTAssertEqual(report.copied, 3)
         XCTAssertTrue(report.failed.isEmpty, "\(report.failed)")
@@ -57,13 +57,13 @@ final class MirrorTests: XCTestCase {
     func testUpdatesAfterChange() throws {
         let source = try makeSource()
         let copy = try Fixtures.temporaryFolder("copy")
-        _ = try Mirror.sync(from: source, to: copy)
+        _ = try FolderMirror.sync(from: source, to: copy)
 
-        XCTAssertEqual(try Mirror.sync(from: source, to: copy).copied, 0)
+        XCTAssertEqual(try FolderMirror.sync(from: source, to: copy).copied, 0)
 
         try Fixtures.write("# Home, changed\n", to: "README.md", in: source)
         try FileManager.default.removeItem(at: source.appendingPathComponent("a"))
-        let report = try Mirror.sync(from: source, to: copy)
+        let report = try FolderMirror.sync(from: source, to: copy)
 
         XCTAssertEqual(report.copied, 1)
         XCTAssertEqual(try String(contentsOf: copy.appendingPathComponent("README.md"), encoding: .utf8), "# Home, changed\n")
@@ -86,7 +86,7 @@ final class MirrorTests: XCTestCase {
     func testProtection() throws {
         let source = try makeSource()
         let copy = try Fixtures.temporaryFolder("copy")
-        _ = try Mirror.sync(from: source, to: copy)
+        _ = try FolderMirror.sync(from: source, to: copy)
         let attributes = try FileManager.default.attributesOfItem(atPath: copy.appendingPathComponent("README.md").path)
         guard let protection = attributes[.protectionKey] as? FileProtectionType else {
             throw XCTSkip("this system reports no file protection (the simulator doesn't have it)")

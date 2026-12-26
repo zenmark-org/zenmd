@@ -1,0 +1,374 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+		5A0E00000000000000000002 = {
+			isa = PBXBuildFile;
+			fileRef = 5A0E00000000000000000001;
+		};
+		5A0E00000000000000000004 = {
+			isa = PBXBuildFile;
+			fileRef = 5A0E00000000000000000003;
+		};
+		5A0E00000000000000000007 = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 5A0E00000000000000000005;
+			proxyType = 1;
+			remoteGlobalIDString = 5A0E00000000000000000006;
+			remoteInfo = ZenmarkTrial;
+		};
+		5A0E00000000000000000008 = {
+			isa = PBXFileReference;
+			explicitFileType = wrapper.application;
+			includeInIndex = 0;
+			path = ZenmarkTrial.app;
+			sourceTree = BUILT_PRODUCTS_DIR;
+		};
+		5A0E00000000000000000009 = {
+			isa = PBXFileReference;
+			explicitFileType = wrapper.cfbundle;
+			includeInIndex = 0;
+			path = ZenmarkTrialTests.xctest;
+			sourceTree = BUILT_PRODUCTS_DIR;
+		};
+		5A0E00000000000000000001 = {
+			isa = PBXFileReference;
+			lastKnownFileType = wrapper.xcframework;
+			name = ZMBridge.xcframework;
+			path = build/ZMBridge.xcframework;
+			sourceTree = SOURCE_ROOT;
+		};
+		5A0E00000000000000000003 = {
+			isa = PBXFileReference;
+			lastKnownFileType = folder;
+			name = demo;
+			path = ../../examples/demo;
+			sourceTree = SOURCE_ROOT;
+		};
+		5A0E0000000000000000000A = {
+			isa = PBXFileReference;
+			lastKnownFileType = text.plist.xml;
+			path = Info.plist;
+			sourceTree = "<group>";
+		};
+		5A0E0000000000000000000B = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = App;
+			sourceTree = "<group>";
+		};
+		5A0E0000000000000000000C = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = Tests;
+			sourceTree = "<group>";
+		};
+		5A0E0000000000000000000D = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = ();
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		5A0E0000000000000000000E = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				5A0E00000000000000000002,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		5A0E0000000000000000000F = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				5A0E00000000000000000004,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		5A0E00000000000000000010 = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = ();
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		5A0E00000000000000000011 = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = ();
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		5A0E00000000000000000012 = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = ();
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		5A0E00000000000000000013 = {
+			isa = PBXGroup;
+			children = (
+				5A0E00000000000000000008,
+				5A0E00000000000000000009,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		5A0E00000000000000000014 = {
+			isa = PBXGroup;
+			children = (
+				5A0E0000000000000000000B,
+				5A0E0000000000000000000C,
+				5A0E0000000000000000000A,
+				5A0E00000000000000000003,
+				5A0E00000000000000000001,
+				5A0E00000000000000000013,
+			);
+			sourceTree = "<group>";
+		};
+		5A0E00000000000000000015 = {
+			isa = PBXTargetDependency;
+			target = 5A0E00000000000000000006;
+			targetProxy = 5A0E00000000000000000007;
+		};
+		5A0E00000000000000000006 = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 5A0E00000000000000000016;
+			buildPhases = (
+				5A0E0000000000000000000D,
+				5A0E0000000000000000000E,
+				5A0E0000000000000000000F,
+			);
+			buildRules = ();
+			dependencies = ();
+			fileSystemSynchronizedGroups = (
+				5A0E0000000000000000000B,
+			);
+			name = ZenmarkTrial;
+			productName = ZenmarkTrial;
+			productReference = 5A0E00000000000000000008;
+			productType = "com.apple.product-type.application";
+		};
+		5A0E00000000000000000018 = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 5A0E00000000000000000017;
+			buildPhases = (
+				5A0E00000000000000000010,
+				5A0E00000000000000000011,
+				5A0E00000000000000000012,
+			);
+			buildRules = ();
+			dependencies = (
+				5A0E00000000000000000015,
+			);
+			fileSystemSynchronizedGroups = (
+				5A0E0000000000000000000C,
+			);
+			name = ZenmarkTrialTests;
+			productName = ZenmarkTrialTests;
+			productReference = 5A0E00000000000000000009;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
+		5A0E00000000000000000005 = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = 1;
+				LastSwiftUpdateCheck = 2600;
+				LastUpgradeCheck = 2600;
+				TargetAttributes = {
+					5A0E00000000000000000006 = { CreatedOnToolsVersion = 26.0; };
+					5A0E00000000000000000018 = { CreatedOnToolsVersion = 26.0; TestTargetID = 5A0E00000000000000000006; };
+				};
+			};
+			buildConfigurationList = 5A0E00000000000000000019;
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				en,
+				Base,
+			);
+			mainGroup = 5A0E00000000000000000014;
+			minimizedProjectReferenceProxies = 1;
+			preferredProjectObjectVersion = 77;
+			productRefGroup = 5A0E00000000000000000013;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				5A0E00000000000000000006,
+				5A0E00000000000000000018,
+			);
+		};
+		5A0E0000000000000000001A = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CODE_SIGN_STYLE = Automatic;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				DEVELOPMENT_TEAM = "";
+				ENABLE_TESTABILITY = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				"EXCLUDED_ARCHS[sdk=iphonesimulator*]" = x86_64;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
+				ONLY_ACTIVE_ARCH = YES;
+				SDKROOT = iphoneos;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "DEBUG $(inherited)";
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Debug;
+		};
+		5A0E0000000000000000001B = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CODE_SIGN_STYLE = Automatic;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				DEVELOPMENT_TEAM = "";
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				"EXCLUDED_ARCHS[sdk=iphonesimulator*]" = x86_64;
+				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
+				SDKROOT = iphoneos;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+				VALIDATE_PRODUCT = YES;
+			};
+			name = Release;
+		};
+		5A0E00000000000000000019 = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				5A0E0000000000000000001A,
+				5A0E0000000000000000001B,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		5A0E0000000000000000001C = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = "Zenmark Trial";
+				INFOPLIST_KEY_NSMicrophoneUsageDescription = "Zenmark records your voice note when you tap Record.";
+				INFOPLIST_KEY_NSSpeechRecognitionUsageDescription = "Zenmark turns your voice note into text on this phone.";
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 0.1;
+				OTHER_LDFLAGS = (
+					"$(inherited)",
+					"-lresolv",
+					"-framework",
+					"CoreFoundation",
+					"-framework",
+					"Security",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = org.zenmark.ios.trial;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+			};
+			name = Debug;
+		};
+		5A0E0000000000000000001D = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = "Zenmark Trial";
+				INFOPLIST_KEY_NSMicrophoneUsageDescription = "Zenmark records your voice note when you tap Record.";
+				INFOPLIST_KEY_NSSpeechRecognitionUsageDescription = "Zenmark turns your voice note into text on this phone.";
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 0.1;
+				OTHER_LDFLAGS = (
+					"$(inherited)",
+					"-lresolv",
+					"-framework",
+					"CoreFoundation",
+					"-framework",
+					"Security",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = org.zenmark.ios.trial;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+			};
+			name = Release;
+		};
+		5A0E00000000000000000016 = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				5A0E0000000000000000001C,
+				5A0E0000000000000000001D,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		5A0E0000000000000000001E = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				HEADER_SEARCH_PATHS = (
+					"$(inherited)",
+					"$(BUILT_PRODUCTS_DIR)/include",
+				);
+				MARKETING_VERSION = 0.1;
+				PRODUCT_BUNDLE_IDENTIFIER = org.zenmark.ios.trial.tests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_INCLUDE_PATHS = (
+					"$(inherited)",
+					"$(BUILT_PRODUCTS_DIR)/include",
+				);
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/ZenmarkTrial.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/ZenmarkTrial";
+			};
+			name = Debug;
+		};
+		5A0E0000000000000000001F = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				HEADER_SEARCH_PATHS = (
+					"$(inherited)",
+					"$(BUILT_PRODUCTS_DIR)/include",
+				);
+				MARKETING_VERSION = 0.1;
+				PRODUCT_BUNDLE_IDENTIFIER = org.zenmark.ios.trial.tests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_INCLUDE_PATHS = (
+					"$(inherited)",
+					"$(BUILT_PRODUCTS_DIR)/include",
+				);
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/ZenmarkTrial.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/ZenmarkTrial";
+			};
+			name = Release;
+		};
+		5A0E00000000000000000017 = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				5A0E0000000000000000001E,
+				5A0E0000000000000000001F,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+	};
+	rootObject = 5A0E00000000000000000005;
+}

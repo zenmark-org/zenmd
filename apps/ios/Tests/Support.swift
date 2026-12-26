@@ -32,7 +32,7 @@ enum Fixtures {
         let demo = try XCTUnwrap(Bundle.main.url(forResource: "demo", withExtension: nil),
                                  "the demo folder is not in the app bundle")
         let copy = try temporaryFolder("demo")
-        _ = try Mirror.sync(from: demo, to: copy)
+        _ = try FolderMirror.sync(from: demo, to: copy)
         return try await Engine.shared.open(folder: copy, dataFolder: temporaryFolder("data"))
     }
 }
