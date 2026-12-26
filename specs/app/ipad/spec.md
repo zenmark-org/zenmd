@@ -3,7 +3,7 @@ layout: spec
 status: draft
 wave: 104
 depends-on: [app/ios]
-owns: ["apps/ios/**", "engine/capture/**", "internal/cli/capture.go", "internal/cli/capture_test.go", "docs/wiki/ui/ipad-mockup.html"]
+owns: ["kit/ios/**", "apps/ios/**", "engine/capture/**", "internal/cli/capture.go", "internal/cli/capture_test.go", "docs/wiki/ui/ipad-mockup.html"]
 target: Later
 branch: feature/app-ipad
 ---
@@ -13,7 +13,8 @@ branch: feature/app-ipad
 
 Read your Zenmark folders on an iPad, with the page list, the page and a note
 side by side. It is the [iPhone app](../ios/spec.md) on a larger screen, not a
-second app.
+separate iPad app. The wide layout is shared: every Zenmark app for iOS gets it,
+and the reader is the first.
 
 Everything in app/ios holds here unless this spec changes it.
 
@@ -28,7 +29,7 @@ Everything in app/ios holds here unless this spec changes it.
 
 ![The page list on the left, the page on the right, the actions at the top](assets/read.png)
 
-1. **One app.** iPhone and iPad share one app and the same folders in iCloud Drive. Each device keeps its own offline copy, reading settings and places.
+1. **The same app on both.** Each Zenmark app runs on iPhone and iPad, with the same folders in iCloud Drive. An app without Listen or Add shows no button, shortcut or menu item for it. Each device keeps its own offline copy, reading settings and places.
 2. **Wide and narrow.** The window's width class picks the layout, never the device. A regular width gets the wide layout below. A compact width gets the iPhone layout, unchanged.
 3. **Page list.** It is a column on the left, 300 pt wide. In windows of 1,000 pt or more it sits beside the page; in narrower ones it opens over the page and closes when you choose a page. The button at the top left and ⌘\\ show or hide it, and each window remembers.
 4. **Actions at the top.** Contents, Find, **Aa**, Listen and **Add** sit at the top right, with back and forward at the top left. The top bar stays while you scroll. Until phase 2, Listen and Add work as on the iPhone.
@@ -75,7 +76,7 @@ Windows on the same folder share one copy and one engine session.
 ```
 :::
 :::tab-item{title="3. One player, one recorder"}
-Both belong to the app, so closing a window can't lose a note.
+Both belong to the running app, not to a window, so closing a window can't lose a note.
 
 ```lini assets/parts-3.lini
 ```
@@ -86,7 +87,8 @@ The finished drawing for other viewers: [parts](assets/parts.svg).
 
 | Decision | Choice | Why |
 |---|---|---|
-| App | one target for both devices, in `apps/ios` | one renderer, one set of fixes, one store page |
+| Devices | each app is one target for iPhone and iPad | one renderer, one set of fixes, one store page per app |
+| Several apps | the wide layout, windows, shortcuts and tests live in the shared part, `kit/ios`; an app's folder only says what it is made of | as `kit/desktop` and `apps/zenmark` on the desktop; the owner expects more iOS apps (26 December 2026) |
 | Layout switch | the horizontal size class | windows change size while open, and Apple gives the same advice for iPhone Duo, whose inner display is regular width |
 | Columns | SwiftUI's `NavigationSplitView` | it collapses to the iPhone's single stack by itself |
 | Windows | one SwiftUI scene per window, holding only that window's state | the system restores scenes |
@@ -116,7 +118,7 @@ void  ZMFree(void *ptr);
 `ZMFree` releases what `ZMCall` and `ZMServe` return. Page addresses carry the handle (`zenmark://<session>/<page>`), so one window
 can't load another folder's page.
 
-**Per window**, in `apps/ios`:
+**Per window**, in `kit/ios`:
 
 ```swift
 struct WindowState: Codable {
@@ -141,21 +143,22 @@ keys; the line width is a reading setting kept per device.
 
 | # | Behaviour | Test |
 |---|---|---|
-| 1 | settings and places stay on the device | `apps/ios/Tests/SettingsTests.swift: testPerDevice` |
-| 2 | the size class picks the layout, both ways | `apps/ios/UITests/WideTests.swift: testCompactIsPhoneLayout` |
-| 3, 4 | the list beside or over the page; remembered; the top bar stays | `apps/ios/UITests/WideTests.swift: testList, testTopBar` |
-| 5 | Contents goes to the heading and closes | `apps/ios/UITests/WideTests.swift: testContents` |
-| 6 | every layout fits 534, 834, 894 and 1,194 px, no sideways scroll, 44 px targets | `apps/ios/web/tablet.test.ts` |
-| 7 | windows are independent and come back | `apps/ios/UITests/WindowTests.swift: testIndependent, testRestore` |
-| 7 | two sessions never mix pages | `apps/ios/bridge/bridge_test.go: TestTwoSessions` |
-| 8 | the first line stays through resize, rotation and layout switch | `apps/ios/UITests/WindowTests.swift: testKeepsPlace` |
-| 9, 10 | each shortcut works and has a menu item with the Mac's name | `apps/ios/Tests/CommandTests.swift: testMatchesMac` |
-| 11, 12 | the player's place; starting a second voice stops the first | `apps/ios/UITests/ListenWideTests.swift` |
-| 13, 14 | the page works while recording; the 400 pt rule; the note's page | `apps/ios/UITests/AddWideTests.swift: testPageUsable, testWidths, testAbout` |
-| 15 | a second Add goes to the first recording | `apps/ios/UITests/AddWideTests.swift: testOneRecording` |
-| 16 | Type never starts the microphone | `apps/ios/UITests/AddWideTests.swift: testTypeIsSilent` |
+| 1 | settings and places stay on the device | `kit/ios/Tests/SettingsTests.swift: testPerDevice` |
+| 1 | an app without Listen or Add shows no trace of them | `kit/ios/Tests/FeatureTests.swift: testAbsentFeatures` |
+| 2 | the size class picks the layout, both ways | `kit/ios/UITests/WideTests.swift: testCompactIsPhoneLayout` |
+| 3, 4 | the list beside or over the page; remembered; the top bar stays | `kit/ios/UITests/WideTests.swift: testList, testTopBar` |
+| 5 | Contents goes to the heading and closes | `kit/ios/UITests/WideTests.swift: testContents` |
+| 6 | every layout fits 534, 834, 894 and 1,194 px, no sideways scroll, 44 px targets | `kit/ios/web/tablet.test.ts` |
+| 7 | windows are independent and come back | `kit/ios/UITests/WindowTests.swift: testIndependent, testRestore` |
+| 7 | two sessions never mix pages | `kit/ios/bridge/bridge_test.go: TestTwoSessions` |
+| 8 | the first line stays through resize, rotation and layout switch | `kit/ios/UITests/WindowTests.swift: testKeepsPlace` |
+| 9, 10 | each shortcut works and has a menu item with the Mac's name | `kit/ios/Tests/CommandTests.swift: testMatchesMac` |
+| 11, 12 | the player's place; starting a second voice stops the first | `kit/ios/UITests/ListenWideTests.swift` |
+| 13, 14 | the page works while recording; the 400 pt rule; the note's page | `kit/ios/UITests/AddWideTests.swift: testPageUsable, testWidths, testAbout` |
+| 15 | a second Add goes to the first recording | `kit/ios/UITests/AddWideTests.swift: testOneRecording` |
+| 16 | Type never starts the microphone | `kit/ios/UITests/AddWideTests.swift: testTypeIsSilent` |
 | 16 | the source is saved; an unknown one is refused | `engine/capture/capture_test.go: TestSource`, `internal/cli/capture_test.go: TestSourceFlag` |
-| 17, 18 | the Inbox columns; the window a shortcut opens | `apps/ios/UITests/InboxWideTests.swift` |
+| 17, 18 | the Inbox columns; the window a shortcut opens | `kit/ios/UITests/InboxWideTests.swift` |
 
 Edge cases: closing the window that is recording (the note is kept in Inbox);
 closing the window being read (the voice stops); two windows on the same page
@@ -210,8 +213,9 @@ Everything in app/ios, Security applies unchanged.
 
 ## Notes
 
-- **Assumed, not yet confirmed by the owner:** one app for iPhone and iPad; reading first, so no page editor.
+- **Assumed, not yet confirmed by the owner:** each app covers both iPhone and iPad; reading first, so no page editor.
 - **Out of scope:** a page editor; drawing or marking up pages with Apple Pencil; two pages in one window (use two windows); dragging notes onto pages; an iPad-only layout for slides; the Mac app on iPad.
+- **Paths:** `kit/ios` follows the desktop's `kit/desktop`. The structure is being set in app/ios; if it lands under another name, the paths here follow it.
 - **Compared with app/ios:** its out-of-scope line for iPad layouts now points here.
 - **Which iPads:** iPadOS 26, as app/ios needs iOS 26. Apple's list of iPads that can transcribe is shorter than its list for iPadOS 26, and the Apple Intelligence list is shorter again. So the app asks the system what is there: without transcription, Add opens for typing; without the on-device model, Tidy is hidden.
 - **Not tested:** nothing here has run on an iPad. app/ios's trial comes first. Repeat its points 2 (speed and memory) and 3 (folder access) on an iPad, with two windows open, before phase 1 is called done.
@@ -228,7 +232,7 @@ Everything in app/ios, Security applies unchanged.
 > for the last check. Add the wide layout with `NavigationSplitView`, chosen by
 > size class, per-window state, the keyboard shortcuts and the menu bar. The
 > narrow layout must not change. Write `TestTwoSessions`,
-> `apps/ios/web/tablet.test.ts` and `CommandTests.swift` first and commit them
+> `kit/ios/web/tablet.test.ts` and `CommandTests.swift` first and commit them
 > failing. Work only in your worktree and the paths in *Owns*; no new
 > dependencies; don't push or touch `main`. Done when the phase 1 tests pass,
 > the iPhone tests still pass, and you report speed and memory with two windows
