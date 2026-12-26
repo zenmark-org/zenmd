@@ -1,0 +1,11 @@
+// The layers of the iOS apps: the engine
+{
+  direction: column; gap: 44; padding: 24;
+  |-| { stroke: --gray-deep; }
+
+  |app::box| { fill: --sky-wash; stroke: --sky-ink; color: --sky-ink; }
+  |kit::box| { fill: --amber-wash; stroke: --amber-ink; color: --amber-ink; }
+  |eng::box| { fill: --teal-wash; stroke: --teal-ink; color: --teal-ink; }
+}
+
+|eng#engine| "zenmd engine, as on the desktop"
