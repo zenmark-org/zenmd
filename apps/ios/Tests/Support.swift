@@ -1,7 +1,7 @@
 import XCTest
 import UIKit
 import WebKit
-@testable import ZenmarkTrial
+@testable import ZenmarkKit
 
 /// One line per measurement, so that CI can grep the log.
 func trial(_ name: String, _ value: Any) {
@@ -28,12 +28,21 @@ enum Fixtures {
     }
 
     /// The bundled demo, copied the way the app copies it, and opened.
-    static func openDemo() async throws -> FolderInfo {
+    static func openDemo() async throws -> Folder {
         let demo = try XCTUnwrap(Bundle.main.url(forResource: "demo", withExtension: nil),
                                  "the demo folder is not in the app bundle")
         let copy = try temporaryFolder("demo")
         _ = try FolderMirror.sync(from: demo, to: copy)
-        return try await Engine.shared.open(folder: copy, dataFolder: temporaryFolder("data"))
+        return try await Engine.open(folder: copy, dataFolder: temporaryFolder("data"))
+    }
+
+    /// A folder made of the given files (path to text), opened.
+    static func open(_ files: [String: String]) async throws -> Folder {
+        let folder = try temporaryFolder("pages")
+        for (path, text) in files {
+            try write(text, to: path, in: folder)
+        }
+        return try await Engine.open(folder: folder, dataFolder: temporaryFolder("data"))
     }
 }
 
@@ -66,8 +75,8 @@ final class WebHarness: NSObject, WKNavigationDelegate, WKScriptMessageHandler {
     })();
     """
 
-    override init() {
-        let configuration = PageScheme.configuration(engine: Engine.shared)
+    init(folder: Folder) {
+        let configuration = PageScheme.configuration(folder: folder)
         configuration.userContentController.addUserScript(
             WKUserScript(source: WebHarness.probe, injectionTime: .atDocumentStart, forMainFrameOnly: true))
         webView = WKWebView(frame: CGRect(x: 0, y: 0, width: 390, height: 800), configuration: configuration)

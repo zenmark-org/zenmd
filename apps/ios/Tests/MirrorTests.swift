@@ -1,5 +1,5 @@
 import XCTest
-@testable import ZenmarkTrial
+@testable import ZenmarkKit
 
 final class MirrorTests: XCTestCase {
     private func makeSource() throws -> URL {
@@ -71,8 +71,8 @@ final class MirrorTests: XCTestCase {
     }
 
     func testBookmarkRoundTrip() throws {
-        let defaults = try XCTUnwrap(UserDefaults(suiteName: "org.zenmark.ios.trial.tests"))
-        defaults.removePersistentDomain(forName: "org.zenmark.ios.trial.tests")
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: "org.zenmark.ios.mirror.tests"))
+        defaults.removePersistentDomain(forName: "org.zenmark.ios.mirror.tests")
         let store = BookmarkStore(defaults: defaults, key: "folder")
         XCTAssertNil(try store.restore())
 

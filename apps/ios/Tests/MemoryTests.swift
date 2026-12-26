@@ -1,14 +1,14 @@
 import XCTest
-@testable import ZenmarkTrial
+@testable import ZenmarkKit
 
 @MainActor
 final class MemoryTests: XCTestCase {
     /// phys_footprint of the app process only: SwiftUI, the Go engine and what the app holds. WebKit draws
     /// pages in other processes, which iOS counts apart, so they are not in this number.
     func testAppFootprintAfterAllDemoPages() async throws {
-        _ = try await Fixtures.openDemo()
-        let pages = TreeNode.pages(try await Engine.shared.tree())
-        let harness = WebHarness()
+        let folder = try await Fixtures.openDemo()
+        let pages = TreeNode.pages(try await folder.tree())
+        let harness = WebHarness(folder: folder)
         defer { harness.close() }
         for page in pages {
             _ = try await harness.load(page: page.path)

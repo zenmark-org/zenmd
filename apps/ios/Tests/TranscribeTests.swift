@@ -1,5 +1,5 @@
 import XCTest
-@testable import ZenmarkTrial
+@testable import ZenmarkKit
 
 final class TranscribeTests: XCTestCase {
     func testTranscribesSpokenSentence() async throws {
