@@ -1,0 +1,96 @@
+import XCTest
+@testable import ZenmarkTrial
+
+final class MirrorTests: XCTestCase {
+    private func makeSource() throws -> URL {
+        let source = try Fixtures.temporaryFolder("source")
+        try Fixtures.write("# Home\n", to: "README.md", in: source)
+        try Fixtures.write("# Deep\n", to: "a/b/deep.md", in: source)
+        try Fixtures.write("title: x\n", to: ".zenmd.yml", in: source)
+        try Fixtures.write("secret\n", to: ".secret", in: source)
+        try Fixtures.write("secret\n", to: ".git/config", in: source)
+        let outside = try Fixtures.temporaryFolder("outside")
+        try Fixtures.write("outside\n", to: "outside.md", in: outside)
+        try FileManager.default.createSymbolicLink(at: source.appendingPathComponent("link.md"),
+                                                   withDestinationURL: outside.appendingPathComponent("outside.md"))
+        try FileManager.default.createSymbolicLink(at: source.appendingPathComponent("linked"),
+                                                   withDestinationURL: outside)
+        return source
+    }
+
+    private func snapshot(_ folder: URL) throws -> [String: String] {
+        var result: [String: String] = [:]
+        for path in try FileManager.default.subpathsOfDirectory(atPath: folder.path) {
+            let url = folder.appendingPathComponent(path)
+            let attributes = try FileManager.default.attributesOfItem(atPath: url.path)
+            let modified = (attributes[.modificationDate] as? Date)?.timeIntervalSince1970 ?? 0
+            let type = attributes[.type] as? FileAttributeType
+            let content = type == .typeRegular ? try String(contentsOf: url, encoding: .utf8) : ""
+            result[path] = "\(modified) \(content)"
+        }
+        return result
+    }
+
+    private func exists(_ path: String, in folder: URL) -> Bool {
+        FileManager.default.fileExists(atPath: folder.appendingPathComponent(path).path)
+    }
+
+    func testCopiesNestedFoldersAndSkipsHiddenAndLinks() throws {
+        let source = try makeSource()
+        let copy = try Fixtures.temporaryFolder("copy")
+        let before = try snapshot(source)
+
+        let report = try Mirror.sync(from: source, to: copy)
+
+        XCTAssertEqual(report.copied, 3)
+        XCTAssertTrue(report.failed.isEmpty, "\(report.failed)")
+        XCTAssertTrue(exists("README.md", in: copy))
+        XCTAssertTrue(exists("a/b/deep.md", in: copy))
+        XCTAssertTrue(exists(".zenmd.yml", in: copy), "the folder's settings file is needed by the engine")
+        XCTAssertFalse(exists(".secret", in: copy))
+        XCTAssertFalse(exists(".git", in: copy))
+        XCTAssertFalse(exists("link.md", in: copy))
+        XCTAssertFalse(exists("linked", in: copy))
+        XCTAssertEqual(try snapshot(source), before, "the picked folder must never change")
+    }
+
+    func testUpdatesAfterChange() throws {
+        let source = try makeSource()
+        let copy = try Fixtures.temporaryFolder("copy")
+        _ = try Mirror.sync(from: source, to: copy)
+
+        XCTAssertEqual(try Mirror.sync(from: source, to: copy).copied, 0)
+
+        try Fixtures.write("# Home, changed\n", to: "README.md", in: source)
+        try FileManager.default.removeItem(at: source.appendingPathComponent("a"))
+        let report = try Mirror.sync(from: source, to: copy)
+
+        XCTAssertEqual(report.copied, 1)
+        XCTAssertEqual(try String(contentsOf: copy.appendingPathComponent("README.md"), encoding: .utf8), "# Home, changed\n")
+        XCTAssertFalse(exists("a", in: copy))
+    }
+
+    func testBookmarkRoundTrip() throws {
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: "org.zenmark.ios.trial.tests"))
+        defaults.removePersistentDomain(forName: "org.zenmark.ios.trial.tests")
+        let store = BookmarkStore(defaults: defaults, key: "folder")
+        XCTAssertNil(try store.restore())
+
+        let folder = try makeSource()
+        try store.save(folder)
+        let restored = try XCTUnwrap(try store.restore())
+
+        XCTAssertEqual(restored.resolvingSymlinksInPath().path, folder.resolvingSymlinksInPath().path)
+    }
+
+    func testProtection() throws {
+        let source = try makeSource()
+        let copy = try Fixtures.temporaryFolder("copy")
+        _ = try Mirror.sync(from: source, to: copy)
+        let attributes = try FileManager.default.attributesOfItem(atPath: copy.appendingPathComponent("README.md").path)
+        guard let protection = attributes[.protectionKey] as? FileProtectionType else {
+            throw XCTSkip("this system reports no file protection (the simulator doesn't have it)")
+        }
+        XCTAssertEqual(protection, .complete)
+    }
+}
