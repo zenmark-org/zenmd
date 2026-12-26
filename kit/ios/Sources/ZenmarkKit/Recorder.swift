@@ -12,11 +12,14 @@ struct Transcript: Sendable {
 enum TranscriberError: LocalizedError {
     case unsupported
     case notInstalled(String)
+    case noFormat
 
     var errorDescription: String? {
         switch self {
         case .unsupported:
             return "this device supports neither SpeechTranscriber nor DictationTranscriber for English"
+        case .noFormat:
+            return "the recording cannot be converted for the speech model"
         case .notInstalled(let status):
             return "the speech model is not installed (status: \(status))"
         }
@@ -72,9 +75,57 @@ enum Transcriber {
         }
     }
 
+    /// Writes a copy of the audio in the format the speech model takes: the analyzer never converts by itself.
+    static func convert(_ source: URL, to format: AVAudioFormat, at target: URL) throws {
+        let input = try AVAudioFile(forReading: source)
+        // Released at the end of this function, which finishes the file on disk.
+        let output = try AVAudioFile(forWriting: target, settings: format.settings,
+                                     commonFormat: format.commonFormat, interleaved: format.isInterleaved)
+        guard let converter = AVAudioConverter(from: input.processingFormat, to: format) else {
+            throw TranscriberError.noFormat
+        }
+        var readError: Error?
+        while true {
+            guard let chunk = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: 16_384) else {
+                throw TranscriberError.noFormat
+            }
+            var conversionError: NSError?
+            let status = converter.convert(to: chunk, error: &conversionError) { wanted, inputStatus in
+                guard input.framePosition < input.length,
+                      let buffer = AVAudioPCMBuffer(pcmFormat: input.processingFormat, frameCapacity: wanted) else {
+                    inputStatus.pointee = .endOfStream
+                    return nil
+                }
+                do {
+                    try input.read(into: buffer, frameCount: wanted)
+                } catch {
+                    readError = error
+                    inputStatus.pointee = .endOfStream
+                    return nil
+                }
+                inputStatus.pointee = .haveData
+                return buffer
+            }
+            if let error = readError { throw error }
+            if let error = conversionError { throw error }
+            if chunk.frameLength > 0 {
+                try output.write(from: chunk)
+            }
+            if status == .endOfStream || status == .error || chunk.frameLength == 0 { return }
+        }
+    }
+
     private static func analyze(_ url: URL, with module: any SpeechModule, stopping: () -> Void) async throws {
+        let prepared = FileManager.default.temporaryDirectory
+            .appendingPathComponent("transcribe-" + UUID().uuidString + ".caf")
+        defer { try? FileManager.default.removeItem(at: prepared) }
         do {
-            let file = try AVAudioFile(forReading: url)
+            guard let format = await SpeechAnalyzer.bestAvailableAudioFormat(compatibleWith: [module]) else {
+                throw TranscriberError.noFormat
+            }
+            try convert(url, to: format, at: prepared)
+            let file = try AVAudioFile(forReading: prepared, commonFormat: format.commonFormat,
+                                       interleaved: format.isInterleaved)
             let analyzer = SpeechAnalyzer(modules: [module])
             if let last = try await analyzer.analyzeSequence(from: file) {
                 try await analyzer.finalizeAndFinish(through: last)

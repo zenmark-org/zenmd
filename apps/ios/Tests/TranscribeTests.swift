@@ -1,7 +1,31 @@
+import AVFoundation
 import XCTest
 @testable import ZenmarkKit
 
 final class TranscribeTests: XCTestCase {
+    /// The speech model takes one format only, and the analyzer does not convert to it.
+    func testAudioIsConvertedForTheModel() throws {
+        let folder = try Fixtures.temporaryFolder("convert")
+        let source = folder.appendingPathComponent("in.caf")
+        let rate = 22_050.0
+        do {
+            let format = try XCTUnwrap(AVAudioFormat(standardFormatWithSampleRate: rate, channels: 1))
+            let file = try AVAudioFile(forWriting: source, settings: format.settings)
+            let buffer = try XCTUnwrap(AVAudioPCMBuffer(pcmFormat: format, frameCapacity: AVAudioFrameCount(rate * 2)))
+            buffer.frameLength = buffer.frameCapacity
+            let samples = try XCTUnwrap(buffer.floatChannelData)[0]
+            for i in 0..<Int(buffer.frameLength) { samples[i] = Float(sin(Double(i) * 440 * 2 * .pi / rate)) * 0.5 }
+            try file.write(from: buffer)
+        }
+        let wanted = try XCTUnwrap(AVAudioFormat(commonFormat: .pcmFormatInt16, sampleRate: 16_000,
+                                                 channels: 1, interleaved: true))
+        let target = folder.appendingPathComponent("out.caf")
+        try Transcriber.convert(source, to: wanted, at: target)
+        let result = try AVAudioFile(forReading: target, commonFormat: .pcmFormatInt16, interleaved: true)
+        XCTAssertEqual(result.processingFormat.sampleRate, 16_000)
+        XCTAssertEqual(Double(result.length) / 16_000, 2, accuracy: 0.05, "nothing is lost")
+    }
+
     func testTranscribesSpokenSentence() async throws {
         let url = try Fixtures.temporaryFolder("transcribe").appendingPathComponent("sentence.caf")
         do {
