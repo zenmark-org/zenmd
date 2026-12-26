@@ -2,8 +2,8 @@
 layout: spec
 status: draft
 wave: 100
-depends-on: []
-owns: ["apps/ios/**", "engine/speech/**", "engine/capture/**", "internal/cli/speech.go", "internal/cli/speech_test.go", "internal/cli/capture.go", "internal/cli/capture_test.go", "docs/wiki/ui/ios-mockup.html", ".github/workflows/ios.yml"]
+depends-on: [kit/ios]
+owns: ["kit/ios/**", "apps/ios/zenmark/**", "engine/speech/**", "engine/capture/**", "internal/cli/speech.go", "internal/cli/speech_test.go", "internal/cli/capture.go", "internal/cli/capture_test.go", "docs/wiki/ui/ios-mockup.html", ".github/workflows/ios.yml"]
 target: Later
 branch: feature/app-ios
 ---
@@ -117,13 +117,13 @@ The finished drawings for other viewers: [parts](assets/parts.svg), [voice note]
 |---|---|---|
 | Where content lives | the folder you already have, in iCloud Drive (owner decision, 23 December 2026) | works with no server; markdown can be added to, a built site can't |
 | Rendering | the Go engine inside the app, pages in a web view | one renderer; a second one in Swift would drift |
-| App shell | SwiftUI, in `apps/ios` | recording, the player, widgets and Siri are system features. Wails v3 has iOS support but calls it experimental, and its guide doesn't cover audio, widgets or extensions |
+| App shell | SwiftUI: the screens in `kit/ios`, shared by every iOS app, and Zenmark itself in `apps/ios/zenmark` ([kit/ios](../../kit/ios/spec.md)) | recording, the player, widgets and Siri are system features. Wails v3 has iOS support but calls it experimental, and its guide doesn't cover audio, widgets or extensions |
 | Offline copy | Swift copies files with a file coordinator; the engine opens the copy read-only | the engine never meets a file iCloud hasn't downloaded |
 | Speech to text | Apple's on-device `SpeechTranscriber`, else `DictationTranscriber` | no audio leaves the phone; needs iOS 26 |
 | Read aloud | `AVSpeechSynthesizer` writes audio that the app's own player plays | developers report live speech stalling when the phone locks; a player also gives real seeking |
 | Tidying | Apple's on-device model | private and free; optional because older phones lack it |
 
-**The engine on iOS.** `apps/ios/bridge` builds the engine as a C archive. The
+**The engine on iOS.** `kit/ios/bridge` is the engine for Swift, and `apps/ios/build.sh` builds it as a C archive for each app. The
 web view loads pages through a custom URL scheme answered by
 `Session.Handler()`, with no local web server. The page runtime gets a
 `RuntimeHost` over the web view's message channel.
@@ -188,8 +188,8 @@ draft: true
 The one in the back bedroom needed two goes this year. …
 ```
 
-Bridge (C): `ZMOpen(dir)`, `ZMCall(method, json)`, `ZMServe(path)`,
-`ZMFree(ptr)`. Methods: `tree`, `page`, `search`, `speech`, `captureWrite`,
+Bridge (C): the functions in [kit/ios](../../kit/ios/spec.md), which take the
+session of an open folder. Methods: `tree`, `page`, `search`, `speech`, `captureWrite`,
 `captureFile`, `storageGet`, `storageSet`, `storageKeys`.
 
 ## Tests
@@ -197,8 +197,8 @@ Bridge (C): `ZMOpen(dir)`, `ZMCall(method, json)`, `ZMServe(path)`,
 | # | Behaviour | Test |
 |---|---|---|
 | 1–3 | folder access, copy, refresh, access withdrawn | `apps/ios/Tests/MirrorTests.swift` |
-| 4, 5, 10 | the bridge returns the same tree, HTML and matches as a desktop session | `apps/ios/bridge/bridge_test.go: TestSameAsSession` |
-| 5 | excluded plugins show source and a reason | `apps/ios/bridge/bridge_test.go: TestExcludedPlugins` |
+| 4, 5, 10 | the bridge returns the same tree, HTML and matches as a desktop session | `kit/ios/bridge/bridge_test.go: TestSameAsSession` |
+| 5 | excluded plugins show source and a reason | `kit/ios/bridge/bridge_test.go: TestExcludedPlugins` |
 | 6–9 | text size, hidden bars, saved place, full screen | `apps/ios/UITests/ReadingTests.swift` |
 | 6 | every layout fits 390 px, with 44 px touch targets | `apps/ios/web/phone.test.ts` |
 | 11, 12 | start point, marking, following | `apps/ios/UITests/ListenTests.swift` |
@@ -263,7 +263,7 @@ The mockup (`docs/wiki/ui/ios-mockup.html`) is the reference for spacing and loo
 > `specs/README.md`. Needs a Mac with Xcode and an iPhone on iOS 26. Build
 > `apps/ios/bridge` as a C archive with the `appstore` tag and a bare SwiftUI
 > app that opens a picked folder, copies it, shows one page, speaks it and
-> records one note. Write `apps/ios/bridge/bridge_test.go` first and commit it
+> records one note. Write `kit/ios/bridge/bridge_test.go` first and commit it
 > failing. Work only in your worktree and `apps/ios/**`; no new dependencies;
 > don't push or touch `main`. Done when each of the five trial points in Notes
 > has a measured result, good or bad. Report the numbers, and stop there.

@@ -20,6 +20,7 @@ then its main, its menu and its own features.
 ```
 apps/      Zenmark, Electronics, Language, …  what makes each product itself
 kit/       desktop (Go, Wails) + ui (TS)       shared desktop shell
+           ios (Go bridge + Swift)             shared iPhone and iPad shell (specs/kit/ios)
 engine/    + runtime/ + builtins/ + cmd/zenmd  zenmd: no windows, no Wails
 ```
 
@@ -37,7 +38,12 @@ and kit, its own features, add-ons, plugins and look (docs/wiki/BUILD.md).
 | **Electronics** | hardware project folders (firmware, wiring, enclosure), like the e-ink radio | rich electronics widgets: schematics, PCBs and breadboards with layers you turn on and off, step-by-step build animations, parts lists linked to the drawings, pin maps; the electronics add-on (docs/wiki/ADDONS.md) and plugins (docs/wiki/possible-plugins.md) | idea |
 | **Language** | language-learning folders | lessons, speech, dictation, flashcards; the voice and language add-ons | idea |
 
-Both come after the Zenmark roadmap. They grow out of Zenmark's plugins:
+| **Zenmark for iOS** (`apps/ios/zenmark`) | the same folders on iPhone and iPad | reading, listening, adding by voice | trial (specs/app/ios) |
+| **Cookbook for iOS** (`apps/ios/cookbook`) | a recipe folder | an assembly and a name so far | placeholder |
+
+iOS apps are `apps/ios/<app>/`, on `kit/ios` instead of `kit/desktop` (specs/kit/ios).
+
+Electronics and Language come after the Zenmark roadmap. They grow out of Zenmark's plugins:
 `steps`, `lini` and `figure` already step through and zoom the radio's
 wiring, and the `course` layout and `quiz` plugin already teach. An app starts when its plugins
 are proven in Zenmark, as a new assembly rather than a fork.

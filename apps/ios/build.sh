@@ -46,9 +46,9 @@ archive() {
 	flags="-isysroot $sysroot -target $target"
 	mkdir -p "$out"
 	(cd "$repo" && GOOS=ios GOARCH=arm64 CGO_ENABLED=1 CC="$clang" CGO_CFLAGS="$flags" CGO_LDFLAGS="$flags" \
-		go build -tags appstore -buildmode=c-archive -trimpath -ldflags "-s -w" -o "$out/libZMEngine.a" "./apps/ios/$app")
-	echo "$app $sdk: $(du -h "$out/libZMEngine.a" | cut -f1) ($(wc -c <"$out/libZMEngine.a" | tr -d ' ') bytes)"
-	libraries+=(-library "$out/libZMEngine.a")
+		go build -tags appstore -buildmode=c-archive -trimpath -ldflags "-s -w" -o "$out/libZMEngine-$app.a" "./apps/ios/$app")
+	echo "$app $sdk: $(du -h "$out/libZMEngine-$app.a" | cut -f1) ($(wc -c <"$out/libZMEngine-$app.a" | tr -d ' ') bytes)"
+	libraries+=(-library "$out/libZMEngine-$app.a")
 }
 
 for app in "$@"; do

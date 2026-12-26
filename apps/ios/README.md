@@ -16,9 +16,6 @@ Needs a Mac with Xcode 26, Go, and an iPhone or iPad on iOS 26.
 4. Choose the scheme and your iPhone, and Run. Product ▸ Test runs the tests and measurements;
    lines start with `TRIAL`.
 
-Both archives are called `libZMEngine.a`. If Xcode links the other app's engine after you switch
-schemes, use Product ▸ Clean Build Folder.
-
 ## Add an app
 
 1. Make `apps/ios/<app>/` with an `app-assembly.yml` (`app: <app>`, `platform: ios`).

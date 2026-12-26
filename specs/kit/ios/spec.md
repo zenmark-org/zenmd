@@ -89,7 +89,7 @@ apps/ios/
 | Decision | Choice | Why |
 |---|---|---|
 | Where apps live | `apps/ios/<app>` | one Xcode project; an iOS app and its desktop namesake have different features, so they need separate assembly files |
-| Engine per app | one archive for each app | the build includes what the assembly lists and nothing else, as on the desktop |
+| Engine per app | one archive for each app | each app registers only what its assembly lists, as on the desktop. The two archives are the same size today (28 MB), because `engine/session` links every built-in for its defaults |
 | Swift and C | the kit sees only a header; each app links its own archive | the kit builds once and doesn't know which app it is in |
 | Second app | Cookbook, as an assembly and a name only | proves the sharing now; what it becomes is a spec of its own |
 
