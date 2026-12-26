@@ -1,0 +1,78 @@
+name: ios
+
+# The iPhone app (specs/app/ios): builds the engine for iOS, builds the app for a
+# phone (unsigned) and runs its tests in a simulator. The measurements are the
+# lines that start with TRIAL, in the job summary. A simulator is not a phone:
+# its speed says little about an iPhone's.
+on:
+  pull_request:
+    paths: ['apps/ios/**', '.github/workflows/ios.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  bridge:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - run: go vet -tags appstore ./apps/ios/... && go vet ./apps/ios/...
+      - run: go test -tags appstore ./apps/ios/...
+      - run: go test ./apps/ios/...
+
+  app:
+    runs-on: macos-26
+    timeout-minutes: 45
+    env:
+      LOGS: ${{ github.workspace }}/ios-logs
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - name: versions
+        run: |
+          mkdir -p "$LOGS"
+          xcodebuild -version
+          xcrun simctl list runtimes
+      - name: engine for iOS
+        run: apps/ios/bridge/build.sh 2>&1 | tee "$LOGS/bridge.log"
+      - name: app for a phone, unsigned
+        run: |
+          set -o pipefail
+          xcodebuild build -project apps/ios/Zenmark.xcodeproj -scheme ZenmarkTrial -configuration Release \
+            -destination 'generic/platform=iOS' -derivedDataPath "$RUNNER_TEMP/device" CODE_SIGNING_ALLOWED=NO \
+            > "$LOGS/device.log" 2>&1 || { grep -E 'error:|Undefined|ld:' "$LOGS/device.log" | sort -u | head -60; tail -30 "$LOGS/device.log"; exit 1; }
+          app="$RUNNER_TEMP/device/Build/Products/Release-iphoneos/ZenmarkTrial.app"
+          echo "TRIAL app_size_mb=$(du -sm "$app" | cut -f1)" | tee "$LOGS/size.log"
+      - name: tests in a simulator
+        if: ${{ !cancelled() }}
+        run: |
+          set -o pipefail
+          id=$(xcrun simctl list devices available -j | jq -r '[.devices | to_entries[] | select(.key | test("iOS-26")) | .value[] | select(.name | startswith("iPhone"))][0].udid // empty')
+          [ -n "$id" ] || { echo "::error::no iOS 26 iPhone simulator on this runner"; exit 1; }
+          xcodebuild test -project apps/ios/Zenmark.xcodeproj -scheme ZenmarkTrial \
+            -destination "id=$id" -derivedDataPath "$RUNNER_TEMP/sim" -resultBundlePath "$RUNNER_TEMP/tests.xcresult" \
+            > "$LOGS/tests.log" 2>&1 || failed=1
+          grep -E 'error:|Undefined|ld:' "$LOGS/tests.log" | sort -u | head -60 || true
+          grep -E "^Test Case.*(passed|failed|skipped)|Test skipped" "$LOGS/tests.log" || true
+          grep -hE '^TRIAL ' "$LOGS/size.log" "$LOGS/tests.log" | tee "$LOGS/trial.txt" || true
+          { echo '```'; cat "$LOGS/trial.txt"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          [ -z "${failed:-}" ] || { tail -40 "$LOGS/tests.log"; exit 1; }
+      - name: pictures
+        if: ${{ !cancelled() }}
+        run: xcrun xcresulttool export attachments --path "$RUNNER_TEMP/tests.xcresult" --output-path "$LOGS/pictures" || true
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: ios-trial
+          path: ios-logs

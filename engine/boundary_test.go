@@ -38,7 +38,7 @@ func TestPackageLayout(t *testing.T) {
 		"builtins/plugins/callout", "builtins/plugins/figure", "builtins/plugins/table", "builtins/plugins/math", "builtins/plugins/openapi", "builtins/plugins/tabs", "builtins/plugins/dropdown", "builtins/plugins/cards", "builtins/plugins/text", "builtins/plugins/quote", "builtins/plugins/aside", "builtins/plugins/include", "builtins/plugins/terms", "builtins/plugins/xref",
 	}
 	internal := []string{"internal/atomicfile", "internal/cli", "internal/proc"}
-	apps := []string{"apps/zenmark", "apps/zenmark/cliset"}
+	apps := []string{"apps/ios/bridge", "apps/zenmark", "apps/zenmark/cliset"}
 	kit := []string{"kit/addons", "kit/addons/cmd/check", "kit/assembly", "kit/assembly/cmd/gen", "kit/desktop", "kit/desktop/installcli", "kit/updates", "kit/updates/cmd/manifest", "kit/updates/cmd/sign"}
 	got := func(patterns ...string) []string {
 		var out []string
