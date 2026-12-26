@@ -1,7 +1,8 @@
 // ui/selection-menu: select text in a page or in the editor, right-click, and act on it: copy it as a quote, add the word
 // to the dictionary, make it a glossary term, find it elsewhere. Nothing appears on its own: the menu opens on the
 // system's context-menu gestures (right-click or ⌃-click on the selection, ⇧F10, the context-menu key) and on
-// Edit › Selection Actions… (⇧⌘A). Without a selection, outside it, or with ⇧ held, the system's own menu opens.
+// Edit › Selection Actions… (⇧⌘A). A word that spelling marks needs no selection first: the same gestures on it select
+// it and open the menu. Otherwise, without a selection, outside it, or with ⇧ held, the system's own menu opens.
 import "./selection.css";
 import { hasFeature, type AgentInfo, type AgentRequest, type KitHost } from "../host";
 import type { MenuHandle } from "../nav/menu";
@@ -41,6 +42,10 @@ export type SelectionMenuOptions = {
   cut?(range: { start: number; end: number }): void;
   /** Editor: draws the range as selected while the menu has the focus (a textarea without it shows no selection); null: stop. */
   paint?(range: { start: number; end: number } | null): void;
+  /** Editor: the misspelt word drawn at (x, y) in client pixels. */
+  wordAt?(x: number, y: number): { start: number; end: number } | null;
+  /** Editor: the misspelt word with the caret inside it or at its edge, and where its end is, in client pixels. */
+  wordAtCaret?(caret: number): { start: number; end: number; x: number; y: number } | null;
   /** Editor: replaces the range with the text as one undo step (an agent's answer, by a click on Replace). Without it Replace is not offered. */
   replace?(range: { start: number; end: number }, text: string): void;
   /** Whether this window is the one in front (for the menu event); default document.hasFocus(). */
@@ -48,7 +53,7 @@ export type SelectionMenuOptions = {
 };
 
 export type SelectionMenu = {
-  /** Opens the menu under the end of the selection (Edit › Selection Actions…); false when there is none. */
+  /** Opens the menu under the end of the selection, or of the misspelt word at the caret (Edit › Selection Actions…); false when there is neither. */
   open(): boolean;
   destroy(): void;
 };
@@ -145,6 +150,31 @@ export function mountSelectionMenu(o: SelectionMenuOptions): SelectionMenu {
         return { x: r.left + 24, y: r.top + 24 };
       },
     };
+  }
+
+  /** Whether the menu can add a word at all: only then does a marked word open it without a selection. */
+  const canAddWords = () => hasFeature(host, "editor") && !!host.addWord && !!host.selectionInfo;
+
+  /** Selects the misspelt word the pointer is on and captures it; null when there is none, and the selection is left as it was. */
+  function captureMarked(e: MouseEvent): Captured | null {
+    if (!canAddWords()) return null;
+    if (ta) {
+      const word = o.wordAt?.(e.clientX, e.clientY);
+      if (!word) return null;
+      ta.focus({ preventScroll: true });
+      ta.setSelectionRange(word.start, word.end);
+      return capture();
+    }
+    const at = e.target as Node | null;
+    const mark = (at?.nodeType === 1 ? (at as Element) : at?.parentElement)?.closest("mark.zen-lint[data-zen-word]");
+    // Text that is not the whole word (edited since, or split by inline markup over several marks) is left to the system.
+    if (!mark || !o.target.contains(mark) || excluded(mark) || mark.textContent !== mark.getAttribute("data-zen-word")) return null;
+    const range = doc.createRange();
+    range.selectNodeContents(mark);
+    const sel = doc.getSelection();
+    sel?.removeAllRanges();
+    sel?.addRange(range);
+    return capture();
   }
 
   /** Cut without an owner's cut: through the editing command, so undo has it, else straight in the textarea. */
@@ -336,20 +366,35 @@ export function mountSelectionMenu(o: SelectionMenuOptions): SelectionMenu {
     const press = pressed;
     pressed = undefined;
     if (e.shiftKey || e.defaultPrevented) return; // ⇧ asks for the system's menu: Look Up, spelling, Services
+    let made = false; // the press made the selection (or moved it): it is not the user's
     if (press) {
       const now = marker();
-      const same = press.before && now && press.before.length === now.length && press.before.every((v, i) => v === now[i]);
-      if (!same) return; // the press made the selection (or moved it): the system's menu, with its spelling and Look Up
+      made = !(press.before && now && press.before.length === now.length && press.before.every((v, i) => v === now[i]));
     }
-    const c = capture();
-    if (!c || (!editor && excluded(e.target)) || !c.hit(e.clientX, e.clientY, e.target)) return;
+    let c = made ? null : capture();
+    if (c && ((!editor && excluded(e.target)) || !c.hit(e.clientX, e.clientY, e.target))) c = null;
+    // Without a selection of the user's under the pointer only a misspelt word opens the menu; anything else gets the
+    // system's menu, with its spelling and Look Up.
+    c ??= captureMarked(e);
+    if (!c) return;
     e.preventDefault();
     open(c, e.clientX, e.clientY);
   };
   o.target.addEventListener("contextmenu", onContext);
 
-  const openAtEnd = (): boolean => {
+  /** Selects the misspelt word at the editor's caret (there is no selection) and captures it, to open the menu at it. */
+  function captureAtCaret(): Captured | null {
+    if (!ta || ta.selectionStart !== ta.selectionEnd || !canAddWords()) return null;
+    const word = o.wordAtCaret?.(ta.selectionStart);
+    if (!word) return null;
+    ta.focus({ preventScroll: true });
+    ta.setSelectionRange(word.start, word.end);
     const c = capture();
+    return c && { ...c, end: () => ({ x: word.x, y: word.y }) };
+  }
+
+  const openAtEnd = (): boolean => {
+    const c = capture() ?? captureAtCaret();
     if (!c) return false;
     const at = c.end();
     open(c, at.x, at.y);
