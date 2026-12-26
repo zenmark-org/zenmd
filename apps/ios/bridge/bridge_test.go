@@ -410,21 +410,22 @@ func TestConcurrent(t *testing.T) {
 
 func TestReopen(t *testing.T) {
 	root, data := t.TempDir(), t.TempDir()
-	write(t, root, "one/a.md", "# A\n")
-	write(t, root, "two/b.md", "# B\n")
+	write(t, root, "one/README.md", "# A\n")
+	write(t, root, "one/only.md", "# Only\n")
+	write(t, root, "two/README.md", "# B\n")
 	b := &bridge{}
 	t.Cleanup(b.Close)
-	if got := string(b.Open(filepath.Join(root, "one"), data)); got != `{"name":"one","home":"a.md"}` {
+	if got := string(b.Open(filepath.Join(root, "one"), data)); got != `{"name":"one","home":"README.md"}` {
 		t.Fatalf("open: %s", got)
 	}
-	if got := string(b.Open(filepath.Join(root, "two"), data)); got != `{"name":"two","home":"b.md"}` {
+	if got := string(b.Open(filepath.Join(root, "two"), data)); got != `{"name":"two","home":"README.md"}` {
 		t.Fatalf("reopen: %s", got)
 	}
-	if st, _, _ := b.Serve("/page/a.md"); st != 404 {
+	if st, _, _ := b.Serve("/page/only.md"); st != 404 {
 		t.Errorf("the first folder is still served: %d", st)
 	}
 	// A folder that does not open leaves the open one, and names no full path.
-	for _, bad := range []string{filepath.Join(root, "none"), "", filepath.Join(root, "one", "a.md")} {
+	for _, bad := range []string{filepath.Join(root, "none"), "", filepath.Join(root, "one", "README.md")} {
 		if msg := errorOf(b.Open(bad, data)); msg == "" || strings.Contains(msg, root) {
 			t.Errorf("open %q: %q", bad, msg)
 		}
@@ -432,7 +433,7 @@ func TestReopen(t *testing.T) {
 	if errorOf(b.Open(filepath.Join(root, "one"), "")) == "" {
 		t.Error("opened with no data folder")
 	}
-	if st, _, _ := b.Serve("/page/b.md"); st != 200 {
+	if st, _, _ := b.Serve("/page/README.md"); st != 200 {
 		t.Errorf("the open folder is gone: %d", st)
 	}
 }

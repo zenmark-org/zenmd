@@ -67,7 +67,7 @@ func TestCArchive(t *testing.T) {
 	write(t, tmp, "main.c", cProgram)
 	exe := filepath.Join(tmp, "main")
 	run(cc, "-Wall", "-I", tmp, "-o", exe, filepath.Join(tmp, "main.c"), filepath.Join(tmp, "bridge.a"), "-lpthread")
-	write(t, dir, "a.md", "# A\n")
+	write(t, dir, "README.md", "# A\n")
 	write(t, dir, "pic.png", "a\x00b\x00")
 	write(t, dir, "empty.png", "")
 	cmd := exec.Command(exe, dir, t.TempDir())
@@ -78,8 +78,8 @@ func TestCArchive(t *testing.T) {
 	}
 	for _, want := range []string{
 		`call-closed {"error":`,
-		`open {"name":"` + filepath.Base(dir) + `","home":"a.md"}`,
-		`tree [{"title":"A","path":"a.md","kind":"page","children":[]}]`,
+		`open {"name":"` + filepath.Base(dir) + `","home":"README.md"}`,
+		`tree [{"title":"A","path":"README.md","kind":"page","children":[]}]`,
 		`unknown {"error":"unknown method"}`,
 		`null {"error":"unknown method"}`,
 		"serve /_ws/pic.png 200 image/png 4 body 61006200\n",
