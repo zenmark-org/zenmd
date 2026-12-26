@@ -62,7 +62,7 @@ type Captured = {
   ctx: SelectionContext;
   /** Puts the selection back where it was. */
   restore(): void;
-  /** Whether a pointer at (x, y) is on the selection; the editor cannot tell, and says yes. */
+  /** Whether a pointer at (x, y) is on the selection; the editor can tell only on a misspelt word, and says yes elsewhere. */
   hit(x: number, y: number, target: EventTarget | null): boolean;
   /** Where the end of the selection is, in client pixels. */
   end(): { x: number; y: number };
@@ -104,7 +104,11 @@ export function mountSelectionMenu(o: SelectionMenuOptions): SelectionMenu {
           ta.focus({ preventScroll: true });
           ta.setSelectionRange(start, end, dir);
         },
-        hit: () => true,
+        // The textarea cannot say what is under the pointer, but the marks can: a misspelt word outside the selection is not on it.
+        hit(x, y) {
+          const word = canAddWords() ? o.wordAt?.(x, y) : null;
+          return !word || (word.start < end && word.end > start);
+        },
         end() {
           const r = ta.getBoundingClientRect();
           const cs = doc.defaultView?.getComputedStyle(ta);

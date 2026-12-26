@@ -118,8 +118,10 @@ Spacing scale 4/8/12/16/24/32/48. Radius 6px. No shadows except the modal.
   sidebar's in-page menu (`nav/menu.ts`) in three groups: Cut (editor), Copy, Copy
   as Quote; Add to This Folder's Dictionary and to My Dictionary (a word the spelling
   check marks), Open Term or New Glossary Term…; Find on This Page, Search in Folder
-  (reader). What the build or the host lacks is left out. A right-click with nothing
-  selected, or outside the selection, and any with ⇧ held gives the system's menu. A
+  (reader). What the build or the host lacks is left out. A word the spelling check marks
+  needs no selection first: a right-click selects it and opens the menu. Any other
+  right-click with nothing selected, or outside the selection, and any with ⇧ held gives
+  the system's menu. A
   status line confirms, with Undo after a dictionary change (ui/selection-menu).
 - **Agents.** With the `agents` feature and an agent in `config.yml` (a program, or a model
   server on this Mac with `endpoint:`), the selection menu adds Explain, Fix… and Ask…. Ask… opens a small dialog for the question. The

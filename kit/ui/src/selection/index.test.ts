@@ -789,7 +789,7 @@ test("editor: a selection the user made wins; off a mark, with ⇧ or without th
   const one = editorWith();
   one.ta.setSelectionRange(0, 3);
   press(one.ta);
-  contextmenu(one.ta);
+  contextmenu(one.ta, { clientX: 5 });
   expect(range(one.ta)).toEqual([0, 3]);
   await settle();
   expect(labels()).toContain("Add “one” to My Dictionary");
@@ -801,6 +801,20 @@ test("editor: a selection the user made wins; off a mark, with ⇧ or without th
   const three = editorWith({ host: { ...makeHost(), addWord: undefined } as KitHost });
   expect(contextmenu(three.ta).defaultPrevented).toBe(false);
   expect(range(three.ta)).toEqual([0, 0]);
+});
+
+test("editor: a selection left somewhere else gives way to the misspelt word under the pointer; one that has the word does not", () => {
+  // Windows: the press does not select the word, so the old selection is still there.
+  const { ta } = editorWith();
+  ta.setSelectionRange(0, 3);
+  press(ta);
+  contextmenu(ta);
+  expect(range(ta)).toEqual([4, 7]);
+  const two = editorWith();
+  two.ta.setSelectionRange(0, 9);
+  press(two.ta);
+  contextmenu(two.ta);
+  expect(range(two.ta)).toEqual([0, 9]);
 });
 
 test("editor: the keys and Selection Actions… open the menu for the misspelt word at the caret, at that word", () => {

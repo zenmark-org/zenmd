@@ -529,6 +529,7 @@ function devOptions(): FakeOptions {
     ],
     lint: { available: true, alerts: [] },
     devLint: lint,
+    misspelt: Object.keys(typos).flatMap((w) => [w, w[0].toUpperCase() + w.slice(1)]),
     ...(q.get("window") === "editor" ? { startup: { workspace: sampleWorkspace(), page: q.get("path") ?? "", mode: "edit" as const } } : {}),
   };
 }
