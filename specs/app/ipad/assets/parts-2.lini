@@ -1,0 +1,30 @@
+// Zenmark for iPad: the iPhone app's parts, with several windows on top.
+{
+  direction: column; gap: 44; padding: 24;
+  |-| { stroke: --gray-deep; }
+
+  |dev::box| { fill: --sky-wash; stroke: --sky-ink; color: --sky-ink; }
+  |eng::box| { fill: --teal-wash; stroke: --teal-ink; color: --teal-ink; }
+  |store::cyl| { fill: --amber-wash; stroke: --amber-ink; color: --amber-ink; }
+
+  .read { stroke: --teal-deep; }
+}
+
+|store#icloud| "Folder in iCloud Drive"
+
+|group#ipad| { direction: column; gap: 44; } [
+  |caption| "On your iPad"
+  |row| { gap: 70; align: center; } [
+    |store#mirror| "Offline copy"
+    |eng#engine| "zenmd engine"
+    |column| { gap: 30; } [
+      |dev#one| "Window 1"
+      |dev#two| "Window 2"
+    ]
+  ]
+]
+
+icloud -> ipad.mirror "copy" .read
+ipad.mirror -> ipad.engine .read
+ipad.engine -> ipad.one .read
+ipad.engine -> ipad.two .read
