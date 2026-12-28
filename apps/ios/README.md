@@ -7,7 +7,27 @@ generated Go file and one Swift file. They are still the trial of phase 0 of
 
 ## Build
 
-Needs a Mac with Xcode 26, Go, and an iPhone or iPad on iOS 26.
+Needs a Mac with Xcode 26 or newer, Go, and an iPhone or iPad on iOS 26 or newer, or a simulator.
+
+From the repository's root, each command builds Zenmark, installs it and opens it:
+
+| Command | Opens it on |
+|---|---|
+| `make ios-iphone` | the newest iPhone Pro simulator |
+| `make ios-iphone-max` | the newest iPhone Pro Max simulator |
+| `make ios-ipad` | the newest 11-inch iPad Pro simulator |
+| `make ios-device` | the connected iPhone or iPad |
+
+`APP=cookbook` builds Cookbook instead. `SIM="iPhone Air"` chooses another simulator, and `DEVICE="My iPad"` one of several
+connected devices.
+
+Before the first `make ios-device`: add your Apple ID in Xcode ▸ Settings, connect the device by cable, unlock it and tap
+Trust, and turn on Settings ▸ Privacy & Security ▸ Developer Mode on it. The command signs with the team chosen in the project,
+or else the team of your certificate, and registers the device with that team, as Xcode's Run does. `TEAM=` names another team
+and `BUNDLE_ID=` another bundle id; nothing is written to the project. If signing stops with `errSecInternalComponent`, macOS
+did not let it use your key: unlock the Mac and run it again.
+
+### In Xcode
 
 1. `apps/ios/build.sh` builds each app's engine into `apps/ios/build/<app>/Engine.xcframework`.
    Name apps to build only those: `apps/ios/build.sh cookbook`.
