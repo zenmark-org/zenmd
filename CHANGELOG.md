@@ -11,6 +11,7 @@ follows [Semantic Versioning](https://semver.org) (see docs/wiki/VERSIONING.md).
 - Spelling in Romanian with `zenmd spelling install ro`, and in any other language from your own Hunspell files or word list with `zenmd spelling add`; `spelling.languages` and a page's `lang` choose the languages (engine/spelling-languages, phase 1).
 - New from Photo or File… and `zenmd import` turn a photo or a text file into a page with your agent, such as a recipe in the right category, and show it for checking before anything is saved (engine/page-import).
 - `make setup` installs what building Zenmark needs (the Wails CLI, Task, the frontend's packages) and says what is missing; safe to run again.
+- `make ios-iphone`, `make ios-iphone-max` and `make ios-ipad` build the iPhone and iPad app and open it in a simulator; `make ios-device` signs it and opens it on a connected iPhone or iPad (kit/ios).
 - A recipe layout and page template: servings, times and difficulty at the top, ingredients beside the method; layouts and page templates have a `duration` field type, and layouts can split a page into its sections (plugins/recipe-layout, #67).
 - `:::ingredients` scales a recipe: pick the servings and every amount follows; the choice is kept per page (plugins/ingredients, #67).
 - A Cookbook blueprint (New from Blueprint, `zenmd init --blueprint cookbook`): recipes by category, techniques and menus, with page templates for each (plugins/cookbook-blueprint, #67).
