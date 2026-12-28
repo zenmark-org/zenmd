@@ -4,6 +4,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 )
@@ -96,7 +97,12 @@ func TestCArchive(t *testing.T) {
 		"github.com/zenmark-org/zenmd/apps/ios/cookbook")
 	write(t, tmp, "main.c", cProgram)
 	exe := filepath.Join(tmp, "main")
-	run(cc, "-Wall", "-o", exe, filepath.Join(tmp, "main.c"), filepath.Join(tmp, "engine.a"), "-lpthread")
+	args := []string{"-Wall", "-o", exe, filepath.Join(tmp, "main.c"), filepath.Join(tmp, "engine.a"), "-lpthread"}
+	if runtime.GOOS == "darwin" {
+		// Go's crypto/x509 and net use these on Apple systems; the Xcode project links them for the apps.
+		args = append(args, "-framework", "CoreFoundation", "-framework", "Security")
+	}
+	run(cc, args...)
 	write(t, one, "README.md", "# A\n")
 	write(t, one, "pic.png", "a\x00b\x00")
 	write(t, one, "empty.png", "")
