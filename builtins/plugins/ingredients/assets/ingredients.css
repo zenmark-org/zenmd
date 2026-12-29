@@ -1,10 +1,32 @@
-/* :::ingredients — the servings bar over the list. The frame and buttons are the plugin kit's; the list is page text. */
+/* :::ingredients — the servings bar over the list, the "I have it" boxes and the buttons under it; and
+   :::shopping-list. Frames, buttons and choices are the plugin kit's; a recipe's list is page text. */
 .zi-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0 0 1em; padding: 6px 8px; }
 .zi-label { font-weight: 600; }
 .zi-count { min-width: 1.5em; text-align: center; font-variant-numeric: tabular-nums; }
 .zi-note { flex-basis: 100%; margin: 0; color: var(--lint-error); font-size: 13px; }
 .zi-list > :first-child { margin-top: 0; }
+.zi-list .zi-have.zen-choice { display: inline-flex; margin: 0 8px 0 0; padding: 0; vertical-align: middle; }
+.zi-had { opacity: 0.55; }
+.zi-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0 0 1em; font: 13px/1.4 var(--font-ui); }
+.zi-dot { color: var(--fg-muted); }
+.zi-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+.zi-shop .zen-block-body > :first-child { margin-top: 0; }
+.zs-group { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; }
+.zs-group-name, .zs-recipe { font-weight: 600; }
+.zs-recipe { margin-top: 10px; }
+.zi-shop .zs-list, .zi-shopping .zi-shop-items { margin: 6px 0 0; padding: 0; list-style: none; }
+.zi-shop .zs-line { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; margin: 0; padding: 2px 0; }
+.zs-line .zen-choice { flex: 1 1 12em; }
+.zs-bought .zs-text { color: var(--fg-muted); text-decoration: line-through; }
+.zs-from, .zi-shop-from { color: var(--fg-muted); font-size: 13px; }
+.zi-shop-items li { padding: 2px 0; }
+.zs-empty, .zi-shop-empty { margin: 6px 0 0; color: var(--fg-muted); }
+.zs-ask, .zs-said { color: var(--fg-muted); }
 @media print {
   .zi-bar { padding: 0; border: 0; background: none; }
-  .zi-control, .zi-note { display: none; }
+  .zi-control, .zi-note, .zi-have.zen-choice, .zi-actions { display: none !important; }
+  .zi-had { opacity: 1; }
+  .zs-group, .zi-shop .zen-block-bar, .zi-shop .zen-block-status { display: none; }
+  .zs-noprint { display: none !important; }
 }

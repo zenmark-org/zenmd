@@ -1,6 +1,6 @@
 ---
 layout: spec
-status: draft
+status: done
 wave: 106
 depends-on: [plugins/ingredients, engine/page-query]
 owns:

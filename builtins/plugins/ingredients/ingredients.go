@@ -1,6 +1,7 @@
 // Package ingredients renders :::ingredients, a recipe's ingredient list that scales with the number of
-// servings. Go finds the amounts (amounts.go); assets/ingredients.js draws the servings control and
-// scales them, and keeps the choice in ctx.storage, one entry per page.
+// servings, and :::shopping-list, the list of what a cook still has to buy. Go reads the lines
+// (engine/recipes); assets/ingredients.js draws the servings control, the "I have it" boxes and the
+// folder's list, and keeps them in ctx.storage.
 package ingredients
 
 import (
@@ -9,15 +10,15 @@ import (
 	"html"
 	"io/fs"
 	"strconv"
-	"strings"
 
 	"github.com/zenmark-org/zenmd/engine/plugins"
+	"github.com/zenmark-org/zenmd/engine/recipes"
 )
 
 //go:embed assets/ingredients.js assets/ingredients.css
 var assets embed.FS
 
-const maxServings = 999
+const maxServings = recipes.MaxServings
 
 type plugin struct{}
 
@@ -27,26 +28,40 @@ func New() plugins.Plugin { return plugin{} }
 func (plugin) Manifest() plugins.Manifest {
 	return plugins.Manifest{
 		ID:          "ingredients",
-		Version:     "0.1.0",
+		Version:     "0.2.0",
 		APIVersion:  plugins.APIVersion,
 		Category:    "interactive",
 		Description: "A recipe's ingredients, scaled to the servings you pick",
 		Default:     true,
-		Blocks:      []string{"ingredients"},
-		Allow:       []plugins.AllowRule{{Element: "span", Attrs: []string{"data-amount", "data-to", "data-kind", "data-sep"}}},
+		Blocks:      []string{"ingredients", "shopping-list"},
+		Allow: []plugins.AllowRule{
+			{Element: "span", Attrs: []string{"data-amount", "data-to", "data-kind", "data-sep"}},
+			{Element: "div", Attrs: []string{"data-lines", "data-list"}},
+		},
 		Help: plugins.Help{
-			Summary: "An ingredients block goes around a list of ingredients. The reader picks the servings and the amount each line starts with follows: 200 g, 1.5 l, 1/2, 1½, 2-3. The recipe's own servings come from the page's servings: or the block's servings option. The choice is kept on this Mac for each page.",
+			Summary: "An ingredients block goes around a list of ingredients. The reader picks the servings and the amount each line starts with follows: 200 g, 1.5 l, 1/2, 1½, 2-3. The recipe's own servings come from the page's servings: or the block's servings option. The choice is kept on this Mac for each page. Tick what you have and add the rest to the folder's shopping list, which adds up the same item from several recipes.",
 			Snippets: []plugins.Snippet{
 				{Title: "Ingredients that scale", Markdown: ":::ingredients{servings=4}\n- 200 g flour\n- 1 1/2 cups milk\n- 2-3 eggs\n- a pinch of salt\n:::\n"},
 				{Title: "In groups", Markdown: "On a page with servings: 4 in its frontmatter, the block needs no option.\n\n:::ingredients{servings=4}\n### Dough\n\n- 500 g flour\n- 300 ml water\n\n### Topping\n\n- 2 tomatoes\n:::\n"},
+				{Title: "The shopping list", Markdown: ":::shopping-list\n:::\n"},
+				{Title: "A menu's shopping list", Markdown: "The ingredients of every recipe the page links to, at the page's servings:.\n\n:::shopping-list{from=page}\n:::\n"},
 			},
 		},
 	}
 }
 
-var options = map[string]bool{"servings": true, "arg": true, "title": true}
+var (
+	options     = map[string]bool{"servings": true, "arg": true, "title": true}
+	listOptions = map[string]bool{"from": true, "arg": true, "title": true}
+)
+
+func errFrom(from string) error { return fmt.Errorf("from %q must be page, or left out", from) }
 
 func (plugin) RenderBlock(ctx plugins.Context, b plugins.Block) (string, error) {
+	if b.Name == "shopping-list" {
+		plugins.WarnUnknownOptions(ctx, b.Attrs, listOptions)
+		return shoppingList(ctx, b)
+	}
 	plugins.WarnUnknownOptions(ctx, b.Attrs, options)
 	warn := func(msg string) {
 		if ctx.Warn != nil {
@@ -55,12 +70,12 @@ func (plugin) RenderBlock(ctx plugins.Context, b plugins.Block) (string, error) 
 	}
 	servings := 0
 	if v, given := b.Attrs["servings"]; given {
-		n, ok := servingsOf(v)
+		n, ok := recipes.ServingsOf(v)
 		if !ok {
 			return "", fmt.Errorf("servings %q must be a whole number from 1 to %d", v, maxServings)
 		}
 		servings = n
-	} else if n, ok := servingsOf(ctx.Frontmatter["servings"]); ok {
+	} else if n, ok := recipes.ServingsOf(ctx.Frontmatter["servings"]); ok {
 		servings = n
 	}
 
@@ -74,29 +89,21 @@ func (plugin) RenderBlock(ctx plugins.Context, b plugins.Block) (string, error) 
 	}
 	if servings == 0 {
 		warn("the ingredients can't scale: add servings: 4 to the page's frontmatter, or servings=4 to the block")
-		return `<div class="zi-list">` + body + `</div>`, nil
+		return `<div class="zi-list">` + body + `</div>` + dataDiv(ctx, body), nil
 	}
-	body, n, unclear := markAmounts(body)
+	data := ""
+	if ctx.Markdown != nil {
+		data = dataDiv(ctx, body)
+	}
+	body, n, unclear := recipes.MarkAmounts(body)
 	for _, s := range unclear {
-		warn(unclearMessage(s))
+		warn(recipes.UnclearMessage(s))
 	}
 	bar := ""
 	if n > 0 {
 		bar = `<div class="zi-bar zen-block"><span class="zi-label">Servings</span><span class="zi-count">` + strconv.Itoa(servings) + `</span></div>`
 	}
-	return bar + `<div class="zi-list">` + body + `</div>`, nil
-}
-
-// servingsOf reads a whole number from 1 to 999, or a text of one.
-func servingsOf(v any) (int, bool) {
-	n := 0
-	switch t := v.(type) {
-	case int:
-		n = t
-	case string:
-		n, _ = strconv.Atoi(strings.TrimSpace(t))
-	}
-	return n, n >= 1 && n <= maxServings
+	return bar + `<div class="zi-list">` + body + `</div>` + data, nil
 }
 
 func (plugin) Assets() fs.FS {
