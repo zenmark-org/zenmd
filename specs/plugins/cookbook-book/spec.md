@@ -9,6 +9,8 @@ owns:
   - "builtins/pagetemplates/recipe.yml"
   - "builtins/pagetemplates/menu.yml"
   - "docs/public/zenmd/how-tos/keep-a-cookbook.md"
+  - "engine/index/meta.go"
+  - "engine/index/children_test.go"
   - "../zen-worktrees/dashbook/** (a copy of the DASHBook, see Notes)"
 target: 0.12.0
 branch: feature/plugins-cookbook-book
@@ -63,7 +65,13 @@ menu planner. The DASHBook (a DASH diet cookbook made with the blueprint) is bro
       book's own pages say, with links from the first use in a page;
     - `shopping-list.md`, the planner in `menus/index.md`, and `:::shopping-list{from=page}` in both menus;
     - `.zenmd.yml` and `.zen/templates/` brought to the new template versions.
-13. The DASHBook checks clean in `zenmd check` afterwards, and `zenmd export site` builds it with every picture.
+13. **Categories need no link (engine).** `nav: { children: folder }` on an index also adopts the index page of each
+    subfolder that no link places, with that subfolder's own pages under it. So `recipes/index.md` with
+    `children: folder` lists every category, and a new category folder with an `index.md` shows on the Recipes page, in
+    the sidebar and in the cover's contents without a link or a `nav.parent`. A subfolder page that is not an index is
+    not adopted by the folder above. The blueprint's Recipes index uses it, and the DASHBook drops the
+    `parent: recipes/index.md` lines its categories have today.
+14. The DASHBook checks clean in `zenmd check` afterwards, and `zenmd export site` builds it with every picture.
 
 ## Architecture
 
@@ -88,7 +96,8 @@ zenmd init --blueprint cookbook <folder> --title "Our kitchen" [--set author="â€
 | 6, 7, 8 | templates' plugins, shopping list, planner | `builtins/blueprints/cookbook_test.go: TestCookbookPlugins` |
 | 10 | clean, with and without examples | `builtins/blueprints/check_test.go`, `cookbook_test.go: TestCookbookPages` |
 | 11 | a 1.x cookbook still checks clean | `builtins/blueprints/cookbook_test.go: TestCookbookV1StillClean` (a testdata copy of a 1.1.0 cookbook) |
-| 12, 13 | the DASHBook | the lead runs `zenmd check` and `zenmd export site` on the copy, and reviews the diff of the copy |
+| 13 | subfolder indexes adopted, their pages stay under them, other pages not | `engine/index/children_test.go: TestFolderChildrenAdoptSubfolderIndexes` |
+| 12, 14 | the DASHBook | the lead runs `zenmd check` and `zenmd export site` on the copy, and reviews the diff of the copy |
 
 ## UI
 
