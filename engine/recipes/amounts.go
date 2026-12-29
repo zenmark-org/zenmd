@@ -65,12 +65,21 @@ func MarkAmounts(src string) (out string, n int, unclear []string) {
 	return b.String(), n, unclear
 }
 
-// markText marks the amount text starts with, and the other measures of the same ingredient that
-// follow it. It gives "" when there is none; bad is an amount that is unclear.
-func markText(text, after string) (out, bad string) {
-	var b strings.Builder
-	rest := text
+// found is one amount text starts with: the bytes of text[start:end] after what joins it to the one
+// before (text[joinStart:start]), and the unit that follows (text[end:unitEnd], empty for a count).
+type found struct {
+	joinStart, start, end, unitEnd int
+	lo, hi                         float64 // hi is 0 without a range
+	metric, comma                  bool
+	unit                           string // canonical ("g", "tbsp"), "" for a count or a unit after text
+}
+
+// scan finds the amount text starts with and the other measures of the same ingredient that follow
+// it. after is the text behind a bold amount, for its unit. bad is an amount that is unclear.
+func scan(text, after string) (out []found, bad string) {
+	pos := 0
 	for first := true; ; first = false {
+		rest := text[pos:]
 		join := ""
 		if !first {
 			join = joinRE.FindString(rest)
@@ -100,34 +109,55 @@ func markText(text, after string) (out, bad string) {
 			hi, ok = value(m[2])
 		}
 		if !ok {
-			return "", m[0]
+			return nil, m[0]
 		}
 		if lo == 0 {
 			break
 		}
-		b.WriteString(join)
-		b.WriteString(`<span class="zi-amount" data-amount="` + num(lo) + `"`)
-		if m[2] != "" {
-			b.WriteString(` data-to="` + num(hi) + `"`)
+		f := found{joinStart: pos, start: pos + len(join), lo: lo, hi: hi, comma: strings.Contains(m[0], ",")}
+		f.end = f.start + len(m[0])
+		f.unitEnd = f.end
+		if unit != nil {
+			f.metric = unit[1] != ""
+			f.unit = unitName(unit[1] + unit[2])
+			if len(unit[0]) <= len(next) {
+				f.unitEnd += len(unit[0])
+			}
 		}
-		if unit != nil && unit[1] != "" {
-			b.WriteString(` data-kind="metric"`)
-		}
-		if strings.Contains(m[0], ",") {
-			b.WriteString(` data-sep="comma"`)
-		}
-		b.WriteString(`>` + m[0] + `</span>`)
-		rest = next
-		if unit == nil || len(unit[0]) > len(next) {
+		out = append(out, f)
+		if f.unitEnd == f.end {
 			break // a count (2 tins), or the unit is past the end of this text
 		}
-		b.WriteString(next[:len(unit[0])])
-		rest = next[len(unit[0]):]
+		pos = f.unitEnd
 	}
-	if b.Len() == 0 {
-		return "", ""
+	return out, ""
+}
+
+// markText marks the amounts of text. It gives "" when there is none; bad is an amount that is unclear.
+func markText(text, after string) (out, bad string) {
+	ms, bad := scan(text, after)
+	if len(ms) == 0 {
+		return "", bad
 	}
-	return b.String() + rest, ""
+	var b strings.Builder
+	last := 0
+	for _, f := range ms {
+		b.WriteString(text[last:f.start])
+		b.WriteString(`<span class="zi-amount" data-amount="` + num(f.lo) + `"`)
+		if f.hi != 0 {
+			b.WriteString(` data-to="` + num(f.hi) + `"`)
+		}
+		if f.metric {
+			b.WriteString(` data-kind="metric"`)
+		}
+		if f.comma {
+			b.WriteString(` data-sep="comma"`)
+		}
+		b.WriteString(`>` + text[f.start:f.end] + `</span>`)
+		last = f.end
+	}
+	b.WriteString(text[last:])
+	return b.String(), ""
 }
 
 // endsAmount reports whether an amount can end before next: not in 1-inch, 70% or 7up.

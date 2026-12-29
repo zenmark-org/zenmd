@@ -92,7 +92,7 @@ test("have it: ticks dim a line, are kept for the page, and Clear ticks undoes t
 });
 
 test("add missing: the unticked lines at the servings shown, replaced and not doubled", async () => {
-  let [w] = await show(recipe([LENTILS, ONION, SALT], "/shopping-list.md"));
+  let [w] = await show(recipe([LENTILS, ONION, SALT], "shopping-list.md"));
   boxes(w)[2].click();
   btn(w, "More servings").click();
   btn(w, "More servings").click();
@@ -106,7 +106,7 @@ test("add missing: the unticked lines at the servings shown, replaced and not do
   expect(list.recipes[0].lines.map((l: any) => [l.t, l.lo])).toEqual([["240 g lentils", 240], ["2 onion", 2]]);
   expect(w.textContent).toContain("Added 2");
   btn(w, "Open list").click();
-  expect(navigate).toHaveBeenCalledWith("/shopping-list.md", undefined);
+  expect(navigate).toHaveBeenCalledWith("shopping-list.md", undefined);
   boxes(w)[2].click();
   btn(w, "Add missing to shopping list")?.click();
   await settle();
@@ -120,8 +120,8 @@ test("add missing: no list page, no link; two blocks of a page add together", as
   btn(b, "Add missing to shopping list").click();
   await settle();
   expect((await stored("list")).recipes[0].lines.map((l: any) => l.t)).toEqual(["120 g lentils", "salt"]);
-  expect(btn(b, "Open list")).toBeUndefined();
-  expect(a.textContent).not.toContain("Open list");
+  expect(btn(b, "Open list").hidden).toBe(true);
+  expect(btn(a, "Open list").hidden).toBe(true);
 });
 
 test("merging matches engine/recipes", async () => {
@@ -182,7 +182,8 @@ test("the list: copy leaves out what is bought; print prints only the list", asy
   await seed(TWO);
   const write = vi.fn(async (_: string) => {});
   Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText: write } });
-  const print = vi.spyOn(window, "print").mockImplementation(() => {});
+  const print = vi.fn();
+  window.print = print;
   const other = document.createElement("p");
   const [, w] = await show(other, listBlock());
   w.querySelector<HTMLInputElement>(".zs-line input")!.click();

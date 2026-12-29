@@ -14,7 +14,12 @@ import (
 // folderPage renders name of a folder holding files.
 func folderPage(t *testing.T, files map[string]string, name string) render.Page {
 	t.Helper()
-	root := t.TempDir()
+	parent := t.TempDir()
+	root := filepath.Join(parent, "book")
+	// A recipe beside the folder, which no link may reach.
+	if err := os.WriteFile(filepath.Join(parent, "outside.md"), []byte(recipe("Out", "2", "- 1 secret")), 0o644); err != nil {
+		t.Fatal(err)
+	}
 	for n, body := range files {
 		p := filepath.Join(root, filepath.FromSlash(n))
 		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
@@ -68,6 +73,9 @@ func TestShoppingFromPage(t *testing.T) {
 	if strings.Contains(p.HTML, "<img") || strings.Contains(p.HTML, "<b>peas") {
 		t.Errorf("markup got through:\n%s", p.HTML)
 	}
+	if strings.Contains(p.HTML, "secret") {
+		t.Errorf("a file outside the folder was read:\n%s", p.HTML)
+	}
 	w := strings.Join(p.Warnings, " | ")
 	if len(p.Warnings) != 2 || !strings.Contains(w, "gone.md") || !strings.Contains(w, "outside") {
 		t.Errorf("warnings %q", w)
@@ -94,7 +102,7 @@ func TestShoppingFolderList(t *testing.T) {
 		t.Errorf("%v\n%s", p.Warnings, p.HTML)
 	}
 	p = folderPage(t, files, "a.md")
-	for _, want := range []string{`data-list="/shopping-list.md"`, `class="zi-data"`, `&#34;i&#34;:&#34;lentil&#34;`} {
+	for _, want := range []string{`data-list="shopping-list.md"`, `class="zi-data"`, `&#34;i&#34;:&#34;lentil&#34;`} {
 		if !strings.Contains(p.HTML, want) {
 			t.Errorf("missing %q in\n%s", want, p.HTML)
 		}
