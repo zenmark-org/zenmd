@@ -114,7 +114,7 @@ func TestTimerAuto(t *testing.T) {
 	if len(p.Assets.JS) != 1 || len(p.Assets.CSS) != 1 {
 		t.Errorf("assets %+v", p.Assets)
 	}
-	for _, src := range []string{"Simmer for 20 minutes.\n", "1. Chop the onion.\n"} {
+	for _, src := range []string{"Simmer for 20 minutes.\n", "1. Chop the onion.\n", "Wait 5 minutes.\n\n- salt\n", "- `5 minutes` or [2 hours](https://example.com)\n"} {
 		if p := page(t, src); strings.Contains(p.HTML, "data-zen-plugin") || len(p.Assets.JS) != 0 {
 			t.Errorf("%q needs no script:\n%s", src, p.HTML)
 		}

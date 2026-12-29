@@ -1,0 +1,22 @@
+/* Timers. Buttons and the tray's frame are the plugin kit's; here: where they sit, the done border and print. */
+.zt-timer { white-space: nowrap; }
+.zt-main { display: inline-flex; align-items: center; gap: 4px; font-variant-numeric: tabular-nums; vertical-align: baseline; }
+.zt-icon { flex: none; }
+.zt-side { margin-left: 2px; }
+.zt-timer .zen-btn[hidden], .zt-tray .zen-btn[hidden], .zt-text[hidden] { display: none; }
+.zt-main.zt-done { border: 2px solid var(--fg); font-weight: 600; }
+/* Above the page, below menus. The script moves it to the bottom right of the page's pane. */
+.zt-tray { position: fixed; right: 16px; bottom: 16px; z-index: 8; width: 320px; max-width: calc(100vw - 32px); max-height: 50vh; overflow: auto; margin: 0; }
+.zt-list { list-style: none; margin: 0; padding-top: 0; }
+.zt-entry { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin: 0; padding: 4px 0; border-top: 1px solid var(--rule); }
+.zt-label { flex: 1 1 100%; overflow-wrap: anywhere; }
+.zt-left { flex: 1; font-variant-numeric: tabular-nums; }
+.zt-entry.zt-done { border-top: 3px solid var(--fg); font-weight: 600; }
+.zt-config { display: none; }
+.zt-live { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+@media print {
+  .zt-tray, .zt-live, .zt-icon, .zt-time, .zt-side { display: none !important; }
+  .zt-timer { white-space: normal; }
+  .zt-main { display: inline; padding: 0; border: 0 !important; background: none !important; color: inherit !important; font: inherit; }
+  .zt-main .zt-text[hidden] { display: inline; }
+}
