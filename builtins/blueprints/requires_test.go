@@ -52,14 +52,7 @@ func TestTemplatesDeclareNeeds(t *testing.T) {
 			continue
 		}
 		id := e.Name()
-		data, err := fs.ReadFile(blueprints.FS, id+"/blueprint.yml")
-		if err != nil {
-			t.Fatal(err)
-		}
-		tpl, err := enginetemplates.ParseManifest(data)
-		if err != nil {
-			t.Fatalf("%s: %v", id, err)
-		}
+		tpl := builtinBlueprint(t, id)
 		// what blueprint.yml writes, and what its page templates need (a blueprint on the model writes nothing)
 		tpl.PageSource = pagetemplates.FS
 		tree, err := enginetemplates.Resolve(tpl, builtinLayoutNeeds())

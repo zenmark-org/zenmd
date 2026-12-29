@@ -40,7 +40,7 @@ sections:
         title: Bean soup
         when: examples
         example: true
-        files: [soups/images/bean-soup-1.svg, soups/images/bean-soup-2.svg, soups/images/bean-soup-3.svg]
+        files: [assets/images/recipes/soups/bean-soup.svg, soups/images/bean-soup-1.svg, soups/images/bean-soup-2.svg, soups/images/bean-soup-3.svg]
         set: { prep: 20m, cook: 40m, difficulty: easy }
         body: |
           # {{title}}
