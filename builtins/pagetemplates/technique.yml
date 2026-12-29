@@ -2,11 +2,14 @@ id: technique
 name: Cooking technique
 description: "One basic that recipes link to: what it is for, the steps and common mistakes"
 category: pages
-version: 1.0.0
-layout: docs
+version: 2.0.0
+layout: technique
 fields:
-  title: { required: true }
-  tags:  { type: list }
+  title:     { required: true }
+  time:      { type: duration }                       # 45m, 1h30m
+  equipment: { type: list }
+  cover:     { type: image }
+  tags:      { type: list }                           # what it is good for
 structure:
   - section: { heading: Steps, severity: warning, contains: [ { list: { type: ordered, severity: warning } } ] }
 rules:
@@ -24,4 +27,4 @@ skeleton: |
 
   ## Common mistakes
 
-  - What goes wrong, and how to save it. Remove this section if there is nothing to add.
+  - **What goes wrong.** How to save it. Remove this section if there is nothing to add.
