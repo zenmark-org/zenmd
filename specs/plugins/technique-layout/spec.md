@@ -1,6 +1,6 @@
 ---
 layout: spec
-status: draft
+status: done
 wave: 106
 depends-on: [plugins/recipe-layout, plugins/cookbook-blueprint]
 owns:

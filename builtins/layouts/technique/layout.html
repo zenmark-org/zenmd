@@ -1,0 +1,23 @@
+{{- $time := .Field "time"}}{{$equipment := .Field "equipment"}}{{$tags := .Field "tags"}}
+{{- $steps := lower (.Option "steps")}}{{$mistakes := lower (.Option "mistakes")}}
+{{- $sections := .Sections}}{{$intro := false}}
+{{- range $i, $s := $sections}}{{if and (eq $i 0) (not $s.Text)}}{{$intro = true}}{{end}}{{end -}}
+<div class="zl-technique-pane">
+<article class="zl-technique">
+  {{with .Field "cover"}}<img class="zl-technique-cover" src="{{.}}" alt="">{{end}}
+  <div class="zl-technique-head">
+    <h1>{{.Title}}</h1>
+    {{if or $time $equipment $tags}}
+    <dl class="zl-technique-facts">
+      {{if $time}}<div><dt>Time</dt><dd>{{duration $time}}</dd></div>{{end}}
+      {{if $equipment}}<div><dt>Equipment</dt><dd>{{join $equipment ", "}}</dd></div>{{end}}
+      {{if $tags}}<div><dt>Good for</dt><dd>{{join $tags ", "}}</dd></div>{{end}}
+    </dl>
+    {{end}}
+    {{if $intro}}<div class="zl-technique-intro">{{(index $sections 0).HTML}}</div>{{end}}
+  </div>
+  {{range $i, $s := $sections}}{{if not (and $intro (eq $i 0))}}
+  <div class="{{if and $s.Text (eq (lower $s.Text) $steps)}}zl-technique-steps{{else if and $s.Text (eq (lower $s.Text) $mistakes)}}zl-technique-mistakes{{else}}zl-technique-section{{end}}">{{$s.HTML}}</div>
+  {{end}}{{end}}
+</article>
+</div>
