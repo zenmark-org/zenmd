@@ -1,6 +1,6 @@
 ---
 layout: spec
-status: draft
+status: done
 wave: 108
 depends-on: [engine/page-images, plugins/cover-layout, plugins/technique-layout, plugins/timer, plugins/shopping-list, plugins/menu-planner]
 owns:

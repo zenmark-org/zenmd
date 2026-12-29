@@ -1,24 +1,32 @@
 id: cookbook
 name: Cookbook
-description: Recipes by category with servings that scale, basic techniques, and menus for a meal or a week
-version: 1.1.0
+description: A book of recipes by category with servings that scale and timers, techniques, a glossary, a shopping list and menus
+version: 2.0.0
 order: 50
 ask:
   title: { label: Cookbook title, default: "{{folder}}" }
+  author: { label: Author, default: "{{user}}" }
   examples: { label: "Include example pages", type: boolean, default: true }
 ignore: [".DS_Store"]
 layout: landing
 home:
   title: "{{title}}"
-  template: home
+  # The cover layout (.zen/templates/cookbook-cover.yml). The links below the title order the sidebar and the contents.
+  template: cookbook-cover
   tagline: "Recipes, the techniques behind them, and menus"
+  pages:
+    - file: shopping-list.md
+      title: Shopping list
+      template: shopping-list
 sections:
   - id: recipes
     title: Recipes
     folder: recipes
     template: recipe
     index: { template: section-index, tagline: "Everything we cook, by category" }
-    # A category is a folder with an index page, which lists the recipes beside it (nav: children: folder).
+    # With an order, the Recipes index takes its folder by itself (nav: children: folder), so it lists no links.
+    # A category is a folder with an index page, which lists the recipes beside it, and needs no link either.
+    order: title
     pages:
       - { file: breakfast/index.md, title: Breakfast, template: section-index, set: { nav: "{ children: folder, sort: title }" } }
       - { file: starters/index.md, title: Starters, template: section-index, set: { nav: "{ children: folder, sort: title }" } }
@@ -32,8 +40,8 @@ sections:
         title: Bean soup
         when: examples
         example: true
-        files: [soups/images/bean-soup.svg, soups/images/bean-soup-1.svg, soups/images/bean-soup-2.svg, soups/images/bean-soup-3.svg]
-        set: { cover: images/bean-soup.svg, prep: 20m, cook: 40m, difficulty: easy }
+        files: [assets/images/recipes/soups/bean-soup.svg, soups/images/bean-soup-1.svg, soups/images/bean-soup-2.svg, soups/images/bean-soup-3.svg]
+        set: { prep: 20m, cook: 40m, difficulty: easy }
         body: |
           # {{title}}
 
@@ -61,11 +69,11 @@ sections:
 
              ![The vegetables softening in a pot](images/bean-soup-2.svg)
 
-          3. Add the beans and the water, and simmer for 30 minutes.
+          3. Add the beans and the water, and [simmer](../../glossary/simmer.md) for 30 minutes.
 
              ![The beans simmering in the pot](images/bean-soup-3.svg)
 
-          4. Season with salt, and serve with the parsley and bread.
+          4. [Fold](../../glossary/fold.md) in the parsley, season with salt, and serve with bread.
 
           ## Tips
 
@@ -77,13 +85,62 @@ sections:
     order: title
     index: { template: section-index, tagline: "Basics that recipes link to" }
     pages:
-      - { file: example-technique.md, title: Example technique, when: examples, example: true }
+      - file: example-technique.md
+        title: Blanch green vegetables
+        when: examples
+        example: true
+        set: { time: 10m, equipment: "[Large pot, Slotted spoon, Bowl of iced water]", tags: "[vegetables]" }
+        body: |
+          # {{title}}
+
+          Green beans, broccoli and peas stay bright and crisp this way.
+
+          ## Steps
+
+          1. Bring a large pot of salted water to a rolling boil, and put a bowl of iced water beside it.
+          2. [Blanch](../glossary/blanch.md) the vegetables for 2 to 3 minutes, until a knife just goes in.
+          3. Lift them into the iced water, then drain them well.
+
+          ## Common mistakes
+
+          - **Too much at once.** The water stops boiling and the colour fades. Do it in batches.
   - id: menus
     title: Menus
     folder: menus
     template: menu
     order: title
-    index: { template: section-index, tagline: "Recipes for a meal or a week" }
+    # The planner above the cards of the saved menus (.zen/templates/menus-index.yml).
+    index: { template: menus-index, tagline: "Recipes for a meal or a week" }
     pages:
       - { file: example-menu.md, title: Example menu, when: examples, example: true }
-templates: [recipe, technique, menu, section-index]
+  - id: glossary
+    title: Glossary
+    folder: glossary
+    template: term
+    index: { template: glossary-index }
+    pages:
+      - file: simmer.md
+        title: Simmer
+        when: examples
+        example: true
+        body: |
+          # {{title}}
+
+          Cook in liquid just below boiling, so that only small bubbles rise.
+      - file: blanch.md
+        title: Blanch
+        when: examples
+        example: true
+        body: |
+          # {{title}}
+
+          Boil briefly, then cool in iced water to stop the cooking.
+      - file: fold.md
+        title: Fold
+        when: examples
+        example: true
+        body: |
+          # {{title}}
+
+          Mix gently, from the bottom up and over, so that nothing is mashed and the air stays in.
+templates: [recipe, technique, menu, section-index, term, cookbook-cover, menus-index, shopping-list]

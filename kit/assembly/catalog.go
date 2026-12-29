@@ -2,7 +2,6 @@ package assembly
 
 import (
 	"fmt"
-	"io/fs"
 	"slices"
 
 	"github.com/zenmark-org/zenmd/builtins"
@@ -62,14 +61,16 @@ func BuiltinCatalog() (Catalog, error) {
 			c.LayoutNeeds[m.ID] = Needs{Plugins: append([]string(nil), m.Requires...)}
 		}
 	}
+	// Each blueprint with its files: it may ship page templates of its own in .zen/templates.
+	built, _ := enginetemplates.Builtins(blueprints.FS)
 	for _, id := range c.Templates {
-		data, err := fs.ReadFile(blueprints.FS, id+"/blueprint.yml")
-		if err != nil {
-			return Catalog{}, fmt.Errorf("site template %s: %w", id, err)
+		i := slices.IndexFunc(built, func(t enginetemplates.Template) bool { return t.ID == id })
+		if i < 0 {
+			return Catalog{}, fmt.Errorf("site template %s: not built in", id)
 		}
-		t, err := enginetemplates.ParseManifest(data)
-		if err != nil {
-			return Catalog{}, fmt.Errorf("site template %s: %w", id, err)
+		t := built[i]
+		if t.Err != "" {
+			return Catalog{}, fmt.Errorf("site template %s: %s", id, t.Err)
 		}
 		// What a blueprint needs is worked out from its page templates (engine/sitetemplates Resolve), plus
 		// what its blueprint.yml still writes by hand.

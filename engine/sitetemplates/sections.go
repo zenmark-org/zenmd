@@ -45,7 +45,7 @@ type Index struct {
 type Page struct {
 	File, Title, Layout string
 	Template            string   // page template id: the page's skeleton, and template: in its frontmatter
-	Files               []string // blueprint files in the section's folder made only with this page
+	Files               []string // blueprint files made only with this page: in the section's folder, or under assets/
 	Set                 []KV     // frontmatter fields, in file order
 	Body                string   // the page's text, in place of its template's skeleton
 	When                string   // the key of a boolean ask: the page is made, and linked, only when it is true
@@ -276,6 +276,15 @@ func parsePages(what string, v *yaml.Node) ([]Page, error) {
 	return out, nil
 }
 
+// pageFile is where a page's files: entry f is: under assets/ from the blueprint's root, such as a picture
+// found by name, else in the section's folder.
+func pageFile(folder, f string) string {
+	if strings.HasPrefix(f, "assets/") {
+		return f
+	}
+	return path.Join(folder, f)
+}
+
 // safeRel reports whether p is a plain relative slash path inside the folder.
 func safeRel(p string) bool {
 	if p == "" || strings.ContainsAny(p, "\\\x00") || path.IsAbs(p) {
@@ -375,7 +384,7 @@ func (t Template) inactive(dest string, vals map[string]string) bool {
 						continue
 					}
 					for _, pf := range p.Files {
-						if dest == f+"/"+replace(pf, vals) {
+						if dest == pageFile(f, replace(pf, vals)) {
 							return true
 						}
 					}
@@ -602,7 +611,8 @@ func (t Template) generate(vals map[string]string) ([]generated, string, error) 
 		}
 		for _, kv := range set {
 			val := replace(kv.Value, pv)
-			if strings.HasPrefix(val, "{ ") && strings.HasSuffix(val, " }") { // a flow mapping, such as layoutOptions: { id: first-path }
+			// A flow mapping, such as layoutOptions: { id: first-path }, or a list, such as equipment: [Pot, Spoon].
+			if strings.HasPrefix(val, "{ ") && strings.HasSuffix(val, " }") || strings.HasPrefix(val, "[") && strings.HasSuffix(val, "]") {
 				kvs = setKV(kvs, kv.Key, val)
 				continue
 			}
@@ -739,7 +749,7 @@ func (t Template) generate(vals map[string]string) ([]generated, string, error) 
 				if t.fsys == nil {
 					break
 				}
-				if st, err := fs.Stat(t.fsys, path.Join(s.Folder, f)); err != nil || !st.Mode().IsRegular() {
+				if st, err := fs.Stat(t.fsys, pageFile(s.Folder, f)); err != nil || !st.Mode().IsRegular() {
 					return nil, "", fmt.Errorf("section %s: page %s: the file %q is not in the blueprint", s.ID, p.File, f)
 				}
 			}

@@ -1,0 +1,30 @@
+id: menu
+name: Menu
+description: "The recipes of one meal or one week, by course, and what to do ahead"
+category: pages
+version: 1.0.0
+layout: docs
+fields:
+  title:    { required: true }
+  date:     { type: date }
+  servings: { type: int }
+structure:
+  - section: { heading: Courses, severity: warning }
+rules:
+  image-alt: true
+skeleton: |
+  # {{title}}
+
+  The occasion, and who it is for.
+
+  ## Courses
+
+  Link each dish to its recipe.
+
+  - **Starter:** the first dish
+  - **Main:** the second dish
+  - **Dessert:** the third dish
+
+  ## Ahead of time
+
+  - [ ] What to buy or cook the day before

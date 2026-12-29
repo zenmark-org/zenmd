@@ -24,10 +24,10 @@ var wantNeeds = map[string]enginetemplates.Needs{
 	"techdocs": {Layouts: []string{"glossary"}, Plugins: []string{"codeblock"}},
 	"learning": {Layouts: []string{"landing", "course", "term", "glossary"}, Plugins: []string{"quiz", "check"}},
 	"planner":  {Layouts: []string{"landing", "wide"}, Plugins: []string{"diagram"}},
-	"cookbook": {Layouts: []string{"landing", "recipe", "docs"}, Plugins: []string{"ingredients"}},
+	"cookbook": {Layouts: []string{"cover", "landing", "recipe", "docs", "technique", "term", "glossary"}, Plugins: []string{"ingredients", "timer", "menu-planner"}},
 }
 
-var wantVersion = map[string]string{"techdocs": "2.12.0", "learning": "1.4.0", "planner": "1.4.0", "cookbook": "1.1.0"}
+var wantVersion = map[string]string{"techdocs": "2.12.0", "learning": "1.4.0", "planner": "1.4.0", "cookbook": "2.0.0"}
 
 func builtinLayoutNeeds() func(string) []string {
 	reg := builtins.Layouts("test")
@@ -37,6 +37,19 @@ func builtinLayoutNeeds() func(string) []string {
 		}
 		return nil
 	}
+}
+
+// builtinBlueprint is a built-in blueprint as New from Blueprint reads it.
+func builtinBlueprint(t *testing.T, id string) enginetemplates.Template {
+	t.Helper()
+	list, _ := enginetemplates.Builtins(blueprints.FS)
+	for _, tp := range list {
+		if tp.ID == id && tp.Err == "" {
+			return tp
+		}
+	}
+	t.Fatalf("no valid blueprint %s", id)
+	return enginetemplates.Template{}
 }
 
 func TestBuiltinsFollowTheModel(t *testing.T) {
@@ -52,10 +65,7 @@ func TestBuiltinsFollowTheModel(t *testing.T) {
 		if regexp.MustCompile(`index: *\{[^}]*layout:`).Match(raw) {
 			t.Errorf("%s: an index still uses layout: instead of template:", id)
 		}
-		tp, err := enginetemplates.ParseManifest(raw)
-		if err != nil {
-			t.Fatal(err)
-		}
+		tp := builtinBlueprint(t, id) // with its files: a blueprint may ship page templates in .zen/templates
 		tp.PageSource = pagetemplates.FS
 		for _, s := range tp.Sections {
 			if s.Folder != "" && s.Index.Template == "" {

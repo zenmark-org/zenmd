@@ -1,0 +1,17 @@
+id: menus-index
+name: Menus index
+description: "The start page of the menus: the menu planner above a card for each saved menu"
+category: pages
+version: 1.0.0
+layout: landing
+plugins: [menu-planner, ingredients]
+fields:
+  title: { required: true }
+  tagline: { default: "{{tagline}}" }
+skeleton: |
+  # {{title}}
+
+  Tick recipes below and save them as a new menu.
+
+  :::menu-planner
+  :::

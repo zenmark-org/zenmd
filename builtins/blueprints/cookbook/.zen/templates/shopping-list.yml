@@ -1,0 +1,16 @@
+id: shopping-list
+name: Shopping list
+description: "What is still to buy for the recipes you picked"
+category: pages
+version: 1.0.0
+layout: docs
+plugins: [ingredients]
+fields:
+  title: { required: true }
+skeleton: |
+  # {{title}}
+
+  What is still missing for the recipes you picked. On a recipe, tick what you have and add the rest.
+
+  :::shopping-list
+  :::

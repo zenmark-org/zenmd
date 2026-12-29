@@ -2,6 +2,7 @@ package index
 
 import (
 	"reflect"
+	"sort"
 	"testing"
 )
 
@@ -123,5 +124,57 @@ func TestParseMetaChildrenDateVersion(t *testing.T) {
 	m, _, _ = ParseMeta(map[string]any{"layout": "glossary", "nav": map[string]any{"sort": "newest-first"}})
 	if m.Children != "folder" || m.Sort != "newest-first" {
 		t.Fatalf("glossary override %+v", m)
+	}
+}
+
+// nav: children: folder also adopts the index page of each subfolder that no link places, with that
+// subfolder's own pages under it; other subfolder pages are not adopted.
+func TestFolderChildrenAdoptSubfolderIndexes(t *testing.T) {
+	files := []string{"README.md", "r/index.md", "r/dropped.md",
+		"r/baking/bread.md", "r/baking/index.md", // sorts before r/index.md
+		"r/mains/index.md", "r/mains/stew.md", "r/mains/deep/index.md", "r/mains/deep/x.md",
+		"r/linked/index.md", "r/linked/a.md",
+		"r/readme/README.md", "r/loose/y.md", "r/no/deeper/index.md", "r/placed/index.md"}
+	links := map[string][]string{"README.md": {"r/index.md", "r/placed/index.md"}, "r/linked/index.md": {"r/linked/a.md"}}
+	m := map[string]Meta{"r/index.md": {Children: "folder"}, "r/baking/index.md": {Children: "folder"},
+		"r/mains/index.md": {Children: "folder"}}
+	ix := BuildWithMeta(files, "README.md", graph(links), title, metas(m))
+	r := find(ix.Tree(), "r/index.md")
+	got := childPaths(r.Children)
+	sort.Strings(got)
+	want := []string{"r/baking/index.md", "r/dropped.md", "r/linked/index.md", "r/mains/index.md", "r/readme/README.md"}
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("children %v, want %v", got, want)
+	}
+	for parent, child := range map[string]string{
+		"r/baking/index.md": "r/baking/bread.md",
+		"r/mains/index.md":  "r/mains/deep/index.md", // the rule again, one level down
+		"r/linked/index.md": "r/linked/a.md",         // an adopted index's links place its pages
+	} {
+		if p := find(r.Children, parent); p == nil || find(p.Children, child) == nil {
+			t.Errorf("%s is not under %s: %+v", child, parent, p)
+		}
+	}
+	for _, p := range []string{"r/loose/y.md", "r/no/deeper/index.md", "r/mains/deep/x.md"} {
+		if find(r.Children, p) != nil {
+			t.Errorf("%s was adopted", p)
+		}
+		if find(ix.Tree(), p) == nil {
+			t.Errorf("%s is lost", p)
+		}
+	}
+	if bc := ix.Breadcrumb("r/baking/bread.md"); len(bc) != 4 || bc[1].Path != "r/index.md" || bc[2].Path != "r/baking/index.md" {
+		t.Errorf("crumbs %+v", bc)
+	}
+	// An index in "Other pages" adopts its subfolders too, and without the rule nothing changes.
+	ix = BuildWithMeta([]string{"README.md", "r/index.md", "r/a/index.md"}, "README.md", graph(nil), title,
+		metas(map[string]Meta{"r/index.md": {Children: "folder"}}))
+	if p := find(ix.Tree(), "r/index.md"); p == nil || find(p.Children, "r/a/index.md") == nil {
+		t.Errorf("unlinked parent: %+v", ix.Tree())
+	}
+	ix = BuildWithMeta([]string{"README.md", "r/index.md", "r/a/index.md"}, "README.md",
+		graph(map[string][]string{"README.md": {"r/index.md"}}), title, metas(nil))
+	if p := find(ix.Tree(), "r/index.md"); len(p.Children) != 0 {
+		t.Errorf("adopted without the rule: %+v", p.Children)
 	}
 }

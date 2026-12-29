@@ -4,11 +4,12 @@
 version: 1
 
 # The look of a page that names no layout: a file you drop into recipes/ is shown
-# as a recipe. The first match wins.
+# as a recipe, one in techniques/ as a technique. The first match wins.
 layouts:
   "**/index.md": landing
   "recipes/**": recipe
-  "techniques/**": docs
+  "techniques/**": technique
   "menus/**": docs
+  "glossary/**": term
 
 # zenmd export site (or File › Export › Website) writes the website to exports/html.
