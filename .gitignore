@@ -19,3 +19,7 @@ dist/
 # The built browser runtime is committed: Go programs that import the engine embed it.
 !runtime/dist/
 wails_windows_*.syso
+
+# Made by Xcode when it opens the iPhone and iPad apps
+apps/ios/Zenmark.xcodeproj/project.xcworkspace/
+kit/ios/.swiftpm/
