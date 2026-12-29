@@ -21,7 +21,8 @@ export type ImportPageOptions = {
 
 export type ImportPageDialog = { el: HTMLElement; close(): void };
 
-/** A picture found (engine/import-images): where it is in a photo, and what it is for. "" is not used. */
+/** A picture found (engine/import-images): where it is in a photo, and what it is for. "" is not used. A negative photo
+ * is one attached to a text file (engine/import-text-photos): the whole photo, never sent to the agent. */
 type Picture = { photo: number; box: number[]; role: string; step: number; alt: string; src?: string };
 type Draft = ImportDraft & { pictures?: Picture[]; steps?: number; stepHeading?: string };
 type Found = { picture: Picture; on: boolean; value: string }; // value: "cover", "step3" or "none"
@@ -67,6 +68,7 @@ export function openImportPage(opts: ImportPageOptions): ImportPageDialog {
   let stopped = false;
   let draft: Draft | null = null;
   let found: Found[] = [];
+  let stepCount = 0; // of the page as it was read
   let wanted = ""; // the name asked for, before a taken one got -2
   let text = "";
   let source = false;
@@ -148,14 +150,30 @@ export function openImportPage(opts: ImportPageOptions): ImportPageDialog {
   // The pictures found, under the original.
   const pictureList = el("ul", "zen-import-pictures");
   pictureList.setAttribute("aria-label", "Pictures");
-  original.append(pictureList);
+  const pictureNote = el("p", "zen-newpage-hint zen-import-note");
+  pictureNote.setAttribute("aria-live", "polite");
+  original.append(pictureList, pictureNote);
+  // The photos attached to a text file, in the order they were chosen: picture -1 is the first.
+  const attached = photos ? [] : files.files.filter((f) => f.photo !== "");
+  const isAttached = (p: Picture) => p.photo < 0;
   const sourceOf = (p: Picture) => p.src || files.files[p.photo]?.photo || "";
 
   function listPictures(): void {
     const dishCover = photos && dish >= 0 && chosen()?.dish === true;
     const selects: HTMLSelectElement[] = [];
+    // Before there is a draft, the attached photos are shown as they were chosen.
+    if (!draft) {
+      pictureList.replaceChildren(...attached.map((a) => {
+        const card = el("li", "zen-import-picture");
+        card.append(crop(a.photo, [0, 0, 1, 1], a.name));
+        return card;
+      }));
+      return;
+    }
     pictureList.replaceChildren(...found.map((f, i) => {
       const card = el("li", "zen-import-picture");
+      const mine = isAttached(f.picture);
+      const file = mine ? attached[-1 - f.picture.photo]?.name ?? "" : "";
       const label = el("label", "zen-choice");
       const tick = el("input");
       tick.type = "checkbox";
@@ -164,12 +182,13 @@ export function openImportPage(opts: ImportPageOptions): ImportPageDialog {
         f.on = tick.checked;
         void render();
       });
-      label.append(tick, crop(sourceOf(f.picture), f.picture.box, f.picture.alt));
+      const thumb = crop(sourceOf(f.picture), f.picture.box, f.picture.alt || file);
+      label.append(tick, thumb);
       const pick = el("select", "zen-field");
-      pick.setAttribute("aria-label", `Role of picture ${i + 1}: ${f.picture.alt}`);
+      pick.setAttribute("aria-label", `Role of picture ${i + 1}: ${f.picture.alt || file}`);
       const cover = option("cover", "Cover");
       cover.disabled = dishCover;
-      pick.append(cover, ...Array.from({ length: draft?.steps ?? 0 }, (_, n) => option(`step${n + 1}`, `Step ${n + 1}`)), option("none", "Not used"));
+      pick.append(cover, ...Array.from({ length: draft?.steps ?? 0 }, (_, n) => option(`step${n + 1}`, `Step ${n + 1}`)), option("none", mine ? "Leave out" : "Not used"));
       pick.value = f.value;
       pick.addEventListener("change", () => {
         f.value = pick.value;
@@ -182,7 +201,8 @@ export function openImportPage(opts: ImportPageOptions): ImportPageDialog {
         void render();
       });
       selects.push(pick);
-      card.append(label, pick);
+      // An attached photo is left out by its role alone.
+      card.append(mine ? thumb : label, pick);
       return card;
     }));
   }
@@ -205,6 +225,25 @@ export function openImportPage(opts: ImportPageOptions): ImportPageDialog {
       if (at.tagName === "OL") items.push(...Array.from(at.children));
     }
     return items.length > 0 ? items : Array.from(box.querySelector("ol")?.children ?? []);
+  }
+
+  /** The steps of the edited page: the choices follow them, and a role that is gone is not used. */
+  function followSteps(box: HTMLElement): void {
+    if (!draft || found.length === 0 || (text === draft.text && draft.steps === stepCount)) return;
+    const steps = stepItems(box).length;
+    if (steps === draft.steps) return;
+    draft = { ...draft, steps };
+    const gone: string[] = [];
+    found.forEach((f, i) => {
+      const step = f.value.startsWith("step") ? Number(f.value.slice("step".length)) : 0;
+      if (step <= steps) return;
+      f.value = "none";
+      const name = isAttached(f.picture) ? attached[-1 - f.picture.photo]?.name : undefined;
+      gone.push(`${name || `Picture ${i + 1}`} is left out: the page has no step ${step}.`);
+    });
+    pictureNote.textContent = gone.join(" ");
+    listPictures();
+    update();
   }
 
   /** The pictures where they will be in the page: they are not on disk yet. */
@@ -243,6 +282,7 @@ export function openImportPage(opts: ImportPageOptions): ImportPageDialog {
   sourceBox.spellcheck = false;
   sourceBox.setAttribute("aria-label", "Source of the page");
   sourceBox.addEventListener("input", () => { text = sourceBox.value; });
+  sourceBox.addEventListener("change", () => void render());
   result.append(status, error, none, stream, checkHead, check, sourceToggle, rendered, sourceBox);
 
   const columns = el("div", "zen-import-columns");
@@ -315,7 +355,8 @@ export function openImportPage(opts: ImportPageOptions): ImportPageDialog {
     role.hidden = !before || !photos || !chosen()?.dish;
     keepRow.hidden = keep.hidden = !photos || !chosen()?.original;
     keepNote.hidden = !keepBox.checked;
-    pictureList.hidden = !after || found.length === 0;
+    pictureList.hidden = draft ? !after || found.length === 0 : attached.length === 0;
+    pictureNote.hidden = !after || pictureNote.textContent === "";
     stream.hidden = state !== "reading";
     checkHead.hidden = check.hidden = !after || check.childElementCount === 0;
     sourceToggle.hidden = !after;
@@ -422,6 +463,8 @@ export function openImportPage(opts: ImportPageOptions): ImportPageDialog {
     }
     if (closed || mine !== turn) return;
     draft = d;
+    stepCount = d.steps ?? 0;
+    pictureNote.textContent = "";
     text = sourceBox.value = d.text;
     wanted = name.value = d.name;
     nameHint.textContent = "";
@@ -460,6 +503,7 @@ export function openImportPage(opts: ImportPageOptions): ImportPageDialog {
           if (/images(\/|%2F)/i.test(img.getAttribute("src") ?? "")) img.src = files.files[dish].photo;
         }
       }
+      followSteps(box);
       placePictures(box);
       box.addEventListener("click", (ev) => {
         if ((ev.target as Element | null)?.closest?.("a")) ev.preventDefault();
@@ -584,6 +628,7 @@ export function openImportPage(opts: ImportPageOptions): ImportPageDialog {
 
   let agentsKnown = false;
   doc.body.append(backdrop);
+  listPictures();
   show(0);
   update();
   templatePick.focus();

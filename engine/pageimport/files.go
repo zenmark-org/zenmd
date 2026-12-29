@@ -14,7 +14,7 @@ import (
 // Kind is what is imported.
 type Kind string
 
-// The kinds: photos of one page, or one text file.
+// The kinds: photos of one page, or one text file, which may have photos attached.
 const (
 	KindPhotos Kind = "photos"
 	KindText   Kind = "text"
@@ -46,7 +46,8 @@ func isExt(path string, exts []string) bool {
 	return false
 }
 
-// Accepts is the kind of the files (and the dish photo), or why they cannot be imported together.
+// Accepts is the kind of the files (and the dish photo), or why they cannot be imported together. A text file takes up
+// to MaxPhotos photos with it: they are Options.Attached, not Options.Files (see Split).
 func Accepts(files []string, dish string) (Kind, error) {
 	if len(files) == 0 {
 		return "", errors.New("Choose a photo or a text file.")
@@ -69,18 +70,20 @@ func Accepts(files []string, dish string) (Kind, error) {
 		return "", errors.New("That type cannot be imported. " + types)
 	case dish != "" && !isExt(dish, PhotoExts):
 		return "", errors.New("The dish photo must be a photo. " + types)
-	case texts > 0 && (photos > 0 || dish != ""):
-		return "", errors.New("Choose photos or one text file, not both.")
 	case texts > 1:
 		return "", errors.New("Choose one text file.")
-	case texts == 1:
-		return KindText, nil
-	case photos == 0:
-		return "", errors.New("Mark at least one photo as Recipe text.")
 	}
 	all := photos
 	if dish != "" {
 		all++
+	}
+	switch {
+	case texts == 1 && all > MaxPhotos:
+		return "", errors.New("A text file takes 1 to 6 photos.")
+	case texts == 1:
+		return KindText, nil
+	case photos == 0:
+		return "", errors.New("Mark at least one photo as Recipe text.")
 	}
 	if all > MaxPhotos {
 		return "", errors.New("One page is read from 1 to 6 photos.")

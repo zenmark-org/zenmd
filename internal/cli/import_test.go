@@ -282,7 +282,9 @@ func TestImportTextWithPhotos(t *testing.T) {
 	if code != 0 || out != "recipes/soups/bean-soup.md\n" {
 		t.Fatalf("%d %q %q", code, out, errText)
 	}
-	strip := func(s string) string { return regexp.MustCompile(`DATA-[0-9A-Za-z]+|[0-9a-f]{8,}`).ReplaceAllString(s, "#") }
+	strip := func(s string) string {
+		return regexp.MustCompile(`DATA-[0-9A-Za-z]+|[0-9a-f]{8,}`).ReplaceAllString(s, "#")
+	}
 	if strip(e.sent()) != strip(alone) {
 		t.Errorf("sent:\n%s\nalone:\n%s", e.sent(), alone)
 	}
@@ -301,7 +303,7 @@ func TestImportTextWithPhotos(t *testing.T) {
 	}
 	page := string(must(os.ReadFile(filepath.Join(e.root, "recipes/soups/stew.md"))))
 	up := "../../" + textSoupDir
-	want := "2. Cook them with the onion.\n   ![Step 2](" + up + "stew-2.jpeg)\n   ![Step 2](" + up + "stew-2-2.jpeg)\n"
+	want := "2. Cook them with the onion.\n   ![Step 2](" + up + "stew-2.jpeg)\n   ![Step 2](" + up + "stew-3.jpeg)\n"
 	if !strings.Contains(page, want) || strings.Contains(page, "stew-1.jpeg") || strings.Contains(page, "cover:") {
 		t.Errorf("page:\n%s", page)
 	}

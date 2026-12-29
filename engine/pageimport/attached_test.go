@@ -143,7 +143,7 @@ func TestCheckRoles(t *testing.T) {
 		t.Fatal(err)
 	}
 	up := "../../" + soupDir
-	want := "2. Cook them.\n   ![Step 2](" + up + "bean-soup-2.jpeg)\n   ![Step 2](" + up + "bean-soup-2-2.jpeg)\n3. Serve."
+	want := "2. Cook them.\n   ![Step 2](" + up + "bean-soup-2.jpeg)\n   ![Step 2](" + up + "bean-soup-3.jpeg)\n3. Serve."
 	if text := read(t, filepath.Join(o.Root, page)); !strings.Contains(text, want) {
 		t.Errorf("lacks %q:\n%s", want, text)
 	}
@@ -230,7 +230,7 @@ func TestAttachedReplacesLinked(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want = soupDir + "bean-soup.jpeg\n" + soupDir + "bean-soup-2.jpeg\n" + soupDir + "bean-soup-2-2.jpeg\nrecipes/soups/bean-soup.md"
+	want = soupDir + "bean-soup.jpeg\n" + soupDir + "bean-soup-2.jpeg\n" + soupDir + "bean-soup-3.jpeg\nrecipes/soups/bean-soup.md"
 	if paths(files) != want {
 		t.Errorf("shared step: %s", paths(files))
 	}
