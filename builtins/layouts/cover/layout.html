@@ -1,0 +1,23 @@
+{{define "under"}}<ul>{{range .}}<li><a data-zen-link="internal" data-path="{{.Path}}">{{.Title}}</a>{{with .Children}}{{template "under" .}}{{end}}</li>{{end}}</ul>{{end -}}
+<div class="zl-cover-pane">
+<div class="zl-cover">
+  <header class="zl-cover-front">
+    {{with .Field "cover"}}<img class="zl-cover-image" src="{{.}}" alt="">{{end}}
+    <div class="zl-cover-title">
+      <h1>{{.Title}}</h1>
+      {{with .Field "tagline"}}<p class="zl-cover-tagline">{{.}}</p>{{end}}
+      {{with .Field "author"}}<p class="zl-cover-author">{{.}}</p>{{end}}
+      {{with .Field "edition"}}<p class="zl-cover-edition">{{.}}</p>{{end}}
+    </div>
+  </header>
+  <div class="zl-cover-text">{{.Body}}</div>
+  {{if .Option "contents"}}{{with .Contents (.Option "depth")}}
+  <nav class="zl-cover-contents{{if $.LongContents .}} zl-cover-columns{{end}}" aria-label="Contents">
+    <h2>Contents</h2>
+    <ol class="zl-cover-list">
+      {{range .}}<li class="zl-cover-entry"><a data-zen-link="internal" data-path="{{.Path}}">{{.Title}}</a>{{with .Children}}{{template "under" .}}{{end}}</li>{{end}}
+    </ol>
+  </nav>
+  {{end}}{{end}}
+</div>
+</div>

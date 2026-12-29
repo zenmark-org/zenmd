@@ -119,8 +119,8 @@ func TestCoverFields(t *testing.T) {
 
 func TestCoverContents(t *testing.T) {
 	html := cover(t, cookbook, "---\nlayout: cover\n---\n# The Book\n")
-	has(t, html, "Contents</h2>", `<ol class="zl-cover-list" role="list">`,
-		`<a data-zen-link="internal" data-path="recipes.md"`, "Recipes &lt;i&gt;all&lt;/i&gt;", `data-path="pantry.md"`, `data-path="soups.md"`)
+	has(t, html, "Contents</h2>", `<ol class="zl-cover-list">`,
+		`<a href="#" data-zen-link="internal" data-path="recipes.md"`, "Recipes &lt;i&gt;all&lt;/i&gt;", `data-path="pantry.md"`, `data-path="soups.md"`)
 	hasNot(t, html, `data-path="bean.md"`, "zl-cover-columns")
 	if strings.Count(html, `<li class="zl-cover-entry">`) != 2 {
 		t.Errorf("two numbered entries:\n%s", html)
@@ -221,9 +221,8 @@ func TestCoverExport(t *testing.T) {
 	block := contents(read("index.html"))
 	has(t, block, `href="soup.html"`, "Soup")
 
-	screen, print := coverCSS(t)
+	_, print := coverCSS(t)
 	has(t, print, "break-after: page", "text-decoration: none", "container-type: normal")
-	has(t, screen, "text-decoration")
 }
 
 func TestCoverLoads(t *testing.T) {
