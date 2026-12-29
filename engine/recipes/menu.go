@@ -55,6 +55,7 @@ type Menu struct {
 // GoneError is WriteMenu's error for recipes that are not pages of the folder.
 type GoneError struct{ Paths []string }
 
+// Error names the recipes that are gone.
 func (e *GoneError) Error() string {
 	return "not a page of the folder: " + strings.Join(e.Paths, ", ")
 }

@@ -105,7 +105,7 @@ async function mount(root, ctx) {
   for (const card of picker.querySelectorAll(".zm-card")) {
     const { path = "", title = "", course = "", search = "" } = card.dataset;
     const label = el("label", "zen-choice zm-tick");
-    const box = input("checkbox", `Add to menu: ${title}`, "");
+    const box = input("checkbox", `Add to menu: ${title}`, "zm-box");
     const content = Array.from(card.childNodes);
     label.append(box, ...content);
     card.append(label);

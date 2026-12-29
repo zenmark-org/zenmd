@@ -10,7 +10,7 @@
 .zm-card img { display: block; width: 100%; height: auto; aspect-ratio: 3 / 2; object-fit: cover; margin: 0; border-radius: 0; background: var(--bg-subtle); }
 .zm-card .zm-tick.zen-choice { flex-wrap: wrap; margin: 0; padding: 0; }
 .zm-card .zm-tick > img { flex-basis: 100%; }
-.zm-card .zm-tick > input { margin: 8px 0 0 8px; }
+.zm-card .zm-box { margin: 8px 0 0 8px; }
 .zm-card .zm-text { display: flex; flex-direction: column; flex: 1 1 0; min-width: 0; padding: 7px 8px 8px; }
 .zm-card .zm-tick > .zm-text { padding-left: 0; }
 .zm-meta { color: var(--fg-muted); font-size: 13px; }
@@ -18,7 +18,7 @@
 .zm-picks { margin: 6px 0; padding: 0; list-style: none; }
 .zm-pick { margin: 0; padding: 6px 0; border-bottom: 1px solid var(--rule); }
 .zm-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin-top: 4px; }
-.zm-controls select.zen-field { width: auto; }
+.zm-controls > .zen-field { width: auto; }
 .zm-field { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin: 6px 0 0; }
 .zm-field > span { min-width: 4.5em; }
 .zm-field > .zen-field { flex: 1 1 8em; width: auto; min-width: 0; }
@@ -30,5 +30,5 @@
   .zm-planner .zm-menu { position: sticky; top: 8px; max-height: calc(100vh - 16px); margin-top: 0; overflow: auto; }
 }
 @media print {
-  .zm-planner .zm-menu .zen-block-bar, .zm-planner input, .zm-controls button { display: none; }
+  .zm-planner .zm-menu .zen-block-bar, .zm-planner .zm-box, .zm-picker > .zen-field, .zm-controls .zen-btn { display: none; }
 }
