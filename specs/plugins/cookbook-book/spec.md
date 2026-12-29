@@ -71,7 +71,15 @@ menu planner. The DASHBook (a DASH diet cookbook made with the blueprint) is bro
     the sidebar and in the cover's contents without a link or a `nav.parent`. A subfolder page that is not an index is
     not adopted by the folder above. The blueprint's Recipes index uses it, and the DASHBook drops the
     `parent: recipes/index.md` lines its categories have today.
-14. The DASHBook checks clean in `zenmd check` afterwards, and `zenmd export site` builds it with every picture.
+14. **A new cookbook looks like the DASHBook.** Everything changed by hand in the DASHBook on 29 Dec 2026 comes with
+    every new cookbook, without editing:
+    - the home is `layout: cover` with the picture behind the whole page (the layout's default `background: true`);
+    - `recipes/index.md` has `nav: { children: folder, sort: title }` and no list of links, so it shows only cards;
+    - categories show their picture from `assets/images/recipes/<Category>.jpeg` and need no `nav.parent`;
+    - `.zenmd.yml` maps `techniques/**` to the `technique` layout and template;
+    - `.zen/templates/` gets `technique` 2.0.0 and `recipe` 1.3.0 with `plugins: [ingredients, timer]`;
+    - the glossary, `shopping-list.md` and the menu planner are there.
+15. The DASHBook checks clean in `zenmd check` afterwards, and `zenmd export site` builds it with every picture.
 
 ## Architecture
 
@@ -97,7 +105,8 @@ zenmd init --blueprint cookbook <folder> --title "Our kitchen" [--set author="â€
 | 10 | clean, with and without examples | `builtins/blueprints/check_test.go`, `cookbook_test.go: TestCookbookPages` |
 | 11 | a 1.x cookbook still checks clean | `builtins/blueprints/cookbook_test.go: TestCookbookV1StillClean` (a testdata copy of a 1.1.0 cookbook) |
 | 13 | subfolder indexes adopted, their pages stay under them, other pages not | `engine/index/children_test.go: TestFolderChildrenAdoptSubfolderIndexes` |
-| 12, 14 | the DASHBook | the lead runs `zenmd check` and `zenmd export site` on the copy, and reviews the diff of the copy |
+| 14 | a fresh cookbook has each item of rule 14 | `builtins/blueprints/cookbook_test.go: TestCookbookLikeDashbook` |
+| 12, 15 | the DASHBook | the lead runs `zenmd check` and `zenmd export site` on the copy, and reviews the diff of the copy |
 
 ## UI
 
