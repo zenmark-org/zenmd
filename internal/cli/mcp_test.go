@@ -133,3 +133,23 @@ func TestMCPInRun(t *testing.T) {
 		t.Error("zenmd help does not list mcp")
 	}
 }
+
+func TestMCPAllowAdd(t *testing.T) {
+	dir := mcpFolder(t)
+	os.WriteFile(filepath.Join(dir, ".zenmd.yml"), []byte("version: 1\ntemplates:\n  \"recipes/**\": recipe\n"), 0o644)
+	os.MkdirAll(filepath.Join(dir, "recipes"), 0o755)
+	os.WriteFile(filepath.Join(dir, "recipes", "index.md"), []byte("# Recipes\n"), 0o644)
+	in := `{"jsonrpc":"2.0","id":1,"method":"tools/list"}` + "\n" +
+		`{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"page_templates","arguments":{}}}` + "\n"
+	_, out, errOut := runMCPCmd(dir, in)
+	if strings.Contains(out, `"add_page"`) {
+		t.Fatalf("add_page without the flag: %s %s", out, errOut)
+	}
+	code, out, errOut := runMCPCmd(dir, in, "--allow-add")
+	if code != 0 || !strings.Contains(out, `"add_page"`) || !strings.Contains(out, "recipes") || !strings.Contains(out, "servings") {
+		t.Fatalf("%d %s %s", code, out, errOut)
+	}
+	if _, out, _ := runMCPCmd(dir, "", "--help"); !strings.Contains(out, "--allow-add") {
+		t.Errorf("help: %s", out)
+	}
+}
