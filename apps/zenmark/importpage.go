@@ -82,9 +82,11 @@ type ImportSave struct {
 }
 
 type importJob struct {
-	root    string
-	kind    pageimport.Kind
-	files   []string
+	root  string
+	kind  pageimport.Kind
+	files []string
+	// photos are the ones chosen with a text file (engine/import-text-photos); they are never sent.
+	photos  []string
 	cache   *pageimport.Cache
 	options pageimport.Options // of the read that made the draft
 	draft   *pageimport.Draft
@@ -193,9 +195,16 @@ func (z *Zen) PickImport() (r ImportFiles, err error) {
 	}
 	o := z.pageImport(root)
 	o.Cache = &pageimport.Cache{}
+	own, photos := pageimport.Split(files)
 	for _, f := range files {
 		file := ImportFile{Name: filepath.Base(f)}
-		if kind == pageimport.KindPhotos {
+		if kind == pageimport.KindPhotos || slices.Contains(photos, f) {
+			// An attached photo is refused here, before the agent is asked, when it cannot be saved.
+			if slices.Contains(photos, f) {
+				if err := o.CheckPhoto(f); err != nil {
+					return ImportFiles{Files: []ImportFile{}, Templates: []pageimport.TemplateInfo{}}, err
+				}
+			}
 			b, err := o.Photo(f)
 			if err != nil {
 				return ImportFiles{Files: []ImportFile{}, Templates: []pageimport.TemplateInfo{}}, err
@@ -212,7 +221,7 @@ func (z *Zen) PickImport() (r ImportFiles, err error) {
 	z.imports.mu.Lock()
 	z.imports.next++
 	r.ID = fmt.Sprintf("import-%d", z.imports.next)
-	z.imports.jobs = map[string]*importJob{r.ID: {root: root, kind: kind, files: files, cache: o.Cache}}
+	z.imports.jobs = map[string]*importJob{r.ID: {root: root, kind: kind, files: own, photos: photos, cache: o.Cache}}
 	z.imports.mu.Unlock()
 	desktop.LogApp(slog.LevelInfo, "import chosen", "kind", r.Kind, "files", len(files))
 	return r, nil
@@ -374,8 +383,16 @@ func (z *Zen) StartImport(id string, o ImportOptions) (run string, err error) {
 			if err != nil {
 				return err
 			}
+			if len(j.photos) > 0 {
+				po.Attached, _ = pageimport.DefaultRoles(j.photos, "", d.Steps)
+				if err := pageimport.Attach(po, &d); err != nil {
+					return err
+				}
+				d.Check = append(d.Check, pageimport.LeftOut(po.Attached, d.Steps)...)
+			}
 			z.updateJob(id, func(j *importJob) {
 				if j.run == run {
+					j.options.Attached = po.Attached
 					j.options.CoverPicture = slices.ContainsFunc(d.Pictures, func(p pageimport.Picture) bool { return p.Role == pageimport.RoleCover })
 					j.draft = &d
 				}
@@ -423,7 +440,7 @@ func (z *Zen) ImportDraft(id string) (r ImportResult, err error) {
 	for _, p := range d.Pictures {
 		pic := ImportPicture{Photo: p.Photo, Box: p.Box, Role: p.Role, Step: p.Step, Alt: p.Alt}
 		if j.kind == pageimport.KindText {
-			b, err := j.options.PictureSource(p.Photo)
+			b, err := j.options.DraftSource(p.Photo)
 			if err != nil {
 				return ImportResult{}, err
 			}
@@ -470,7 +487,7 @@ func (z *Zen) SaveImport(id string, s ImportSave) (page string, err error) {
 		if root != j.root {
 			return "", errImportGone
 		}
-		return pageimport.Save(o, pageimport.Draft{Folder: s.Folder, Name: s.Name, Text: s.Text, Pictures: s.Pictures})
+		return pageimport.SaveWithAttached(o, pageimport.Draft{Folder: s.Folder, Name: s.Name, Text: s.Text, Pictures: s.Pictures})
 	})
 	if err != nil {
 		return "", err

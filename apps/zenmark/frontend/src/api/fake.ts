@@ -695,7 +695,7 @@ export function createFakeApi(options: FakeOptions = {}): FakeApi {
     pickImport: () => call("pickImport", [], () => {
       importPicked = true;
       return {
-        id: "import-1", kind: "photos" as const, keepOriginal: false, files: [{ name: "recipe.jpg", photo: pixel }],
+        id: "import-1", kind: "text" as const, keepOriginal: false, files: [{ name: "recipe.md", photo: "" }, { name: "soup.jpg", photo: pixel }],
         templates: [{ id: "recipe", name: "Recipe", dish: true, original: true }],
       };
     }),
@@ -720,6 +720,7 @@ export function createFakeApi(options: FakeOptions = {}): FakeApi {
       folder: "", name: "bean-soup", text: "---\nservings: 4\n---\n# Bean soup\n\nA sample page.\n",
       folders: [{ path: "recipes/mains", title: "Mains" }, { path: "recipes/soups", title: "Soups" }],
       check: ["Servings: not in the photo, set to 4", "Choose a category."],
+      pictures: [{ photo: -1, box: [0, 0, 1, 1], role: "cover", step: 0, alt: "", src: pixel }], steps: 0, stepHeading: "Method",
     })),
     importName: (id, folder, name) => call("importName", [id, folder, name], () => name),
     saveImport: (id, s) => call("saveImport", [id, s], () => {
