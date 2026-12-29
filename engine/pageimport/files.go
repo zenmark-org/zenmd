@@ -47,7 +47,8 @@ func isExt(path string, exts []string) bool {
 }
 
 // Accepts is the kind of the files (and the dish photo), or why they cannot be imported together. A text file takes up
-// to MaxPhotos photos with it: they are Options.Attached, not Options.Files (see Split).
+// to MaxPhotos photos with it: they are Options.Attached, not Options.Files (see Split). Of photos, up to MaxPhotos
+// are read; the dish photo is not one of them.
 func Accepts(files []string, dish string) (Kind, error) {
 	if len(files) == 0 {
 		return "", errors.New("Choose a photo or a text file.")
@@ -85,8 +86,64 @@ func Accepts(files []string, dish string) (Kind, error) {
 	case photos == 0:
 		return "", errors.New("Mark at least one photo as Recipe text.")
 	}
-	if all > MaxPhotos {
+	if photos > MaxPhotos {
 		return "", errors.New("One page is read from 1 to 6 photos.")
+	}
+	return KindPhotos, nil
+}
+
+// ErrNoSource is why sources cannot be read yet: none of them is for the agent.
+var ErrNoSource = errors.New("Choose a source to read.")
+
+// AcceptsSources is the kind of the sources, or why they cannot be imported together: at most one text file, which is
+// always read; up to MaxPhotos photos that are read, and none beside a text file; and up to MaxPhotos more that are
+// pictures of the page, one of them the dish photo. With nothing to read the error is ErrNoSource, and the rest is
+// in order.
+func AcceptsSources(sources []Source) (Kind, error) {
+	texts, read, pictures, dishes := 0, 0, 0, 0
+	for _, s := range sources {
+		name := filepath.Base(s.File)
+		text := isExt(s.File, TextExts)
+		switch {
+		case text && s.Role != RoleRecipe:
+			return "", fmt.Errorf("%s: a text file is read, it is not a picture.", name)
+		case text:
+			texts++
+			continue
+		case !isExt(s.File, PhotoExts):
+			return "", errors.New("That type cannot be imported. " + types)
+		}
+		switch s.Role {
+		case RoleRecipe:
+			read++
+			continue
+		case RoleDish:
+			dishes++
+		case RoleStep:
+			if s.Step < 1 {
+				return "", fmt.Errorf("%s: choose its step.", name)
+			}
+		case "":
+		default:
+			return "", fmt.Errorf("%s: a photo has no such role.", name)
+		}
+		pictures++
+	}
+	switch {
+	case texts > 1:
+		return "", errors.New("Choose one text file.")
+	case texts == 1 && read > 0:
+		return "", errors.New("A photo is not read with a text file: make it the dish photo or a step.")
+	case read > MaxPhotos:
+		return "", errors.New("One page is read from 1 to 6 photos.")
+	case pictures > MaxPhotos:
+		return "", errors.New("A page takes at most 6 pictures beside what is read.")
+	case dishes > 1:
+		return "", errors.New("Choose one dish photo.")
+	case texts == 1:
+		return KindText, nil
+	case read == 0:
+		return "", ErrNoSource
 	}
 	return KindPhotos, nil
 }

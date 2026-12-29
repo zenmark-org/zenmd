@@ -6,6 +6,7 @@ import (
 	"encoding/base64"
 	"errors"
 	"fmt"
+	"io"
 	"log/slog"
 	"os"
 	"path/filepath"
@@ -25,26 +26,64 @@ import (
 // draft id until Save, Cancel, another folder or the end of the app. Only counts, sizes and outcomes are logged: never
 // a file name, a text, an answer or a page.
 
-// ImportFile is a chosen file: its name, and for a photo the prepared picture as a data: address.
+// ImportFile is a chosen file and what it is for (ui/import-window). The frontend names it by its id.
 type ImportFile struct {
-	Name  string `json:"name"`
-	Photo string `json:"photo"`
+	ID      int    `json:"id"`
+	Name    string `json:"name"`
+	Kind    string `json:"kind"`    // "photo" or "text"
+	Photo   string `json:"photo"`   // a photo: the prepared picture as a data: address
+	Preview string `json:"preview"` // a text file: its first lines
+	Role    string `json:"role"`    // "recipe", "dish", "step" or "" (not used)
+	Step    int    `json:"step"`
+}
+
+// ImportRole is the role the user gives a chosen file.
+type ImportRole struct {
+	ID   int    `json:"id"`
+	Role string `json:"role"`
+	Step int    `json:"step"`
 }
 
 // ImportFiles is what was chosen; ID is "" when the choosing was cancelled.
 type ImportFiles struct {
 	ID           string                    `json:"id"`
-	Kind         string                    `json:"kind"` // "photos" or "text"
+	Kind         string                    `json:"kind"` // "text" with a text file, else "photos"
 	Files        []ImportFile              `json:"files"`
 	Templates    []pageimport.TemplateInfo `json:"templates"`
 	KeepOriginal bool                      `json:"keepOriginal"`
 }
 
+// ImportDropped is the event after files were dropped on the window: the list, or why nothing was added.
+type ImportDropped struct {
+	ImportFiles
+	Error string `json:"error"`
+}
+
+// EventImportFiles carries an ImportDropped.
+const eventImportFiles = "import:files"
+
 // ImportOptions are the choices of the dialog before reading.
 type ImportOptions struct {
 	Agent    string `json:"agent"` // "" is the default one
 	Template string `json:"template"`
-	Dish     int    `json:"dish"` // the index of the dish photo, -1 for none
+}
+
+// ImportFix is a draft's text as it is now, with the fix to make in it: a field's value, or a section to add. With
+// neither, the checks are only worked out again.
+type ImportFix struct {
+	Text    string `json:"text"`
+	Folder  string `json:"folder"`
+	Name    string `json:"name"`
+	Field   string `json:"field"`
+	Value   string `json:"value"`
+	Section string `json:"section"`
+}
+
+// ImportFixed is the text with the fix, the line of an added section (from 1) and what there is to check now.
+type ImportFixed struct {
+	Text   string             `json:"text"`
+	Line   int                `json:"line"`
+	Checks []pageimport.Check `json:"checks"`
 }
 
 // ImportResult is the draft of an import.
@@ -54,21 +93,23 @@ type ImportResult struct {
 	Text    string              `json:"text"`
 	Folders []pageimport.Folder `json:"folders"`
 	Check   []string            `json:"check"`
+	Checks  []pageimport.Check  `json:"checks"`
 	// The pictures found (engine/import-images), and the page's numbered steps.
 	Pictures    []ImportPicture `json:"pictures"`
 	Steps       int             `json:"steps"`
 	StepHeading string          `json:"stepHeading"`
 }
 
-// ImportPicture is a picture of a draft. Src is its whole source as a data: address for a text file; for photos the
-// dialog has the photo already.
+// ImportPicture is a picture found in what was read. Source is the id of the chosen file it is in. Src is its whole
+// source as a data: address for a text file; for photos the dialog has the photo already.
 type ImportPicture struct {
-	Photo int        `json:"photo"`
-	Box   [4]float64 `json:"box"`
-	Role  string     `json:"role"`
-	Step  int        `json:"step"`
-	Alt   string     `json:"alt"`
-	Src   string     `json:"src"`
+	Source int        `json:"source"`
+	Photo  int        `json:"photo"`
+	Box    [4]float64 `json:"box"`
+	Role   string     `json:"role"`
+	Step   int        `json:"step"`
+	Alt    string     `json:"alt"`
+	Src    string     `json:"src"`
 }
 
 // ImportSave is the page as the user checked it.
@@ -77,18 +118,27 @@ type ImportSave struct {
 	Name         string `json:"name"`
 	Text         string `json:"text"`
 	KeepOriginal bool   `json:"keepOriginal"`
-	// Pictures are the ones to save, with their roles as chosen.
+	// Pictures are the found ones to save, with their roles as chosen. The chosen photos are saved by their own roles
+	// (SetImportRoles).
 	Pictures []pageimport.Picture `json:"pictures,omitempty"`
 }
 
+// importSource is a chosen file that Go keeps.
+type importSource struct {
+	pageimport.Source
+	file ImportFile
+}
+
 type importJob struct {
-	root  string
-	kind  pageimport.Kind
-	files []string
-	// photos are the ones chosen with a text file (engine/import-text-photos); they are never sent.
-	photos  []string
+	root string
+	// sources are replaced as a whole, never changed in place: importJob hands out copies.
+	sources []importSource
+	lastID  int
 	cache   *pageimport.Cache
-	options pageimport.Options // of the read that made the draft
+	// The read that made the draft: its options, its kind, and the ids of the sources in options.Files, in order.
+	options pageimport.Options
+	kind    pageimport.Kind
+	read    []int
 	draft   *pageimport.Draft
 	run     string // the request that reads, "" for none
 }
@@ -162,16 +212,8 @@ func (z *Zen) updateJob(id string, f func(*importJob)) {
 	}
 }
 
-// PickImport opens the file chooser for New from Photo or File… and keeps what was chosen.
-func (z *Zen) PickImport() (r ImportFiles, err error) {
-	defer z.logImport("PickImport", &err)
-	r = ImportFiles{Files: []ImportFile{}, Templates: []pageimport.TemplateInfo{}}
-	if err := requireImport(); err != nil {
-		return r, err
-	}
-	if err := z.s.CanImport(); err != nil {
-		return r, err
-	}
+// pickImport opens the file chooser; no files is a cancelled choosing.
+func (z *Zen) pickImport() ([]string, error) {
 	var picker filesPicker
 	if d, ok := z.dialogs.(*desktop.DialogSet); ok {
 		if d.Ready() {
@@ -181,10 +223,154 @@ func (z *Zen) PickImport() (r ImportFiles, err error) {
 		picker = d
 	}
 	if picker == nil {
-		return r, errors.New("no dialogs available")
+		return nil, errors.New("no dialogs available")
+	}
+	return picker.PickFiles("New from Photo or File", append(slices.Clone(pageimport.PhotoExts), pageimport.TextExts...))
+}
+
+func isText(path string) bool {
+	return slices.Contains(pageimport.TextExts, strings.ToLower(filepath.Ext(path)))
+}
+
+func sourcesOf(list []importSource) []pageimport.Source {
+	out := make([]pageimport.Source, len(list))
+	for i, s := range list {
+		out[i] = s.Source
+	}
+	return out
+}
+
+// checkSources is pageimport.AcceptsSources; having nothing to read yet is in order here.
+func checkSources(list []importSource) error {
+	if _, err := pageimport.AcceptsSources(sourcesOf(list)); err != nil && !errors.Is(err, pageimport.ErrNoSource) {
+		return err
+	}
+	return nil
+}
+
+// loadSource is a chosen file as the dialog shows it, refused when it cannot be used.
+func loadSource(o pageimport.Options, path string) (importSource, error) {
+	s := importSource{Source: pageimport.Source{File: path}}
+	s.file = ImportFile{Name: filepath.Base(path), Kind: "photo"}
+	switch {
+	case isText(path):
+		s.file.Kind = "text"
+		preview, err := firstLines(path)
+		if err != nil {
+			return s, fmt.Errorf("%s could not be read.", s.file.Name)
+		}
+		s.file.Preview = preview
+	default:
+		b, err := o.Photo(path)
+		if err != nil {
+			return s, err
+		}
+		s.file.Photo = "data:image/jpeg;base64," + base64.StdEncoding.EncodeToString(b)
+	}
+	return s, nil
+}
+
+// firstLines are the first lines of a text file, for its card.
+func firstLines(path string) (string, error) {
+	f, err := os.Open(path)
+	if err != nil {
+		return "", err
+	}
+	defer f.Close()
+	b, err := io.ReadAll(io.LimitReader(f, 2000))
+	if err != nil {
+		return "", err
+	}
+	text := strings.ToValidUTF8(strings.ReplaceAll(strings.TrimPrefix(string(b), "\uFEFF"), "\r\n", "\n"), "")
+	lines := strings.SplitAfter(text, "\n")
+	return strings.Join(lines[:min(len(lines), 8)], ""), nil
+}
+
+// pictureRole makes s a picture of the page: the dish photo when there is none, else the next step.
+func pictureRole(s *importSource, list []importSource) {
+	dish, last := false, 0
+	for _, x := range list {
+		dish = dish || x.Role == pageimport.RoleDish
+		if x.Role == pageimport.RoleStep {
+			last = max(last, x.Step)
+		}
+	}
+	if s.Role, s.Step = pageimport.RoleDish, 0; dish {
+		s.Role, s.Step = pageimport.RoleStep, last+1
+	}
+}
+
+// addSources appends the files to list. A text file is always read, so the photos that were read become pictures. A
+// photo that is added is a picture, unless nothing is read yet: it is never sent without the user's word.
+func addSources(o pageimport.Options, list []importSource, last int, files []string) ([]importSource, int, error) {
+	list = slices.Clone(list)
+	for _, f := range files {
+		if slices.ContainsFunc(list, func(s importSource) bool { return filepath.Clean(s.File) == filepath.Clean(f) }) {
+			continue
+		}
+		s, err := loadSource(o, f)
+		if err != nil {
+			return nil, 0, err
+		}
+		last++
+		s.file.ID = last
+		hasText := slices.ContainsFunc(list, func(x importSource) bool { return isText(x.File) })
+		switch {
+		case isText(f):
+			for i := range list {
+				if list[i].Role == pageimport.RoleRecipe && !isText(list[i].File) {
+					pictureRole(&list[i], list)
+				}
+			}
+			s.Role = pageimport.RoleRecipe
+		case !hasText && len(pageimport.Read(sourcesOf(list))) == 0:
+			s.Role = pageimport.RoleRecipe
+		default:
+			pictureRole(&s, list)
+		}
+		list = append(list, s)
+	}
+	for _, s := range list {
+		if !isText(s.File) && s.Role != pageimport.RoleRecipe {
+			if err := o.CheckPhoto(s.File); err != nil {
+				return nil, 0, err
+			}
+		}
+	}
+	return list, last, checkSources(list)
+}
+
+func (z *Zen) importFiles(id string, j importJob) ImportFiles {
+	r := ImportFiles{ID: id, Kind: string(pageimport.KindPhotos), Files: []ImportFile{},
+		Templates: pageimport.Templates(z.pageImport(j.root)), KeepOriginal: config.Load(z.globalPath, j.root).ImportKeepOriginal()}
+	for _, s := range j.sources {
+		f := s.file
+		f.Role, f.Step = s.Role, s.Step
+		if f.Kind == "text" {
+			r.Kind = string(pageimport.KindText)
+		}
+		r.Files = append(r.Files, f)
+	}
+	return r
+}
+
+func noImport() ImportFiles {
+	return ImportFiles{Files: []ImportFile{}, Templates: []pageimport.TemplateInfo{}}
+}
+
+// PickImport opens the file chooser for New from Photo or File… and keeps what was chosen. Photos alone are all
+// read; with a text file they are the dish photo and steps 1, 2, 3 and so on.
+func (z *Zen) PickImport() (r ImportFiles, err error) {
+	defer z.logImport("PickImport", &err)
+	r = noImport()
+	if err := requireImport(); err != nil {
+		return r, err
+	}
+	if err := z.s.CanImport(); err != nil {
+		return r, err
 	}
 	root := z.importRoot()
-	files, err := picker.PickFiles("New from Photo or File", append(slices.Clone(pageimport.PhotoExts), pageimport.TextExts...))
+	files, err := z.pickImport()
 	if err != nil || len(files) == 0 {
 		return r, err
 	}
@@ -195,36 +381,145 @@ func (z *Zen) PickImport() (r ImportFiles, err error) {
 	}
 	o := z.pageImport(root)
 	o.Cache = &pageimport.Cache{}
-	own, photos := pageimport.Split(files)
-	for _, f := range files {
-		file := ImportFile{Name: filepath.Base(f)}
-		if kind == pageimport.KindPhotos || slices.Contains(photos, f) {
-			// An attached photo is refused here, before the agent is asked, when it cannot be saved.
-			if slices.Contains(photos, f) {
-				if err := o.CheckPhoto(f); err != nil {
-					return ImportFiles{Files: []ImportFile{}, Templates: []pageimport.TemplateInfo{}}, err
-				}
-			}
-			b, err := o.Photo(f)
-			if err != nil {
-				return ImportFiles{Files: []ImportFile{}, Templates: []pageimport.TemplateInfo{}}, err
-			}
-			file.Photo = "data:image/jpeg;base64," + base64.StdEncoding.EncodeToString(b)
-		} else if _, err := os.Stat(f); err != nil {
-			return ImportFiles{Files: []ImportFile{}, Templates: []pageimport.TemplateInfo{}}, fmt.Errorf("%s could not be read.", file.Name)
+	j := &importJob{root: root, cache: o.Cache}
+	next := 0
+	for i, f := range files {
+		s, err := loadSource(o, f)
+		if err != nil {
+			return r, err
 		}
-		r.Files = append(r.Files, file)
+		j.lastID++
+		s.file.ID = j.lastID
+		switch {
+		case kind == pageimport.KindPhotos || isText(f):
+			s.Role = pageimport.RoleRecipe
+		case next == 0:
+			s.Role, next = pageimport.RoleDish, i+1
+		default:
+			s.Role, s.Step = pageimport.RoleStep, next
+			next++
+		}
+		if kind == pageimport.KindText && !isText(f) {
+			// A photo that cannot be saved is refused here, before the agent is asked.
+			if err := o.CheckPhoto(f); err != nil {
+				return r, err
+			}
+		}
+		j.sources = append(j.sources, s)
 	}
-	r.Kind = string(kind)
-	r.Templates = pageimport.Templates(o)
-	r.KeepOriginal = config.Load(z.globalPath, root).ImportKeepOriginal()
+	// The steps count from 1, whatever the place of the text file among the photos.
+	step := 0
+	for i := range j.sources {
+		if j.sources[i].Role == pageimport.RoleStep {
+			step++
+			j.sources[i].Step = step
+		}
+	}
 	z.imports.mu.Lock()
 	z.imports.next++
-	r.ID = fmt.Sprintf("import-%d", z.imports.next)
-	z.imports.jobs = map[string]*importJob{r.ID: {root: root, kind: kind, files: own, photos: photos, cache: o.Cache}}
+	id := fmt.Sprintf("import-%d", z.imports.next)
+	z.imports.jobs = map[string]*importJob{id: j}
+	r = z.importFiles(id, *j)
 	z.imports.mu.Unlock()
 	desktop.LogApp(slog.LevelInfo, "import chosen", "kind", r.Kind, "files", len(files))
 	return r, nil
+}
+
+// addImport adds files to the import id and gives the new list.
+func (z *Zen) addImport(id string, files []string) (ImportFiles, error) {
+	j, err := z.importJob(id)
+	if err != nil {
+		return noImport(), err
+	}
+	o := z.pageImport(j.root)
+	o.Cache = j.cache
+	list, last, err := addSources(o, j.sources, j.lastID, files)
+	if err != nil {
+		return noImport(), err
+	}
+	z.updateJob(id, func(j *importJob) { j.sources, j.lastID = list, last })
+	j.sources = list
+	desktop.LogApp(slog.LevelInfo, "import added", "files", len(files))
+	return z.importFiles(id, j), nil
+}
+
+// AddImportFiles opens the chooser again and appends what is picked, within the limits; all of it, or nothing.
+func (z *Zen) AddImportFiles(id string) (r ImportFiles, err error) {
+	defer z.logImport("AddImportFiles", &err)
+	if err := requireImport(); err != nil {
+		return noImport(), err
+	}
+	if _, err := z.importJob(id); err != nil {
+		return noImport(), err
+	}
+	files, err := z.pickImport()
+	if err != nil || len(files) == 0 {
+		return noImport(), err
+	}
+	return z.addImport(id, files)
+}
+
+// dropImport adds photos and text files dropped on the window to the open import. false means there is no import to
+// take them, so the drop is the window's.
+func (z *Zen) dropImport(files []string) bool {
+	z.imports.mu.Lock()
+	id := ""
+	for k := range z.imports.jobs {
+		id = k
+	}
+	z.imports.mu.Unlock()
+	if id == "" || len(files) == 0 || slices.ContainsFunc(files, func(f string) bool {
+		e := strings.ToLower(filepath.Ext(f))
+		return !slices.Contains(pageimport.PhotoExts, e) && !slices.Contains(pageimport.TextExts, e)
+	}) {
+		return false
+	}
+	r, err := z.addImport(id, files)
+	event := ImportDropped{ImportFiles: r}
+	if err != nil {
+		desktop.LogApp(slog.LevelWarn, "import call failed", "method", "drop")
+		event.Error = err.Error()
+	}
+	if z.events != nil {
+		z.events.Emit(eventImportFiles, event)
+	}
+	return true
+}
+
+// SetImportRoles is the list as the user has it: each file's role. A file that is not named is removed.
+func (z *Zen) SetImportRoles(id string, roles []ImportRole) (err error) {
+	defer z.logImport("SetImportRoles", &err)
+	if err := requireImport(); err != nil {
+		return err
+	}
+	j, err := z.importJob(id)
+	if err != nil {
+		return err
+	}
+	o := z.pageImport(j.root)
+	o.Cache = j.cache
+	list := []importSource{}
+	seen := map[int]bool{}
+	for _, r := range roles {
+		i := slices.IndexFunc(j.sources, func(s importSource) bool { return s.file.ID == r.ID })
+		if i < 0 || seen[r.ID] {
+			return errors.New("That file is not one of the chosen ones.")
+		}
+		seen[r.ID] = true
+		s := j.sources[i]
+		s.Role, s.Step = r.Role, r.Step
+		if !isText(s.File) && s.Role != pageimport.RoleRecipe {
+			if err := o.CheckPhoto(s.File); err != nil {
+				return err
+			}
+		}
+		list = append(list, s)
+	}
+	if err := checkSources(list); err != nil {
+		return err
+	}
+	z.updateJob(id, func(j *importJob) { j.sources = list })
+	return nil
 }
 
 // pageImport is what every import in the folder root has: the build's templates and plugins, and config.yml.
@@ -241,16 +536,10 @@ func (z *Zen) ImportTemplateFor(folder string) string {
 	return pageimport.DefaultTemplate(z.pageImport(root), strings.Trim(folder, "/"))
 }
 
-// importOptions are the engine's options for the job.
-func (z *Zen) importOptions(j importJob, o ImportOptions) (pageimport.Options, error) {
+// importOptions are the engine's options for a read of the job. Only the Recipe sources are in them.
+func (z *Zen) importOptions(j importJob, o ImportOptions) pageimport.Options {
 	out := z.pageImport(j.root)
-	out.Template, out.Files, out.Cache = o.Template, j.files, j.cache
-	if o.Dish >= 0 {
-		if o.Dish >= len(j.files) || j.kind != pageimport.KindPhotos {
-			return out, errors.New("Choose the dish photo among the photos.")
-		}
-		out.Dish = j.files[o.Dish]
-	}
+	out.Template, out.Files, out.Cache = o.Template, pageimport.Read(sourcesOf(j.sources)), j.cache
 	out.Problems = func(rel, text string) []string {
 		f, err := z.s.AssistFacts(rel, text, 0, 0)
 		if err != nil {
@@ -262,7 +551,7 @@ func (z *Zen) importOptions(j importJob, o ImportOptions) (pageimport.Options, e
 		}
 		return msgs
 	}
-	return out, nil
+	return out
 }
 
 func (z *Zen) importRequest(id string, o ImportOptions) (importJob, pageimport.Options, agents.Request, error) {
@@ -274,10 +563,12 @@ func (z *Zen) importRequest(id string, o ImportOptions) (importJob, pageimport.O
 	if err != nil {
 		return j, pageimport.Options{}, r, err
 	}
-	po, err := z.importOptions(j, o)
+	kind, err := pageimport.AcceptsSources(sourcesOf(j.sources))
 	if err != nil {
-		return j, po, r, err
+		return j, pageimport.Options{}, r, err
 	}
+	j.kind = kind
+	po := z.importOptions(j, o)
 	r, err = pageimport.Request(po)
 	return j, po, r, err
 }
@@ -306,7 +597,11 @@ func (z *Zen) ImportAllow(id string, o ImportOptions) (err error) {
 	if err != nil {
 		return err
 	}
-	if j.kind == pageimport.KindPhotos {
+	kind, err := pageimport.AcceptsSources(sourcesOf(j.sources))
+	if err != nil {
+		return err
+	}
+	if kind == pageimport.KindPhotos {
 		err = store.AllowImages(a)
 	} else {
 		err = store.Allow(a)
@@ -333,13 +628,23 @@ func (z *Zen) StartImport(id string, o ImportOptions) (run string, err error) {
 	if err != nil {
 		return "", err
 	}
-	photos := j.kind == pageimport.KindPhotos
+	kind, err := pageimport.AcceptsSources(sourcesOf(j.sources))
+	if err != nil {
+		return "", err
+	}
+	photos := kind == pageimport.KindPhotos
 	if photos && !a.TakesImages() {
 		return "", agents.ErrTextOnly
 	}
 	_, po, r, err := z.importRequest(id, o)
 	if err != nil {
 		return "", err
+	}
+	var read []int
+	for _, s := range j.sources {
+		if s.Role == pageimport.RoleRecipe {
+			read = append(read, s.file.ID)
+		}
 	}
 	if _, err := agents.Prompt(r); err != nil {
 		return "", err
@@ -359,7 +664,8 @@ func (z *Zen) StartImport(id string, o ImportOptions) (run string, err error) {
 	if !ok {
 		return "", errors.New("Zenmark is closing.")
 	}
-	z.updateJob(id, func(j *importJob) { j.run, j.options, j.draft = run, po, nil })
+	// The draft of an earlier read stays until this one has made its own.
+	z.updateJob(id, func(j *importJob) { j.run = run })
 	limits := z.agentLimits
 	go func() {
 		defer z.agentRuns.done(run)
@@ -383,18 +689,9 @@ func (z *Zen) StartImport(id string, o ImportOptions) (run string, err error) {
 			if err != nil {
 				return err
 			}
-			if len(j.photos) > 0 {
-				po.Attached, _ = pageimport.DefaultRoles(j.photos, "", d.Steps)
-				if err := pageimport.Attach(po, &d); err != nil {
-					return err
-				}
-				d.Check = append(d.Check, pageimport.LeftOut(po.Attached, d.Steps)...)
-			}
 			z.updateJob(id, func(j *importJob) {
 				if j.run == run {
-					j.options.Attached = po.Attached
-					j.options.CoverPicture = slices.ContainsFunc(d.Pictures, func(p pageimport.Picture) bool { return p.Role == pageimport.RoleCover })
-					j.draft = &d
+					j.options, j.kind, j.read, j.draft = po, kind, read, &d
 				}
 			})
 			return nil
@@ -436,9 +733,16 @@ func (z *Zen) ImportDraft(id string) (r ImportResult, err error) {
 	}
 	d := j.draft
 	r = ImportResult{Folder: d.Folder, Name: d.Name, Text: d.Text, Folders: d.Folders, Check: d.Check,
-		Pictures: []ImportPicture{}, Steps: d.Steps, StepHeading: d.StepHeading}
+		Checks: pageimport.Checks(j.options, *d), Pictures: []ImportPicture{}, Steps: d.Steps, StepHeading: d.StepHeading}
 	for _, p := range d.Pictures {
 		pic := ImportPicture{Photo: p.Photo, Box: p.Box, Role: p.Role, Step: p.Step, Alt: p.Alt}
+		at := p.Photo
+		if j.kind == pageimport.KindText {
+			at = 0
+		}
+		if at >= 0 && at < len(j.read) {
+			pic.Source = j.read[at]
+		}
 		if j.kind == pageimport.KindText {
 			b, err := j.options.DraftSource(p.Photo)
 			if err != nil {
@@ -464,7 +768,110 @@ func (z *Zen) ImportName(id, folder, name string) (r string, err error) {
 	if j.draft == nil || !slices.ContainsFunc(j.draft.Folders, func(f pageimport.Folder) bool { return f.Path == folder }) {
 		folder = ""
 	}
-	return pageimport.FreeName(j.options, folder, name), nil
+	o := z.savedOptions(j)
+	if j.draft != nil && slices.ContainsFunc(j.draft.Pictures, func(p pageimport.Picture) bool { return p.Role == pageimport.RoleCover }) {
+		o.CoverPicture = true
+	}
+	return pageimport.FreeName(o, folder, name), nil
+}
+
+// savedOptions are the options of the read with the pictures chosen now.
+func (z *Zen) savedOptions(j importJob) pageimport.Options {
+	o := j.options
+	image := slices.ContainsFunc(pageimport.Templates(o), func(t pageimport.TemplateInfo) bool { return t.ID == o.Template && t.Dish })
+	dish, attached := pageimport.SourcePictures(sourcesOf(j.sources), j.kind, image)
+	// A photo that was read and is now the dish photo is saved as a cover of its own.
+	if dish != "" && slices.Contains(o.Files, dish) {
+		attached, dish = append(attached, pageimport.Attached{File: dish, Role: pageimport.RoleCover}), ""
+	}
+	o.Dish, o.Attached = dish, nil
+	for _, a := range attached {
+		if a.Role != "" {
+			o.Attached = append(o.Attached, a)
+		}
+	}
+	o.CoverPicture = dish != "" || slices.ContainsFunc(o.Attached, func(a pageimport.Attached) bool { return a.Role == pageimport.RoleCover })
+	return o
+}
+
+// savedDraft is the draft to write: the found pictures the user keeps, then the chosen photos. A file that was
+// removed gives no picture and is not kept as an original.
+func savedDraft(j importJob, o *pageimport.Options, s ImportSave) pageimport.Draft {
+	present := func(file string) bool {
+		return slices.ContainsFunc(j.sources, func(x importSource) bool { return x.File == file })
+	}
+	covered := o.Dish != "" || slices.ContainsFunc(o.Attached, func(a pageimport.Attached) bool { return a.Role == pageimport.RoleCover })
+	var pictures []pageimport.Picture
+	for _, p := range s.Pictures {
+		at := p.Photo
+		if j.kind == pageimport.KindText {
+			at = 0
+		}
+		if p.Photo < 0 || at >= len(o.Files) || !present(o.Files[at]) {
+			continue
+		}
+		if covered && p.Role == pageimport.RoleCover {
+			continue
+		}
+		pictures = append(pictures, p)
+	}
+	if o.KeepOriginal && j.kind == pageimport.KindPhotos {
+		var files []string
+		moved := map[int]int{}
+		for i, f := range o.Files {
+			if present(f) {
+				moved[i] = len(files)
+				files = append(files, f)
+			}
+		}
+		if len(files) == 0 {
+			o.KeepOriginal = false
+		} else {
+			o.Files = files
+			for i := range pictures {
+				pictures[i].Photo = moved[pictures[i].Photo]
+			}
+		}
+	}
+	for i, a := range o.Attached {
+		pictures = append(pictures, pageimport.Picture{Photo: -1 - i, Box: [4]float64{0, 0, 1, 1}, Role: a.Role, Step: a.Step})
+	}
+	return pageimport.Draft{Folder: s.Folder, Name: s.Name, Text: s.Text, Pictures: pictures}
+}
+
+// FixImport makes a fix in the draft's text and works the checks out again. Nothing is written.
+func (z *Zen) FixImport(id string, f ImportFix) (r ImportFixed, err error) {
+	defer z.logImport("FixImport", &err)
+	r.Checks = []pageimport.Check{}
+	if err := requireImport(); err != nil {
+		return r, err
+	}
+	j, err := z.importJob(id)
+	if err != nil {
+		return r, err
+	}
+	if j.draft == nil {
+		return r, errors.New("Nothing has been read yet.")
+	}
+	d := *j.draft
+	if slices.ContainsFunc(d.Folders, func(x pageimport.Folder) bool { return x.Path == f.Folder }) {
+		d.Folder = f.Folder
+	}
+	if name := strings.TrimSpace(f.Name); name != "" && !strings.ContainsAny(name, `/\`) {
+		d.Name = name
+	}
+	r.Text = f.Text
+	switch {
+	case f.Field != "":
+		r.Text, err = pageimport.FixField(f.Text, f.Field, f.Value)
+	case f.Section != "":
+		r.Text, r.Line, err = pageimport.AddSection(j.options, f.Text, f.Section)
+	}
+	if err != nil {
+		return ImportFixed{Checks: []pageimport.Check{}}, err
+	}
+	r.Checks = pageimport.Recheck(j.options, d, r.Text)
+	return r, nil
 }
 
 // SaveImport writes the page and its pictures, or nothing, and returns the page's path. Keep the original is
@@ -481,13 +888,14 @@ func (z *Zen) SaveImport(id string, s ImportSave) (page string, err error) {
 	if j.draft == nil {
 		return "", errors.New("Nothing has been read yet.")
 	}
-	o := j.options
+	o := z.savedOptions(j)
 	o.KeepOriginal = s.KeepOriginal
+	draft := savedDraft(j, &o, s)
 	page, err = z.s.SaveImported(func(root string) (string, error) {
 		if root != j.root {
 			return "", errImportGone
 		}
-		return pageimport.SaveWithAttached(o, pageimport.Draft{Folder: s.Folder, Name: s.Name, Text: s.Text, Pictures: s.Pictures})
+		return pageimport.SaveWithAttached(o, draft)
 	})
 	if err != nil {
 		return "", err
@@ -500,7 +908,7 @@ func (z *Zen) SaveImport(id string, s ImportSave) (page string, err error) {
 			desktop.LogApp(slog.LevelWarn, "import: keep-original was not remembered")
 		}
 	}
-	desktop.LogApp(slog.LevelInfo, "import saved", "photos", len(j.files), "keep", s.KeepOriginal, "bytes", len(s.Text))
+	desktop.LogApp(slog.LevelInfo, "import saved", "photos", len(j.read), "keep", s.KeepOriginal, "bytes", len(s.Text))
 	return page, nil
 }
 

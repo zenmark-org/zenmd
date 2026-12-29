@@ -304,9 +304,9 @@ func TestOnlyRecipeSent(t *testing.T) {
 		return write(t, filepath.Join(dir, name), string(jpegBytes(t, picture(side, side))))
 	}
 	sources := []Source{
-		{File: colour("dish.jpg", 32), Role: RoleDish},
+		{File: colour("zzdish.jpg", 32), Role: RoleDish},
 		{File: colour("page1.jpg", 40), Role: RoleRecipe},
-		{File: colour("step.jpg", 48), Role: RoleStep, Step: 1},
+		{File: colour("zzstep.jpg", 48), Role: RoleStep, Step: 1},
 		{File: colour("unused.jpg", 56)},
 		{File: colour("page2.jpg", 64), Role: RoleRecipe},
 	}
@@ -315,7 +315,7 @@ func TestOnlyRecipeSent(t *testing.T) {
 		t.Fatalf("read: %v", files)
 	}
 	dish, attached := SourcePictures(sources, KindPhotos, true)
-	if filepath.Base(dish) != "dish.jpg" || len(attached) != 2 || attached[0].Role != RoleStep || attached[1].Role != "" {
+	if filepath.Base(dish) != "zzdish.jpg" || len(attached) != 2 || attached[0].Role != RoleStep || attached[1].Role != "" {
 		t.Fatalf("%s %+v", dish, attached)
 	}
 	// without a picture field, or with a text file, the dish photo is an attached cover
@@ -341,7 +341,7 @@ func TestOnlyRecipeSent(t *testing.T) {
 			t.Errorf("image %d is %d wide", i, cfg.Width)
 		}
 	}
-	for _, not := range []string{"dish.jpg", "step.jpg", "unused.jpg", "page1.jpg"} {
+	for _, not := range []string{"zzdish.jpg", "zzstep.jpg", "unused.jpg", "page1.jpg"} {
 		if strings.Contains(r.Text, not) {
 			t.Errorf("a file name is sent: %s", not)
 		}
