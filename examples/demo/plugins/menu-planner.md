@@ -18,3 +18,5 @@ shopping list.
 
 :::menu-planner{from=layouts}
 :::
+
+A recipe page has an **Add to menu** button under its title, which puts the recipe into a menu or starts a new one.

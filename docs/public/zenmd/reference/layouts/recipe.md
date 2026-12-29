@@ -38,6 +38,7 @@ page's H1.
 |---|---|---|---|
 | `ingredients` | text | `Ingredients` | The heading of the section shown beside the method. Upper and lower case don't matter. |
 | `category-cover` | `true`/`false` | `true` | A recipe with no picture of its own shows its category's picture. See [Pictures by name](landing.md#pictures-by-name). |
+| `add-to-menu` | `true`/`false` | `true` | An **Add to menu** button under the facts and labels, which puts the recipe into a menu. Needs the [menu-planner](../plugins/menu-planner.md) plugin. |
 
 For recipes in another language, name your own heading:
 
