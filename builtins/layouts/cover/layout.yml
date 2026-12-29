@@ -1,0 +1,26 @@
+id: cover
+version: 0.1.0
+description: First page of a book with its cover picture, title, author and table of contents
+category: pages
+template: layout.html
+css: [cover.css]
+fields:
+  cover:   { type: image, description: Picture of the book's cover }
+  tagline: { type: string, description: One line under the title }
+  author:  { type: string, description: Who wrote the book }
+  edition: { type: string, description: A short line such as 2027 }
+options:
+  contents: { type: bool, default: true, description: Show the table of contents }
+  depth:    { type: int, default: 2, description: "Levels of pages in the contents, 1 to 3" }
+structure:
+  fields:
+    cover: { type: image }
+  rules:
+    max-words: { words: 200, severity: suggestion }
+help:
+  summary: "The first page of a book: the cover picture, the title, a tagline, the author and an edition line, then the page's text as an introduction and a table of contents of the pages under this one in the sidebar (those it links to, or with nav children folder those of its folder). Frontmatter fields: cover, tagline, author and edition. Options: contents (false hides it) and depth (1 to 3 levels, 2 by default)."
+  snippets:
+    - title: A book's first page
+      markdown: "---\ntitle: My cookbook\nlayout: cover\nnav: { children: folder }\ntagline: Food for every day\nauthor: A. Cook\ncover: images/cover.png\n---\nWhy this book, in a few lines.\n"
+    - title: A deeper table of contents
+      markdown: "---\ntitle: My handbook\nlayout: { name: cover, depth: 3 }\nedition: \"2027\"\n---\nA short introduction. The contents list three levels.\n"

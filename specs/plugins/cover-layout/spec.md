@@ -1,6 +1,6 @@
 ---
 layout: spec
-status: draft
+status: done
 wave: 106
 depends-on: [core/layouts, ui/layout-categories]
 owns:
