@@ -30,7 +30,10 @@ type Crumb struct{ Title, Path string }
 type Link struct{ Title, Path string }
 
 // Child is a page under this one in the sidebar.
-type Child struct{ Title, Path, Summary string }
+type Child struct {
+	Title, Path, Summary string
+	Image                string // the URL of its picture, "" for none
+}
 
 // TOCItem is a heading of the page (h2 to h4) that has an id.
 type TOCItem struct {
@@ -95,6 +98,8 @@ type Data struct {
 	warn        func(string)
 	gloss       *Glossary
 	termPage    *TermPage
+	images      *Images
+	resolve     func(value string) (string, bool) // Input.Image
 }
 
 // Field returns the frontmatter field name, typed by its declaration in
@@ -125,7 +130,13 @@ func (d *Data) Children() []Child {
 	if !d.got {
 		d.got = true
 		if d.site != nil {
-			d.children = d.site.Children(d.Path)
+			// A copy: the site's own slice is left as it is.
+			d.children = append([]Child(nil), d.site.Children(d.Path)...)
+			for i, c := range d.children {
+				if c.Image == "" {
+					d.children[i].Image = d.picture(c.Path, d.childMeta(c.Path), (*Images).For)
+				}
+			}
 		}
 	}
 	return d.children
@@ -144,7 +155,10 @@ func (l *Layout) Apply(in Input) (Result, error) {
 	inner := in.Content
 	if l.tmpl != nil {
 		d := &Data{Title: in.Title, Path: in.Path, Content: template.HTML(in.Content), site: in.Site, options: opts,
-			frontmatter: in.Frontmatter, layoutOf: in.LayoutOf, warn: func(m string) { l.warnf(&res, "%s", m) }}
+			frontmatter: in.Frontmatter, layoutOf: in.LayoutOf, warn: func(m string) { l.warnf(&res, "%s", m) }, resolve: in.Image}
+		if s, ok := in.Site.(ImageSite); ok {
+			d.images = s.PageImages()
+		}
 		d.fields = l.fields(in, &res)
 		if in.Site != nil {
 			d.Breadcrumb = in.Site.Breadcrumb(in.Path)

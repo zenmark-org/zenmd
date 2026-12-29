@@ -3,7 +3,8 @@
 {{- range $i, $s := .Sections}}{{if and (lt $at 0) $s.Text (eq (lower $s.Text) $side)}}{{$at = $i}}{{end}}{{end -}}
 <div class="zl-recipe-pane">
 <article class="zl-recipe">
-  {{with .Field "cover"}}<img class="zl-recipe-cover" src="{{.}}" alt="">{{end}}
+  {{$cover := .OwnImage}}{{if .Option "category-cover"}}{{$cover = .Image}}{{end}}
+  {{with $cover}}<img class="zl-recipe-cover" src="{{.}}" alt="">{{end}}
   <header class="zl-recipe-head">
     <h1>{{.Title}}</h1>
     {{if or (.Field "servings") $prep $cook $level (.Field "cuisine")}}
