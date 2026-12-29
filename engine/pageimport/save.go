@@ -67,7 +67,7 @@ func exists(p string) bool {
 	return err == nil
 }
 
-// FreeName is name, or name-2, -3 and so on, so that neither the page nor its picture replaces a file of folder.
+// FreeName is name, or name-2, -3 and so on, so that neither the page nor its pictures replace a file of folder.
 func FreeName(o Options, folder, name string) string {
 	name = slug(name)
 	if folder == "" {
@@ -75,7 +75,8 @@ func FreeName(o Options, folder, name string) string {
 	}
 	dir := filepath.Join(o.Root, filepath.FromSlash(folder))
 	for n, c := 2, name; ; n++ {
-		if !exists(filepath.Join(dir, c+".md")) && (o.Dish == "" || !exists(filepath.Join(dir, filepath.FromSlash(coverPath(c))))) {
+		if !exists(filepath.Join(dir, c+".md")) && (o.Dish == "" || !exists(filepath.Join(dir, filepath.FromSlash(coverPath(c))))) &&
+			(!o.CoverPicture || !hasPicture(o.Root, folder, c)) {
 			return c
 		}
 		c = name + "-" + strconv.Itoa(n)
@@ -144,39 +145,10 @@ func plain(rel string, err error) error {
 // Save writes the draft's page and its pictures together, or nothing, and returns the page's path in the folder. No
 // file is replaced: a name that is taken gets -2. The folder must be a category and no link is followed.
 func Save(o Options, d Draft) (string, error) {
-	kind, err := Accepts(o.Files, o.Dish)
+	page, files, err := Files(o, d)
 	if err != nil {
 		return "", err
 	}
-	t, err := load(o)
-	if err != nil {
-		return "", err
-	}
-	folders, err := Folders(o)
-	if err != nil {
-		return "", err
-	}
-	if d.Folder == "" {
-		return "", errNoFolder
-	}
-	if !slices.ContainsFunc(folders, func(f Folder) bool { return f.Path == d.Folder }) {
-		return "", offList(d.Folder, folders)
-	}
-	clean, err := sitetemplates.PagePath(d.Name)
-	if err != nil {
-		return "", err
-	}
-	if strings.ContainsAny(d.Name, `/\`) || strings.Contains(clean, "/") {
-		return "", errors.New("the name is a file name, not a path")
-	}
-	if strings.TrimSpace(d.Text) == "" {
-		return "", errors.New("the page is empty")
-	}
-	name := FreeName(o, d.Folder, clean)
-	at := func(rel string) string { return path.Join(d.Folder, rel) }
-	page := at(name + ".md")
-	text := d.Text
-
 	var s saved
 	done := false
 	defer func() {
@@ -184,22 +156,69 @@ func Save(o Options, d Draft) (string, error) {
 			s.undo()
 		}
 	}()
+	for _, f := range files {
+		if err := s.write(o.Root, f.Path, f.data); err != nil {
+			return "", err
+		}
+	}
+	done = true
+	return page, nil
+}
+
+// Files are what Save would write, the page last, and the page's path. It writes nothing.
+func Files(o Options, d Draft) (string, []File, error) {
+	kind, err := Accepts(o.Files, o.Dish)
+	if err != nil {
+		return "", nil, err
+	}
+	t, err := load(o)
+	if err != nil {
+		return "", nil, err
+	}
+	folders, err := Folders(o)
+	if err != nil {
+		return "", nil, err
+	}
+	if d.Folder == "" {
+		return "", nil, errNoFolder
+	}
+	if !slices.ContainsFunc(folders, func(f Folder) bool { return f.Path == d.Folder }) {
+		return "", nil, offList(d.Folder, folders)
+	}
+	clean, err := sitetemplates.PagePath(d.Name)
+	if err != nil {
+		return "", nil, err
+	}
+	if strings.ContainsAny(d.Name, `/\`) || strings.Contains(clean, "/") {
+		return "", nil, errors.New("the name is a file name, not a path")
+	}
+	if strings.TrimSpace(d.Text) == "" {
+		return "", nil, errors.New("the page is empty")
+	}
+	o.CoverPicture = !o.NoPictures && hasCover(d.Pictures)
+	name := FreeName(o, d.Folder, clean)
+	at := func(rel string) string { return path.Join(d.Folder, rel) }
+	page := at(name + ".md")
+
+	files, text, err := pictureFiles(o, t, d, name, d.Text)
+	if err != nil {
+		return "", nil, err
+	}
+	add := func(rel string, b []byte) { files = append(files, File{Path: rel, Size: len(b), data: b}) }
 	if o.Dish != "" && t.image != "" {
 		b, err := o.photo(o.Dish)
 		if err != nil {
-			return "", err
+			return "", nil, err
 		}
 		if text, err = setField(text, t.image, coverPath(name)); err != nil {
-			return "", err
+			return "", nil, err
 		}
-		if err := s.write(o.Root, at(coverPath(name)), b); err != nil {
-			return "", err
-		}
+		add(at(coverPath(name)), b)
 	}
 	if o.KeepOriginal && kind == KindPhotos && t.source {
 		var photos []string
 		for _, f := range o.Files {
-			if o.Dish == "" || filepath.Clean(f) != filepath.Clean(o.Dish) {
+			if !o.isDish(f) {
 				photos = append(photos, f)
 			}
 		}
@@ -208,19 +227,19 @@ func Save(o Options, d Draft) (string, error) {
 			up = strings.Repeat("../", strings.Count(d.Folder, "/")+1)
 		}
 		var links []string
+		taken := map[string]bool{}
 		n := 1
 		for i, f := range photos {
 			b, err := o.photo(f)
 			if err != nil {
-				return "", err
+				return "", nil, err
 			}
 			file := name + ".jpg"
-			for ; exists(filepath.Join(o.Root, originals, file)); file = name + "-" + strconv.Itoa(n) + ".jpg" {
+			for ; taken[file] || exists(filepath.Join(o.Root, originals, file)); file = name + "-" + strconv.Itoa(n) + ".jpg" {
 				n++
 			}
-			if err := s.write(o.Root, originals+"/"+file, b); err != nil {
-				return "", err
-			}
+			taken[file] = true
+			add(originals+"/"+file, b)
 			label := "Original photo"
 			if len(photos) > 1 {
 				label += " " + strconv.Itoa(i+1)
@@ -233,14 +252,11 @@ func Save(o Options, d Draft) (string, error) {
 			source = strings.TrimSpace(own) + " — " + source
 		}
 		if text, err = setField(text, "source", source); err != nil {
-			return "", err
+			return "", nil, err
 		}
 	}
-	if err := s.write(o.Root, page, []byte(text)); err != nil {
-		return "", err
-	}
-	done = true
-	return page, nil
+	add(page, []byte(text))
+	return page, files, nil
 }
 
 // setField sets one frontmatter key of a page, leaving the other lines as they are.

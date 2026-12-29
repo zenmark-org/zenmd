@@ -54,6 +54,21 @@ type ImportResult struct {
 	Text    string              `json:"text"`
 	Folders []pageimport.Folder `json:"folders"`
 	Check   []string            `json:"check"`
+	// The pictures found (engine/import-images), and the page's numbered steps.
+	Pictures    []ImportPicture `json:"pictures"`
+	Steps       int             `json:"steps"`
+	StepHeading string          `json:"stepHeading"`
+}
+
+// ImportPicture is a picture of a draft. Src is its whole source as a data: address for a text file; for photos the
+// dialog has the photo already.
+type ImportPicture struct {
+	Photo int        `json:"photo"`
+	Box   [4]float64 `json:"box"`
+	Role  string     `json:"role"`
+	Step  int        `json:"step"`
+	Alt   string     `json:"alt"`
+	Src   string     `json:"src"`
 }
 
 // ImportSave is the page as the user checked it.
@@ -62,6 +77,8 @@ type ImportSave struct {
 	Name         string `json:"name"`
 	Text         string `json:"text"`
 	KeepOriginal bool   `json:"keepOriginal"`
+	// Pictures are the ones to save, with their roles as chosen.
+	Pictures []pageimport.Picture `json:"pictures,omitempty"`
 }
 
 type importJob struct {
@@ -359,6 +376,7 @@ func (z *Zen) StartImport(id string, o ImportOptions) (run string, err error) {
 			}
 			z.updateJob(id, func(j *importJob) {
 				if j.run == run {
+					j.options.CoverPicture = slices.ContainsFunc(d.Pictures, func(p pageimport.Picture) bool { return p.Role == pageimport.RoleCover })
 					j.draft = &d
 				}
 			})
@@ -400,7 +418,20 @@ func (z *Zen) ImportDraft(id string) (r ImportResult, err error) {
 		return r, errors.New("Nothing has been read yet.")
 	}
 	d := j.draft
-	return ImportResult{Folder: d.Folder, Name: d.Name, Text: d.Text, Folders: d.Folders, Check: d.Check}, nil
+	r = ImportResult{Folder: d.Folder, Name: d.Name, Text: d.Text, Folders: d.Folders, Check: d.Check,
+		Pictures: []ImportPicture{}, Steps: d.Steps, StepHeading: d.StepHeading}
+	for _, p := range d.Pictures {
+		pic := ImportPicture{Photo: p.Photo, Box: p.Box, Role: p.Role, Step: p.Step, Alt: p.Alt}
+		if j.kind == pageimport.KindText {
+			b, err := j.options.PictureSource(p.Photo)
+			if err != nil {
+				return ImportResult{}, err
+			}
+			pic.Src = "data:image/jpeg;base64," + base64.StdEncoding.EncodeToString(b)
+		}
+		r.Pictures = append(r.Pictures, pic)
+	}
+	return r, nil
 }
 
 // ImportName is the name the page would get in folder: name, or name-2 and so on when it is taken.
@@ -439,7 +470,7 @@ func (z *Zen) SaveImport(id string, s ImportSave) (page string, err error) {
 		if root != j.root {
 			return "", errImportGone
 		}
-		return pageimport.Save(o, pageimport.Draft{Folder: s.Folder, Name: s.Name, Text: s.Text})
+		return pageimport.Save(o, pageimport.Draft{Folder: s.Folder, Name: s.Name, Text: s.Text, Pictures: s.Pictures})
 	})
 	if err != nil {
 		return "", err

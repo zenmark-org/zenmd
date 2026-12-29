@@ -3,7 +3,7 @@
 // panel's first-use dialog, the page's own renderer and image zoom. Go keeps the files and the draft under files.id;
 // closing the dialog drops them.
 import type { AgentInfo, AgentOutput } from "../api";
-import type { Api, ImportDraft, ImportFiles, ImportOptions } from "../api";
+import type { Api, ImportDraft, ImportFiles, ImportOptions, ImportSave } from "../api";
 import { AGENT_NOT_ALLOWED, button, confirmAgentUse, confirmDialog, el, mountPage } from "@zenmd/kit";
 import { installImageZoom, type ImageZoom } from "@zenmd/runtime/zoom/zoom";
 import "./importpage.css";
@@ -20,6 +20,30 @@ export type ImportPageOptions = {
 };
 
 export type ImportPageDialog = { el: HTMLElement; close(): void };
+
+/** A picture found (engine/import-images): where it is in a photo, and what it is for. "" is not used. */
+type Picture = { photo: number; box: number[]; role: string; step: number; alt: string; src?: string };
+type Draft = ImportDraft & { pictures?: Picture[]; steps?: number; stepHeading?: string };
+type Found = { picture: Picture; on: boolean; value: string }; // value: "cover", "step3" or "none"
+
+/** The picture cut out of its source with CSS: no file is made before Save. */
+function crop(src: string, [left, top, width, height]: number[], alt: string): HTMLElement {
+  const frame = el("span", "zen-import-crop");
+  const img = el("img");
+  const percent = (v: number) => `${Math.round(v * 1e6) / 1e4}%`;
+  img.alt = alt;
+  img.dataset.zenNozoom = "";
+  img.style.width = percent(1 / width);
+  img.style.left = percent(-left / width);
+  img.style.top = percent(-top / height);
+  frame.style.aspectRatio = "4 / 3";
+  img.addEventListener("load", () => {
+    if (img.naturalWidth) frame.style.aspectRatio = `${width * img.naturalWidth} / ${height * img.naturalHeight}`;
+  });
+  img.src = src;
+  frame.append(img);
+  return frame;
+}
 
 type State = "setup" | "reading" | "failed" | "ready" | "saving";
 
@@ -41,7 +65,8 @@ export function openImportPage(opts: ImportPageOptions): ImportPageDialog {
   let early: AgentOutput[] = []; // events that came before the request's id did
   let turn = 0; // of reading: a later one, or closing, makes an earlier one's results stale
   let stopped = false;
-  let draft: ImportDraft | null = null;
+  let draft: Draft | null = null;
+  let found: Found[] = [];
   let wanted = ""; // the name asked for, before a taken one got -2
   let text = "";
   let source = false;
@@ -118,6 +143,84 @@ export function openImportPage(opts: ImportPageOptions): ImportPageDialog {
     original.append(photoBox, pager, role);
   } else {
     original.append(el("p", "zen-import-file", files.files.map((f) => f.name).join(", ")));
+  }
+
+  // The pictures found, under the original.
+  const pictureList = el("ul", "zen-import-pictures");
+  pictureList.setAttribute("aria-label", "Pictures");
+  original.append(pictureList);
+  const sourceOf = (p: Picture) => p.src || files.files[p.photo]?.photo || "";
+
+  function listPictures(): void {
+    const dishCover = photos && dish >= 0 && chosen()?.dish === true;
+    const selects: HTMLSelectElement[] = [];
+    pictureList.replaceChildren(...found.map((f, i) => {
+      const card = el("li", "zen-import-picture");
+      const label = el("label", "zen-choice");
+      const tick = el("input");
+      tick.type = "checkbox";
+      tick.checked = f.on;
+      tick.addEventListener("change", () => {
+        f.on = tick.checked;
+        void render();
+      });
+      label.append(tick, crop(sourceOf(f.picture), f.picture.box, f.picture.alt));
+      const pick = el("select", "zen-field");
+      pick.setAttribute("aria-label", `Role of picture ${i + 1}: ${f.picture.alt}`);
+      const cover = option("cover", "Cover");
+      cover.disabled = dishCover;
+      pick.append(cover, ...Array.from({ length: draft?.steps ?? 0 }, (_, n) => option(`step${n + 1}`, `Step ${n + 1}`)), option("none", "Not used"));
+      pick.value = f.value;
+      pick.addEventListener("change", () => {
+        f.value = pick.value;
+        // A page has one cover.
+        if (f.value === "cover") {
+          found.forEach((other, j) => {
+            if (other !== f && other.value === "cover") other.value = selects[j].value = "none";
+          });
+        }
+        void render();
+      });
+      selects.push(pick);
+      card.append(label, pick);
+      return card;
+    }));
+  }
+
+  /** The ticked pictures with a role, as they are saved. */
+  const chosenPictures = () => found.filter((f) => f.on && f.value !== "none").map(({ picture: p, value }) => ({
+    photo: p.photo,
+    box: p.box,
+    role: value === "cover" ? "cover" : "step",
+    step: value === "cover" ? 0 : Number(value.slice("step".length)),
+    alt: p.alt,
+  }));
+
+  /** The items of the numbered lists under the steps' heading, else of the first one. */
+  function stepItems(box: HTMLElement): Element[] {
+    const wanted = (draft?.stepHeading ?? "").toLowerCase();
+    const heading = Array.from(box.querySelectorAll("h2")).find((h) => h.textContent?.replace(/[#¶]/g, "").trim().toLowerCase() === wanted);
+    const items: Element[] = [];
+    for (let at = heading?.nextElementSibling; at && at.tagName !== "H2"; at = at.nextElementSibling) {
+      if (at.tagName === "OL") items.push(...Array.from(at.children));
+    }
+    return items.length > 0 ? items : Array.from(box.querySelector("ol")?.children ?? []);
+  }
+
+  /** The pictures where they will be in the page: they are not on disk yet. */
+  function placePictures(box: HTMLElement): void {
+    const items = stepItems(box);
+    for (const p of chosenPictures()) {
+      const f = found.find((x) => x.picture.photo === p.photo && x.picture.box === p.box)!;
+      const picture = crop(sourceOf(f.picture), p.box, p.alt);
+      picture.classList.add("zen-import-placed");
+      if (p.role === "step") items[p.step - 1]?.append(picture);
+      else {
+        const title = box.querySelector("h1");
+        if (title) title.after(picture);
+        else box.prepend(picture);
+      }
+    }
   }
 
   // The page, on the right.
@@ -212,6 +315,7 @@ export function openImportPage(opts: ImportPageOptions): ImportPageDialog {
     role.hidden = !before || !photos || !chosen()?.dish;
     keepRow.hidden = keep.hidden = !photos || !chosen()?.original;
     keepNote.hidden = !keepBox.checked;
+    pictureList.hidden = !after || found.length === 0;
     stream.hidden = state !== "reading";
     checkHead.hidden = check.hidden = !after || check.childElementCount === 0;
     sourceToggle.hidden = !after;
@@ -309,7 +413,7 @@ export function openImportPage(opts: ImportPageOptions): ImportPageDialog {
   const off = api.on("agent:output", onOutput);
 
   async function finish(mine: number): Promise<void> {
-    let d: ImportDraft;
+    let d: Draft;
     try {
       d = await api.importDraft(files.id);
     } catch (err) {
@@ -329,6 +433,12 @@ export function openImportPage(opts: ImportPageOptions): ImportPageDialog {
       li.append(el("span", "zen-problem-dot"), el("span", undefined, line));
       return li;
     }));
+    found = (d.pictures ?? []).map((picture) => ({
+      picture,
+      on: true,
+      value: picture.role === "cover" ? "cover" : picture.role === "step" ? `step${picture.step}` : "none",
+    }));
+    listPictures();
     state = "ready";
     source = false;
     update();
@@ -350,6 +460,7 @@ export function openImportPage(opts: ImportPageOptions): ImportPageDialog {
           if (/images(\/|%2F)/i.test(img.getAttribute("src") ?? "")) img.src = files.files[dish].photo;
         }
       }
+      placePictures(box);
       box.addEventListener("click", (ev) => {
         if ((ev.target as Element | null)?.closest?.("a")) ev.preventDefault();
       });
@@ -400,12 +511,14 @@ export function openImportPage(opts: ImportPageOptions): ImportPageDialog {
     error.textContent = "";
     update();
     try {
-      const path = await api.saveImport(files.id, {
+      const page: ImportSave & { pictures: Omit<Picture, "src">[] } = {
         folder: folderPick.value,
         name: name.value.trim(),
         text,
         keepOriginal: !keep.hidden && keepBox.checked,
-      });
+        pictures: chosenPictures(),
+      };
+      const path = await api.saveImport(files.id, page);
       close(true);
       opts.onSaved(path);
     } catch (err) {

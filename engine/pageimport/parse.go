@@ -13,6 +13,7 @@ import (
 
 	"github.com/zenmark-org/zenmd/engine/agents"
 	"github.com/zenmark-org/zenmd/engine/session"
+	"github.com/zenmark-org/zenmd/engine/sitetemplates"
 	"github.com/zenmark-org/zenmd/engine/structure"
 )
 
@@ -125,6 +126,34 @@ func Parse(o Options, answer string) (Draft, error) {
 		d.Folder = findFolder(folders, s)
 	}
 
+	d.StepHeading = stepHeading(t)
+	steps, _ := findSteps(body, d.StepHeading)
+	d.Steps = len(steps)
+	if !o.NoPictures {
+		var found []Picture
+		var notes []string
+		if kind == KindText {
+			if found, notes, err = textPictures(o, d.StepHeading); err != nil {
+				return d, err
+			}
+		} else {
+			raw, ok := fm["_pictures"]
+			if !ok && !slices.ContainsFunc(t.page.Fields, func(f sitetemplates.PageField) bool { return f.Name == "pictures" }) {
+				raw = fm["pictures"]
+			}
+			var sent []int
+			for i, f := range o.Files {
+				if !o.isDish(f) {
+					sent = append(sent, i)
+				}
+			}
+			found, notes = answerPictures(raw, sent)
+		}
+		d.Check = append(d.Check, notes...)
+		d.Pictures = assign(o, t, found, &d)
+	}
+	o.CoverPicture = hasCover(d.Pictures)
+
 	name := o.Name
 	if name == "" {
 		name = title
@@ -153,6 +182,43 @@ func Parse(o Options, answer string) (Draft, error) {
 	}
 	check(o, t, rel, &d)
 	return d, nil
+}
+
+// assign settles the roles: a dish photo keeps the cover, there is one cover, a step must be on the page, and a
+// picture that cannot be cut out is dropped.
+func assign(o Options, t template, found []Picture, d *Draft) []Picture {
+	note := func(s string) {
+		if !slices.Contains(d.Check, s) {
+			d.Check = append(d.Check, s)
+		}
+	}
+	out := []Picture{}
+	cover := false
+	for _, p := range found {
+		if p.Role == RoleCover && o.Dish != "" && t.image != "" {
+			if p.Step == 0 {
+				continue
+			}
+			p.Role = RoleStep
+		}
+		switch {
+		case p.Role == RoleCover && cover:
+			note("A page has one cover picture: another one is not used.")
+			p.Role = ""
+		case p.Role == RoleCover:
+			cover, p.Step = true, 0
+		case p.Role == RoleStep && p.Step > d.Steps:
+			note(fmt.Sprintf("A picture is not used: the page has no step %d.", p.Step))
+			p.Role, p.Step = "", 0
+		}
+		if _, err := o.cut(p); err != nil {
+			note("A picture was left out: " + err.Error() + ".")
+			cover = cover && p.Role != RoleCover
+			continue
+		}
+		out = append(out, p)
+	}
+	return out
 }
 
 // OffList is the refusal of a folder that is not a category.

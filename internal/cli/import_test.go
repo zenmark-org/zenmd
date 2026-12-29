@@ -209,3 +209,59 @@ func must[T any](v T, err error) T {
 	}
 	return v
 }
+
+func TestImportPictures(t *testing.T) {
+	e := newImportEnv(t)
+	answer := strings.Replace(importAnswer, "_folder: Soups", "_folder: Soups\n_pictures:\n  - {photo: 0, box: [0, 0, 1, 1], role: cover, alt: Soup}\n  - {photo: 0, box: [0, 0, 0.5, 0.5], role: step, step: 2, alt: Cooking}", 1)
+	line := `{"type":"result","is_error":false,"result":"` + strings.NewReplacer(`\`, `\\`, `"`, `\"`, "\n", `\n`).Replace(answer) + `"}`
+	e.put(e.answer, line+"\n")
+	e.script("claude", "cat > '"+e.input+"'\ncat '"+e.answer+"'\n")
+	e.config("agents:\n  default: c\n  commands:\n    c: { preset: claude }\n")
+	t.Setenv("PATH", e.bin+string(os.PathListSeparator)+os.Getenv("PATH"))
+	const dir = "assets/images/recipes/soups/"
+
+	code, out, errText := e.run(e.photo("page.jpg"), "--dry-run", "--yes")
+	if code != 0 {
+		t.Fatalf("%d %q %q", code, out, errText)
+	}
+	for _, want := range []string{dir + "bean-soup.jpeg (", dir + "bean-soup-2.jpeg (", "recipes/soups/bean-soup.md (", " bytes)"} {
+		if !strings.Contains(out, want) {
+			t.Errorf("dry run lacks %q:\n%s", want, out)
+		}
+	}
+	if _, err := os.Stat(filepath.Join(e.root, "recipes/soups/bean-soup.md")); err == nil {
+		t.Fatal("--dry-run wrote")
+	}
+	if _, err := os.Stat(filepath.Join(e.root, dir, "bean-soup.jpeg")); err == nil {
+		t.Fatal("--dry-run wrote a picture")
+	}
+
+	code, out, errText = e.run(e.photo("page.jpg"), "--save", "--no-images", "--yes", "--name", "plain")
+	if code != 0 || out != "recipes/soups/plain.md\n" {
+		t.Fatalf("%d %q %q", code, out, errText)
+	}
+	if strings.Contains(e.sent(), "_pictures") {
+		t.Error("--no-images asked for pictures")
+	}
+	if m, _ := filepath.Glob(filepath.Join(e.root, dir, "plain*")); len(m) > 0 {
+		t.Errorf("--no-images wrote %v", m)
+	}
+
+	code, out, errText = e.run(e.photo("page.jpg"), "--save", "--yes")
+	if code != 0 || out != "recipes/soups/bean-soup.md\n" {
+		t.Fatalf("%d %q %q", code, out, errText)
+	}
+	for _, f := range []string{"bean-soup.jpeg", "bean-soup-2.jpeg"} {
+		if _, err := os.Stat(filepath.Join(e.root, dir, f)); err != nil {
+			t.Error(err)
+		}
+	}
+	var checkOut, checkErr bytes.Buffer
+	code = Run([]string{"check", "--severity", "suggestion"}, e.root, &checkOut, &checkErr, nil, nil, nil, nil)
+	if code != 0 || strings.Contains(checkOut.String(), "recipes/soups/bean-soup.md") {
+		t.Errorf("check: %d\n%s%s", code, checkOut.String(), checkErr.String())
+	}
+	if _, out, _ := e.run("--help"); !strings.Contains(out, "--no-images") || !strings.Contains(out, "--dry-run") {
+		t.Errorf("help: %s", out)
+	}
+}

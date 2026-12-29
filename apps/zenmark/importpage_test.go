@@ -13,6 +13,7 @@ import (
 	"testing"
 
 	"github.com/zenmark-org/zenmd/engine/agents"
+	"github.com/zenmark-org/zenmd/engine/pageimport"
 )
 
 type importDialogs struct {
@@ -195,5 +196,45 @@ func TestNotLogged(t *testing.T) {
 	}
 	if !strings.Contains(s, "import") {
 		t.Errorf("no outcome logged:\n%s", s)
+	}
+}
+
+func TestImportTextPictures(t *testing.T) {
+	z, ev, _, d := importZen(t, appAnswer)
+	dir := t.TempDir()
+	var b bytes.Buffer
+	jpeg.Encode(&b, image.NewRGBA(image.Rect(0, 0, 40, 20)), nil)
+	os.WriteFile(filepath.Join(dir, "a.jpg"), b.Bytes(), 0o644)
+	p := filepath.Join(dir, "stew.md")
+	os.WriteFile(p, []byte("![A stew](a.jpg)\n\n## Method\n\n1. Cook.\n"), 0o644)
+	d.files = []string{p}
+	got, err := z.PickImport()
+	if err != nil {
+		t.Fatal(err)
+	}
+	o := ImportOptions{Template: "recipe", Dish: -1}
+	if err := z.ImportAllow(got.ID, o); err != nil {
+		t.Fatal(err)
+	}
+	run, err := z.StartImport(got.ID, o)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, errText := finished(t, ev, run); errText != "" {
+		t.Fatal(errText)
+	}
+	dr, err := z.ImportDraft(got.ID)
+	if err != nil || len(dr.Pictures) != 1 || dr.Pictures[0].Role != "cover" || dr.Steps != 1 || dr.StepHeading != "Method" ||
+		!strings.HasPrefix(dr.Pictures[0].Src, "data:image/jpeg;base64,") {
+		t.Fatalf("%+v %v", dr, err)
+	}
+	pic := dr.Pictures[0]
+	_, err = z.SaveImport(got.ID, ImportSave{Folder: dr.Folder, Name: dr.Name, Text: dr.Text,
+		Pictures: []pageimport.Picture{{Photo: pic.Photo, Box: pic.Box, Role: "step", Step: 1, Alt: pic.Alt}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(filepath.Join(z.s.Workspace().Root, "assets/images/recipes/soups/secret-stew-1.jpeg")); err != nil {
+		t.Error(err)
 	}
 }
