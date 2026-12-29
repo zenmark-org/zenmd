@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | draft |
+| Status | done |
 | Target version | 0.11.0 |
 | Branch | `feature/plugins-add-to-menu` |
 | Wave | 109 |
