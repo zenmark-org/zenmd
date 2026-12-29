@@ -1,0 +1,550 @@
+[
+ {
+  "name": "same unit adds up",
+  "in": [
+   {
+    "line": "120 g lentils",
+    "from": "A",
+    "data": {
+     "i": "lentil",
+     "n": "lentils",
+     "u": "g",
+     "lo": 120
+    }
+   },
+   {
+    "line": "80 g lentils",
+    "from": "B",
+    "data": {
+     "i": "lentil",
+     "n": "lentils",
+     "u": "g",
+     "lo": 80
+    }
+   }
+  ],
+  "want": [
+   {
+    "text": "200 g lentils",
+    "from": [
+     "A",
+     "B"
+    ]
+   }
+  ]
+ },
+ {
+  "name": "litres and millilitres",
+  "in": [
+   {
+    "line": "1 l water",
+    "from": "A",
+    "data": {
+     "i": "water",
+     "n": "water",
+     "u": "l",
+     "lo": 1
+    }
+   },
+   {
+    "line": "500 ml water",
+    "from": "B",
+    "data": {
+     "i": "water",
+     "n": "water",
+     "u": "ml",
+     "lo": 500
+    }
+   }
+  ],
+  "want": [
+   {
+    "text": "1.5 l water",
+    "from": [
+     "A",
+     "B"
+    ]
+   }
+  ]
+ },
+ {
+  "name": "counts take the plural",
+  "in": [
+   {
+    "line": "1 onion",
+    "from": "A",
+    "data": {
+     "i": "onion",
+     "n": "onion",
+     "lo": 1
+    }
+   },
+   {
+    "line": "2 onions",
+    "from": "B",
+    "data": {
+     "i": "onion",
+     "n": "onions",
+     "lo": 2
+    }
+   }
+  ],
+  "want": [
+   {
+    "text": "3 onions",
+    "from": [
+     "A",
+     "B"
+    ]
+   }
+  ]
+ },
+ {
+  "name": "different families stay apart",
+  "in": [
+   {
+    "line": "2 tbsp oil",
+    "from": "A",
+    "data": {
+     "i": "oil",
+     "n": "oil",
+     "u": "tbsp",
+     "lo": 2
+    }
+   },
+   {
+    "line": "14 g oil",
+    "from": "B",
+    "data": {
+     "i": "oil",
+     "n": "oil",
+     "u": "g",
+     "lo": 14
+    }
+   }
+  ],
+  "want": [
+   {
+    "text": "2 tbsp oil",
+    "from": [
+     "A"
+    ]
+   },
+   {
+    "text": "14 g oil",
+    "from": [
+     "B"
+    ]
+   }
+  ]
+ },
+ {
+  "name": "a decimal comma",
+  "in": [
+   {
+    "line": "1,5 l water",
+    "from": "A",
+    "data": {
+     "i": "water",
+     "n": "water",
+     "u": "l",
+     "lo": 1.5,
+     "c": true
+    }
+   },
+   {
+    "line": "1.25 l water",
+    "from": "B",
+    "data": {
+     "i": "water",
+     "n": "water",
+     "u": "l",
+     "lo": 1.25
+    }
+   }
+  ],
+  "want": [
+   {
+    "text": "2,75 l water",
+    "from": [
+     "A",
+     "B"
+    ]
+   }
+  ]
+ },
+ {
+  "name": "a range stays a range",
+  "in": [
+   {
+    "line": "2-3 carrots",
+    "from": "A",
+    "data": {
+     "i": "carrot",
+     "n": "carrots",
+     "lo": 2,
+     "hi": 3
+    }
+   },
+   {
+    "line": "1 carrot",
+    "from": "B",
+    "data": {
+     "i": "carrot",
+     "n": "carrot",
+     "lo": 1
+    }
+   }
+  ],
+  "want": [
+   {
+    "text": "3–4 carrots",
+    "from": [
+     "A",
+     "B"
+    ]
+   }
+  ]
+ },
+ {
+  "name": "grams become kilograms",
+  "in": [
+   {
+    "line": "600 g flour",
+    "from": "A",
+    "data": {
+     "i": "flour",
+     "n": "flour",
+     "u": "g",
+     "lo": 600
+    }
+   },
+   {
+    "line": "650 g flour",
+    "from": "B",
+    "data": {
+     "i": "flour",
+     "n": "flour",
+     "u": "g",
+     "lo": 650
+    }
+   }
+  ],
+  "want": [
+   {
+    "text": "1.25 kg flour",
+    "from": [
+     "A",
+     "B"
+    ]
+   }
+  ]
+ },
+ {
+  "name": "cups",
+  "in": [
+   {
+    "line": "1 cup milk",
+    "from": "A",
+    "data": {
+     "i": "milk",
+     "n": "milk",
+     "u": "cup",
+     "lo": 1
+    }
+   },
+   {
+    "line": "2 cups milk",
+    "from": "B",
+    "data": {
+     "i": "milk",
+     "n": "milk",
+     "u": "cup",
+     "lo": 2
+    }
+   }
+  ],
+  "want": [
+   {
+    "text": "3 cups milk",
+    "from": [
+     "A",
+     "B"
+    ]
+   }
+  ]
+ },
+ {
+  "name": "a second measure is left out of a sum",
+  "in": [
+   {
+    "line": "2 tsp (9 g) extra-virgin olive oil",
+    "from": "A",
+    "data": {
+     "i": "extra-virgin olive oil",
+     "n": "extra-virgin olive oil",
+     "u": "tsp",
+     "lo": 2
+    }
+   },
+   {
+    "line": "4 tsp (18 g) extra-virgin olive oil",
+    "from": "B",
+    "data": {
+     "i": "extra-virgin olive oil",
+     "n": "extra-virgin olive oil",
+     "u": "tsp",
+     "lo": 4
+    }
+   }
+  ],
+  "want": [
+   {
+    "text": "6 tsp extra-virgin olive oil",
+    "from": [
+     "A",
+     "B"
+    ]
+   }
+  ]
+ },
+ {
+  "name": "spoons",
+  "in": [
+   {
+    "line": "1 tbsp oil",
+    "from": "A",
+    "data": {
+     "i": "oil",
+     "n": "oil",
+     "u": "tbsp",
+     "lo": 1
+    }
+   },
+   {
+    "line": "1 tsp oil",
+    "from": "B",
+    "data": {
+     "i": "oil",
+     "n": "oil",
+     "u": "tsp",
+     "lo": 1
+    }
+   }
+  ],
+  "want": [
+   {
+    "text": "4 tsp oil",
+    "from": [
+     "A",
+     "B"
+    ]
+   }
+  ]
+ },
+ {
+  "name": "thirds",
+  "in": [
+   {
+    "line": "⅓ cup rice",
+    "from": "A",
+    "data": {
+     "i": "rice",
+     "n": "rice",
+     "u": "cup",
+     "lo": 0.33333333
+    }
+   },
+   {
+    "line": "⅓ cup rice",
+    "from": "B",
+    "data": {
+     "i": "rice",
+     "n": "rice",
+     "u": "cup",
+     "lo": 0.33333333
+    }
+   }
+  ],
+  "want": [
+   {
+    "text": "⅔ cup rice",
+    "from": [
+     "A",
+     "B"
+    ]
+   }
+  ]
+ },
+ {
+  "name": "case and plural",
+  "in": [
+   {
+    "line": "1 tbsp (15 ml) lemon juice",
+    "from": "A",
+    "data": {
+     "i": "lemon juice",
+     "n": "lemon juice",
+     "u": "tbsp",
+     "lo": 1
+    }
+   },
+   {
+    "line": "2 tbsp (30 ml) Lemon juice",
+    "from": "B",
+    "data": {
+     "i": "lemon juice",
+     "n": "Lemon juice",
+     "u": "tbsp",
+     "lo": 2
+    }
+   }
+  ],
+  "want": [
+   {
+    "text": "3 tbsp lemon juice",
+    "from": [
+     "A",
+     "B"
+    ]
+   }
+  ]
+ },
+ {
+  "name": "no amount merges by name",
+  "in": [
+   {
+    "line": "black pepper",
+    "from": "A",
+    "data": {
+     "i": "black pepper",
+     "n": "black pepper"
+    }
+   },
+   {
+    "line": "Black pepper",
+    "from": "B",
+    "data": {
+     "i": "black pepper",
+     "n": "Black pepper"
+    }
+   }
+  ],
+  "want": [
+   {
+    "text": "black pepper",
+    "from": [
+     "A",
+     "B"
+    ]
+   }
+  ]
+ },
+ {
+  "name": "cloves",
+  "in": [
+   {
+    "line": "1 garlic clove",
+    "from": "A",
+    "data": {
+     "i": "garlic clove",
+     "n": "garlic clove",
+     "lo": 1
+    }
+   },
+   {
+    "line": "2 garlic cloves",
+    "from": "B",
+    "data": {
+     "i": "garlic clove",
+     "n": "garlic cloves",
+     "lo": 2
+    }
+   }
+  ],
+  "want": [
+   {
+    "text": "3 garlic cloves",
+    "from": [
+     "A",
+     "B"
+    ]
+   }
+  ]
+ },
+ {
+  "name": "an unclear amount never merges",
+  "in": [
+   {
+    "line": "1.500 g flour",
+    "from": "A",
+    "data": {
+     "i": "1.500 g flour",
+     "n": "1.500 g flour",
+     "w": true
+    }
+   },
+   {
+    "line": "1.500 g flour",
+    "from": "B",
+    "data": {
+     "i": "1.500 g flour",
+     "n": "1.500 g flour",
+     "w": true
+    }
+   }
+  ],
+  "want": [
+   {
+    "text": "1.500 g flour",
+    "from": [
+     "A"
+    ]
+   },
+   {
+    "text": "1.500 g flour",
+    "from": [
+     "B"
+    ]
+   }
+  ]
+ },
+ {
+  "name": "a count and a weight stay apart",
+  "in": [
+   {
+    "line": "300 g tomatoes",
+    "from": "A",
+    "data": {
+     "i": "tomato",
+     "n": "tomatoes",
+     "u": "g",
+     "lo": 300
+    }
+   },
+   {
+    "line": "1 tomato",
+    "from": "B",
+    "data": {
+     "i": "tomato",
+     "n": "tomato",
+     "lo": 1
+    }
+   }
+  ],
+  "want": [
+   {
+    "text": "300 g tomatoes",
+    "from": [
+     "A"
+    ]
+   },
+   {
+    "text": "1 tomato",
+    "from": [
+     "B"
+    ]
+   }
+  ]
+ }
+]
