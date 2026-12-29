@@ -24,9 +24,11 @@ has these layouts, grouped by what they are for.
 | Layout | For |
 |---|---|
 | [article](article.md) | the reading view, the default |
+| [cover](cover.md) | a book's first page: the cover picture, title, author and the table of contents |
 | [landing](landing.md) | the home page of a folder, with cards for its pages; this page uses it |
 | [post](post.md) | blog posts, with a cover, date, author and tags |
 | [recipe](recipe.md) | recipes, with servings and times, and the ingredients beside the method |
+| [technique](technique.md) | cooking techniques: time and equipment, large numbered steps, and the common mistakes set apart |
 | [wide](wide.md) | the whole pane, for wide tables and diagrams |
 
 ## Technical documentation

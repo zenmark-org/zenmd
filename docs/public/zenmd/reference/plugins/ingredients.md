@@ -9,6 +9,7 @@ exported website. On by default.
 | Name | What it draws | Written as |
 |---|---|---|
 | `ingredients` | The list, with the servings above it. | `:::ingredients`, or ```` ```{ingredients} ```` in MyST |
+| `shopping-list` | The shopping list. | `:::shopping-list`, or `:::shopping-list{from=page}` |
 
 ## Options
 
@@ -43,6 +44,25 @@ words don't change, so `1 egg` becomes 2 egg.
 
 `1.500 g` is 1.5 g in one country and 1500 g in another. An amount like that
 doesn't scale, and the page reports it. Write `1500 g` or `1.5 g`.
+
+## The shopping list
+
+Each line of `:::ingredients` has an **I have it** box. **Add missing to
+shopping list** adds the lines you haven't ticked, at the servings shown, to
+one list for the folder; pressing it again for the same recipe replaces that
+recipe's lines.
+
+`:::shopping-list` shows that list: the same item from several recipes is added
+up when the units go together (`120 g` and `80 g` lentils make `200 g`). Tick
+what you've bought, group by item or by recipe, copy it as text or print it.
+
+`:::shopping-list{from=page}` lists instead the ingredients of every recipe the
+page links to, at the page's `servings:`, with no clicks: a menu always has its
+list. It shows in print and in exported sites too.
+
+On the command line, `zenmd recipes shopping <file>...` prints the same merged
+list for recipes and menus: `--servings N`, `--have <item>`, `--by recipe` and
+`--json`.
 
 ## Print
 

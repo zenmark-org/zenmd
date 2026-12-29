@@ -22,8 +22,9 @@ The title is the page's H1.
 | Option | Type | Default | What it does |
 |---|---|---|---|
 | `cards` | `true`/`false` | `true` | Show a card for each page under this one in the sidebar. |
+| `hero-image` | `true`/`false` | `true` | Show the page's picture by name behind the title when it has no `cover:`. |
 
-A card shows the page's title and its first paragraph. A release page shows its
+A card shows the page's picture, its title and its first paragraph. A release page shows its
 date and name instead.
 
 ## What `zenmd check` expects
@@ -44,3 +45,17 @@ tagline: Everything you need, in one place
 
 A short welcome. The pages below this one appear as cards.
 ````
+
+## Pictures by name
+
+A page needs no `cover:` line to have a picture. It takes, in this order:
+
+1. its own `cover:`;
+2. `assets/images/<folder>/<page>.<ext>`, such as `assets/images/recipes/soups/lentil-soup.jpeg`; a folder's
+   `index.md` takes `assets/images/<folder>.<ext>`, such as `assets/images/recipes/soups.jpeg`, and the home takes
+   `assets/images/cover.<ext>`;
+3. the picture of its folder, then of the folder above it.
+
+Names match whatever their case (`Soups.jpeg` is the picture of `soups/`), and the extensions are `jpeg`, `jpg`,
+`png`, `webp`, `avif` and `svg`. The [recipe](recipe.md), [technique](technique.md) and [cover](cover.md) layouts use
+the same rule.

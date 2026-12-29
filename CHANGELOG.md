@@ -7,6 +7,11 @@ follows [Semantic Versioning](https://semver.org) (see docs/wiki/VERSIONING.md).
 ## [Unreleased]
 
 ### Added
+- Pages find their picture by name: assets/images/<folder>/<page>.jpeg, else the folder's picture, shown on landing cards, landing heroes and recipe covers (engine/page-images).
+- A cover layout: a book's first page with its cover picture, title, author and table of contents (plugins/cover-layout).
+- A technique layout for cooking techniques: a head with time and equipment, the steps as large numbered blocks, and the common mistakes set apart (plugins/technique-layout).
+- Cooking timers: durations in a recipe's steps become timers that keep running while you read and ring when done, and :timer[20 min] adds one anywhere (plugins/timer).
+- A shopping list: tick what you have in a recipe, add the rest to one list that adds up like items, and get a menu's list with :::shopping-list{from=page} or zenmd recipes shopping (plugins/shopping-list).
 - Right-click a word that the spelling check marks to add it to a dictionary, without selecting it first (ui/selection-menu).
 - Spelling in Romanian with `zenmd spelling install ro`, and in any other language from your own Hunspell files or word list with `zenmd spelling add`; `spelling.languages` and a page's `lang` choose the languages (engine/spelling-languages, phase 1).
 - New from Photo or File… and `zenmd import` turn a photo or a text file into a page with your agent, such as a recipe in the right category, and show it for checking before anything is saved (engine/page-import).

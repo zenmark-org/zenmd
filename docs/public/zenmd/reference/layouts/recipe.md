@@ -37,6 +37,7 @@ page's H1.
 | Option | Type | Default | What it does |
 |---|---|---|---|
 | `ingredients` | text | `Ingredients` | The heading of the section shown beside the method. Upper and lower case don't matter. |
+| `category-cover` | `true`/`false` | `true` | A recipe with no picture of its own shows its category's picture. See [Pictures by name](landing.md#pictures-by-name). |
 
 For recipes in another language, name your own heading:
 

@@ -2,7 +2,7 @@
 <div class="zl-cover-pane">
 <div class="zl-cover">
   <header class="zl-cover-front">
-    {{with .Field "cover"}}<img class="zl-cover-image" src="{{.}}" alt="">{{end}}
+    {{with .Image}}<img class="zl-cover-image" src="{{.}}" alt="">{{end}}
     <div class="zl-cover-title">
       <h1>{{.Title}}</h1>
       {{with .Field "tagline"}}<p class="zl-cover-tagline">{{.}}</p>{{end}}

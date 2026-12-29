@@ -196,10 +196,10 @@ func TestBuiltinCatalog(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !reflect.DeepEqual(c.Plugins, []string{"codeblock", "diagram", "check", "quiz", "sandbox", "rating", "ingredients", "callout", "figure", "table", "math", "tabs", "dropdown", "cards", "text", "quote", "aside", "include", "terms", "xref", "lini", "steps", "openapi", "specs", "todo"}) {
+	if !reflect.DeepEqual(c.Plugins, []string{"codeblock", "diagram", "check", "quiz", "sandbox", "rating", "ingredients", "callout", "figure", "table", "math", "tabs", "dropdown", "cards", "text", "quote", "aside", "include", "terms", "xref", "lini", "steps", "openapi", "specs", "todo", "timer"}) {
 		t.Errorf("plugins %v", c.Plugins)
 	}
-	if !reflect.DeepEqual(c.Layouts, []string{"article", "docs", "post", "recipe", "landing", "wide", "handout", "term", "glossary", "release", "troubleshooting", "spec", "slides", "course"}) {
+	if !reflect.DeepEqual(c.Layouts, []string{"article", "docs", "post", "recipe", "technique", "landing", "cover", "wide", "handout", "term", "glossary", "release", "troubleshooting", "spec", "slides", "course"}) {
 		t.Errorf("layouts %v", c.Layouts)
 	}
 	if !reflect.DeepEqual(c.Templates, []string{"techdocs", "learning", "planner", "specbook", "cookbook"}) {

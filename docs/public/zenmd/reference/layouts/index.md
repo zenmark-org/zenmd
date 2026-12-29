@@ -9,9 +9,11 @@ frontmatter fields and options it reads, and the sections it expects.
 | Layout | For |
 |---|---|
 | [article](article.md) | The reading view, the default. |
+| [cover](cover.md) | A book's first page: the cover picture, title, author and the table of contents. |
 | [landing](landing.md) | A folder's home, with cards for its pages. |
 | [post](post.md) | Blog posts, with a cover, date, author and tags. |
 | [recipe](recipe.md) | Recipes, with servings and times, and the ingredients beside the method. |
+| [technique](technique.md) | Cooking techniques: time and equipment, large numbered steps, and the common mistakes set apart. |
 | [wide](wide.md) | The whole pane, for wide tables and diagrams. |
 
 ## Technical documentation

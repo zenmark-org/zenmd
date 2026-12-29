@@ -4,7 +4,7 @@
 {{- range $i, $s := $sections}}{{if and (eq $i 0) (not $s.Text)}}{{$intro = true}}{{end}}{{end -}}
 <div class="zl-technique-pane">
 <article class="zl-technique">
-  {{with .Field "cover"}}<img class="zl-technique-cover" src="{{.}}" alt="">{{end}}
+  {{with .Image}}<img class="zl-technique-cover" src="{{.}}" alt="">{{end}}
   <div class="zl-technique-head">
     <h1>{{.Title}}</h1>
     {{if or $time $equipment $tags}}

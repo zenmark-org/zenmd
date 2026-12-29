@@ -32,6 +32,7 @@ import (
 	"github.com/zenmark-org/zenmd/builtins/plugins/tabs"
 	"github.com/zenmark-org/zenmd/builtins/plugins/terms"
 	"github.com/zenmark-org/zenmd/builtins/plugins/text"
+	"github.com/zenmark-org/zenmd/builtins/plugins/timer"
 	"github.com/zenmark-org/zenmd/builtins/plugins/todo"
 	"github.com/zenmark-org/zenmd/builtins/plugins/xref"
 	"github.com/zenmark-org/zenmd/engine/dialects"
@@ -43,7 +44,7 @@ import (
 // assemblyPlugins is the registry of the built-in plugins this app includes.
 func assemblyPlugins() *plugins.Registry {
 	r := plugins.NewRegistry()
-	for _, p := range []plugins.Plugin{codeblock.New(), diagram.New(), check.New(), quiz.New(), sandbox.New(), rating.New(), ingredients.New(), callout.New(), figure.New(), table.New(), math.New(), tabs.New(), dropdown.New(), cards.New(), text.New(), quote.New(), aside.New(), include.New(), terms.New(), xref.New(), lini.New(), steps.New(), openapi.New(), specs.New(), todo.New()} {
+	for _, p := range []plugins.Plugin{codeblock.New(), diagram.New(), check.New(), quiz.New(), sandbox.New(), rating.New(), ingredients.New(), callout.New(), figure.New(), table.New(), math.New(), tabs.New(), dropdown.New(), cards.New(), text.New(), quote.New(), aside.New(), include.New(), terms.New(), xref.New(), lini.New(), steps.New(), openapi.New(), specs.New(), todo.New(), timer.New()} {
 		if err := r.Register(p); err != nil {
 			panic(err)
 		}
@@ -54,7 +55,7 @@ func assemblyPlugins() *plugins.Registry {
 // assemblyLayouts is the registry of the built-in layouts this app includes
 // (article, the fallback, is always there).
 func assemblyLayouts(version string) *enginelayouts.Registry {
-	return layouts.Registry(version, "article", "docs", "post", "recipe", "landing", "wide", "handout", "term", "glossary", "release", "troubleshooting", "spec", "slides", "course")
+	return layouts.Registry(version, "article", "docs", "post", "recipe", "technique", "landing", "cover", "wide", "handout", "term", "glossary", "release", "troubleshooting", "spec", "slides", "course")
 }
 
 // assemblyTemplates holds the built-in blueprints this app includes.
@@ -80,8 +81,8 @@ func assemblyDialects() *dialects.Registry {
 var assemblyInfo = session.BuildInfo{
 	App:       "zenmark",
 	Features:  []string{"reader", "nav", "find", "listen", "capture"},
-	Plugins:   []string{"codeblock", "diagram", "check", "quiz", "sandbox", "rating", "ingredients", "callout", "figure", "table", "math", "tabs", "dropdown", "cards", "text", "quote", "aside", "include", "terms", "xref", "lini", "steps", "openapi", "specs", "todo"},
-	Layouts:   []string{"article", "docs", "post", "recipe", "landing", "wide", "handout", "term", "glossary", "release", "troubleshooting", "spec", "slides", "course"},
+	Plugins:   []string{"codeblock", "diagram", "check", "quiz", "sandbox", "rating", "ingredients", "callout", "figure", "table", "math", "tabs", "dropdown", "cards", "text", "quote", "aside", "include", "terms", "xref", "lini", "steps", "openapi", "specs", "todo", "timer"},
+	Layouts:   []string{"article", "docs", "post", "recipe", "technique", "landing", "cover", "wide", "handout", "term", "glossary", "release", "troubleshooting", "spec", "slides", "course"},
 	Templates: []string{},
 	Dialects:  []string{"myst", "comment"},
 	Theme:     "default",

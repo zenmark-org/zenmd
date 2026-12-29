@@ -59,7 +59,8 @@ Each plugin has a page with its names, options and an example; the list is in
 | Plugin | What it does | Written as | MyST names |
 |---|---|---|---|
 | [`check`](plugins/check.md) | Checklists that remember what you ticked. | `- [ ] item` in `:::check` | `check` |
-| [`ingredients`](plugins/ingredients.md) | A recipe's ingredients, scaled to the servings you pick. | `:::ingredients` | `ingredients` |
+| [`ingredients`](plugins/ingredients.md) | A recipe's ingredients, scaled to the servings you pick, and the shopping list. | `:::ingredients`, `:::shopping-list` | `ingredients` |
+| [`timer`](plugins/timer.md) | Cooking timers that keep running while you read. | `:timer[20 min]` | `timer` |
 | [`quiz`](plugins/quiz.md) | Questions with answers and feedback. | `:::quiz` | `quiz` |
 | [`rating`](plugins/rating.md) | One to five stars (or up to ten), kept on this Mac. | `:::rating` | `rating` |
 
@@ -73,9 +74,11 @@ sections it expects; the list is in [Layouts](layouts/index.md).
 | Layout | For |
 |---|---|
 | [`article`](layouts/article.md) | The reading view, the default. |
+| [`cover`](layouts/cover.md) | A book's first page: the cover picture, title, author and the table of contents. |
 | [`landing`](layouts/landing.md) | A folder's home, with cards for its pages. |
 | [`post`](layouts/post.md) | Blog posts, with a cover, date, author and tags. |
 | [`recipe`](layouts/recipe.md) | Recipes, with servings and times, and the ingredients beside the method. |
+| [`technique`](layouts/technique.md) | Cooking techniques: time and equipment, large numbered steps, and the common mistakes set apart. |
 | [`wide`](layouts/wide.md) | The whole pane, for wide tables and diagrams. |
 
 ### Technical documentation

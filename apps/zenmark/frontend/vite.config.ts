@@ -29,7 +29,7 @@ export default defineConfig({
       // The kit's UI (kit/ui); its tests borrow the app's fake api, as the runtime's do.
       { extends: true, test: { name: "kit", include: ["../../../kit/ui/src/**/*.test.ts", "../../../kit/ui/test/**/*.test.ts"] } },
       // Built-in plugins' browser code that has its own tests (plugins/lini).
-      { extends: true, test: { name: "plugins", environment: "happy-dom", include: ["../../../builtins/plugins/lini/assets/*.test.ts", "../../../builtins/plugins/steps/assets/*.test.ts", "../../../builtins/plugins/openapi/assets/*.test.ts", "../../../builtins/layouts/spec/*.test.ts"] } },
+      { extends: true, test: { name: "plugins", environment: "happy-dom", include: ["../../../builtins/plugins/lini/assets/*.test.ts", "../../../builtins/plugins/steps/assets/*.test.ts", "../../../builtins/plugins/openapi/assets/*.test.ts", "../../../builtins/layouts/spec/*.test.ts", "../../../builtins/layouts/technique/*.test.ts", "../../../builtins/plugins/timer/assets/*.test.ts", "../../../builtins/plugins/ingredients/assets/*.test.ts"] } },
     ],
   },
 });

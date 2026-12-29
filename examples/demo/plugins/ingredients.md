@@ -38,3 +38,12 @@ does not need it.
 The amount a line starts with: `200 g`, `1.5 l`, `1/2`, `1½`, `2-3`, and a
 second measure in brackets after a weight or a volume. A line without an amount
 stays as written, and so do amounts in the text around the list.
+
+## The shopping list
+
+Tick **I have it** on what you already have, then **Add missing to shopping
+list**. A `:::shopping-list` block shows the list for the whole folder, with the
+same item from several recipes added up:
+
+:::shopping-list
+:::
