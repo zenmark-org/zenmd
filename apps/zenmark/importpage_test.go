@@ -4,11 +4,14 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"fmt"
 	"image"
 	"image/jpeg"
 	"log/slog"
 	"os"
 	"path/filepath"
+	"slices"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -71,7 +74,7 @@ func TestImportService(t *testing.T) {
 	if got := z.ImportTemplateFor("recipes/soups"); got != "recipe" {
 		t.Errorf("template %q", got)
 	}
-	o := ImportOptions{Template: "recipe", Dish: -1}
+	o := ImportOptions{Template: "recipe"}
 	prompt, err := z.ImportPrompt(got.ID, o)
 	if err != nil || !strings.Contains(prompt, "secretwords") || strings.Contains(prompt, "secretfile") {
 		t.Fatalf("%v %s", err, prompt)
@@ -116,7 +119,7 @@ func TestImportDropped(t *testing.T) {
 	if err := z.CancelImport(got.ID); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := z.ImportPrompt(got.ID, ImportOptions{Template: "recipe", Dish: -1}); err == nil {
+	if _, err := z.ImportPrompt(got.ID, ImportOptions{Template: "recipe"}); err == nil {
 		t.Error("cancelled")
 	}
 	got, _ = z.PickImport()
@@ -126,7 +129,7 @@ func TestImportDropped(t *testing.T) {
 	if err := z.s.Open(tree(t, map[string]string{"index.md": "# Other\n"})); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := z.ImportPrompt(got.ID, ImportOptions{Template: "recipe", Dish: -1}); err == nil {
+	if _, err := z.ImportPrompt(got.ID, ImportOptions{Template: "recipe"}); err == nil {
 		t.Error("another folder")
 	}
 }
@@ -143,7 +146,7 @@ func TestImportPhotos(t *testing.T) {
 		t.Fatalf("%+v %v", got, err)
 	}
 	// a command-line agent takes no photos
-	if _, err := z.StartImport(got.ID, ImportOptions{Template: "recipe", Dish: -1}); err == nil || !strings.Contains(err.Error(), "text only") {
+	if _, err := z.StartImport(got.ID, ImportOptions{Template: "recipe"}); err == nil || !strings.Contains(err.Error(), "text only") {
 		t.Errorf("%v", err)
 	}
 	d.files = []string{p, "b.pdf"}
@@ -172,7 +175,7 @@ func TestNotLogged(t *testing.T) {
 	z, ev, _, d := importZen(t, appAnswer)
 	d.files = []string{note(t, "secretwords")}
 	got, _ := z.PickImport()
-	o := ImportOptions{Template: "recipe", Dish: -1}
+	o := ImportOptions{Template: "recipe"}
 	if err := z.ImportAllow(got.ID, o); err != nil {
 		t.Fatal(err)
 	}
@@ -212,7 +215,7 @@ func TestImportTextPictures(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	o := ImportOptions{Template: "recipe", Dish: -1}
+	o := ImportOptions{Template: "recipe"}
 	if err := z.ImportAllow(got.ID, o); err != nil {
 		t.Fatal(err)
 	}
@@ -236,5 +239,201 @@ func TestImportTextPictures(t *testing.T) {
 	}
 	if _, err := os.Stat(filepath.Join(z.s.Workspace().Root, "assets/images/recipes/soups/secret-stew-1.jpeg")); err != nil {
 		t.Error(err)
+	}
+}
+
+func photoAt(t *testing.T, dir, name string, side int) string {
+	t.Helper()
+	var b bytes.Buffer
+	if err := jpeg.Encode(&b, image.NewRGBA(image.Rect(0, 0, side, side)), nil); err != nil {
+		t.Fatal(err)
+	}
+	p := filepath.Join(dir, name)
+	if err := os.WriteFile(p, b.Bytes(), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	return p
+}
+
+func roleList(f ImportFiles) string {
+	var out []string
+	for _, x := range f.Files {
+		s := x.Name + "=" + x.Role
+		if x.Role == "step" {
+			s += strconv.Itoa(x.Step)
+		}
+		out = append(out, s)
+	}
+	return strings.Join(out, " ")
+}
+
+func rolesOf(f ImportFiles) []ImportRole {
+	out := []ImportRole{}
+	for _, x := range f.Files {
+		out = append(out, ImportRole{ID: x.ID, Role: x.Role, Step: x.Step})
+	}
+	return out
+}
+
+func TestAddImportFiles(t *testing.T) {
+	z, _, _, d := importZen(t, appAnswer)
+	dir := t.TempDir()
+	d.files = []string{photoAt(t, dir, "p1.jpg", 20), photoAt(t, dir, "p2.jpg", 20)}
+	got, err := z.PickImport()
+	if err != nil || roleList(got) != "p1.jpg=recipe p2.jpg=recipe" || got.Kind != "photos" {
+		t.Fatalf("%q %v", roleList(got), err)
+	}
+	// the chooser again: what is added starts as a picture, and the same file is not added twice
+	d.files = []string{d.files[0], photoAt(t, dir, "a.jpg", 20), photoAt(t, dir, "b.jpg", 20)}
+	got, err = z.AddImportFiles(got.ID)
+	if err != nil || roleList(got) != "p1.jpg=recipe p2.jpg=recipe a.jpg=dish b.jpg=step1" {
+		t.Fatalf("%q %v", roleList(got), err)
+	}
+	// cancelled: nothing changes
+	d.files = nil
+	if c, err := z.AddImportFiles(got.ID); err != nil || c.ID != "" {
+		t.Fatalf("%+v %v", c, err)
+	}
+	// past the limit: nothing is added
+	d.files = nil
+	for i := range 5 {
+		d.files = append(d.files, photoAt(t, dir, fmt.Sprintf("x%d.jpg", i), 20))
+	}
+	if _, err := z.AddImportFiles(got.ID); err == nil || !strings.Contains(err.Error(), "6 pictures") || strings.Contains(err.Error(), dir) {
+		t.Fatalf("%v", err)
+	}
+	// a text file is what is read: the photos become pictures
+	text := note(t, "one\ntwo\nthree\n")
+	d.files = []string{text}
+	got, err = z.AddImportFiles(got.ID)
+	if err != nil || got.Kind != "text" || roleList(got) != "p1.jpg=step2 p2.jpg=step3 a.jpg=dish b.jpg=step1 secretfile.txt=recipe" {
+		t.Fatalf("%q %v", roleList(got), err)
+	}
+	if last := got.Files[4]; last.Preview != "one\ntwo\nthree\n" || last.Photo != "" {
+		t.Errorf("preview %+v", last)
+	}
+	// roles and removal go by id
+	set := rolesOf(got)[2:]
+	set[0].Role = ""
+	if err := z.SetImportRoles(got.ID, set); err != nil {
+		t.Fatal(err)
+	}
+	if err := z.SetImportRoles(got.ID, []ImportRole{{ID: 999, Role: "dish"}}); err == nil {
+		t.Error("a file that was not chosen")
+	}
+	set[1] = ImportRole{ID: set[1].ID, Role: "recipe"}
+	if err := z.SetImportRoles(got.ID, set); err == nil {
+		t.Error("a photo read with a text file")
+	}
+	// nothing left to read is allowed until Read
+	if err := z.SetImportRoles(got.ID, []ImportRole{}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := z.ImportPrompt(got.ID, ImportOptions{Template: "recipe"}); err == nil || !strings.Contains(err.Error(), "Choose a source to read") {
+		t.Errorf("%v", err)
+	}
+	if _, err := z.AddImportFiles("import-99"); err == nil {
+		t.Error("no such import")
+	}
+}
+
+func TestDropImport(t *testing.T) {
+	z, ev, _, d := importZen(t, appAnswer)
+	dir := t.TempDir()
+	a := photoAt(t, dir, "a.jpg", 20)
+	if z.dropImport([]string{a}) {
+		t.Fatal("no import is open")
+	}
+	d.files = []string{photoAt(t, dir, "p.jpg", 20)}
+	got, err := z.PickImport()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if z.dropImport([]string{dir}) || !z.dropImport([]string{a}) {
+		t.Fatal("drop")
+	}
+	_ = ev
+	if j, err := z.importJob(got.ID); err != nil || len(j.sources) != 2 {
+		t.Errorf("%+v %v", j.sources, err)
+	}
+}
+
+// Only what is read is asked about; the pictures are saved by their roles, and the fixes are the engine's.
+func TestImportRolesSave(t *testing.T) {
+	z, ev, e, d := importZen(t, appAnswer)
+	answer := strings.Replace(appAnswer, "_folder: Soups", "_folder: Soups\n_pictures:\n  - {photo: 0, box: [0, 0, 1, 1], role: cover}", 1)
+	line := `{"type":"result","is_error":false,"result":"` + strings.NewReplacer(`"`, `\"`, "\n", `\n`).Replace(answer) + `"}`
+	if err := os.WriteFile(filepath.Join(e.bin, "answer"), []byte(line+"\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	script(t, filepath.Join(e.bin, "claude"), "cat >/dev/null\ncat '"+filepath.Join(e.bin, "answer")+"'\n")
+	e.config(t, "agents:\n  default: c\n  commands:\n    c: { preset: claude }\n")
+	t.Setenv("PATH", e.bin+string(os.PathListSeparator)+os.Getenv("PATH"))
+	dir := t.TempDir()
+	d.files = []string{photoAt(t, dir, "page.jpg", 30), photoAt(t, dir, "dish.jpg", 40), photoAt(t, dir, "cook.jpg", 50)}
+	got, err := z.PickImport()
+	if err != nil {
+		t.Fatal(err)
+	}
+	roles := rolesOf(got)
+	roles[1].Role, roles[2] = "dish", ImportRole{ID: roles[2].ID, Role: "step", Step: 1}
+	if err := z.SetImportRoles(got.ID, roles); err != nil {
+		t.Fatal(err)
+	}
+	o := ImportOptions{Template: "recipe"}
+	_, _, r, err := z.importRequest(got.ID, o)
+	if err != nil || len(r.Images) != 1 {
+		t.Fatalf("%d images, %v", len(r.Images), err)
+	}
+	if err := z.ImportAllow(got.ID, o); err != nil {
+		t.Fatal(err)
+	}
+	run, err := z.StartImport(got.ID, o)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, errText := finished(t, ev, run); errText != "" {
+		t.Fatal(errText)
+	}
+	dr, err := z.ImportDraft(got.ID)
+	if err != nil || len(dr.Pictures) != 1 || dr.Pictures[0].Source != got.Files[0].ID || len(dr.Checks) != len(dr.Check) || len(dr.Checks) == 0 {
+		t.Fatalf("%+v %v", dr, err)
+	}
+	if strings.Contains(dr.Text, "cover:") {
+		t.Errorf("a cover line before Save:\n%s", dr.Text)
+	}
+	// a fix returns the text and the checks worked out again; nothing is written
+	fixed, err := z.FixImport(got.ID, ImportFix{Text: dr.Text, Folder: dr.Folder, Name: dr.Name, Field: "servings", Value: "8"})
+	if err != nil || !strings.Contains(fixed.Text, "servings: 8") || len(fixed.Checks) == 0 {
+		t.Fatalf("%+v %v", fixed, err)
+	}
+	cut := strings.Split(fixed.Text, "## Method")[0]
+	miss, err := z.FixImport(got.ID, ImportFix{Text: cut, Folder: dr.Folder, Name: dr.Name})
+	if err != nil || !slices.ContainsFunc(miss.Checks, func(c pageimport.Check) bool { return c.Kind == "section" && c.Section == "Method" }) {
+		t.Fatalf("%+v %v", miss, err)
+	}
+	added, err := z.FixImport(got.ID, ImportFix{Text: cut, Folder: dr.Folder, Name: dr.Name, Section: "Method"})
+	if err != nil || !strings.Contains(added.Text, "## Method") || added.Line == 0 {
+		t.Fatalf("%+v %v", added, err)
+	}
+	p := dr.Pictures[0]
+	_, err = z.SaveImport(got.ID, ImportSave{Folder: dr.Folder, Name: dr.Name, Text: fixed.Text, KeepOriginal: true,
+		Pictures: []pageimport.Picture{{Photo: p.Photo, Box: p.Box, Role: "cover"}, {Photo: -5, Role: "cover"}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	root := z.s.Workspace().Root
+	page, err := os.ReadFile(filepath.Join(root, "recipes/soups/secret-stew.md"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"cover: images/secret-stew.jpg", "secret-stew-1.jpeg)", "servings: 8"} {
+		if !strings.Contains(string(page), want) {
+			t.Errorf("lacks %q:\n%s", want, page)
+		}
+	}
+	originals, _ := filepath.Glob(filepath.Join(root, "assets/originals/*"))
+	if len(originals) != 1 {
+		t.Errorf("kept %v: only what was read is an original", originals)
 	}
 }

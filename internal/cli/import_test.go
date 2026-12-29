@@ -2,6 +2,7 @@ package cli
 
 import (
 	"bytes"
+	"encoding/json"
 	"image"
 	"image/jpeg"
 	"os"
@@ -330,7 +331,7 @@ func TestImportStepErrors(t *testing.T) {
 		{[]string{e.note, "--step", "1=" + a, "--step", "2=" + a}, 2, "a.jpg is named twice", false},
 		{[]string{e.note, "--step", "1=" + a, "--dish", a}, 2, "a.jpg is named twice", false},
 		{[]string{e.note, a, a}, 2, "a.jpg is named twice", false},
-		{[]string{a, "--step", "1=" + b}, 2, "--step goes with a text file", false},
+		{[]string{"--step", "1=" + b}, 1, "Choose a source to read", false},
 		{[]string{e.note, a, "--step", "9=" + b}, 2, "b.jpg: there is no step 9", true},
 		{[]string{e.note, filepath.Join(filepath.Dir(a), "gone.jpg")}, 1, "gone.jpg", false},
 	} {
@@ -373,5 +374,98 @@ func TestImportTextWithPhotosDryRun(t *testing.T) {
 	}
 	if m, _ := filepath.Glob(filepath.Join(e.root, textSoupDir, "bean*")); len(m) > 0 {
 		t.Errorf("--no-images wrote %v", m)
+	}
+}
+
+// claude makes the agent one that takes photos, answering with answer.
+func (e *importEnv) claude(answer string) {
+	line := `{"type":"result","is_error":false,"result":"` + strings.NewReplacer(`\`, `\\`, `"`, `\"`, "\n", `\n`).Replace(answer) + `"}`
+	e.put(e.answer, line+"\n")
+	e.script("claude", "cat > '"+e.input+"'\ntouch '"+e.marker+"'\ncat '"+e.answer+"'\n")
+	e.config("agents:\n  default: c\n  commands:\n    c: { preset: claude }\n")
+	e.t.Setenv("PATH", e.bin+string(os.PathListSeparator)+os.Getenv("PATH"))
+}
+
+func TestImportSources(t *testing.T) {
+	e := newImportEnv(t)
+	e.claude(importAnswer)
+	page, two, a, b := e.photo("page.jpg"), e.photo("two.jpg"), e.photo("a.jpg"), e.photo("b.jpg")
+	images := func() int { return strings.Count(e.sent(), `"type":"image"`) }
+	// no marks: photos alone are all read
+	if code, _, errText := e.run(page, two, "--yes"); code != 0 || images() != 2 {
+		t.Fatalf("%d %d %q", code, images(), errText)
+	}
+	// --recipe marks what is read; the others are the cover and the steps, and are not sent
+	code, out, errText := e.run("--recipe", page, a, b, "--save", "--yes")
+	if code != 0 || out != "recipes/soups/bean-soup.md\n" || images() != 1 {
+		t.Fatalf("%d %q %d %q", code, out, images(), errText)
+	}
+	for _, f := range []string{"bean-soup.jpeg", "bean-soup-1.jpeg"} {
+		if _, err := os.Stat(filepath.Join(e.root, textSoupDir, f)); err != nil {
+			t.Error(err)
+		}
+	}
+	// --step beside photos that are read
+	code, out, errText = e.run(page, "--step", "2="+a, "--dish", b, "--save", "--yes", "--name", "stew")
+	if code != 0 || out != "recipes/soups/stew.md\n" || images() != 1 {
+		t.Fatalf("%d %q %d %q", code, out, images(), errText)
+	}
+	saved := string(must(os.ReadFile(filepath.Join(e.root, "recipes/soups/stew.md"))))
+	if !strings.Contains(saved, "stew-2.jpeg)") || !strings.Contains(saved, "cover: images/stew.jpg") {
+		t.Errorf("%s", saved)
+	}
+	for _, c := range []struct {
+		args []string
+		code int
+		msg  string
+	}{
+		{[]string{e.note, "--recipe", page}, 1, "not read with a text file"},
+		{[]string{"--recipe", page, "--dish", page}, 2, "page.jpg is named twice"},
+		{[]string{"--step", "1=" + a}, 1, "Choose a source to read"},
+		{[]string{page, "--json", "--save"}, 2, "--json"},
+	} {
+		os.Remove(e.marker)
+		code, _, errText := e.run(append(c.args, "--yes")...)
+		if code != c.code || !strings.Contains(errText, c.msg) || e.ran() {
+			t.Errorf("%v: %d %q", c.args, code, errText)
+		}
+	}
+	if _, help, _ := e.run("--help"); !strings.Contains(help, "--recipe <file>") || !strings.Contains(help, "--json") {
+		t.Errorf("help: %s", help)
+	}
+}
+
+func TestImportJSON(t *testing.T) {
+	e := newImportEnv(t)
+	code, out, errText := e.run(e.note, e.photo("a.jpg"), "--json", "--yes")
+	if code != 0 {
+		t.Fatalf("%d %q %q", code, out, errText)
+	}
+	var got struct {
+		Text, Folder, Name string
+		Pictures           []struct {
+			Photo      int
+			Role, File string
+		}
+		Checks []struct{ Kind, Text, Field, Section, Quote, Value string }
+	}
+	if err := json.Unmarshal([]byte(out), &got); err != nil {
+		t.Fatalf("%v\n%s", err, out)
+	}
+	if got.Folder != "recipes/soups" || got.Name != "bean-soup" || !strings.Contains(got.Text, "# Bean soup") {
+		t.Errorf("%+v", got)
+	}
+	if len(got.Pictures) != 1 || got.Pictures[0].Role != "cover" || got.Pictures[0].File != "a.jpg" {
+		t.Errorf("%+v", got.Pictures)
+	}
+	found := false
+	for _, c := range got.Checks {
+		found = found || c.Kind == "field" && c.Field == "servings" && c.Value == "4"
+	}
+	if !found {
+		t.Errorf("%+v", got.Checks)
+	}
+	if _, err := os.Stat(filepath.Join(e.root, "recipes/soups/bean-soup.md")); err == nil {
+		t.Error("--json wrote the page")
 	}
 }
