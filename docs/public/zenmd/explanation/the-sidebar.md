@@ -19,6 +19,7 @@ as they do in the page. See the [`xref` reference](../reference/plugins/xref.md)
 Frontmatter can still steer it: `nav: { title: … }` renames an entry,
 `nav: { order: 2 }` moves it, `nav: { hidden: true }` hides it, and
 `nav: { children: folder, sort: title }` lists a whole folder under its index.
+It also takes the index page of each subfolder that no link places.
 
 ## How the sidebar is built
 

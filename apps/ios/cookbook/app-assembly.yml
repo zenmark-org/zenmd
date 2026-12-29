@@ -4,7 +4,7 @@ app: cookbook
 platform: ios
 features: all
 plugins: all
-layouts: [article, recipe, technique, cover, wide]
+layouts: [article, recipe, technique, cover, wide, landing, docs, glossary, term]
 blueprints: []
 dialects: all
 theme: default

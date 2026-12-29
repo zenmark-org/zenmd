@@ -1,6 +1,6 @@
 # Let an agent read a folder
 
-Let an AI agent that you already use, such as Claude Code, read the pages of a folder, search it, see its problems and read the text you choose to share with it. It reads only: it cannot change a page.
+Let an AI agent that you already use, such as Claude Code, read the pages of a folder, search it, see its problems and read the text you choose to share with it. It reads only: it cannot change a page, unless you [turn adding on](add-pages-from-an-agent.md).
 
 `zenmd mcp` does this. It is a Model Context Protocol (MCP) server for one folder. The agent starts it and talks to it on standard input and output; it opens no port and needs no window, and it runs no plugin script.
 

@@ -56,7 +56,7 @@ func assemblyPlugins() *plugins.Registry {
 // assemblyLayouts is the registry of the built-in layouts this app includes
 // (article, the fallback, is always there).
 func assemblyLayouts(version string) *enginelayouts.Registry {
-	return layouts.Registry(version, "article", "recipe", "technique", "cover", "wide")
+	return layouts.Registry(version, "article", "recipe", "technique", "cover", "wide", "landing", "docs", "glossary", "term")
 }
 
 // assemblyTemplates holds the built-in blueprints this app includes.
@@ -83,7 +83,7 @@ var assemblyInfo = session.BuildInfo{
 	App:       "cookbook",
 	Features:  []string{"reader", "nav", "find", "listen", "capture"},
 	Plugins:   []string{"codeblock", "diagram", "check", "quiz", "sandbox", "rating", "ingredients", "callout", "figure", "table", "math", "tabs", "dropdown", "cards", "text", "quote", "aside", "include", "terms", "xref", "lini", "steps", "openapi", "specs", "todo", "timer", "menu-planner"},
-	Layouts:   []string{"article", "recipe", "technique", "cover", "wide"},
+	Layouts:   []string{"article", "recipe", "technique", "cover", "wide", "landing", "docs", "glossary", "term"},
 	Templates: []string{},
 	Dialects:  []string{"myst", "comment"},
 	Theme:     "default",

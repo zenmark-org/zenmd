@@ -17,6 +17,7 @@ tagline: Steps for one real task
 - [Check spelling in your language](check-spelling-in-your-language.md)
 - [Ask an agent about selected text](ask-an-agent.md)
 - [Let an agent read a folder](let-an-agent-read-a-folder.md)
+- [Add pages from an agent](add-pages-from-an-agent.md)
 - [Write blocks other viewers hide](write-blocks-other-viewers-hide.md)
 - [Embed the engine in a Go program](embed-the-engine.md)
 - [Write a plugin](write-a-plugin.md)

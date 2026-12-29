@@ -66,9 +66,7 @@ func WithAdd(o AddOptions) Option {
 
 // folderAllowsAdd is mcp.add of the folder's own settings file (config.yml cannot turn it on for every folder).
 func folderAllowsAdd(root string) bool {
-	m, _ := config.Load("", root).Extra["mcp"].(map[string]any)
-	on, _ := m["add"].(bool)
-	return on
+	return config.Load("", root).MCPAdd()
 }
 
 type (

@@ -15,6 +15,9 @@ follows [Semantic Versioning](https://semver.org) (see docs/wiki/VERSIONING.md).
 - A shopping list: tick what you have in a recipe, add the rest to one list that adds up like items, and get a menu's list with :::shopping-list{from=page} or zenmd recipes shopping (plugins/shopping-list).
 - A menu planner: tick recipes, give each a course or a day, and save a menu page with its shopping list; zenmd recipes menu does the same (plugins/menu-planner).
 - Importing a recipe keeps its pictures: the agent finds them in the screenshot, and Zenmark cuts them out, trims and scales them, and saves the cover and step photos where the cookbook finds them (engine/import-images).
+- Cookbook blueprint 2.0: a cover home, recipe categories as picture cards that need no links, technique pages, a glossary, timers, a shopping list and a menu planner; the DASHBook is its reference (plugins/cookbook-book).
+- nav: { children: folder } also lists each subfolder's index page, so a new folder needs no link.
+- zenmd mcp --allow-add (or mcp.add: true) lets an agent add new pages from the folder's templates, with their pictures; it never replaces or deletes a file (engine/mcp-add-page).
 - Right-click a word that the spelling check marks to add it to a dictionary, without selecting it first (ui/selection-menu).
 - Spelling in Romanian with `zenmd spelling install ro`, and in any other language from your own Hunspell files or word list with `zenmd spelling add`; `spelling.languages` and a page's `lang` choose the languages (engine/spelling-languages, phase 1).
 - New from Photo or File… and `zenmd import` turn a photo or a text file into a page with your agent, such as a recipe in the right category, and show it for checking before anything is saved (engine/page-import).
