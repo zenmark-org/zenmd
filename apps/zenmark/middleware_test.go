@@ -31,7 +31,7 @@ func TestMiddlewareFrontendAndRoutes(t *testing.T) {
 		t.Fatalf("frontend: %d", r.Code)
 	}
 	csp := r.Header().Get("Content-Security-Policy")
-	for _, want := range []string{"default-src 'self'", "script-src 'self' 'wasm-unsafe-eval'", "style-src 'self'", "img-src 'self' https:"} {
+	for _, want := range []string{"default-src 'self'", "script-src 'self' 'wasm-unsafe-eval'", "style-src 'self'", "img-src 'self' data: https:"} {
 		if !strings.Contains(csp, want) {
 			t.Fatalf("csp %q lacks %q", csp, want)
 		}
