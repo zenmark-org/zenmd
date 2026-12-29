@@ -212,13 +212,17 @@ export function openImportPage(opts: ImportPageOptions): ImportPageDialog {
     void recheck();
     void render();
   });
+  // What to do next, over the page to come.
+  const guide = el("div", "zen-import-guide");
+  guide.setAttribute("role", "status");
+  const guideHead = el("strong", "zen-import-guide-head");
+  const guideText = el("p", "zen-import-guide-text");
+  guide.append(guideHead, guideText);
   const stage = el("div", "zen-import-stage");
-  stage.append(skeleton, rendered, staging, sourceBox);
+  stage.append(skeleton, guide, rendered, staging, sourceBox);
 
   const result = el("div", "zen-import-result");
-  result.append(top, nameHint, status, progress, error, none, checks.el, toolbar, stream, stage);
-  const columns = el("div", "zen-import-columns");
-  columns.append(list.el, result);
+  result.append(status, progress, error, none, checks.el, toolbar, stream, stage);
 
   // The foot.
   const keep = el("label", "zen-import-keep");
@@ -246,9 +250,17 @@ export function openImportPage(opts: ImportPageOptions): ImportPageDialog {
   const why = el("span", "zen-newpage-hint zen-import-why", "Choose a source to read");
   actions.append(why, cancel, setUp, stop, read, reread, save);
   const foot = el("div", "zen-import-foot");
-  foot.append(keepRow, actions);
+  foot.append(actions);
 
-  form.append(title, columns, foot);
+  // The left column: the sources, then the page's settings, then the buttons, on a rule at the bottom.
+  const settings = el("div", "zen-import-settings");
+  settings.append(top, nameHint, keepRow);
+  const side = el("div", "zen-import-side");
+  side.append(list.el, settings, foot);
+  const columns = el("div", "zen-import-columns");
+  columns.append(side, result);
+
+  form.append(title, columns);
   form.addEventListener("submit", (e) => e.preventDefault());
   form.addEventListener("keydown", (e) => {
     if (e.key === "Enter" && e.metaKey) {
@@ -302,6 +314,20 @@ export function openImportPage(opts: ImportPageOptions): ImportPageDialog {
     const names = recipes().map((f) => f.name);
     const what = names.length < 3 ? names.join(" and ") : `${names[0]} and ${names.length - 1} more`;
     status.textContent = reading ? `Reading ${what}…` : state === "saving" ? "Saving…" : state === "ready" && shown ? "Ready to check" : "";
+    // What to do next, while there is no page to show.
+    const [head, line] = reading
+      ? [`Reading ${what}…`, "The agent is writing the page. It appears here when it is ready; nothing is saved until you press Save."]
+      : recipes().length === 0
+        ? ["Choose what to read", "Set at least one source on the left to Recipe: that is what the agent reads. Dish and step photos are never sent."]
+        : template === ""
+          ? ["Choose a template", "Pick the kind of page on the left, such as Recipe, then press Read."]
+          : state === "failed"
+            ? ["It did not work", "Check the message above, then press Try Again."]
+            : ["Ready to read", "Press Read. The agent reads the Recipe sources and writes the page here, for you to check before saving."];
+    guideHead.textContent = head;
+    guideText.textContent = line;
+    guide.hidden = page || noAgent;
+    skeleton.classList.toggle("zen-import-skeleton-busy", reading);
   }
   keepBox.addEventListener("change", update);
   templatePick.addEventListener("change", () => {

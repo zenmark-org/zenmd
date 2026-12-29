@@ -8,9 +8,15 @@
 .zen-import input[type="checkbox"] { accent-color: var(--fg); }
 .zen-import .zen-newpage-title { margin: 0; padding: var(--space-3) var(--space-4); border-bottom: 1px solid var(--rule); }
 .zen-import .zen-field { font-size: 13px; }
-.zen-import-columns { display: grid; grid-template-columns: 300px minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); flex: 1 1 auto; min-height: 0; }
-.zen-import-sources, .zen-import-result { min-height: 0; overflow: auto; padding: var(--space-3) var(--space-4); }
-.zen-import-sources { border-right: 1px solid var(--rule); }
+.zen-import-columns { display: grid; grid-template-columns: 320px minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); flex: 1 1 auto; min-height: 0; }
+/* The left column: the sources scroll, the page's settings and the buttons stay under them. */
+.zen-import-side { display: flex; flex-direction: column; min-height: 0; border-right: 1px solid var(--rule); }
+.zen-import-sources { flex: 1 1 auto; min-height: 0; overflow: auto; padding: var(--space-3) var(--space-4); }
+.zen-import-settings { flex: none; padding: var(--space-3) var(--space-4); border-top: 1px solid var(--rule); }
+.zen-import-settings .zen-import-top { flex-direction: column; gap: var(--space-2); }
+.zen-import-settings .zen-import-field { flex: none; }
+.zen-import-settings .zen-import-keeprow { margin-top: var(--space-2); }
+.zen-import-result { min-height: 0; overflow: auto; padding: var(--space-3) var(--space-5); }
 
 /* A source: a card with its thumbnail, name and role. */
 .zen-import-list { list-style: none; display: flex; flex-direction: column; gap: var(--space-2); margin: 0 0 var(--space-3); padding: 0; }
@@ -80,10 +86,24 @@
 .zen-import-skeleton-line:last-child { width: 55%; }
 
 .zen-import-foot {
-  display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: var(--space-2);
+  flex: none; display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: var(--space-2);
   padding: var(--space-3) var(--space-4); border-top: 1px solid var(--rule);
 }
-.zen-import-foot .zen-newpage-actions { margin: 0 0 0 auto; align-items: center; }
+.zen-import-foot .zen-newpage-actions { flex-wrap: wrap; justify-content: flex-end; margin: 0; align-items: center; }
+.zen-import-foot .zen-import-why { flex-basis: 100%; text-align: right; }
+
+/* What to do next: a card over the page to come. */
+.zen-import-guide {
+  position: absolute; top: 120px; left: 50%; transform: translateX(-50%); z-index: 1; box-sizing: border-box;
+  width: min(420px, 90%); padding: var(--space-4) var(--space-5); text-align: center;
+  background: var(--bg); border: 1px solid var(--rule); border-radius: var(--radius);
+  box-shadow: 0 4px 20px color-mix(in srgb, var(--fg) 10%, transparent);
+}
+.zen-import-guide-head { display: block; font-size: 15px; }
+.zen-import-guide-text { margin: var(--space-2) 0 0; color: var(--fg-muted); line-height: 1.45; }
+/* While the agent reads, the page to come shimmers. */
+.zen-import-skeleton-busy .zen-import-bone { animation: zen-import-pulse 1.4s ease-in-out infinite; }
+@keyframes zen-import-pulse { 50% { opacity: .45; } }
 .zen-import-why { margin: 0; }
 .zen-import-keeprow { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-2); }
 .zen-import-keeprow .zen-newpage-hint { margin: 0; }
@@ -93,8 +113,8 @@
 @media (max-width: 900px) {
   .zen-import { overflow: auto; height: auto; max-height: calc(100vh - 12vh - 16px); }
   .zen-import-columns { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; flex: none; }
-  .zen-import-sources { border-right: 0; border-bottom: 1px solid var(--rule); }
+  .zen-import-side { border-right: 0; border-bottom: 1px solid var(--rule); }
 }
 @media (prefers-reduced-motion: reduce) {
-  .zen-import-fade, .zen-import-progress::before { animation: none; }
+  .zen-import-fade, .zen-import-progress::before, .zen-import-skeleton-busy .zen-import-bone { animation: none; }
 }

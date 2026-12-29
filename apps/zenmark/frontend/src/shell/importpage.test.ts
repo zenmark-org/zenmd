@@ -370,16 +370,17 @@ test("checks fix in place", async () => {
   expect((t.btn("Save") as HTMLButtonElement).disabled).toBe(false);
 });
 
-test("layout: two columns, the draft's fields above it, the footer on a rule, stacked when narrow", async () => {
+test("layout: the sources, the page's settings and the buttons on the left, the page on the right, stacked when narrow", async () => {
   const t = await open();
   const columns = t.q(".zen-import-columns");
-  expect(Array.from(columns.children).map((c) => c.className)).toEqual(["zen-import-sources", "zen-import-result"]);
-  expect(columns.querySelector(".zen-import-top .zen-import-template")).not.toBeNull();
-  expect(t.q("form").lastElementChild!.className).toBe("zen-import-foot");
+  expect(Array.from(columns.children).map((c) => c.className)).toEqual(["zen-import-side", "zen-import-result"]);
+  expect(Array.from(t.q(".zen-import-side").children).map((c) => c.className)).toEqual(["zen-import-sources", "zen-import-settings", "zen-import-foot"]);
+  expect(t.q(".zen-import-settings .zen-import-top .zen-import-template")).not.toBeNull();
+  expect(t.q(".zen-import-foot").textContent).toContain("Read");
   expect(t.q(".zen-import-sources h3").textContent).toBe("Sources");
   const css = readFileSync(resolve(__dirname, "importpage.css"), "utf8");
-  expect(css).toMatch(/grid-template-columns:\s*300px minmax\(0, 1fr\)/);
-  expect(css).toMatch(/\.zen-import-sources[^}]*border-right:\s*1px solid var\(--rule\)/);
+  expect(css).toMatch(/grid-template-columns:\s*320px minmax\(0, 1fr\)/);
+  expect(css).toMatch(/\.zen-import-side[^}]*border-right:\s*1px solid var\(--rule\)/);
   expect(css).toMatch(/\.zen-import-foot[^}]*border-top:\s*1px solid var\(--rule\)/);
   expect(css).toMatch(/@media \(max-width: 900px\)[\s\S]*grid-template-columns:\s*minmax\(0, 1fr\)/);
   expect(css).toMatch(/prefers-reduced-motion: reduce[\s\S]*animation:\s*none/);
@@ -484,4 +485,19 @@ test("attached photos get roles", async () => {
   await settle();
   expect(t.role(2).value).toBe("none");
   expect(note.textContent).toContain("b.jpg");
+});
+
+test("the guide says what to do next until there is a page", async () => {
+  const t = await open();
+  const guide = t.q(".zen-import-guide");
+  expect(guide.hidden).toBe(false);
+  const pick = t.q(".zen-import-template") as HTMLSelectElement;
+  pick.value = "";
+  pick.dispatchEvent(new Event("change"));
+  expect(t.q(".zen-import-guide-head").textContent).toBe("Choose a template");
+  pick.value = pick.options[1].value;
+  pick.dispatchEvent(new Event("change"));
+  expect(t.q(".zen-import-guide-head").textContent).toBe("Ready to read");
+  const css = readFileSync(resolve(__dirname, "importpage.css"), "utf8");
+  expect(css).toMatch(/prefers-reduced-motion: reduce[\s\S]*zen-import-skeleton-busy \.zen-import-bone/);
 });
