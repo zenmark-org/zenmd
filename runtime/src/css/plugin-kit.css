@@ -37,6 +37,14 @@ fieldset.zen-block > legend.zen-block-head + * { clear: both; }
 
 /* A text input or textarea. */
 .zen-field { box-sizing: border-box; width: 100%; padding: 4px 8px; border: 1px solid var(--rule); border-radius: var(--radius); background: var(--bg); color: var(--fg); font: 14px/1.4 var(--font-ui); }
+/* A select and a text field are one height (WebKit draws a native select at its own), the select's arrow in CSS. */
+input.zen-field, select.zen-field { height: var(--control-height); padding-top: 0; padding-bottom: 0; }
+select.zen-field {
+  appearance: none; -webkit-appearance: none; padding-right: 26px;
+  background-image: linear-gradient(45deg, transparent 50%, var(--fg-muted) 50%), linear-gradient(135deg, var(--fg-muted) 50%, transparent 50%);
+  background-position: calc(100% - 15px) calc(50% + 1px), calc(100% - 10px) calc(50% + 1px);
+  background-size: 5px 5px; background-repeat: no-repeat;
+}
 .zen-field:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 
 @media (prefers-reduced-motion: reduce) { .zen-btn, .zen-choice, .zen-field { transition: none; } }

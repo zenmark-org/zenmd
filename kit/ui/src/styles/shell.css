@@ -311,6 +311,18 @@ h4.zen-plugin-help-title { font-size: 14px; }
   border: 1px solid var(--rule); border-radius: var(--radius);
   background: var(--bg); color: var(--fg); font: 13px var(--font-mono);
 }
+/* One height for every dialog control, so a select lines up with a text field beside it: WebKit draws a native
+   select at its own height, so selects are drawn here, with the arrow in CSS. */
+.zen-newpage-name,
+.zen-newpage-template,
+.zen-newpage-glossary { height: var(--control-height); padding-top: 0; padding-bottom: 0; line-height: normal; }
+select.zen-newpage-template,
+select.zen-newpage-glossary {
+  appearance: none; -webkit-appearance: none; padding-right: 26px;
+  background-image: linear-gradient(45deg, transparent 50%, var(--fg-muted) 50%), linear-gradient(135deg, var(--fg-muted) 50%, transparent 50%);
+  background-position: calc(100% - 15px) calc(50% + 1px), calc(100% - 10px) calc(50% + 1px);
+  background-size: 5px 5px; background-repeat: no-repeat;
+}
 .zen-newpage-name:focus-visible,
 .zen-newpage-template:focus-visible,
 .zen-newpage-glossary:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
