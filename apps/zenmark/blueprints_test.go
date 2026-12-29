@@ -11,7 +11,11 @@ import (
 
 func blueprintRig(t *testing.T) (*Zen, string) {
 	t.Helper()
-	cfg := t.TempDir()
+	// Resolved: on macOS t.TempDir is under /var, a link to /private/var, and the service gives resolved paths.
+	cfg, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
 	t.Setenv("HOME", cfg)
 	t.Setenv("XDG_CONFIG_HOME", filepath.Join(cfg, ".config"))
 	z, err := newZen(zenOptions{Registry: plugins.NewRegistry(), GlobalPath: filepath.Join(cfg, "config.yml"), Events: &sink{}, Dialogs: &fakeDialogs{}})

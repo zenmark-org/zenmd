@@ -95,7 +95,8 @@ func TestNewPageFollowsThePathRuleButNotForIndexOrReadme(t *testing.T) {
 	if got := read(t, dir, rel); !strings.Contains(got, "## Steps") || !strings.Contains(got, "# Deploy\n") {
 		t.Errorf("the how-to rule did not apply:\n%s", got)
 	}
-	for _, name := range []string{"guides/index", "guides/README.md", "guides/readme"} {
+	// Each in its own folder: on a disk that ignores case (macOS), readme.md is README.md.
+	for _, name := range []string{"guides/index", "guides/a/README.md", "guides/b/readme"} {
 		rel, err := newPage(t, dir, NewPageOptions{Path: name})
 		if err != nil {
 			t.Fatal(err)
