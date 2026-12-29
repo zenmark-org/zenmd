@@ -64,7 +64,7 @@
 }
 /* background: the picture fills the page in its own colours and stays in place while the
    page scrolls; the title is white on a dark fade, and the text and contents sit on a sheet. */
-[data-zen-layout="cover"] .zl-cover-bg { position: relative; min-height: 100vh; background: black; }
+[data-zen-layout="cover"] .zl-cover-bg { position: relative; min-height: 100vh; background: var(--bg); }
 [data-zen-layout="cover"] .zl-cover-backdrop {
   position: sticky;
   top: 0;
@@ -72,7 +72,7 @@
   margin-bottom: -100vh;
   overflow: hidden;
 }
-[data-zen-layout="cover"] .zl-cover-backdrop img { display: block; width: 100%; height: 100%; max-width: none; object-fit: cover; }
+[data-zen-layout="cover"] .zl-cover-backdrop img { display: block; width: 100%; height: 100%; max-width: none; object-fit: cover; opacity: .55; }
 [data-zen-layout="cover"] .zl-cover-backdrop::after {
   content: "";
   position: absolute;
@@ -103,7 +103,7 @@
   [data-zen-layout="cover"] .zl-cover-bg { min-height: 0; background: none; }
   [data-zen-layout="cover"] .zl-cover-backdrop { position: static; height: auto; margin: 0 0 var(--space-5); break-after: page; }
   [data-zen-layout="cover"] .zl-cover-backdrop::after { display: none; }
-  [data-zen-layout="cover"] .zl-cover-backdrop img { height: auto; max-height: 18cm; object-fit: contain; }
+  [data-zen-layout="cover"] .zl-cover-backdrop img { height: auto; max-height: 18cm; object-fit: contain; opacity: 1; }
   [data-zen-layout="cover"] .zl-cover-bg .zl-cover-front { min-height: 0; }
   [data-zen-layout="cover"] .zl-cover-bg .zl-cover-title h1, [data-zen-layout="cover"] .zl-cover-bg .zl-cover-tagline,
   [data-zen-layout="cover"] .zl-cover-bg .zl-cover-author, [data-zen-layout="cover"] .zl-cover-bg .zl-cover-edition { color: inherit; text-shadow: none; }
