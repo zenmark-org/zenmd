@@ -37,6 +37,9 @@
 .zen-import-pictures { list-style: none; display: flex; flex-wrap: wrap; gap: var(--space-2); margin: var(--space-3) 0 0; padding: 0; }
 .zen-import-picture { box-sizing: border-box; width: 150px; padding: var(--space-2); border: 1px solid var(--rule); border-radius: var(--radius); }
 .zen-import-picture .zen-import-crop { flex: 1 1 0; min-width: 0; margin-bottom: var(--space-1); }
+.zen-import-picture > .zen-import-crop { margin-bottom: var(--space-1); }
+.zen-import-picture > .zen-field { width: 100%; }
+.zen-import-note { margin: var(--space-2) 0 0; }
 .zen-import-crop { display: block; position: relative; overflow: hidden; }
 .zen-import .zen-import-crop img { position: absolute; max-width: none; height: auto; margin: 0; }
 .zen-import-placed { width: 100%; max-width: 280px; margin: var(--space-2) 0; }

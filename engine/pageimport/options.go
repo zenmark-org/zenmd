@@ -15,6 +15,8 @@ type Options struct {
 	Name     string // the file name chosen by the user, "" to take the title
 	Dish     string // the photo that shows the dish (it may be one of Files); it is never sent
 	Files    []string
+	// Attached are the photos chosen with a text file (engine/import-text-photos). They are never sent.
+	Attached []Attached
 	// KeepOriginal saves the prepared photos in assets/originals/ and links to them from source.
 	KeepOriginal bool
 	// NoPictures leaves the pictures of the photos or of the text file out (engine/import-images).

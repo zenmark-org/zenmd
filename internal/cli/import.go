@@ -11,6 +11,7 @@ import (
 	"path"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/zenmark-org/zenmd/builtins"
@@ -20,7 +21,7 @@ import (
 )
 
 const importUsage = `Usage: zenmd import <file>... [--template <id>] [--folder <path>] [--name <file>] [--dish <photo>]
-                    [--agent <id>] [--keep-original] [--no-images] [--save] [--dry-run] [--yes]
+                    [--step <n>=<photo>]... [--agent <id>] [--keep-original] [--no-images] [--save] [--dry-run] [--yes]
 
 Turn a photo or a text file into a page with your agent, such as a recipe. Without --save the page is printed and nothing
 is written. With --save the page is written into the folder you are in and its path is printed. The suggested path and
@@ -29,11 +30,18 @@ what to check go to standard error.
 Pictures of the dish and of the steps that the agent finds in the photos, or that a text file links from its own folder,
 are cut out, trimmed and saved in assets/images/ under the page's name.
 
-  <file>           1 to 6 photos of one page (JPEG, PNG; on a Mac also HEIC, WebP) or one text file (.md, .txt)
+With a text file you may give up to 6 photos too. They are not sent to the agent: they become the page's pictures, the
+first one the cover and the next ones steps 1, 2, 3 and so on. A photo past the last step is left out.
+
+  <file>           1 to 6 photos of one page (JPEG, PNG; on a Mac also HEIC, WebP), or one text file (.md, .txt) with
+                   up to 6 photos
   --template       the page template (default: the one the folder's path rules give; in a cookbook, recipe)
   --folder         the category, a folder such as recipes/soups (default: the agent picks one of them)
   --name           the file name (default: from the title; a name that is taken gets -2)
-  --dish           a photo of the dish: it becomes the page's picture and is not sent to the agent
+  --dish           a photo of the dish: it becomes the page's picture and is not sent to the agent; with a text file,
+                   the other photos start at step 1
+  --step <n>=<photo>
+                   with a text file, the photo of step n (repeat it for more; two photos of one step are both kept)
   --agent          the agent to use (default: agents.default, else the first). Photos need preset: claude or endpoint:
   --keep-original  with --save, keep the photo in assets/originals/ and link to it from source (also the
                    import.keep-original setting of .zenmd.yml); it is published if you export the folder as a website
@@ -50,7 +58,7 @@ Exit code 0 done, 1 refused or failed (nothing is written), 2 for a wrong reques
 func runImport(args []string, cwd string, stdout, stderr io.Writer) int {
 	var templateID, folder, name, dish, agentID string
 	var keep, save, yes, noImages, dryRun bool
-	var files []string
+	var files, stepFlags []string
 	for i := 0; i < len(args); i++ {
 		arg := args[i]
 		flag, val, hasVal := arg, "", false
@@ -58,6 +66,7 @@ func runImport(args []string, cwd string, stdout, stderr io.Writer) int {
 			flag, val, hasVal = strings.Cut(arg, "=")
 		}
 		var into *string
+		var step string
 		switch {
 		case arg == "-h" || arg == "--help":
 			fmt.Fprint(stdout, importUsage)
@@ -72,6 +81,8 @@ func runImport(args []string, cwd string, stdout, stderr io.Writer) int {
 			dryRun = true
 		case arg == "--keep-original":
 			keep = true
+		case flag == "--step":
+			into = &step
 		case flag == "--template":
 			into = &templateID
 		case flag == "--folder":
@@ -97,6 +108,9 @@ func runImport(args []string, cwd string, stdout, stderr io.Writer) int {
 			}
 			*into = val
 		}
+		if step != "" {
+			stepFlags = append(stepFlags, step)
+		}
 	}
 	if len(files) == 0 {
 		return fail(stderr, usageError("zenmd import needs a photo or a text file (zenmd import --help)"))
@@ -111,9 +125,56 @@ func runImport(args []string, cwd string, stdout, stderr io.Writer) int {
 		files[i] = abs(files[i])
 	}
 	dish = abs(dish)
-	kind, err := pageimport.Accepts(files, dish)
+	// --step <n>=<photo>: a photo may be named by one flag, once. It need not be among the files.
+	var steps []pageimport.Attached
+	named := map[string]bool{}
+	if dish != "" {
+		named[filepath.Clean(dish)] = true
+	}
+	all := slices.Clone(files)
+	for _, v := range stepFlags {
+		number, photo, ok := strings.Cut(v, "=")
+		if !ok || photo == "" {
+			return fail(stderr, usageError("--step takes <n>=<photo>"))
+		}
+		photo = abs(photo)
+		n, err := strconv.Atoi(number)
+		switch {
+		case err != nil:
+			return fail(stderr, usageError(filepath.Base(photo)+": --step takes <n>=<photo>, n being the step's number"))
+		case n < 1:
+			return fail(stderr, usageError(fmt.Sprintf("%s: there is no step %d", filepath.Base(photo), n)))
+		case named[filepath.Clean(photo)]:
+			return fail(stderr, namedTwice(photo))
+		}
+		named[filepath.Clean(photo)] = true
+		steps = append(steps, pageimport.Attached{File: photo, Role: pageimport.RoleStep, Step: n})
+		if !slices.ContainsFunc(all, samePath(photo)) {
+			all = append(all, photo)
+		}
+	}
+	// With a text file the photos are attached: they are never sent.
+	own, photos := pageimport.Split(all)
+	for i, f := range photos {
+		if slices.ContainsFunc(photos[:i], samePath(f)) {
+			return fail(stderr, namedTwice(f))
+		}
+	}
+	kind, err := pageimport.Accepts(all, dish)
 	if err != nil {
 		return fail(stderr, err)
+	}
+	cover := ""
+	if kind == pageimport.KindText {
+		files, cover, dish = own, dish, ""
+		if cover != "" && !slices.ContainsFunc(photos, samePath(cover)) {
+			photos = append([]string{cover}, photos...)
+		}
+	} else if len(steps) > 0 {
+		return fail(stderr, usageError("--step goes with a text file"))
+	}
+	if noImages {
+		photos, steps = nil, nil
 	}
 
 	gp, err := config.GlobalPath()
@@ -163,8 +224,14 @@ func runImport(args []string, cwd string, stdout, stderr io.Writer) int {
 		}
 		o.Folder = clean
 	}
-	photos := kind == pageimport.KindPhotos
-	if photos && !agent.TakesImages() {
+	// Before the agent is asked: every attached photo can be used.
+	for _, f := range photos {
+		if err := o.CheckPhoto(f); err != nil {
+			return fail(stderr, err)
+		}
+	}
+	sendsPhotos := kind == pageimport.KindPhotos
+	if sendsPhotos && !agent.TakesImages() {
 		return fail(stderr, agents.ErrTextOnly)
 	}
 	r, err := pageimport.Request(o)
@@ -181,7 +248,7 @@ func runImport(args []string, cwd string, stdout, stderr io.Writer) int {
 
 	store := agents.NewStore(filepath.Dir(gp))
 	allowed := store.Allowed(agent)
-	if photos {
+	if sendsPhotos {
 		allowed = store.AllowedImages(agent)
 	}
 	if !yes && !allowed {
@@ -192,7 +259,7 @@ func runImport(args []string, cwd string, stdout, stderr io.Writer) int {
 		if !ok {
 			return fail(stderr, fmt.Errorf("The agent %s was not allowed, so nothing was sent.", agent.ID))
 		}
-		if photos {
+		if sendsPhotos {
 			err = store.AllowImages(agent)
 		} else {
 			err = store.Allow(agent)
@@ -204,7 +271,7 @@ func runImport(args []string, cwd string, stdout, stderr io.Writer) int {
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
 	defer stop()
-	if photos {
+	if sendsPhotos {
 		sees, err := store.Sees(ctx, agent)
 		if err != nil {
 			return fail(stderr, err)
@@ -220,6 +287,16 @@ func runImport(args []string, cwd string, stdout, stderr io.Writer) int {
 	d, err := pageimport.Parse(o, answer.String())
 	if err != nil {
 		return fails(err)
+	}
+	if len(photos) > 0 {
+		o.Attached, err = attachedRoles(photos, cover, steps, d.Steps)
+		if err != nil {
+			return fail(stderr, err)
+		}
+		if err := pageimport.Attach(o, &d); err != nil {
+			return fails(err)
+		}
+		d.Check = append(d.Check, pageimport.LeftOut(o.Attached, d.Steps)...)
 	}
 
 	if d.Folder == "" {
@@ -246,21 +323,59 @@ func runImport(args []string, cwd string, stdout, stderr io.Writer) int {
 	}
 	o.KeepOriginal = keep || config.Load(gp, dir).ImportKeepOriginal()
 	if dryRun {
-		_, list, err := pageimport.Files(o, d)
+		_, list, err := pageimport.FilesWithAttached(o, d)
 		if err != nil {
 			return fails(err)
 		}
-		for _, f := range list {
-			fmt.Fprintf(stdout, "%s (%d bytes)\n", f.Path, f.Size)
+		// The attached photos' files stand last before the page, in the order of the draft's pictures.
+		var roles []string
+		for _, p := range d.Pictures {
+			if p.Photo >= 0 || p.Role == "" {
+				continue
+			}
+			role := p.Role
+			if role == pageimport.RoleStep {
+				role += " " + strconv.Itoa(p.Step)
+			}
+			roles = append(roles, role+", "+filepath.Base(o.Attached[-1-p.Photo].File))
+		}
+		first := len(list) - 1 - len(roles)
+		for i, f := range list {
+			note := ""
+			if i >= first && i < len(list)-1 {
+				note = ": " + roles[i-first]
+			}
+			fmt.Fprintf(stdout, "%s (%d bytes)%s\n", f.Path, f.Size, note)
 		}
 		return 0
 	}
-	page, err := pageimport.Save(o, d)
+	page, err := pageimport.SaveWithAttached(o, d)
 	if err != nil {
 		return fails(err)
 	}
 	fmt.Fprintln(stdout, page)
 	return 0
+}
+
+func samePath(a string) func(string) bool {
+	return func(b string) bool { return filepath.Clean(a) == filepath.Clean(b) }
+}
+
+func namedTwice(photo string) error { return usageError(filepath.Base(photo) + " is named twice") }
+
+// attachedRoles are the default roles of the attached photos, with the ones --step gives. steps is how many numbered
+// steps the page has.
+func attachedRoles(photos []string, cover string, given []pageimport.Attached, steps int) ([]pageimport.Attached, error) {
+	roles, _ := pageimport.DefaultRoles(photos, cover, steps)
+	for _, g := range given {
+		if i := slices.IndexFunc(roles, func(a pageimport.Attached) bool { return samePath(g.File)(a.File) }); i >= 0 {
+			roles[i].Role, roles[i].Step = g.Role, g.Step
+		}
+	}
+	if err := pageimport.CheckRoles(roles, steps); err != nil {
+		return nil, usageError(strings.TrimSuffix(err.Error(), "."))
+	}
+	return roles, nil
 }
 
 // importQuestion is the question before an agent's first import: what runs, the photos and the exact text.

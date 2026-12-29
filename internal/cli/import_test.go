@@ -6,6 +6,7 @@ import (
 	"image/jpeg"
 	"os"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -263,5 +264,114 @@ func TestImportPictures(t *testing.T) {
 	}
 	if _, out, _ := e.run("--help"); !strings.Contains(out, "--no-images") || !strings.Contains(out, "--dry-run") {
 		t.Errorf("help: %s", out)
+	}
+}
+
+const textSoupDir = "assets/images/recipes/soups/"
+
+func TestImportTextWithPhotos(t *testing.T) {
+	e := newImportEnv(t)
+	code, _, errText := e.run(e.note, "--yes")
+	if code != 0 {
+		t.Fatalf("%d %q", code, errText)
+	}
+	alone := e.sent()
+	a, b, c, d := e.photo("My Soup.JPG"), e.photo("b.jpg"), e.photo("c.jpg"), e.photo("d.jpg")
+	// a text-only agent takes it: the photos are not sent, and the request is byte for byte the same
+	code, out, errText := e.run(a, e.note, b, c, d, "--save", "--yes")
+	if code != 0 || out != "recipes/soups/bean-soup.md\n" {
+		t.Fatalf("%d %q %q", code, out, errText)
+	}
+	strip := func(s string) string {
+		return regexp.MustCompile(`DATA-[0-9A-Za-z]+|[0-9a-f]{8,}`).ReplaceAllString(s, "#")
+	}
+	if strip(e.sent()) != strip(alone) {
+		t.Errorf("sent:\n%s\nalone:\n%s", e.sent(), alone)
+	}
+	if !strings.Contains(errText, "d.jpg is left out: the page has no step 3.") {
+		t.Errorf("stderr: %s", errText)
+	}
+	for _, f := range []string{"bean-soup.jpeg", "bean-soup-1.jpeg", "bean-soup-2.jpeg"} {
+		if _, err := os.Stat(filepath.Join(e.root, textSoupDir, f)); err != nil {
+			t.Error(err)
+		}
+	}
+	// --dish is the cover and every other photo starts at step 1; --step sets a step; a photo may be named by a flag only
+	code, out, errText = e.run(e.note, a, b, "--dish", b, "--step", "2="+c, "--step=2="+a, "--save", "--yes", "--name", "stew")
+	if code != 0 || out != "recipes/soups/stew.md\n" {
+		t.Fatalf("%d %q %q", code, out, errText)
+	}
+	page := string(must(os.ReadFile(filepath.Join(e.root, "recipes/soups/stew.md"))))
+	up := "../../" + textSoupDir
+	want := "2. Cook them with the onion.\n   ![Step 2](" + up + "stew-2.jpeg)\n   ![Step 2](" + up + "stew-3.jpeg)\n"
+	if !strings.Contains(page, want) || strings.Contains(page, "stew-1.jpeg") || strings.Contains(page, "cover:") {
+		t.Errorf("page:\n%s", page)
+	}
+	if _, err := os.Stat(filepath.Join(e.root, textSoupDir, "stew.jpeg")); err != nil {
+		t.Error("no cover:", err)
+	}
+	if _, help, _ := e.run("--help"); !strings.Contains(help, "--step <n>=<photo>") {
+		t.Errorf("help: %s", help)
+	}
+}
+
+func TestImportStepErrors(t *testing.T) {
+	e := newImportEnv(t)
+	a, b := e.photo("a.jpg"), e.photo("b.jpg")
+	for _, c := range []struct {
+		args  []string
+		code  int
+		msg   string
+		asked bool
+	}{
+		{[]string{e.note, "--step", a}, 2, "--step takes <n>=<photo>", false},
+		{[]string{e.note, "--step", "x=" + a}, 2, "a.jpg", false},
+		{[]string{e.note, "--step", "0=" + a}, 2, "there is no step 0", false},
+		{[]string{e.note, "--step", "1=" + a, "--step", "2=" + a}, 2, "a.jpg is named twice", false},
+		{[]string{e.note, "--step", "1=" + a, "--dish", a}, 2, "a.jpg is named twice", false},
+		{[]string{e.note, a, a}, 2, "a.jpg is named twice", false},
+		{[]string{a, "--step", "1=" + b}, 2, "--step goes with a text file", false},
+		{[]string{e.note, a, "--step", "9=" + b}, 2, "b.jpg: there is no step 9", true},
+		{[]string{e.note, filepath.Join(filepath.Dir(a), "gone.jpg")}, 1, "gone.jpg", false},
+	} {
+		os.Remove(e.marker)
+		code, out, errText := e.run(append(c.args, "--yes", "--save")...)
+		if code != c.code || out != "" || !strings.Contains(errText, c.msg) || e.ran() != c.asked {
+			t.Errorf("%v: %d %q %q ran=%v", c.args, code, out, errText, e.ran())
+		}
+		if strings.Contains(errText, filepath.Dir(a)) || strings.Contains(errText, filepath.Dir(b)) {
+			t.Errorf("a folder name: %q", errText)
+		}
+	}
+	if m, _ := filepath.Glob(filepath.Join(e.root, "recipes/soups/bean*")); len(m) > 0 {
+		t.Errorf("written %v", m)
+	}
+}
+
+func TestImportTextWithPhotosDryRun(t *testing.T) {
+	e := newImportEnv(t)
+	a, b, c := e.photo("a.jpg"), e.photo("b.jpg"), e.photo("c.jpg")
+	code, out, errText := e.run(e.note, a, b, c, "--step", "2="+c, "--dry-run", "--yes")
+	if code != 0 {
+		t.Fatalf("%d %q %q", code, out, errText)
+	}
+	for _, want := range []string{
+		textSoupDir + "bean-soup.jpeg (", " bytes): cover, a.jpg\n",
+		textSoupDir + "bean-soup-1.jpeg (", " bytes): step 1, b.jpg\n",
+		textSoupDir + "bean-soup-2.jpeg (", " bytes): step 2, c.jpg\n",
+	} {
+		if !strings.Contains(out, want) {
+			t.Errorf("dry run lacks %q:\n%s", want, out)
+		}
+	}
+	if m, _ := filepath.Glob(filepath.Join(e.root, textSoupDir, "bean*")); len(m) > 0 {
+		t.Errorf("--dry-run wrote %v", m)
+	}
+	code, out, errText = e.run(e.note, a, b, "--save", "--yes", "--no-images")
+	if code != 0 {
+		t.Fatalf("%d %q %q", code, out, errText)
+	}
+	if m, _ := filepath.Glob(filepath.Join(e.root, textSoupDir, "bean*")); len(m) > 0 {
+		t.Errorf("--no-images wrote %v", m)
 	}
 }

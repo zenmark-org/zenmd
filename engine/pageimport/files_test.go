@@ -27,8 +27,6 @@ func TestAccepts(t *testing.T) {
 		{files: []string{"a.md"}, kind: KindText},
 		{files: []string{"a.TXT"}, kind: KindText},
 		{files: []string{"a.md", "b.md"}, err: "one text file"},
-		{files: []string{"a.md", "b.jpg"}, err: "not both"},
-		{files: []string{"a.md"}, dish: "b.jpg", err: "not both"},
 		{files: []string{"a.pdf"}, err: "JPEG, PNG"},
 		{files: []string{"a"}, err: "JPEG, PNG"},
 		{files: []string{"a.jpg"}, dish: "b.txt", err: "dish photo"},
@@ -41,6 +39,49 @@ func TestAccepts(t *testing.T) {
 		case c.err != "" && (err == nil || !strings.Contains(err.Error(), c.err)):
 			t.Errorf("%v %q: err = %v, want %q", c.files, c.dish, err, c.err)
 		}
+	}
+}
+
+func TestAcceptsTextWithPhotos(t *testing.T) {
+	photos := []string{"My Soup.JPG", "b.jpeg", "c.png", "d.heic", "e.heif", "f.webp"}
+	for n := 1; n <= 6; n++ {
+		for _, text := range []string{"a.md", "a.TXT"} {
+			files := append([]string{text}, photos[:n]...)
+			if kind, err := Accepts(files, ""); err != nil || kind != KindText {
+				t.Errorf("%v: %v %v", files, kind, err)
+			}
+		}
+	}
+	// the order does not matter, and the dish may be the only photo
+	for _, c := range []struct {
+		files []string
+		dish  string
+	}{{[]string{"a.jpg", "n.md"}, ""}, {[]string{"n.md"}, "a.jpg"}, {[]string{"n.md", "a.jpg"}, "a.jpg"}} {
+		if kind, err := Accepts(c.files, c.dish); err != nil || kind != KindText {
+			t.Errorf("%v %q: %v %v", c.files, c.dish, kind, err)
+		}
+	}
+	for _, c := range []struct {
+		files []string
+		dish  string
+		err   string
+	}{
+		{[]string{"a.md", "b.md", "c.jpg"}, "", "one text file"},
+		{append([]string{"a.md", "g.jpg"}, photos...), "", "1 to 6 photos"},
+		{append([]string{"a.md"}, photos...), "z.jpg", "1 to 6 photos"},
+		{[]string{"a.md", "b.pdf"}, "", "JPEG, PNG"},
+		{[]string{"a.md"}, "b.txt", "dish photo"},
+	} {
+		if _, err := Accepts(c.files, c.dish); err == nil || !strings.Contains(err.Error(), c.err) {
+			t.Errorf("%v %q: %v, want %q", c.files, c.dish, err, c.err)
+		}
+	}
+	text, attached := Split([]string{"x/b.jpg", "x/n.md", "x/a.PNG"})
+	if strings.Join(text, " ") != "x/n.md" || strings.Join(attached, " ") != "x/b.jpg x/a.PNG" {
+		t.Errorf("split: %v %v", text, attached)
+	}
+	if files, attached := Split([]string{"b.jpg", "a.jpg"}); len(files) != 2 || attached != nil {
+		t.Errorf("split photos: %v %v", files, attached)
 	}
 }
 
