@@ -61,6 +61,7 @@ Each plugin has a page with its names, options and an example; the list is in
 | [`check`](plugins/check.md) | Checklists that remember what you ticked. | `- [ ] item` in `:::check` | `check` |
 | [`ingredients`](plugins/ingredients.md) | A recipe's ingredients, scaled to the servings you pick, and the shopping list. | `:::ingredients`, `:::shopping-list` | `ingredients` |
 | [`timer`](plugins/timer.md) | Cooking timers that keep running while you read. | `:timer[20 min]` | `timer` |
+| [`menu-planner`](plugins/menu-planner.md) | Pick recipes and save a menu page with its shopping list. | `:::menu-planner` | `menu-planner` |
 | [`quiz`](plugins/quiz.md) | Questions with answers and feedback. | `:::quiz` | `quiz` |
 | [`rating`](plugins/rating.md) | One to five stars (or up to ten), kept on this Mac. | `:::rating` | `rating` |
 

@@ -16,6 +16,7 @@ them in one table, with the MyST names each one owns.
 | [rating](rating.md) | Star ratings. |
 | [ingredients](ingredients.md) | Ingredients that scale with the servings, and the shopping list. |
 | [timer](timer.md) | Cooking timers. |
+| [menu-planner](menu-planner.md) | Pick recipes and save a menu. |
 | [callout](callout.md) | Notes, tips, warnings and version notes. |
 | [figure](figure.md) | Figures and images. |
 | [table](table.md) | Tables with captions. |

@@ -81,8 +81,9 @@ export type ImportFiles = {
 };
 /** agent "" is the default one; dish is the index of the dish photo, -1 for none. */
 export type ImportOptions = { agent: string; template: string; dish: number };
-export type ImportDraft = { folder: string; name: string; text: string; folders: { path: string; title: string }[]; check: string[] };
-export type ImportSave = { folder: string; name: string; text: string; keepOriginal: boolean };
+export type ImportPicture = { photo: number; box: number[]; role: string; step: number; alt: string; src?: string };
+export type ImportDraft = { folder: string; name: string; text: string; folders: { path: string; title: string }[]; check: string[]; pictures?: ImportPicture[]; steps?: number; stepHeading?: string };
+export type ImportSave = { folder: string; name: string; text: string; keepOriginal: boolean; pictures?: Omit<ImportPicture, "src">[] };
 
 export type PageTemplate = {
   id: string; name: string; description: string; version: string; layout: string;

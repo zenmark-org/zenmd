@@ -66,7 +66,7 @@
    with or without a picture; a line with no picture has an empty, flat first row. */
 [data-zen-layout="landing"] .zl-cards li {
   display: grid;
-  grid-row: span 3;
+  grid-row: span 4;
   grid-template-rows: subgrid;
   row-gap: 0;
   margin: 0 0 var(--space-4);
@@ -85,8 +85,9 @@
   text-decoration: none;
   cursor: pointer;
 }
-/* The card's last part keeps the space at the bottom: a subgrid drops the card's own padding. */
-[data-zen-layout="landing"] a.zl-card > :last-child { margin-bottom: var(--space-4); }
+/* A fourth row keeps the space at the bottom of every card: a subgrid drops the card's own
+   bottom padding in WebKit, and a margin on the last part does not hold either. */
+[data-zen-layout="landing"] a.zl-card::after { content: ""; grid-row: 4; height: var(--space-4); }
 [data-zen-layout="landing"] a.zl-card:hover { background: var(--bg-subtle); }
 [data-zen-layout="landing"] a.zl-card img {
   grid-row: 1;

@@ -13,32 +13,33 @@ const modulePath = "github.com/zenmark-org/zenmd"
 // pluginPackages maps a built-in plugin id to its package; the generated code
 // imports (and so links) only the ones an assembly lists.
 var pluginPackages = map[string]string{
-	"codeblock":   "builtins/plugins/codeblock",
-	"diagram":     "builtins/plugins/diagram",
-	"check":       "builtins/plugins/check",
-	"quiz":        "builtins/plugins/quiz",
-	"sandbox":     "builtins/plugins/sandbox",
-	"rating":      "builtins/plugins/rating",
-	"ingredients": "builtins/plugins/ingredients",
-	"callout":     "builtins/plugins/callout",
-	"figure":      "builtins/plugins/figure",
-	"table":       "builtins/plugins/table",
-	"math":        "builtins/plugins/math",
-	"tabs":        "builtins/plugins/tabs",
-	"dropdown":    "builtins/plugins/dropdown",
-	"cards":       "builtins/plugins/cards",
-	"xref":        "builtins/plugins/xref",
-	"lini":        "builtins/plugins/lini",
-	"steps":       "builtins/plugins/steps",
-	"openapi":     "builtins/plugins/openapi",
-	"text":        "builtins/plugins/text",
-	"quote":       "builtins/plugins/quote",
-	"aside":       "builtins/plugins/aside",
-	"include":     "builtins/plugins/include",
-	"terms":       "builtins/plugins/terms",
-	"specs":       "builtins/plugins/specs",
-	"todo":        "builtins/plugins/todo",
-	"timer":       "builtins/plugins/timer",
+	"codeblock":    "builtins/plugins/codeblock",
+	"diagram":      "builtins/plugins/diagram",
+	"check":        "builtins/plugins/check",
+	"quiz":         "builtins/plugins/quiz",
+	"sandbox":      "builtins/plugins/sandbox",
+	"rating":       "builtins/plugins/rating",
+	"ingredients":  "builtins/plugins/ingredients",
+	"callout":      "builtins/plugins/callout",
+	"figure":       "builtins/plugins/figure",
+	"table":        "builtins/plugins/table",
+	"math":         "builtins/plugins/math",
+	"tabs":         "builtins/plugins/tabs",
+	"dropdown":     "builtins/plugins/dropdown",
+	"cards":        "builtins/plugins/cards",
+	"xref":         "builtins/plugins/xref",
+	"lini":         "builtins/plugins/lini",
+	"steps":        "builtins/plugins/steps",
+	"openapi":      "builtins/plugins/openapi",
+	"text":         "builtins/plugins/text",
+	"quote":        "builtins/plugins/quote",
+	"aside":        "builtins/plugins/aside",
+	"include":      "builtins/plugins/include",
+	"terms":        "builtins/plugins/terms",
+	"specs":        "builtins/plugins/specs",
+	"todo":         "builtins/plugins/todo",
+	"timer":        "builtins/plugins/timer",
+	"menu-planner": "builtins/plugins/menuplanner",
 }
 
 // dialectPackages maps a built-in dialect id to its package.
@@ -115,7 +116,7 @@ func Generate(a Assembly, pkg string) ([]byte, error) {
 		if i > 0 {
 			b.WriteString(", ")
 		}
-		b.WriteString(id + ".New()")
+		b.WriteString(pluginPackages[id][strings.LastIndex(pluginPackages[id], "/")+1:] + ".New()")
 	}
 	b.WriteString("} {\n\t\tif err := r.Register(p); err != nil {\n\t\t\tpanic(err)\n\t\t}\n\t}\n\treturn r\n}\n\n")
 

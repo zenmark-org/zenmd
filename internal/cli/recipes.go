@@ -17,6 +17,7 @@ import (
 )
 
 const recipesUsage = `Usage: zenmd recipes shopping <file>... [--servings N] [--have <item>]... [--by item|recipe] [--json]
+       zenmd recipes menu --title <t> [--servings N] [--week] [--out menus] [--dry-run] <recipe>[=<course>]...
 
 Print the shopping list of recipes and menus as a markdown list. A recipe is a page with an
 :::ingredients block; a menu is a page without one and stands for the recipes it links to, each once,
@@ -45,8 +46,11 @@ func runRecipes(args []string, cwd string, stdout, stderr io.Writer) int {
 	if len(args) == 0 {
 		return fail(stderr, usageError("zenmd recipes what? try: zenmd recipes shopping <file>..."))
 	}
+	if args[0] == "menu" {
+		return runRecipesMenu(args[1:], cwd, stdout, stderr)
+	}
 	if args[0] != "shopping" {
-		return fail(stderr, usageError("unknown recipes command "+args[0]+" (there is: shopping)"))
+		return fail(stderr, usageError("unknown recipes command "+args[0]+" (there are: shopping, menu)"))
 	}
 	return runShopping(args[1:], cwd, stdout, stderr)
 }

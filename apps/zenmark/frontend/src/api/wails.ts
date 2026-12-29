@@ -649,6 +649,12 @@ const api: Api = {
       text: String(r.text ?? ""),
       folders: ((r.folders as Raw[] | null) ?? []).map((f) => ({ path: String(f?.path ?? ""), title: String(f?.title ?? "") })),
       check: strings(r.check),
+      pictures: ((r.pictures as Raw[] | null) ?? []).map((p) => ({
+        photo: Number(p?.photo ?? 0), box: ((p?.box as unknown[] | null) ?? []).map(Number), role: String(p?.role ?? ""),
+        step: Number(p?.step ?? 0), alt: String(p?.alt ?? ""), src: String(p?.src ?? ""),
+      })),
+      steps: Number(r.steps ?? 0),
+      stepHeading: String(r.stepHeading ?? ""),
     };
   },
   async importName(id, folder, name) {

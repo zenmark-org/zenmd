@@ -37,6 +37,7 @@ import (
 	"github.com/zenmark-org/zenmd/builtins/plugins/ingredients"
 	"github.com/zenmark-org/zenmd/builtins/plugins/lini"
 	"github.com/zenmark-org/zenmd/builtins/plugins/math"
+	"github.com/zenmark-org/zenmd/builtins/plugins/menuplanner"
 	"github.com/zenmark-org/zenmd/builtins/plugins/openapi"
 	"github.com/zenmark-org/zenmd/builtins/plugins/quiz"
 	"github.com/zenmark-org/zenmd/builtins/plugins/quote"
@@ -57,10 +58,10 @@ import (
 )
 
 // Plugins returns a registry with every built-in plugin, in order: codeblock,
-// diagram, check, quiz, sandbox, rating, ingredients, callout, figure, table, math, tabs, dropdown, cards, text, quote, aside, include, terms, xref, lini, steps, openapi, specs, todo, timer. Each call returns a fresh registry.
+// diagram, check, quiz, sandbox, rating, ingredients, callout, figure, table, math, tabs, dropdown, cards, text, quote, aside, include, terms, xref, lini, steps, openapi, specs, todo, timer, menu-planner. Each call returns a fresh registry.
 func Plugins() *plugins.Registry {
 	r := plugins.NewRegistry()
-	for _, p := range []plugins.Plugin{codeblock.New(), diagram.New(), check.New(), quiz.New(), sandbox.New(), rating.New(), ingredients.New(), callout.New(), figure.New(), table.New(), math.New(), tabs.New(), dropdown.New(), cards.New(), text.New(), quote.New(), aside.New(), include.New(), terms.New(), xref.New(), lini.New(), steps.New(), openapi.New(), specs.New(), todo.New(), timer.New()} {
+	for _, p := range []plugins.Plugin{codeblock.New(), diagram.New(), check.New(), quiz.New(), sandbox.New(), rating.New(), ingredients.New(), callout.New(), figure.New(), table.New(), math.New(), tabs.New(), dropdown.New(), cards.New(), text.New(), quote.New(), aside.New(), include.New(), terms.New(), xref.New(), lini.New(), steps.New(), openapi.New(), specs.New(), todo.New(), timer.New(), menuplanner.New()} {
 		if err := r.Register(p); err != nil {
 			panic(err) // the built-ins are fixed: a clash is a programming error
 		}
@@ -89,7 +90,7 @@ func PageTemplates() fs.FS {
 }
 
 // PluginIDs lists the built-in plugins in the order Plugins registers them.
-var PluginIDs = []string{"codeblock", "diagram", "check", "quiz", "sandbox", "rating", "ingredients", "callout", "figure", "table", "math", "tabs", "dropdown", "cards", "text", "quote", "aside", "include", "terms", "xref", "lini", "steps", "openapi", "specs", "todo", "timer"}
+var PluginIDs = []string{"codeblock", "diagram", "check", "quiz", "sandbox", "rating", "ingredients", "callout", "figure", "table", "math", "tabs", "dropdown", "cards", "text", "quote", "aside", "include", "terms", "xref", "lini", "steps", "openapi", "specs", "todo", "timer", "menu-planner"}
 
 func newPlugin(id string) plugins.Plugin {
 	switch id {
@@ -145,6 +146,8 @@ func newPlugin(id string) plugins.Plugin {
 		return todo.New()
 	case "timer":
 		return timer.New()
+	case "menu-planner":
+		return menuplanner.New()
 	}
 	return nil
 }

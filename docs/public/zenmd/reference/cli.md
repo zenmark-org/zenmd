@@ -43,6 +43,7 @@ Every `zenmd` command and what it does. `zenmd help` prints the same, and `zenmd
 | `zenmd new page <path> [--template <id>] [--title <text>] [--set <key=value>]` | Write a new page from a page template: the one named, else the one the folder's path rules give the path (not for index.md or README.md); .md is added, a dot between digits as in v0.2.0 is part of the name; the page's layout, required fields and skeleton come from the template; prints the new page's path and never replaces a file. |
 | `zenmd check [folder] [--no-structure] [--no-links] [--no-spelling] [--no-lini]` | Check every page against its page template and its layout's structure, and that its links and images lead to files of the folder; one line per problem, <page>:<line>: <severity>: <message>; exits 1 on errors. |
 | `zenmd recipes shopping <file>...` | Print the shopping list of recipes and menus, the same item added up: --servings N, --have <item>, --by item\|recipe, --json. |
+| `zenmd recipes menu --title <t> <recipe>[=<course>]...` | Write a menu page that links the recipes, with its shopping list: --servings N, --week, --out, --dry-run. |
 | `zenmd search <text> [folder] [--case] [--word] [--hidden] [--json]` | Find text in every page of the folder, one line per match, <page>:<line>:<col>: <line>; exits 1 when nothing is found. |
 | `zenmd tree [folder] [--files] [--json] [--nav-folders auto\|off]` | Print the Pages tree (titles, paths in parentheses), or with --files the folder as it is on disk, with (other) or (hidden) after pages; --json for either. |
 | `zenmd plugins [folder] [--json]` | List the plugins a folder renders with, grouped by category, with whether each is on and where it comes from. |
@@ -282,3 +283,7 @@ A few commands use the codes differently:
 An app built without the `export` feature refuses `export site` and `build`
 with exit 2, and one built without `export` or `print` refuses `export pdf`
 with exit 2. Zenmark's own build has both.
+
+## zenmd import: pictures
+
+`--no-images` leaves the pictures out. `--dry-run` reads the files with the agent and lists what `--save` would write, with sizes in bytes, and writes nothing.

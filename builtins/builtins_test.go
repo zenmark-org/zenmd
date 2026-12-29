@@ -19,7 +19,7 @@ func TestDefaultSets(t *testing.T) {
 	for _, m := range Plugins().All() {
 		plugins = append(plugins, m.ID)
 	}
-	if want := []string{"codeblock", "diagram", "check", "quiz", "sandbox", "rating", "ingredients", "callout", "figure", "table", "math", "tabs", "dropdown", "cards", "text", "quote", "aside", "include", "terms", "xref", "lini", "steps", "openapi", "specs", "todo", "timer"}; !reflect.DeepEqual(plugins, want) {
+	if want := []string{"codeblock", "diagram", "check", "quiz", "sandbox", "rating", "ingredients", "callout", "figure", "table", "math", "tabs", "dropdown", "cards", "text", "quote", "aside", "include", "terms", "xref", "lini", "steps", "openapi", "specs", "todo", "timer", "menu-planner"}; !reflect.DeepEqual(plugins, want) {
 		t.Errorf("plugins = %v, want %v", plugins, want)
 	}
 
