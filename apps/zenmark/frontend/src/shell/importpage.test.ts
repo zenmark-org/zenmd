@@ -168,3 +168,60 @@ test("Esc closes before reading, and asks before throwing away a finished page",
   await settle();
   expect(document.querySelector(".zen-import")).toBeNull();
 });
+
+const withPictures = () => {
+  api.importDraft = async () => ({
+    folder: "recipes/soups", name: "bean-soup", text: "# Bean soup", check: [],
+    folders: [{ path: "recipes/soups", title: "Soups" }], steps: 2, stepHeading: "Method",
+    pictures: [
+      { photo: 0, box: [0.1, 0.2, 0.5, 0.25], role: "cover", step: 0, alt: "A bowl of soup" },
+      { photo: 1, box: [0, 0, 0.5, 0.5], role: "step", step: 2, alt: "Simmering" },
+    ],
+  });
+  api.preview = async () => ({ path: "x.md", title: "Bean soup", html: "<h1>Bean soup</h1><h2>Method</h2><ol><li>Soak</li><li>Cook</li></ol>" }) as never;
+};
+
+test("pictures: thumbnails, untick, change role", async () => {
+  withPictures();
+  const t = await open();
+  await read(t);
+  await finish();
+  const cards = () => Array.from(t.d.el.querySelectorAll<HTMLElement>(".zen-import-picture"));
+  expect(cards()).toHaveLength(2);
+  expect(cards()[0].querySelector("label")!.classList.contains("zen-choice")).toBe(true);
+  const thumb = cards()[0].querySelector("img")!;
+  expect(thumb.alt).toBe("A bowl of soup");
+  expect(thumb.src).toContain("AAAA");
+  expect([thumb.style.width, thumb.style.left, thumb.style.top]).toEqual(["200%", "-20%", "-80%"]);
+  const role = (i: number) => cards()[i].querySelector<HTMLSelectElement>("select.zen-field")!;
+  expect(Array.from(role(0).options).map((o) => o.textContent)).toEqual(["Cover", "Step 1", "Step 2", "Not used"]);
+  expect([role(0).value, role(1).value]).toEqual(["cover", "step2"]);
+  const inPage = () => Array.from(t.q(".zen-import-render").querySelectorAll("img")).map((i) => i.alt);
+  expect(inPage()).toEqual(["A bowl of soup", "Simmering"]);
+  expect(t.q(".zen-import-render").querySelectorAll("li")[1].querySelector("img")!.alt).toBe("Simmering");
+
+  // untick the first: not shown, not saved
+  cards()[0].querySelector<HTMLInputElement>("input[type=checkbox]")!.click();
+  await settle();
+  expect(inPage()).toEqual(["Simmering"]);
+  // the second becomes the cover
+  role(1).value = "cover";
+  role(1).dispatchEvent(new Event("change"));
+  await settle();
+  expect(role(0).value).toBe("none"); // one cover
+  t.btn("Save")!.click();
+  await settle();
+  expect((api.callsTo("saveImport")[0][1] as unknown as { pictures: unknown[] }).pictures).toEqual([
+    { photo: 1, box: [0, 0, 0.5, 0.5], role: "cover", step: 0, alt: "Simmering" },
+  ]);
+});
+
+test("pictures: with a dish photo there is no other cover", async () => {
+  withPictures();
+  const t = await open();
+  Array.from(t.d.el.querySelectorAll<HTMLInputElement>(".zen-import-role input"))[1].click();
+  await read(t);
+  await finish();
+  const first = t.d.el.querySelector<HTMLSelectElement>(".zen-import-picture select")!;
+  expect(Array.from(first.options).find((o) => o.value === "cover")!.disabled).toBe(true);
+});
