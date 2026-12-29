@@ -34,6 +34,7 @@ zenmd builds the tree in these steps, in this order. Each step works on the resu
    - The group sits where its first page was, and its pages keep their order. `nav.order` and `nav.sort` order the pages inside it.
    - Folders inside folders make groups inside groups, by the same rule.
    - If the folder has an `index.md` (or a `README.md` when there is no `index.md`) among the pages, no group is made. That page takes the group's place, and the other pages go under it, after its own links. They then show it in their breadcrumbs. A plain group adds no breadcrumb.
+   - The folder's index page counts even when no link reaches it: rather than wait in Other pages, it takes the group's place in the same way. A home page that links to `docs/plan/index.md` and `docs/wiki/index.md` shows `docs/index.md` with those two under it.
    - The title is the folder's name with a number prefix removed, `-` and `_` turned into spaces and the first letter capitalised: `01-getting-started` becomes "Getting started". Write an `index.md` with a title when you want another name.
 5. **Hidden pages.** A page with `nav: { hidden: true }`, and the pages under it, are left out. They do not count towards the 2 pages of a group. They keep their breadcrumbs and can still be opened.
 6. **Other pages.** The pages nobody links to go in the **Other pages** group, in folders named the same way.

@@ -271,7 +271,32 @@ func BuildWithOptions(files []string, home string, links func(path string) []str
 	// 3b folder groups: the children of a page that share a subfolder.
 	var layout [][]ent
 	if o.Folders {
-		layout = groupFolders(&folderPass{seq: seq, par: par, children: children, raw: raw, metas: metaOf, arrange: arrange}, roots, others)
+		// An index page in Other pages can head the group of its folder (groupFolders).
+		orphans := map[string]int{}
+		for _, i := range others {
+			switch strings.ToLower(path.Base(seq[i])) {
+			case "index.md":
+				orphans[path.Dir(seq[i])] = i
+			case "readme.md":
+				if _, ok := orphans[path.Dir(seq[i])]; !ok {
+					orphans[path.Dir(seq[i])] = i
+				}
+			}
+		}
+		delete(orphans, ".")
+		fp := &folderPass{seq: seq, par: par, children: children, raw: raw, metas: metaOf, arrange: arrange, orphans: orphans, adopted: map[int]bool{}}
+		layout = groupFolders(fp, roots, others)
+		if len(fp.adopted) > 0 {
+			kept := others[:0:0]
+			for _, i := range others {
+				if !fp.adopted[i] {
+					kept = append(kept, i)
+				} else if metaOf[i].Title == "" {
+					titleOf[i] = titles(seq[i]) // its own title, not the file name Other pages shows
+				}
+			}
+			others = kept
+		}
 	}
 
 	// 4 parents before children: titles, hidden and breadcrumbs.

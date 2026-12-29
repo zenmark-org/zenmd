@@ -25,6 +25,8 @@ follows [Semantic Versioning](https://semver.org) (see docs/wiki/VERSIONING.md).
 - The import window: one list of sources with a role each, Add files and drag and drop, fixes in place for what the agent was unsure of, and a skeleton instead of a flash while it reads; zenmd import --recipe and --json (ui/import-window).
 - Selects and text fields are one height in every dialog and plugin block (the control-height token), with the select's arrow drawn in CSS.
 - Pages with a layout follow Settings › Accessibility too: their text takes the reading size and spacing, and Sans changes their font, titles included; each layout keeps its own width.
+- The cover layout shows a list of links that only repeats its contents once, as the contents (the cookbook's home page listed them twice).
+- A folder's index page that no link reaches heads its folder in the sidebar, rather than sitting in Other pages.
 - Right-click a word that the spelling check marks to add it to a dictionary, without selecting it first (ui/selection-menu).
 - Spelling in Romanian with `zenmd spelling install ro`, and in any other language from your own Hunspell files or word list with `zenmd spelling add`; `spelling.languages` and a page's `lang` choose the languages (engine/spelling-languages, phase 1).
 - New from Photo or File… and `zenmd import` turn a photo or a text file into a page with your agent, such as a recipe in the right category, and show it for checking before anything is saved (engine/page-import).

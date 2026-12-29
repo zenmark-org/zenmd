@@ -2,6 +2,7 @@ package layouts
 
 import (
 	"fmt"
+	"html/template"
 	"testing"
 )
 
@@ -98,5 +99,37 @@ func TestLongContents(t *testing.T) {
 	}
 	if d.LongContents(mk(12, 1)) || !d.LongContents(mk(5, 4)) || d.LongContents(nil) {
 		t.Error("long is more than 24 entries, all levels counted")
+	}
+}
+
+func TestBodyWithoutContents(t *testing.T) {
+	a := func(p, title string) string {
+		return `<a href="` + p + `.html" data-zen-link="internal" data-path="` + p + `">` + title + `</a>`
+	}
+	list := "<ul>\n<li>" + a("r.md", "Recipes") + "</li>\n<li>" + a("t.md", "Techniques") + "</li>\n</ul>\n"
+	intro := "<h1>Book</h1>\n<p>Start with " + a("t/plate.md", "Build a plate") + ".</p>\n"
+	entries := []Entry{{Title: "Recipes", Path: "r.md", Children: []Entry{{Path: "s.md"}}}, {Title: "Techniques", Path: "t.md"}}
+	for _, c := range []struct {
+		name, content, want string
+	}{
+		{"a list of contents links goes", intro + list, "<p>Start with " + a("t/plate.md", "Build a plate") + ".</p>\n"},
+		{"a loose list goes too", "<ol>\n<li><p>" + a("r.md", "Recipes") + "</p></li>\n</ol>\n<p>After.</p>", "<p>After.</p>"},
+		{"a deeper entry counts", "<ul><li>" + a("s.md", "Soups") + "</li></ul>", ""},
+		{"a list with words beside a link stays", "<ul><li>" + a("r.md", "Recipes") + ", what we cook</li></ul>", "<ul><li>" + a("r.md", "Recipes") + ", what we cook</li></ul>"},
+		{"a link to a page outside the contents keeps its list", "<ul><li>" + a("r.md", "Recipes") + "</li><li>" + a("x.md", "Elsewhere") + "</li></ul>", "<ul><li>" + a("r.md", "Recipes") + "</li><li>" + a("x.md", "Elsewhere") + "</li></ul>"},
+		{"a web link keeps its list", `<ul><li><a href="https://example.com">Web</a></li></ul>`, `<ul><li><a href="https://example.com">Web</a></li></ul>`},
+		{"a nested list stays", "<ul><li>" + a("r.md", "Recipes") + "<ul><li>" + a("s.md", "Soups") + "</li></ul></li></ul>", "<ul><li>" + a("r.md", "Recipes") + "<ul><li>" + a("s.md", "Soups") + "</li></ul></li></ul>"},
+		{"a list inside another element stays", "<div><ul><li>" + a("r.md", "Recipes") + "</li></ul></div>", "<div><ul><li>" + a("r.md", "Recipes") + "</li></ul></div>"},
+		{"an empty list stays", "<ul></ul>", "<ul></ul>"},
+	} {
+		d := &Data{Content: template.HTML(c.content)}
+		if got := string(d.BodyWithoutContents(entries)); got != c.want {
+			t.Errorf("%s:\n got %q\nwant %q", c.name, got, c.want)
+		}
+	}
+	// No contents: the body as it is.
+	d := &Data{Content: template.HTML(intro + list)}
+	if got := d.BodyWithoutContents(nil); got != d.Body() {
+		t.Errorf("no contents changed the body: %q", got)
 	}
 }

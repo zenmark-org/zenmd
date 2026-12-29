@@ -3,6 +3,9 @@
 A book's first page: the cover picture, the title, a tagline, the author and an
 edition line, then the page's own text and the table of contents. The contents
 are the sidebar's pages under this one, numbered, with their pages under them.
+A list in the text whose every item is just a link to one of those pages, which
+you write to place and order them in the sidebar, is not shown: the contents
+show those links once.
 
 ## Turn it on
 

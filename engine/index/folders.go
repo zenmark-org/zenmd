@@ -28,6 +28,12 @@ type folderPass struct {
 	raw      [][]int // the same before nav.order, to keep a group where it was when its members are reordered
 	metas    []Meta
 	arrange  func(p int, ids []int, skip map[int]bool)
+	// orphans are the index pages in Other pages (no link placed them), by their folder: a group of that
+	// folder takes its index from here. adopted are the ones taken; requeue lays one out again when it was
+	// laid out before it got its new children.
+	orphans map[string]int
+	adopted map[int]bool
+	requeue func(int)
 }
 
 var numberPrefix = regexp.MustCompile(`^\d+[-_. ]+`)
@@ -81,8 +87,15 @@ func groupFolders(f *folderPass, roots, others []int) [][]ent {
 	}
 
 	queue = append(append(queue[:0], roots...), others...)
+	done := make([]bool, n)
+	f.requeue = func(i int) {
+		if done[i] {
+			queue = append(queue, i)
+		}
+	}
 	for q := 0; q < len(queue); q++ {
 		i := queue[q]
+		done[i] = true
 		base := ""
 		if d := path.Dir(f.seq[i]); d != "." {
 			base = d
@@ -153,7 +166,16 @@ func (f *folderPass) groupIDs(ids, order []int, base string, owner int, hid []bo
 		done[k] = true
 		members := keyed[k]
 		folder := folderOf(f.seq[members[0]], base)
-		if head := f.indexOf(members, folder); head >= 0 {
+		head := f.indexOf(members, folder)
+		if o, ok := f.orphans[folder]; head < 0 && ok && !hid[o] {
+			// the folder's index page sits in Other pages: it heads its folder here
+			delete(f.orphans, folder)
+			f.adopted[o] = true
+			f.par[o] = owner
+			head = o
+			f.requeue(o)
+		}
+		if head >= 0 {
 			// the folder's index page stands in the group's place and the others move under it, after its
 			// own children
 			for _, m := range members {

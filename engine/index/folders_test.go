@@ -305,3 +305,38 @@ func TestFoldersLargeFolder(t *testing.T) {
 		t.Fatal("title")
 	}
 }
+
+// A folder's index page that no link placed heads its folder's group instead of sitting in Other pages
+// (Zespiro: the home links pages under docs/, and nothing links docs/index.md).
+func TestFoldersUnlinkedIndexHeadsGroup(t *testing.T) {
+	files := []string{"README.md", "docs/index.md", "docs/plan/index.md", "docs/wiki/index.md", "notes.md"}
+	links := map[string][]string{"README.md": {"docs/plan/index.md", "docs/wiki/index.md"}, "docs/index.md": {"docs/plan/index.md"}}
+	ix := fb(files, links, nil)
+	tree := ix.Tree()
+	eq(t, tree[:1], []Node{page("README.md", page("docs/index.md", page("docs/plan/index.md"), page("docs/wiki/index.md")))})
+	if len(tree) != 2 || !reflect.DeepEqual(paths(tree[1].Children), []string{"notes.md"}) {
+		t.Fatalf("Other pages: %+v", tree[1:])
+	}
+	if bc := ix.Breadcrumb("docs/wiki/index.md"); len(bc) != 3 || bc[1].Path != "docs/index.md" {
+		t.Fatalf("breadcrumb: %+v", bc)
+	}
+
+	// Its own children (here its folder's, nav.children: folder) stay under it, and the group's pages come after them.
+	files = []string{"README.md", "g/index.md", "g/own.md", "g/a.md", "g/b.md"}
+	links = map[string][]string{"README.md": {"g/a.md", "g/b.md"}}
+	eq(t, fb(files, links, map[string]Meta{"g/index.md": {Children: "folder"}}).Tree(), []Node{page("README.md", page("g/index.md", page("g/own.md"), page("g/a.md"), page("g/b.md")))})
+
+	// A group deeper in the tree takes its index too.
+	files = []string{"README.md", "s/x.md", "s/g/index.md", "s/g/a.md", "s/g/b.md"}
+	links = map[string][]string{"README.md": {"s/x.md"}, "s/x.md": {"s/g/a.md", "s/g/b.md"}}
+	eq(t, fb(files, links, nil).Tree(), []Node{page("README.md", page("s/x.md", page("s/g/index.md", page("s/g/a.md"), page("s/g/b.md"))))})
+
+	// A hidden one stays out; with folders off nothing moves.
+	files = []string{"README.md", "g/index.md", "g/a.md", "g/b.md"}
+	links = map[string][]string{"README.md": {"g/a.md", "g/b.md"}}
+	eq(t, fb(files, links, map[string]Meta{"g/index.md": {Hidden: true}}).Tree(), []Node{page("README.md", gnode("G", "g", page("g/a.md"), page("g/b.md")))})
+	off := BuildWithOptions(files, "README.md", graph(links), title, nil, Options{}).Tree()
+	if len(off) != 2 || off[1].Title != "Other pages" {
+		t.Fatalf("folders off moved the index: %+v", off)
+	}
+}
