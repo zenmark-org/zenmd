@@ -1,0 +1,14 @@
+id: cookbook-cover
+name: Cookbook cover
+description: "The first page of the book: its picture, title, author and contents"
+category: pages
+version: 1.0.0
+layout: cover
+fields:
+  title: { required: true }
+  tagline: { default: "{{tagline}}" }
+  author: { type: string, default: "{{author}}" }
+skeleton: |
+  # {{title}}
+
+  {{sections}}

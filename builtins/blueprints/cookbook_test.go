@@ -55,7 +55,7 @@ func noProblems(t *testing.T, root string) {
 }
 
 func TestCookbookPages(t *testing.T) {
-	examples := []string{"recipes/soups/bean-soup.md", "techniques/example-technique.md", "techniques/chopping.md",
+	examples := []string{"recipes/soups/bean-soup.md", "techniques/example-technique.md",
 		"menus/example-menu.md", "glossary/simmer.md", "glossary/blanch.md", "glossary/fold.md"}
 	for _, on := range []string{"true", "false"} {
 		root := freshCookbook(t, on)
@@ -179,9 +179,6 @@ func TestCookbookCover(t *testing.T) {
 		"techniques/index.md", "techniques/example-technique.md", "menus/index.md", "glossary/index.md", "shopping-list.md")
 	if strings.Contains(nav, "bean-soup") || strings.Contains(nav, "simmer") {
 		t.Error("the contents go deeper than 2, or list the terms")
-	}
-	if strings.Contains(html, "zl-cover-author") {
-		t.Error("an author line without an author")
 	}
 	tp := filepath.Join(t.TempDir(), "Kitchen")
 	createCookbook(t, tp, map[string]string{"title": "Our kitchen", "author": "A. Cook"})

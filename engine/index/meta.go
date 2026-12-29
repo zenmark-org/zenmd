@@ -22,7 +22,8 @@ type Meta struct {
 	// are ordered. When set it decides over the children's nav.order.
 	Sort string
 	// Children is nav.children: "folder" makes every page of the folder that
-	// no link places a child of this page (an index.md or README.md).
+	// no link places a child of this page (an index.md or README.md), and so
+	// does the index page of each subfolder.
 	Children string
 	// Date and Version are the frontmatter date and version, for newest-first.
 	Date, Version string
@@ -86,13 +87,17 @@ func BuildWithOptions(files []string, home string, links func(path string) []str
 	for _, s := range seeds {
 		add(s, atRoot)
 	}
-	for q := 0; q < len(seq); q++ {
-		for _, l := range links(seq[q]) {
-			if c, ok := canon[strings.ToLower(l)]; ok && !placed(c) {
-				add(c, q)
+	// follow places what the pages from seq[from] on link to, breadth first.
+	follow := func(from int) {
+		for q := from; q < len(seq); q++ {
+			for _, l := range links(seq[q]) {
+				if c, ok := canon[strings.ToLower(l)]; ok && !placed(c) {
+					add(c, q)
+				}
 			}
 		}
 	}
+	follow(0)
 	var rest []string
 	for _, f := range files {
 		if canon[strings.ToLower(f)] == f && !placed(f) {
@@ -101,7 +106,7 @@ func BuildWithOptions(files []string, home string, links func(path string) []str
 	}
 	sort.Strings(rest)
 	// nav.children: folder on an index.md or README.md adopts the pages of
-	// its folder that no link placed.
+	// its folder that no link placed, and the index pages of its subfolders.
 	folderIndex := map[string]string{} // lower-cased folder -> its index page
 	if meta != nil {
 		for _, f := range files {
@@ -114,6 +119,15 @@ func BuildWithOptions(files []string, home string, links func(path string) []str
 				folderIndex[dir] = f
 			}
 		}
+	}
+	if len(folderIndex) > 0 {
+		adoptSubfolders(rest, folderIndex, placed, func(f, parent string) {
+			if !placed(parent) {
+				add(parent, inOther)
+			}
+			add(f, pos[strings.ToLower(parent)])
+			follow(len(seq) - 1) // the adopted index's own links
+		})
 	}
 	for _, f := range rest {
 		if placed(f) {
@@ -315,6 +329,45 @@ func BuildWithOptions(files []string, home string, links func(path string) []str
 		ix.tree = append(ix.tree, other)
 	}
 	return ix
+}
+
+// adoptSubfolders gives adopt each index page in rest (sorted) that no link placed and whose folder's
+// parent has an index with nav.children: folder, with that index. A parent index that is such a page
+// itself is adopted first, so the order of the file names does not matter.
+func adoptSubfolders(rest []string, folderIndex map[string]string, placed func(string) bool, adopt func(page, parent string)) {
+	isIndex := func(p string) bool {
+		base := strings.ToLower(path.Base(p))
+		return base == "index.md" || base == "readme.md"
+	}
+	subs := map[string]string{} // lower-cased folder -> its index page in rest; index.md before README.md
+	for _, f := range rest {
+		dir := strings.ToLower(path.Dir(f))
+		if !isIndex(f) || dir == "." {
+			continue
+		}
+		if cur, ok := subs[dir]; !ok || strings.ToLower(path.Base(cur)) != "index.md" && strings.ToLower(path.Base(f)) == "index.md" {
+			subs[dir] = f
+		}
+	}
+	var visit func(f string)
+	visit = func(f string) {
+		up := path.Dir(strings.ToLower(path.Dir(f)))
+		parent, ok := folderIndex[up]
+		if !ok || placed(f) {
+			return
+		}
+		if p, sub := subs[up]; sub && p == parent {
+			visit(p)
+		}
+		if !placed(f) { // the parent's links may have placed it
+			adopt(f, parent)
+		}
+	}
+	for _, f := range rest {
+		if isIndex(f) && subs[strings.ToLower(path.Dir(f))] == f {
+			visit(f)
+		}
+	}
 }
 
 // newer orders pages newest first: by date, then version (semver), then file name, all descending.
