@@ -12,8 +12,6 @@ import (
 	"strings"
 	"unicode"
 	"unicode/utf8"
-
-	"github.com/zenmark-org/zenmd/engine/sitetemplates"
 )
 
 // The kinds of a check.
@@ -259,7 +257,7 @@ func AddSection(o Options, text, section string) (string, int, error) {
 	}
 	at := slices.IndexFunc(names, func(n string) bool { return strings.EqualFold(n, section) })
 	if at < 0 {
-		return "", 0, fmt.Errorf("the template %s has no such section: %w", o.Template, sitetemplates.ErrNoTemplate)
+		return "", 0, fmt.Errorf("the template %s has no such section", o.Template)
 	}
 	lines := strings.Split(strings.ReplaceAll(text, "\r\n", "\n"), "\n")
 	heads := headings(lines)

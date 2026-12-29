@@ -468,7 +468,7 @@ func (z *Zen) dropImport(files []string) bool {
 		id = k
 	}
 	z.imports.mu.Unlock()
-	if id == "" || len(files) == 0 || slices.ContainsFunc(files, func(f string) bool {
+	if _, err := z.importJob(id); err != nil || len(files) == 0 || slices.ContainsFunc(files, func(f string) bool {
 		e := strings.ToLower(filepath.Ext(f))
 		return !slices.Contains(pageimport.PhotoExts, e) && !slices.Contains(pageimport.TextExts, e)
 	}) {
@@ -636,12 +636,12 @@ func (z *Zen) StartImport(id string, o ImportOptions) (run string, err error) {
 	if photos && !a.TakesImages() {
 		return "", agents.ErrTextOnly
 	}
-	_, po, r, err := z.importRequest(id, o)
+	rj, po, r, err := z.importRequest(id, o)
 	if err != nil {
 		return "", err
 	}
 	var read []int
-	for _, s := range j.sources {
+	for _, s := range rj.sources {
 		if s.Role == pageimport.RoleRecipe {
 			read = append(read, s.file.ID)
 		}
@@ -768,8 +768,11 @@ func (z *Zen) ImportName(id, folder, name string) (r string, err error) {
 	if j.draft == nil || !slices.ContainsFunc(j.draft.Folders, func(f pageimport.Folder) bool { return f.Path == folder }) {
 		folder = ""
 	}
+	if j.draft == nil {
+		return pageimport.FreeName(j.options, folder, name), nil
+	}
 	o := z.savedOptions(j)
-	if j.draft != nil && slices.ContainsFunc(j.draft.Pictures, func(p pageimport.Picture) bool { return p.Role == pageimport.RoleCover }) {
+	if slices.ContainsFunc(j.draft.Pictures, func(p pageimport.Picture) bool { return p.Role == pageimport.RoleCover }) {
 		o.CoverPicture = true
 	}
 	return pageimport.FreeName(o, folder, name), nil
