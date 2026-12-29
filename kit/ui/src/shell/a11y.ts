@@ -132,6 +132,9 @@ export function applyAccessibility(a: Accessibility, doc: Document = document): 
   flag("reduceMotion", a.reduceMotion === "on", "on");
   flag("contrast", a.contrast === "more", "more");
   flag("linkUnderline", a.underlineLinks === true, "on");
+  // Sans: the page font itself, so a layout's text and titles follow too (shell.css).
+  if (a.font === "sans") root.dataset.readingFont = "sans";
+  else delete root.dataset.readingFont;
   const set = (name: string, value: string | null) => {
     if (value === null) root.style.removeProperty(name);
     else root.style.setProperty(name, value);

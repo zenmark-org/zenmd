@@ -524,6 +524,10 @@ select.zen-newpage-glossary {
     max-width: var(--zen-measure);
     font: var(--zen-text-size) / var(--zen-line-height) var(--zen-text-font);
   }
+  /* A layout page keeps its own width and look, and its text follows the reading size and spacing. */
+  :root .zen-page[data-layout]:not(.zen-print-doc) { font-size: var(--zen-text-size); line-height: var(--zen-line-height); }
+  /* Sans: the page font of every page is the UI font, a layout's titles included. */
+  :root[data-reading-font="sans"] .zen-page:not(.zen-print-doc) { --font-body: var(--font-ui); }
   :root .zen-page-warnings { max-width: var(--zen-measure); }
   /* The headings follow the text size (they are rem in the page's own stylesheet, which a built site keeps): the same
      sizes as there, in em of the default 17 px. */

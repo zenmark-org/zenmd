@@ -235,9 +235,12 @@ test("the runtime stylesheets, which built sites and print use, are untouched; t
   expect(defaults.decls).toContain("--zen-measure: 94ch");
   // the page's own values: page.css has 17px/1.65 var(--font-body) and the app's default 94ch (a built site matches the app)
   expect(read("runtime/src/css/page.css")).toMatch(/max-width:\s*94ch[\s\S]*font:\s*17px\/1\.65 var\(--font-body\)/);
-  // the page reads them on screen only, and not in layout pages, the print document or its preview
+  // the page reads them on screen only, never the print document or its preview; a layout page takes the size and
+  // spacing and keeps its own width
   const page = parse(shell, /^@media screen$/).filter((r) => r.decls.includes("var(--zen-text-size)"));
-  expect(page.length).toBe(1);
+  expect(page.length).toBe(2);
+  expect(page[1].selectors[0]).toMatch(/\.zen-page\[data-layout\]:not\(\.zen-print-doc\)$/);
+  expect(page[1].decls).not.toContain("max-width");
   expect(page[0].selectors[0]).toMatch(/\.zen-page:not\(\[data-layout\]\):not\(\.zen-print-doc\)$/);
   expect(page[0].decls).toContain("font: var(--zen-text-size) / var(--zen-line-height) var(--zen-text-font)");
   expect(page[0].decls).toContain("max-width: var(--zen-measure)");
@@ -258,4 +261,15 @@ test("reducedMotion: the option or the system", () => {
   vi.stubGlobal("matchMedia", (q: string) => ({ matches: q.includes("prefers-reduced-motion") }));
   window.matchMedia = (globalThis as unknown as { matchMedia: typeof window.matchMedia }).matchMedia;
   expect(reducedMotion(document)).toBe(true);
+});
+
+test("a layout page follows the reading font and size too", () => {
+  const root = document.documentElement;
+  applyAccessibility({ ...A11Y_DEFAULTS, font: "sans" });
+  expect(root.dataset.readingFont).toBe("sans");
+  applyAccessibility({ ...A11Y_DEFAULTS });
+  expect(root.dataset.readingFont).toBeUndefined();
+  const css = read(SHELL);
+  expect(css).toMatch(/\.zen-page\[data-layout\]:not\(\.zen-print-doc\) \{ font-size: var\(--zen-text-size\); line-height: var\(--zen-line-height\); \}/);
+  expect(css).toMatch(/\[data-reading-font="sans"\] \.zen-page:not\(\.zen-print-doc\) \{ --font-body: var\(--font-ui\); \}/);
 });
