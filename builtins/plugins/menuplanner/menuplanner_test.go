@@ -2,6 +2,7 @@ package menuplanner
 
 import (
 	"encoding/json"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"slices"
@@ -9,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	builtinlayouts "github.com/zenmark-org/zenmd/builtins/layouts"
 	"github.com/zenmark-org/zenmd/engine/plugins"
 	"github.com/zenmark-org/zenmd/engine/recipes"
 	"github.com/zenmark-org/zenmd/engine/render"
@@ -221,5 +223,165 @@ func TestPageText(t *testing.T) {
 		if got := string(m.Markdown("menus")); got != c.Markdown {
 			t.Errorf("%s:\n%q\nwant\n%q", c.Name, got, c.Markdown)
 		}
+	}
+}
+
+// invoke runs the plugin's action for the page at path.
+func invoke(t *testing.T, root, path, payload string) (map[string]any, error) {
+	t.Helper()
+	out, err := New().(plugins.ActionHook).Action(plugins.Context{Path: path, Workspace: root}, []byte(payload))
+	if err != nil {
+		return nil, err
+	}
+	var v map[string]any
+	return v, json.Unmarshal(out, &v)
+}
+
+const lentil = "recipes/soups/lentil-tomato-soup.md"
+
+func addBook(t *testing.T) string {
+	files := cookbook()
+	files[".zenmd.yml"] += "templates:\n  \"menus/**\": menu\n"
+	files["menus/sunday.md"] = "# Sunday\n\n## Courses\n\n- **Main:** [Cod](../recipes/mains/cod.md)\n"
+	files["menus/plain.md"] = "# Plain\n"
+	return folder(t, files)
+}
+
+func TestActionMenus(t *testing.T) {
+	root := addBook(t)
+	old := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
+	if err := os.Chtimes(filepath.Join(root, "menus/plain.md"), old, old); err != nil {
+		t.Fatal(err)
+	}
+	got, err := invoke(t, root, lentil, `{"op":"menus"}`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, _ := json.Marshal(got)
+	want := `{"menus":[{"hasCourses":true,"path":"menus/sunday.md","title":"Sunday","week":false},{"hasCourses":false,"path":"menus/plain.md","title":"Plain","week":false}]}`
+	if string(b) != want {
+		t.Errorf("%s", b)
+	}
+	got, err = invoke(t, t.TempDir(), lentil, `{"op":"menus"}`)
+	if list, ok := got["menus"].([]any); err != nil || !ok || len(list) != 0 {
+		t.Errorf("an empty list, not null: %v %v", got, err)
+	}
+}
+
+func TestActionAddNewMenu(t *testing.T) {
+	root := addBook(t)
+	got, err := invoke(t, root, lentil, `{"op":"add","new":{"title":"Sunday","week":false},"course":"Soup"}`)
+	if err != nil || got["path"] != "menus/sunday-2.md" || got["title"] != "Sunday" || got["already"] != false {
+		t.Fatal(got, err)
+	}
+	b, _ := os.ReadFile(filepath.Join(root, "menus/sunday-2.md"))
+	for _, want := range []string{"servings: 4\n", "- **Soup:** [Lentil and tomato soup](../recipes/soups/lentil-tomato-soup.md)", ":::shopping-list{from=page}"} {
+		if !strings.Contains(string(b), want) {
+			t.Errorf("missing %q in %s", want, b)
+		}
+	}
+	if b, _ := os.ReadFile(filepath.Join(root, "menus/sunday.md")); strings.Contains(string(b), "lentil") {
+		t.Errorf("the old menu changed: %s", b)
+	}
+	got, err = invoke(t, root, lentil, `{"op":"add","new":{"week":true},"course":"Lunch","day":"Friday"}`)
+	if err != nil || got["title"] != "Menu for "+time.Now().Format("2006-01-02") {
+		t.Fatal(got, err)
+	}
+	b, _ = os.ReadFile(filepath.Join(root, got["path"].(string)))
+	if !strings.Contains(string(b), "### Friday\n\n- **Lunch:** [Lentil and tomato soup]") {
+		t.Errorf("%s", b)
+	}
+
+	// Into an existing one, and again.
+	for _, already := range []bool{false, true} {
+		got, err = invoke(t, root, lentil, `{"op":"add","menu":"menus/sunday.md","course":"Soup","day":""}`)
+		if err != nil || got["path"] != "menus/sunday.md" || got["title"] != "Sunday" || got["already"] != already {
+			t.Fatal(got, err)
+		}
+	}
+}
+
+func TestActionAddUsesContextPath(t *testing.T) {
+	root := addBook(t)
+	other := `"path":"recipes/mains/chili.md","picks":[{"path":"recipes/mains/chili.md","course":"Main"}]`
+	for _, to := range []string{`"menu":"menus/sunday.md"`, `"new":{"title":"N"}`} {
+		got, err := invoke(t, root, lentil, `{"op":"add",`+to+`,"course":"Soup",`+other+`}`)
+		if err != nil {
+			t.Fatal(err)
+		}
+		b, _ := os.ReadFile(filepath.Join(root, got["path"].(string)))
+		if strings.Contains(string(b), "chili") || !strings.Contains(string(b), "lentil-tomato-soup.md") {
+			t.Errorf("%s", b)
+		}
+	}
+	for _, page := range []string{"", "../x.md", "recipes/gone.md", "menus/sunday.md"} {
+		if _, err := invoke(t, root, page, `{"op":"add","menu":"menus/sunday.md","course":"Main"}`); err == nil {
+			t.Errorf("added the page %q", page)
+		}
+	}
+}
+
+func TestActionAddLimits(t *testing.T) {
+	root := addBook(t)
+	for name, payload := range map[string]string{
+		"huge":       `{"op":"add","new":{"title":"` + strings.Repeat("x", 1<<17) + `"},"course":"Soup"}`,
+		"long title": `{"op":"add","new":{"title":"` + strings.Repeat("x", 201) + `"},"course":"Soup"}`,
+		"neither":    `{"op":"add","course":"Soup"}`,
+		"both":       `{"op":"add","menu":"menus/sunday.md","new":{"title":"x"},"course":"Soup"}`,
+		"bad course": `{"op":"add","new":{"title":"x"},"course":"<b>"}`,
+		"no day":     `{"op":"add","new":{"title":"x","week":true},"course":"Lunch"}`,
+		"outside":    `{"op":"add","menu":"../x.md","course":"Soup"}`,
+		"not a menu": `{"op":"add","menu":"about.md","course":"Soup"}`,
+	} {
+		if got, err := invoke(t, root, lentil, payload); err == nil {
+			t.Errorf("%s: %v", name, got)
+		}
+	}
+	if _, err := invoke(t, "", lentil, `{"op":"menus"}`); err == nil {
+		t.Error("with no folder")
+	}
+	if found, _ := os.ReadDir(filepath.Join(root, "menus")); len(found) != 3 {
+		t.Errorf("menus holds %v", found)
+	}
+}
+
+// A block the recipe layout renders gets the plugin's script and styles on the page, in the app and
+// in an exported site.
+func TestAddToMenuAssetsOnRecipePage(t *testing.T) {
+	root := folder(t, cookbook())
+	reg := plugins.NewRegistry()
+	if err := reg.Register(New()); err != nil {
+		t.Fatal(err)
+	}
+	ws, err := workspace.Open(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, output := range []string{"", "site"} {
+		r := render.New(reg, nil, ws).WithLayouts(builtinlayouts.Registry("1", "recipe"), nil)
+		if output != "" {
+			r = r.WithOutput(output, nil)
+		}
+		p, err := r.Render(lentil, []byte("---\nlayout: recipe\n---\n# Lentil soup\n"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		assets := strings.Join(append(p.Assets.JS, p.Assets.CSS...), " ")
+		for _, want := range []string{"/_plugins/menu-planner/planner.js", "/_plugins/menu-planner/addtomenu.css"} {
+			if !strings.Contains(assets, want) {
+				t.Errorf("%q: missing %s in %s\n%s", output, want, assets, p.HTML)
+			}
+		}
+		if !strings.Contains(p.HTML, `data-zen-name="add-to-menu"`) || !strings.Contains(p.HTML, `data-course="Soup"`) {
+			t.Errorf("%q: the block:\n%s", output, p.HTML)
+		}
+		if got := strings.Contains(p.HTML, `data-readonly="true"`); got != (output != "") {
+			t.Errorf("%q: read only %v", output, got)
+		}
+	}
+	// planner.js hands the block to addtomenu.js, which the plugin serves.
+	src, err := fs.ReadFile(New().(plugins.AssetProvider).Assets(), "addtomenu.js")
+	if err != nil || len(src) == 0 {
+		t.Error(err)
 	}
 }
