@@ -1,5 +1,5 @@
 // Package ingredients renders :::ingredients, a recipe's ingredient list that scales with the number of
-// servings. Go finds the amounts (amounts.go); assets/ingredients.js draws the servings control and
+// servings. Go finds the amounts (engine/recipes); assets/ingredients.js draws the servings control and
 // scales them, and keeps the choice in ctx.storage, one entry per page.
 package ingredients
 
@@ -12,6 +12,7 @@ import (
 	"strings"
 
 	"github.com/zenmark-org/zenmd/engine/plugins"
+	"github.com/zenmark-org/zenmd/engine/recipes"
 )
 
 //go:embed assets/ingredients.js assets/ingredients.css
@@ -76,9 +77,9 @@ func (plugin) RenderBlock(ctx plugins.Context, b plugins.Block) (string, error) 
 		warn("the ingredients can't scale: add servings: 4 to the page's frontmatter, or servings=4 to the block")
 		return `<div class="zi-list">` + body + `</div>`, nil
 	}
-	body, n, unclear := markAmounts(body)
+	body, n, unclear := recipes.MarkAmounts(body)
 	for _, s := range unclear {
-		warn(unclearMessage(s))
+		warn(recipes.UnclearMessage(s))
 	}
 	bar := ""
 	if n > 0 {

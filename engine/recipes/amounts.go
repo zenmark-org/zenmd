@@ -1,4 +1,7 @@
-package ingredients
+// Package recipes reads recipes: the amounts ingredient lines start with, scaling them, the names
+// items merge by, their units, and merging lines into a shopping list. The ingredients plugin and
+// `zenmd recipes` both use it.
+package recipes
 
 import (
 	"fmt"
@@ -33,9 +36,9 @@ var (
 
 var fractions = map[rune]float64{'½': 1. / 2, '⅓': 1. / 3, '⅔': 2. / 3, '¼': 1. / 4, '¾': 3. / 4, '⅛': 1. / 8, '⅜': 3. / 8, '⅝': 5. / 8, '⅞': 7. / 8}
 
-// markAmounts wraps the amounts the list items of src (HTML) start with, each with its value for the
+// MarkAmounts wraps the amounts the list items of src (HTML) start with, each with its value for the
 // script. n is how many items have one, and unclear the amounts that can't be read one way.
-func markAmounts(src string) (out string, n int, unclear []string) {
+func MarkAmounts(src string) (out string, n int, unclear []string) {
 	var b strings.Builder
 	last := 0
 	for _, m := range itemRE.FindAllStringIndex(src, -1) {
@@ -174,6 +177,7 @@ func value(s string) (float64, bool) {
 
 func num(f float64) string { return strconv.FormatFloat(f, 'g', 8, 64) }
 
-func unclearMessage(s string) string {
+// UnclearMessage is the page warning for an amount that can't be read one way.
+func UnclearMessage(s string) string {
 	return fmt.Sprintf("the amount %q is not clear, so it does not scale; write 1500 or 1.5, for example", html.UnescapeString(s))
 }
