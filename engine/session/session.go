@@ -380,7 +380,7 @@ func (s *Session) rebuildLocked() bool {
 		_, opts, _ := global.Plugin(id)
 		return opts
 	})
-	s.r = render.New(s.reg, s.cfg, &slugResolver{ws: s.ws, slugs: s.slugs}).WithLayouts(s.lreg, s.siteOrNil()).WithDialects(s.dbase).WithOutput(s.output, s.export) // reindex refreshes the slugs
+	s.r = render.New(s.reg, s.cfg, &slugResolver{ws: s.ws, slugs: s.slugs}).WithLayouts(s.lreg, s.siteOrNil()).WithDialects(s.dbase).WithOutput(s.output, s.export).WithReadOnly(s.readOnly) // reindex refreshes the slugs
 	return s.reindexLocked()
 }
 
@@ -453,7 +453,7 @@ func (s *Session) reindexLocked() bool {
 		s.navWarn[strings.ToLower(p)] = w
 	}
 	s.slugs = slugs
-	s.r = render.New(s.reg, s.cfg, &slugResolver{ws: s.ws, slugs: slugs}).WithLayouts(s.lreg, s.siteOrNil()).WithDialects(s.dbase).WithOutput(s.output, s.export)
+	s.r = render.New(s.reg, s.cfg, &slugResolver{ws: s.ws, slugs: slugs}).WithLayouts(s.lreg, s.siteOrNil()).WithDialects(s.dbase).WithOutput(s.output, s.export).WithReadOnly(s.readOnly)
 	s.r = s.r.WithLinkPages(filePages(files)) // glob toctree entries count for the sidebar on the first build
 	meta := func(p string) index.Meta {
 		m := metas[p]

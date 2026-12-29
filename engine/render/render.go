@@ -63,8 +63,9 @@ type Renderer struct {
 
 	dialects *dialects.Registry // the dialects the build has; the folder's config says which are on
 
-	output string            // what pages are rendered for: "site", "print" or "" (Context.Output)
-	export map[string]string // the export options of that output (Context.Export); nil when output is ""
+	output   string            // what pages are rendered for: "site", "print" or "" (Context.Output)
+	export   map[string]string // the export options of that output (Context.Export); nil when output is ""
+	readOnly bool              // the app cannot write to the folder (Context.ReadOnly)
 
 	pages     func(glob string) []plugins.PageInfo // the folder's pages for Context.Pages of built-ins (WithPages); nil without a folder
 	linkPages func(glob string) []plugins.PageInfo // the Pages func of LinkHooks in Links (WithLinkPages)
@@ -84,6 +85,14 @@ func (r *Renderer) WithOutput(output string, export map[string]string) *Renderer
 			c.export[k] = v
 		}
 	}
+	return &c
+}
+
+// WithReadOnly returns a renderer whose plugin hooks learn that the app cannot
+// write to the folder (Context.ReadOnly), so they draw no buttons that would.
+func (r *Renderer) WithReadOnly(ro bool) *Renderer {
+	c := *r
+	c.readOnly = ro
 	return &c
 }
 

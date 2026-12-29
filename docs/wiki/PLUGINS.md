@@ -88,6 +88,7 @@ type Context struct {
     Output    string            // what the page is for: "site" (zenmd export site), "print" (print and PDF), "" (the app's reading view, zenmd check)
     Export    map[string]string // the export options of this render, by key without "export." ("lini": "static", "scheme": "dark"); nil when Output is ""
     Frontmatter map[string]any  // the page's frontmatter; built-ins only, in block and inline hooks
+    ReadOnly  bool              // the app cannot write to the folder (a build without the editor): draw no buttons that write, and an action changes no file
 }
 
 type Block  struct{ Name, Body string; Attrs map[string]string; Fenced bool }

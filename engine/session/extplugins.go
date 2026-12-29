@@ -679,6 +679,7 @@ func (s *Session) target(id, page string, needOn bool) (target, error) {
 		}
 	}
 	ctx.Workspace = s.ext.root
+	ctx.ReadOnly = s.readOnly
 	if d := s.dataDir(s.ext.root, id); d != "" {
 		ctx.DataDir = filepath.Join(d, "files")
 	}

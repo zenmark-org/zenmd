@@ -209,3 +209,54 @@ func TestReadOnlyExport(t *testing.T) {
 		t.Errorf("folder: %v", names)
 	}
 }
+
+// roProbe draws and answers whether the session told it the app is read-only.
+type roProbe struct{}
+
+func (roProbe) Manifest() plugins.Manifest {
+	return plugins.Manifest{ID: "roprobe", Version: "0.1.0", APIVersion: plugins.APIVersion, Default: true, Blocks: []string{"roprobe"}}
+}
+
+func (roProbe) RenderBlock(ctx plugins.Context, _ plugins.Block) (string, error) {
+	if ctx.ReadOnly {
+		return "<p>readonly=true</p>", nil
+	}
+	return "<p>readonly=false</p>", nil
+}
+
+func (roProbe) Action(ctx plugins.Context, _ []byte) ([]byte, error) {
+	if ctx.ReadOnly {
+		return []byte(`{"readonly":true}`), nil
+	}
+	return []byte(`{"readonly":false}`), nil
+}
+
+// Plugins learn that the app is read-only (Context.ReadOnly), in a block and in an action, so a
+// built-in such as the menu planner neither draws nor runs a button that writes to the folder.
+func TestReadOnlyTellsPlugins(t *testing.T) {
+	for _, ro := range []bool{true, false} {
+		dir, _ := filepath.EvalSymlinks(tree(t, map[string]string{"README.md": "# Home\n\n:::roprobe\n:::\n"}))
+		reg := plugins.NewRegistry()
+		if err := reg.Register(roProbe{}); err != nil {
+			t.Fatal(err)
+		}
+		cfg := t.TempDir()
+		s := New(Options{GlobalPath: filepath.Join(cfg, "config.yml"), Registry: reg, Events: &sink{}, Runtime: stubAssets(), ReadOnly: ro})
+		if err := s.Open(dir); err != nil {
+			t.Fatal(err)
+		}
+		want := "readonly=false"
+		if ro {
+			want = "readonly=true"
+		}
+		p, err := s.Page("README.md")
+		if err != nil || !strings.Contains(p.HTML, want) {
+			t.Errorf("read-only %v: page %v\n%s", ro, err, p.HTML)
+		}
+		out, err := s.PluginInvoke("roprobe", "README.md", `{}`)
+		if err != nil || !strings.Contains(out, strings.TrimPrefix(want, "readonly=")) {
+			t.Errorf("read-only %v: action %q %v", ro, out, err)
+		}
+		s.Close()
+	}
+}

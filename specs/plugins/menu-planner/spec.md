@@ -42,7 +42,8 @@ put each under a course or a day, and Save makes a new menu page that links them
    the template's `## Ahead of time`. It then opens the new page.
 7. **Never overwrites.** If `menus/<slug>.md` exists, it writes `<slug>-2.md`, `-3` and so on. The slug is lower case
    ASCII letters, digits and `-`, at most 60 characters.
-8. **Read only places:** with no open folder (an exported site), Save is not shown, and **Copy as markdown** gives the
+8. **Read only places:** with no open folder (an exported site), or in a read-only app
+   (Context.ReadOnly, where the save action refuses too), Save is not shown, and **Copy as markdown** gives the
    same page text to paste instead.
 9. A recipe that has gone (deleted or moved) since it was picked is dropped from the pick with a line saying so.
 
@@ -95,7 +96,7 @@ zenmd recipes menu --title <t> [--servings N] [--week] [--out menus] [--dry-run]
 | 6 | the page text: meal and week | `engine/recipes/menu_test.go: TestMenuMarkdown` |
 | 6 | the page passes the menu template's check | `engine/recipes/menu_test.go: TestMenuPassesTemplate` |
 | 7 | no overwrite, slugs | `engine/recipes/menu_test.go: TestWriteMenuNoOverwrite`, `TestSlug` |
-| 8 | no folder: Copy as markdown | `assets/planner.test.ts: read only` |
+| 8 | no folder: Copy as markdown | `assets/planner.test.ts: read only`, `menuplanner_test.go: TestReadOnlyApp` |
 | 9 | a gone recipe | `assets/planner.test.ts: gone` |
 | 10 | the command | `internal/cli/recipes_menu_test.go: TestRecipesMenu` |
 | – | the save action's checks | `builtins/plugins/menuplanner/menuplanner_test.go: TestSaveAction` |

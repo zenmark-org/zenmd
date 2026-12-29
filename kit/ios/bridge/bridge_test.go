@@ -140,7 +140,7 @@ func TestSameAsSession(t *testing.T) {
 	for _, name := range examples {
 		t.Run(name, func(t *testing.T) {
 			b := openFolder(t, example(name))
-			s := session.New(session.Options{ConfigDir: t.TempDir(), Registry: newRegistry(builtins.Plugins), Watch: true})
+			s := session.New(session.Options{ConfigDir: t.TempDir(), Registry: newRegistry(builtins.Plugins), Watch: true, ReadOnly: true}) // read-only, as the bridge is
 			defer s.Close()
 			if err := s.Open(example(name)); err != nil {
 				t.Fatal(err)

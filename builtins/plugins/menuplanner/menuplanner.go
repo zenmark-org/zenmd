@@ -171,8 +171,11 @@ func (plugin) RenderBlock(ctx plugins.Context, b plugins.Block) (string, error) 
 	return out.String(), nil
 }
 
-// readOnly reports whether nothing can be written from the page: an export, or no open folder.
-func readOnly(ctx plugins.Context) bool { return ctx.Output != "" || ctx.Workspace == "" }
+// readOnly reports whether nothing can be written from the page: an export, no open folder, or
+// a read-only app.
+func readOnly(ctx plugins.Context) bool {
+	return ctx.Output != "" || ctx.Workspace == "" || ctx.ReadOnly
+}
 
 // courseOf is the course the recipe at p starts in, from its folder.
 func courseOf(p string) string { return recipes.CourseFor(path.Base(path.Dir(p))) }
@@ -378,6 +381,8 @@ func (plugin) Action(ctx plugins.Context, payload []byte) ([]byte, error) {
 		return nil, errors.New("no folder is open")
 	case req.Op == "menus":
 		return menus(ctx.Workspace)
+	case ctx.ReadOnly:
+		return nil, errors.New("this app is read-only")
 	case req.Op == "add":
 		return add(ctx, req)
 	case len(req.Picks) > recipes.MaxPicks:

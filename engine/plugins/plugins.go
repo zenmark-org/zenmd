@@ -186,6 +186,10 @@ type Context struct {
 	// Frontmatter is the page's own frontmatter, a copy whose keys the hook may change. It is set for the
 	// block and inline hooks of built-in plugins only, and nil for every other plugin and without frontmatter.
 	Frontmatter map[string]any
+	// ReadOnly says the app cannot write to the open folder (a build without the editor): an
+	// action hook must not change files under Workspace, and a block hook draws no buttons that
+	// would. It is set for block, inline and action hooks.
+	ReadOnly bool
 }
 
 // PageInfo is one page of the open folder as Context.Pages gives it.

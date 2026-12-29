@@ -53,6 +53,17 @@ func cookbook() map[string]string {
 
 func page(t *testing.T, root, name, output string) render.Page {
 	t.Helper()
+	return pageWith(t, root, name, output, false)
+}
+
+// readOnlyPage is the page as a read-only app shows it.
+func readOnlyPage(t *testing.T, root, name string) string {
+	t.Helper()
+	return pageWith(t, root, name, "", true).HTML
+}
+
+func pageWith(t *testing.T, root, name, output string, ro bool) render.Page {
+	t.Helper()
 	ws, err := workspace.Open(root)
 	if err != nil {
 		t.Fatal(err)
@@ -98,6 +109,7 @@ func page(t *testing.T, root, name, output string) render.Page {
 	if output != "" {
 		r = r.WithOutput(output, nil)
 	}
+	r = r.WithReadOnly(ro)
 	src, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(name)))
 	if err != nil {
 		t.Fatal(err)
@@ -357,9 +369,11 @@ func TestAddToMenuAssetsOnRecipePage(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, output := range []string{"", "site"} {
+	for _, output := range []string{"", "site", "read-only app"} {
 		r := render.New(reg, nil, ws).WithLayouts(builtinlayouts.Registry("1", "recipe"), nil)
-		if output != "" {
+		if output == "read-only app" {
+			r = r.WithReadOnly(true)
+		} else if output != "" {
 			r = r.WithOutput(output, nil)
 		}
 		p, err := r.Render(lentil, []byte("---\nlayout: recipe\n---\n# Lentil soup\n"))
@@ -383,5 +397,33 @@ func TestAddToMenuAssetsOnRecipePage(t *testing.T) {
 	src, err := fs.ReadFile(New().(plugins.AssetProvider).Assets(), "addtomenu.js")
 	if err != nil || len(src) == 0 {
 		t.Error(err)
+	}
+}
+
+// A read-only app (a build without the editor) draws no Save or Add to menu button and refuses
+// both writes, while the list of menus still answers.
+func TestReadOnlyApp(t *testing.T) {
+	root := folder(t, cookbook())
+	before, _ := os.ReadDir(filepath.Join(root, "menus"))
+	act := New().(plugins.ActionHook)
+	ctx := plugins.Context{Path: lentil, Workspace: root, ReadOnly: true}
+	for _, payload := range []string{
+		`{"op":"save","title":"Supper","picks":[{"path":"recipes/mains/chili.md","course":"Main"}]}`,
+		`{"op":"add","new":{"title":"Sunday","week":false},"course":"Soup"}`,
+	} {
+		if out, err := act.Action(ctx, []byte(payload)); err == nil || !strings.Contains(err.Error(), "read-only") {
+			t.Errorf("%s: %s %v", payload, out, err)
+		}
+	}
+	if _, err := act.Action(ctx, []byte(`{"op":"menus"}`)); err != nil {
+		t.Errorf("menus: %v", err)
+	}
+	after, _ := os.ReadDir(filepath.Join(root, "menus"))
+	if len(after) != len(before) {
+		t.Errorf("a file was written: %d -> %d", len(before), len(after))
+	}
+	// The recipe page's button is in TestAddToMenuAssetsOnRecipePage's read-only case.
+	if html := readOnlyPage(t, root, "menus/index.md"); !strings.Contains(html, `class="zm-planner"`) || !strings.Contains(html, `data-readonly="true"`) {
+		t.Errorf("the planner:\n%s", html)
 	}
 }

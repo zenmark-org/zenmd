@@ -41,6 +41,9 @@ follows [Semantic Versioning](https://semver.org) (see docs/wiki/VERSIONING.md).
 - A signed Windows installer with updates: an MSIX bundle (x64, arm64) with Open with for markdown files and `zenmd` on the PATH, kept up to date by App Installer (packaging/windows, phase 3).
 - Zenmark for Windows: the app on WebView2, with the menu bar in the window, Ctrl shortcuts and labels, and one running app that opens what a second launch is given (packaging/windows, phase 2).
 
+### Fixed
+- A read-only app (built without the editor, and the iOS reader) no longer shows or runs the menu planner's Save and Add to menu, which wrote menu pages; plugins learn it from Context.ReadOnly.
+
 ## [0.11.0] - 2026-12-22
 
 Websites get your look, and pages and folders get structure: theme an exported site, start a page from a template, make your own blueprints and install templates from a file. Agents can read a folder through `zenmd mcp`, and `zenmd` runs on Windows as a command line. The Zenmark app for Windows is not in this release.

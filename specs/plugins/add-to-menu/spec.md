@@ -20,8 +20,8 @@ leaving the page. The planner stays on the Menus page as the way to start a menu
    when its option `add-to-menu` is on (default `true`). The layout renders it as the block
    `:::add-to-menu` through the page's own pipeline (`{{markdown …}}`), so the menu-planner
    plugin draws it and its script loads. With the plugin off, nothing shows.
-2. In an exported website, and in any read-only view, the button is not shown (the block draws
-   nothing that does not work).
+2. In an exported website, and in any read-only view (also a read-only app, Context.ReadOnly), the
+   button is not shown (the block draws nothing that does not work), and the add action refuses.
 3. The button opens a small box (a popover anchored to the button) with:
    - **Menu:** the menus of the folder, newest first by the page's modified time, and
      **New menu…** last. A menu is a page under `menus/` whose template is `menu` (its
@@ -92,7 +92,7 @@ Plugin action payloads: `{"op":"menus"}` → `{"menus":[{path,title,week,hasCour
 | # | Behaviour | Test |
 |---|---|---|
 | 1 | Button rendered in the recipe header, off with the option | `builtins/layouts/recipe/recipe_test.go: TestAddToMenuButton` |
-| 2 | Not shown read-only / exported | `builtins/plugins/menuplanner/assets/addtomenu.test.ts: hides when read-only` |
+| 2 | Not shown read-only / exported | `builtins/plugins/menuplanner/assets/addtomenu.test.ts: hides when read-only`, `menuplanner_test.go: TestReadOnlyApp`, `TestAddToMenuAssetsOnRecipePage` |
 | 3 | Menus newest first, New menu… last, course preset | `addtomenu.test.ts: box lists menus`, `menuplanner_test.go: TestActionMenus` |
 | 4 | Meal and week lines appended in place | `engine/recipes/menuadd_test.go: TestAddMeal`, `TestAddWeekNewDay` |
 | 5 | Rest of the page byte for byte | `menuadd_test.go: TestAddKeepsTheRest` (golden) |

@@ -101,6 +101,7 @@ func (st *state) ctx(id string) plugins.Context {
 		c.Checks[id] = st.r.cfg.Check(id)
 	}
 	c.Markdown = st.markdown
+	c.ReadOnly = st.r.readOnly
 	if rt, ok := st.r.links.(rooter); ok {
 		c.Workspace = rt.Root()
 	}
