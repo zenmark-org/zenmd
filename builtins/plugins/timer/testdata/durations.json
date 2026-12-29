@@ -1,0 +1,358 @@
+{
+ "found": [
+  {
+   "text": "Simmer for 10 minutes.",
+   "spans": [
+    [
+     "10 minutes",
+     600,
+     false
+    ]
+   ]
+  },
+  {
+   "text": "Rest 1 minute, then serve.",
+   "spans": [
+    [
+     "1 minute",
+     60,
+     false
+    ]
+   ]
+  },
+  {
+   "text": "Bake 30 min",
+   "spans": [
+    [
+     "30 min",
+     1800,
+     false
+    ]
+   ]
+  },
+  {
+   "text": "Leave for 2 hours.",
+   "spans": [
+    [
+     "2 hours",
+     7200,
+     false
+    ]
+   ]
+  },
+  {
+   "text": "Cook 1½ hours.",
+   "spans": [
+    [
+     "1½ hours",
+     5400,
+     false
+    ]
+   ]
+  },
+  {
+   "text": "Cook 1 1/2 hours.",
+   "spans": [
+    [
+     "1 1/2 hours",
+     5400,
+     false
+    ]
+   ]
+  },
+  {
+   "text": "Chill for 2 and a half hours.",
+   "spans": [
+    [
+     "2 and a half hours",
+     9000,
+     false
+    ]
+   ]
+  },
+  {
+   "text": "Chill an hour.",
+   "spans": [
+    [
+     "an hour",
+     3600,
+     false
+    ]
+   ]
+  },
+  {
+   "text": "Chill for an hour and a half.",
+   "spans": [
+    [
+     "an hour and a half",
+     5400,
+     false
+    ]
+   ]
+  },
+  {
+   "text": "Wait half an hour.",
+   "spans": [
+    [
+     "half an hour",
+     1800,
+     false
+    ]
+   ]
+  },
+  {
+   "text": "Wait a quarter of an hour.",
+   "spans": [
+    [
+     "a quarter of an hour",
+     900,
+     false
+    ]
+   ]
+  },
+  {
+   "text": "Boil 90 seconds.",
+   "spans": [
+    [
+     "90 seconds",
+     90,
+     false
+    ]
+   ]
+  },
+  {
+   "text": "Simmer 30 to 40 minutes.",
+   "spans": [
+    [
+     "30 to 40 minutes",
+     1800,
+     true
+    ]
+   ]
+  },
+  {
+   "text": "Roast 15–20 min.",
+   "spans": [
+    [
+     "15–20 min",
+     900,
+     true
+    ]
+   ]
+  },
+  {
+   "text": "Roast 15-20 min.",
+   "spans": [
+    [
+     "15-20 min",
+     900,
+     true
+    ]
+   ]
+  },
+  {
+   "text": "Soak the beans for 8 to 12 hours.",
+   "spans": [
+    [
+     "8 to 12 hours",
+     28800,
+     true
+    ]
+   ]
+  },
+  {
+   "text": "Cook 30 minutes to 1 hour.",
+   "spans": [
+    [
+     "30 minutes to 1 hour",
+     1800,
+     true
+    ]
+   ]
+  },
+  {
+   "text": "Cook between 10 and 15 minutes.",
+   "spans": [
+    [
+     "10 and 15 minutes",
+     600,
+     true
+    ]
+   ]
+  },
+  {
+   "text": "Bake 1 to 1½ hours.",
+   "spans": [
+    [
+     "1 to 1½ hours",
+     3600,
+     true
+    ]
+   ]
+  },
+  {
+   "text": "Cook 1 hour and 30 minutes.",
+   "spans": [
+    [
+     "1 hour and 30 minutes",
+     5400,
+     false
+    ]
+   ]
+  },
+  {
+   "text": "Cook 1 h 30 min.",
+   "spans": [
+    [
+     "1 h 30 min",
+     5400,
+     false
+    ]
+   ]
+  },
+  {
+   "text": "Cook 1h30m.",
+   "spans": [
+    [
+     "1h30m",
+     5400,
+     false
+    ]
+   ]
+  },
+  {
+   "text": "Fry 5 minutes, then bake 20 minutes.",
+   "spans": [
+    [
+     "5 minutes",
+     300,
+     false
+    ],
+    [
+     "20 minutes",
+     1200,
+     false
+    ]
+   ]
+  },
+  {
+   "text": "Add 2-3 eggs and cook 5 min.",
+   "spans": [
+    [
+     "5 min",
+     300,
+     false
+    ]
+   ]
+  },
+  {
+   "text": "Start at 6 pm.",
+   "spans": []
+  },
+  {
+   "text": "Heat the oven to 180 °C.",
+   "spans": []
+  },
+  {
+   "text": "Wait 0 min.",
+   "spans": []
+  },
+  {
+   "text": "Wait a few minutes.",
+   "spans": []
+  },
+  {
+   "text": "Add a second egg.",
+   "spans": []
+  },
+  {
+   "text": "A dish from the 1980s.",
+   "spans": []
+  },
+  {
+   "text": "Roll it 2 m long, 30m wide.",
+   "spans": []
+  },
+  {
+   "text": "Leave for 25 hours.",
+   "spans": []
+  },
+  {
+   "text": "Use 5 mint leaves and 3 hourglasses.",
+   "spans": []
+  }
+ ],
+ "parse": [
+  [
+   "45s",
+   45
+  ],
+  [
+   "10 min",
+   600
+  ],
+  [
+   "1 h 30 min",
+   5400
+  ],
+  [
+   "1h30m",
+   5400
+  ],
+  [
+   "1½ hours",
+   5400
+  ],
+  [
+   "1 1/2 hours",
+   5400
+  ],
+  [
+   "90 seconds",
+   90
+  ],
+  [
+   "an hour",
+   3600
+  ],
+  [
+   "1.5 h",
+   5400
+  ],
+  [
+   "1,5 h",
+   5400
+  ],
+  [
+   "30 to 40 minutes",
+   1800
+  ],
+  [
+   "15–20 min",
+   900
+  ],
+  [
+   "24 h",
+   86400
+  ],
+  [
+   "5m",
+   300
+  ],
+  [
+   " 20 MIN ",
+   1200
+  ]
+ ],
+ "bad": [
+  "",
+  "soon",
+  "a few minutes",
+  "0 min",
+  "25 hours",
+  "10 min or so",
+  "10",
+  "1,500 min",
+  "-5 min"
+ ]
+}
