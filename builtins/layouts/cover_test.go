@@ -95,7 +95,7 @@ func coverCSS(t *testing.T) (screen, print string) {
 
 func TestCoverFields(t *testing.T) {
 	html := cover(t, nil, "---\nlayout: cover\ncover: https://example.com/c.png\ntagline: Cook & eat\nauthor: <b>Ada</b>\nedition: 2027\n---\n# The Book\n\nWelcome.\n")
-	has(t, html, `data-zen-layout="cover"`, `<img class="zl-cover-image" src="https://example.com/c.png" alt="">`, "<h1>The Book</h1>",
+	has(t, html, `data-zen-layout="cover"`, `<div class="zl-cover-backdrop"><img src="https://example.com/c.png" alt=""></div>`, "zl-cover-bg", "zl-cover-sheet", "<h1>The Book</h1>",
 		`<p class="zl-cover-tagline">Cook &amp; eat</p>`, `<p class="zl-cover-author">&lt;b&gt;Ada&lt;/b&gt;</p>`,
 		`<p class="zl-cover-edition">2027</p>`, "Welcome.")
 	if strings.Count(html, "<h1") != 1 {
@@ -104,6 +104,10 @@ func TestCoverFields(t *testing.T) {
 	if i, j := strings.Index(html, "zl-cover-title"), strings.Index(html, "Welcome."); i < 0 || j < i {
 		t.Error("the text follows the cover")
 	}
+
+	html = cover(t, nil, "---\nlayout: { name: cover, background: false }\ncover: https://example.com/c.png\n---\n# The Book\n")
+	has(t, html, `<img class="zl-cover-image" src="https://example.com/c.png" alt="">`)
+	hasNot(t, html, "zl-cover-backdrop", "zl-cover-bg")
 
 	html = cover(t, nil, "---\nlayout: cover\n---\n# The Book\n")
 	has(t, html, "<h1>The Book</h1>")
@@ -245,7 +249,7 @@ func TestCoverLoads(t *testing.T) {
 	for _, o := range m.Options {
 		opts[o.Name] = fmt.Sprint(o.Type, " ", o.Default)
 	}
-	if want := "map[contents:bool true depth:int 2]"; fmt.Sprint(opts) != want {
+	if want := "map[background:bool true contents:bool true depth:int 2]"; fmt.Sprint(opts) != want {
 		t.Errorf("options %v", opts)
 	}
 	if _, err := structure.ParseLayout("cover", m.Structure); err != nil {

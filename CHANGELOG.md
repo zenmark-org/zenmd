@@ -8,7 +8,8 @@ follows [Semantic Versioning](https://semver.org) (see docs/wiki/VERSIONING.md).
 
 ### Added
 - Pages find their picture by name: assets/images/<folder>/<page>.jpeg, else the folder's picture, shown on landing cards, landing heroes and recipe covers (engine/page-images).
-- A cover layout: a book's first page with its cover picture, title, author and table of contents (plugins/cover-layout).
+- A cover layout: a book's first page with its cover picture behind the whole page in its own colours, the title, author and table of contents (plugins/cover-layout).
+- Landing pages show their picture in its own colours behind a white title, and a card with no first paragraph shows the page's tagline.
 - A technique layout for cooking techniques: a head with time and equipment, the steps as large numbered blocks, and the common mistakes set apart (plugins/technique-layout).
 - Cooking timers: durations in a recipe's steps become timers that keep running while you read and ring when done, and :timer[20 min] adds one anywhere (plugins/timer).
 - A shopping list: tick what you have in a recipe, add the rest to one list that adds up like items, and get a menu's list with :::shopping-list{from=page} or zenmd recipes shopping (plugins/shopping-list).

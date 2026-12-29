@@ -560,6 +560,9 @@ func (ls *layoutSite) Children(path string) []layouts.Child {
 			if rs := releaseSummary(b); rs != "" {
 				c.Summary = rs
 			}
+			if c.Summary == "" {
+				c.Summary = taglineSummary(b)
+			}
 		}
 		out = append(out, c)
 	}
@@ -690,6 +693,14 @@ func summariseTo(text string, limit int) string {
 		cut = cut[:i]
 	}
 	return cut + "…"
+}
+
+// taglineSummary is the card line of a page with no first paragraph, such as a
+// section index: its frontmatter tagline, or "".
+func taglineSummary(src []byte) string {
+	fm, _, _ := config.SplitFrontmatter(src)
+	t, _ := fm["tagline"].(string)
+	return strings.TrimSpace(t)
 }
 
 // releaseSummary is the card line of a release page (a page whose frontmatter

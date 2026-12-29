@@ -1,5 +1,5 @@
 id: cover
-version: 0.1.0
+version: 0.2.0
 description: First page of a book with its cover picture, title, author and table of contents
 category: pages
 template: layout.html
@@ -10,6 +10,7 @@ fields:
   author:  { type: string, description: Who wrote the book }
   edition: { type: string, description: A short line such as 2027 }
 options:
+  background: { type: bool, default: true, description: "The picture fills the page behind the title and the contents; false puts it beside the title" }
   contents: { type: bool, default: true, description: Show the table of contents }
   depth:    { type: int, default: 2, description: "Levels of pages in the contents, 1 to 3" }
 structure:

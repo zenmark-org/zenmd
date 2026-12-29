@@ -1,8 +1,10 @@
 {{define "under"}}<ul>{{range .}}<li><a data-zen-link="internal" data-path="{{.Path}}">{{.Title}}</a>{{with .Children}}{{template "under" .}}{{end}}</li>{{end}}</ul>{{end -}}
-<div class="zl-cover-pane">
+{{- $bg := and .Image (.Option "background")}}
+<div class="zl-cover-pane{{if $bg}} zl-cover-bg{{end}}">
+{{if $bg}}<div class="zl-cover-backdrop"><img src="{{.Image}}" alt=""></div>{{end}}
 <div class="zl-cover">
   <header class="zl-cover-front">
-    {{with .Image}}<img class="zl-cover-image" src="{{.}}" alt="">{{end}}
+    {{if not $bg}}{{with .Image}}<img class="zl-cover-image" src="{{.}}" alt="">{{end}}{{end}}
     <div class="zl-cover-title">
       <h1>{{.Title}}</h1>
       {{with .Field "tagline"}}<p class="zl-cover-tagline">{{.}}</p>{{end}}
@@ -10,6 +12,7 @@
       {{with .Field "edition"}}<p class="zl-cover-edition">{{.}}</p>{{end}}
     </div>
   </header>
+  <div class="zl-cover-sheet">
   <div class="zl-cover-text">{{.Body}}</div>
   {{if .Option "contents"}}{{with .Contents (.Option "depth")}}
   <nav class="zl-cover-contents{{if $.LongContents .}} zl-cover-columns{{end}}" aria-label="Contents">
@@ -19,5 +22,6 @@
     </ol>
   </nav>
   {{end}}{{end}}
+  </div>
 </div>
 </div>

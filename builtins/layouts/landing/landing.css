@@ -14,10 +14,27 @@
   width: 100%;
   height: 100%;
   object-fit: cover;
-  opacity: .22;
-  filter: grayscale(1);
 }
-[data-zen-layout="landing"] .zl-hero > :not(img) { position: relative; }
+/* With a picture the hero is the photo in its own colours, with a dark scrim at the
+   bottom so the title, in white, reads on any picture. */
+[data-zen-layout="landing"] .zl-hero:has(.zl-hero-cover) {
+  min-height: 46vh;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  border-bottom: 0;
+  background: black;
+  color: white;
+}
+[data-zen-layout="landing"] .zl-hero:has(.zl-hero-cover)::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(to top, color-mix(in srgb, black 62%, transparent), color-mix(in srgb, black 8%, transparent) 70%);
+}
+[data-zen-layout="landing"] .zl-hero:has(.zl-hero-cover) h1 { color: white; }
+[data-zen-layout="landing"] .zl-hero:has(.zl-hero-cover) .zl-tagline { color: color-mix(in srgb, white 88%, transparent); }
+[data-zen-layout="landing"] .zl-hero > :not(img) { position: relative; z-index: 1; }
 [data-zen-layout="landing"] .zl-hero h1 {
   margin: 0;
   padding: 0;
@@ -61,13 +78,15 @@
   grid-template-columns: minmax(0, 1fr);
   align-content: start;
   box-sizing: border-box;
-  padding: 0 var(--space-5) var(--space-4);
+  padding: 0 var(--space-5);
   border: 1px solid var(--rule);
   border-radius: var(--radius);
   color: var(--fg);
   text-decoration: none;
   cursor: pointer;
 }
+/* The card's last part keeps the space at the bottom: a subgrid drops the card's own padding. */
+[data-zen-layout="landing"] a.zl-card > :last-child { margin-bottom: var(--space-4); }
 [data-zen-layout="landing"] a.zl-card:hover { background: var(--bg-subtle); }
 [data-zen-layout="landing"] a.zl-card img {
   grid-row: 1;
@@ -99,6 +118,10 @@
   [data-zen-layout="landing"] .zl-landing-text, [data-zen-layout="landing"] .zl-cards { padding-left: var(--space-4); padding-right: var(--space-4); }
 }
 @media print {
+  [data-zen-layout="landing"] .zl-hero:has(.zl-hero-cover) { min-height: 0; background: none; color: inherit; }
+  [data-zen-layout="landing"] .zl-hero:has(.zl-hero-cover)::after { display: none; }
+  [data-zen-layout="landing"] .zl-hero-cover { position: static; height: 6cm; margin-bottom: var(--space-5); }
+  [data-zen-layout="landing"] .zl-hero:has(.zl-hero-cover) h1, [data-zen-layout="landing"] .zl-hero:has(.zl-hero-cover) .zl-tagline { color: inherit; }
   [data-zen-layout="landing"] .zl-cards li { break-inside: avoid; }
   [data-zen-layout="landing"] a.zl-card img { aspect-ratio: auto; height: 3.5cm; }
 }
