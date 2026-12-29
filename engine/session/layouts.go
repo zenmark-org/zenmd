@@ -14,9 +14,9 @@ import (
 	"github.com/zenmark-org/zenmd/engine/config"
 	"github.com/zenmark-org/zenmd/engine/extplugins"
 	"github.com/zenmark-org/zenmd/engine/index"
-	"github.com/zenmark-org/zenmd/engine/render"
 	"github.com/zenmark-org/zenmd/engine/layouts"
 	"github.com/zenmark-org/zenmd/engine/plugins"
+	"github.com/zenmark-org/zenmd/engine/render"
 	"github.com/zenmark-org/zenmd/engine/workspace"
 )
 
@@ -459,20 +459,30 @@ func (s *Session) LayoutStorageKeys(id, prefix string) (r0 []string, err error) 
 // layoutSite answers template layouts' questions from the sidebar tree. It
 // is immutable: a new one is made whenever the index is rebuilt.
 type layoutSite struct {
+	images   *layouts.Images // the pictures under assets/images
 	ws       *workspace.Workspace
 	idx      *index.Index
-	flat     []NavNode            // the pages in sidebar order
-	pos      map[string]int       // page path -> position in flat
-	children map[string][]NavNode // page path -> pages under it
-	byDir    map[string][]string  // folder -> its markdown pages (hidden ones too), sorted
+	flat     []NavNode                            // the pages in sidebar order
+	pos      map[string]int                       // page path -> position in flat
+	children map[string][]NavNode                 // page path -> pages under it
+	byDir    map[string][]string                  // folder -> its markdown pages (hidden ones too), sorted
 	title    func(path string, src []byte) string // the one title rule, with the layouts of the folder
 }
 
 // maxFolderPages bounds what a layout may read from one folder.
 const maxFolderPages = 2000
 
+// PageImages makes layoutSite a layouts.ImageSite: pages find their picture in assets/images.
+func (ls *layoutSite) PageImages() *layouts.Images {
+	if ls == nil {
+		return nil
+	}
+	return ls.images
+}
+
 func newLayoutSite(ws *workspace.Workspace, idx *index.Index, tree []NavNode, files []string, title func(string, []byte) string) *layoutSite {
-	ls := &layoutSite{ws: ws, idx: idx, pos: map[string]int{}, children: map[string][]NavNode{}, byDir: map[string][]string{}, title: title}
+	ls := &layoutSite{ws: ws, idx: idx, pos: map[string]int{}, children: map[string][]NavNode{}, byDir: map[string][]string{}, title: title,
+		images: layouts.NewImages(layouts.FolderFS(ws.Root()))}
 	for _, f := range files {
 		d := path.Dir(f)
 		ls.byDir[d] = append(ls.byDir[d], f)
