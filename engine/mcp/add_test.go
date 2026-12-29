@@ -6,6 +6,7 @@ import (
 	"context"
 	"encoding/base64"
 	"encoding/binary"
+	"fmt"
 	"hash/crc32"
 	"image"
 	"image/color"
@@ -21,6 +22,7 @@ import (
 	"time"
 
 	"github.com/zenmark-org/zenmd/builtins"
+	"github.com/zenmark-org/zenmd/engine/config"
 	"github.com/zenmark-org/zenmd/engine/session"
 	"github.com/zenmark-org/zenmd/engine/session/sessiontest"
 )
@@ -238,7 +240,7 @@ func TestPageTemplates(t *testing.T) {
 
 func TestAddPageSanitised(t *testing.T) {
 	c, dir := serveAdd(t, book(bookConfig), true)
-	body := "---\nlayout: landing\n---\n" + soupBody + "\n<script>alert(1)</script>\n<b>bold</b> [link](https://evil.example) ![x](../../secret.png)\n\n```mermaid\ngraph TD\n```\n\n:::hero\nx\n:::\n"
+	body := soupBody + "\n<script>alert(1)</script>\n<b>bold</b> [link](https://evil.example) ![x](../../secret.png)\n\n```mermaid\ngraph TD\n```\n\n:::hero\nx\n:::\n"
 	r := c.call("add_page", soup(body, obj{
 		"title": "Lentil soup", "servings": 2, "difficulty": "easy", "made-up": "x",
 		"cover": "../../x.png", "cuisine": "A\n---\nlayout: landing", "_folder": "recipes/mains",
@@ -262,13 +264,23 @@ func TestAddPageSanitised(t *testing.T) {
 	}
 
 	// A template with no fields of its own must not take frontmatter from the body.
-	r = c.call("add_page", obj{"template": "technique", "category": "techniques", "page": obj{"body": "\uFEFF\n---\nlayout: landing\ndraft: true\n---\n# Knife\n\nHold it.\n"}})
-	if isErr(r) {
-		t.Fatal(text(r))
+	for i, start := range []string{"\uFEFF\n", "<!-- a -->", "[a]: b\n"} {
+		title := fmt.Sprintf("Knife %d", i)
+		r = c.call("add_page", obj{"template": "technique", "category": "techniques", "page": obj{
+			"fields": obj{"title": title}, "body": start + "---\nlayout: landing\ndraft: true\n---\n\nHold it.\n"}})
+		if isErr(r) {
+			t.Fatal(text(r))
+		}
+		got := readAt(t, dir, fmt.Sprintf("techniques/knife-%d.md", i))
+		meta, _, _ := config.SplitFrontmatter([]byte(got))
+		if meta["draft"] != nil || meta["layout"] == "landing" {
+			t.Errorf("frontmatter from the body:\n%s", got)
+		}
 	}
-	got := readAt(t, dir, "techniques/knife.md")
-	if strings.Contains(got, "---\nlayout: landing") && strings.HasPrefix(got, "---\nlayout: landing") {
-		t.Errorf("frontmatter from the body:\n%s", got)
+	// Text before the title is refused.
+	r = c.call("add_page", soup("---\nlayout: landing\n---\n"+soupBody, obj{}))
+	if !isErr(r) || !strings.Contains(text(r), "# Title") {
+		t.Errorf("text before the title: %s", text(r))
 	}
 }
 

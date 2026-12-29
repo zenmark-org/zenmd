@@ -1,5 +1,6 @@
 // Package mcp is the Model Context Protocol server of `zenmd mcp`: JSON-RPC 2.0, one message per line on a
-// reader and a writer (an agent's standard output and input). It opens no port and only reads: the pages of one
+// reader and a writer (an agent's standard output and input). It opens no port and, unless adding pages is turned on
+// (add.go), only reads: the pages of one
 // folder, a search, the problems `zenmd check` finds, the glossary and the selection the user shared. It uses the
 // standard library and the session's readers, and every path goes through the folder's workspace.
 //
@@ -18,6 +19,7 @@ import (
 	"log/slog"
 	"os"
 	"slices"
+	"strings"
 	"sync"
 	"time"
 
@@ -59,6 +61,13 @@ const instructions = "zenmd serves the pages of one markdown folder, read-only. 
 	"selection returns the text the user chose to share from Zenmark (it says so when nothing is shared). " +
 	"Paths are relative to the folder."
 
+func (sv *server) instructions() string {
+	if sv.add == nil {
+		return instructions
+	}
+	return strings.Replace(instructions, ", read-only.", ".", 1) + addInstructions
+}
+
 // JSON-RPC error codes.
 const (
 	codeParse       = -32700
@@ -92,7 +101,8 @@ type server struct {
 	ctx    context.Context
 	s      *session.Session
 	shared func() (Shared, bool)
-	root   string // the folder, absolute and symlink-resolved
+	root   string      // the folder, absolute and symlink-resolved
+	add    *AddOptions // nil: read only
 	mu     sync.Mutex
 	out    io.Writer
 }
@@ -100,7 +110,7 @@ type server struct {
 // Serve answers MCP requests, one JSON message per line of in, on out, for the folder open in s, until in ends
 // (it returns nil) or ctx is done. shared gives the selection the user shared, if any. It never writes anything
 // but protocol messages to out.
-func Serve(ctx context.Context, s *session.Session, shared func() (Shared, bool), in io.Reader, out io.Writer) error {
+func Serve(ctx context.Context, s *session.Session, shared func() (Shared, bool), in io.Reader, out io.Writer, opts ...Option) error {
 	ws := s.Workspace()
 	if ws == nil {
 		return errNoFolder
@@ -109,6 +119,13 @@ func Serve(ctx context.Context, s *session.Session, shared func() (Shared, bool)
 		shared = func() (Shared, bool) { return Shared{}, false }
 	}
 	sv := &server{ctx: ctx, s: s, shared: shared, root: ws.Root, out: out}
+	for _, o := range opts {
+		o(sv)
+	}
+	limit := MaxLine
+	if sv.add != nil {
+		limit = maxAddLine
+	}
 
 	type line struct {
 		b       []byte
@@ -119,7 +136,7 @@ func Serve(ctx context.Context, s *session.Session, shared func() (Shared, bool)
 	go func() {
 		r := bufio.NewReaderSize(in, 64<<10)
 		for {
-			b, tooLong, err := readLine(r)
+			b, tooLong, err := readLine(r, limit)
 			if err != nil {
 				readErr <- err
 				return
@@ -142,7 +159,7 @@ func Serve(ctx context.Context, s *session.Session, shared func() (Shared, bool)
 			return err
 		case l := <-lines:
 			if l.tooLong {
-				Logger.Warn("mcp: a request line was too long", "limit", MaxLine)
+				Logger.Warn("mcp: a request line was too long", "limit", limit)
 				sv.write(response{ID: nil, Error: &rpcError{Code: codeInvalid, Message: "The request is too long."}})
 				continue
 			}
@@ -154,12 +171,12 @@ func Serve(ctx context.Context, s *session.Session, shared func() (Shared, bool)
 	}
 }
 
-// readLine reads one line of at most MaxLine bytes; a longer one is read to its end and dropped (tooLong).
-func readLine(r *bufio.Reader) (b []byte, tooLong bool, err error) {
+// readLine reads one line of at most limit bytes; a longer one is read to its end and dropped (tooLong).
+func readLine(r *bufio.Reader, limit int) (b []byte, tooLong bool, err error) {
 	for {
 		chunk, e := r.ReadSlice('\n')
 		if !tooLong {
-			if len(b)+len(chunk) > MaxLine {
+			if len(b)+len(chunk) > limit {
 				tooLong, b = true, nil
 			} else {
 				b = append(b, chunk...)
@@ -289,7 +306,7 @@ func (sv *server) dispatch(req request) (result any, rerr *rpcError, tool string
 		return sv.complete(map[string]any{
 			"supportedVersions": supportedVersions,
 			"capabilities":      map[string]any{"tools": map[string]any{}},
-			"instructions":      instructions,
+			"instructions":      sv.instructions(),
 			"ttlMs":             3600000,
 			"cacheScope":        "private",
 		}), nil, ""
@@ -316,16 +333,16 @@ func (sv *server) dispatch(req request) (result any, rerr *rpcError, tool string
 			"protocolVersion": v,
 			"capabilities":    map[string]any{"tools": map[string]any{}},
 			"serverInfo":      sv.serverInfo(),
-			"instructions":    instructions,
+			"instructions":    sv.instructions(),
 		}), nil, ""
 	case "ping":
 		return sv.complete(map[string]any{}), nil, ""
 	case "tools/list":
-		list := make([]any, 0, len(tools))
-		for _, t := range tools {
+		list := make([]any, 0, len(tools)+len(addTools))
+		for _, t := range sv.tools() {
 			list = append(list, map[string]any{
 				"name": t.Name, "title": t.Title, "description": t.Description, "inputSchema": t.Schema,
-				"annotations": map[string]any{"readOnlyHint": true, "destructiveHint": false, "idempotentHint": true, "openWorldHint": false},
+				"annotations": map[string]any{"readOnlyHint": !t.writes, "destructiveHint": false, "idempotentHint": !t.writes, "openWorldHint": false},
 			})
 		}
 		return sv.complete(map[string]any{"tools": list, "ttlMs": 3600000, "cacheScope": "private"}), nil, ""
@@ -333,7 +350,7 @@ func (sv *server) dispatch(req request) (result any, rerr *rpcError, tool string
 		if p.Name == nil {
 			return nil, &rpcError{Code: codeBadParams, Message: "Invalid params: name is required"}, ""
 		}
-		t := findTool(*p.Name)
+		t := sv.findTool(*p.Name)
 		if t == nil {
 			return nil, &rpcError{Code: codeBadParams, Message: "Unknown tool"}, "unknown"
 		}

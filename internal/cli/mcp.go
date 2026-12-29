@@ -11,19 +11,25 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/zenmark-org/zenmd/builtins"
 	"github.com/zenmark-org/zenmd/engine/config"
 	"github.com/zenmark-org/zenmd/engine/mcp"
 	"github.com/zenmark-org/zenmd/engine/session"
 )
 
-const mcpUsage = `Usage: zenmd mcp [folder]
+const mcpUsage = `Usage: zenmd mcp [folder] [--allow-add]
 
 Serve one folder to an AI agent through the Model Context Protocol (MCP), on standard input and
 standard output. The agent starts it; it opens no port, needs no window and runs no plugin script.
-The folder is the current one by default. Only markdown pages inside it are read; nothing is written.
+The folder is the current one by default. Only markdown pages inside it are read. Nothing is written
+unless adding pages is turned on.
+
+  --allow-add  let the agent add new pages from the folder's page templates, with their pictures (also
+               mcp: { add: true } in the folder's .zenmd.yml). No file is ever replaced or deleted.
 
 Tools: list_pages, read_page, search, check, glossary and selection (the text you shared with
-Share with Agents in Zenmark, only for this folder and for an hour).
+Share with Agents in Zenmark, only for this folder and for an hour). With --allow-add also
+page_templates and add_page.
 
 Add it to Claude Code:
 
@@ -34,11 +40,11 @@ answered (never page text, queries or selections) goes to standard error. Exit c
 closes the input, 1 on an error and 2 for a wrong request.
 `
 
-// runMCP is `zenmd mcp [folder]`. It opens the folder headless, as zenmd search and check do, and answers MCP on
+// runMCP is `zenmd mcp [folder] [--allow-add]`. It opens the folder headless, as zenmd search and check do, and answers MCP on
 // in and stdout until in ends or the process is interrupted.
 func runMCP(args []string, cwd string, in io.Reader, stdout, stderr io.Writer) int {
 	var pos []string
-	onlyArgs := false
+	onlyArgs, allowAdd := false, false
 	for _, arg := range args {
 		switch {
 		case onlyArgs:
@@ -48,6 +54,8 @@ func runMCP(args []string, cwd string, in io.Reader, stdout, stderr io.Writer) i
 		case arg == "-h" || arg == "--help":
 			fmt.Fprint(stdout, mcpUsage)
 			return 0
+		case arg == "--allow-add":
+			allowAdd = true
 		case strings.HasPrefix(arg, "-") && arg != "-":
 			return fail(stderr, usageError("unknown option "+arg))
 		default:
@@ -89,7 +97,8 @@ func runMCP(args []string, cwd string, in io.Reader, stdout, stderr io.Writer) i
 	}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
 	defer stop()
-	if err := mcp.Serve(ctx, s, shared, in, stdout); err != nil {
+	if err := mcp.Serve(ctx, s, shared, in, stdout, mcp.WithAdd(mcp.AddOptions{Allow: allowAdd,
+		PageTemplates: builtins.PageTemplates(), Plugins: builtins.Plugins(), GlobalPath: globalPath})); err != nil {
 		return fail(stderr, err)
 	}
 	return 0

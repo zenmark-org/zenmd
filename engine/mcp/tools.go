@@ -7,6 +7,7 @@ import (
 	"io/fs"
 	"path"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -25,6 +26,7 @@ var errNoFolder = errors.New("mcp: no folder is open")
 type tool struct {
 	Name, Title, Description string
 	Schema                   map[string]any
+	writes                   bool       // it makes files; the others only read
 	args                     func() any // a pointer to the arguments' struct, with a check of the required ones
 	run                      func(sv *server, a any) (text string, structured any, err error)
 }
@@ -99,8 +101,16 @@ var tools = []*tool{
 	},
 }
 
-func findTool(name string) *tool {
-	for _, t := range tools {
+// tools are the server's tools: the ones that add pages only when adding is on.
+func (sv *server) tools() []*tool {
+	if sv.add == nil {
+		return tools
+	}
+	return slices.Concat(tools, addTools)
+}
+
+func (sv *server) findTool(name string) *tool {
+	for _, t := range sv.tools() {
 		if t.Name == name {
 			return t
 		}
@@ -123,6 +133,10 @@ func (sv *server) callTool(t *tool, raw json.RawMessage) (map[string]any, *rpcEr
 	case *readArgs:
 		if a.Path == nil {
 			return nil, &rpcError{Code: codeBadParams, Message: "Invalid params: path is required"}
+		}
+	case *addArgs:
+		if a.Page == nil {
+			return nil, &rpcError{Code: codeBadParams, Message: "Invalid params: page is required"}
 		}
 	case *searchArgs:
 		if a.Query == nil {
