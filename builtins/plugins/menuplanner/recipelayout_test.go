@@ -1,4 +1,4 @@
-package recipe_test
+package menuplanner_test
 
 import (
 	"strings"

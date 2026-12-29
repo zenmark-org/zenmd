@@ -144,13 +144,10 @@ test("Esc and Cancel close the box and give the focus back", async () => {
 });
 
 test("loading, then an error that keeps the box open", async () => {
-  let release!: (v: unknown) => void;
-  answer = () => new Promise((r) => { release = r; });
   const w = await show();
-  opener(w).click();
-  await settle();
+  opener(w).click(); // the menus are not here yet
   expect(dialog(w)!.textContent).toContain("Loading menus…");
-  release({ menus: MENUS });
+  expect(btn(w, "Add").disabled).toBe(true);
   await settle();
   expect(dialog(w)!.textContent).not.toContain("Loading menus…");
   answer = () => { throw new Error("menus/sunday.md has no ## Courses section"); };

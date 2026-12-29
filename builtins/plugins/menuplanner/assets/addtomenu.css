@@ -1,0 +1,15 @@
+/* :::add-to-menu — where the box sits. Its frame, buttons, choices and fields are the plugin kit's. */
+.zm-add { position: relative; font: 14px/1.4 var(--font-ui); }
+.zm-add > .zen-btn { margin-top: var(--space-4); }
+.zm-add .zm-add-box { position: absolute; top: calc(100% + 4px); left: 0; z-index: 20; width: min(320px, 100%); margin: 0; background: var(--bg); box-shadow: 0 8px 24px color-mix(in srgb, black 16%, transparent); }
+.zm-add-field { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin: 0 0 6px; }
+.zm-add-field > span { min-width: 4.5em; }
+.zm-add-field > .zen-field { flex: 1 1 8em; width: auto; min-width: 0; }
+.zm-add-kinds { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 0 0 6px; }
+.zm-add-box [hidden] { display: none; }
+.zm-add-status { margin: 0; }
+.zm-add-status:empty { display: none; }
+.zm-add-error { margin: 0; color: var(--lint-error); font-size: 13px; }
+@media print {
+  .zm-add { display: none; }
+}

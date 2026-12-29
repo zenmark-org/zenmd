@@ -18,6 +18,8 @@
     </dl>
     {{end}}
     {{if or (.Field "diet") (.Field "tags")}}<ul class="zl-recipe-tags">{{range .Field "diet"}}<li>{{.}}</li>{{end}}{{range .Field "tags"}}<li>{{.}}</li>{{end}}</ul>{{end}}
+    {{- /* With the menu-planner plugin off the block stays as text, which is not shown. */}}
+    {{if .Option "add-to-menu"}}{{$add := markdown ":::add-to-menu\n:::"}}{{if eq (slice (lower $add) 0 4) "<div"}}<div class="zl-recipe-actions">{{$add}}</div>{{end}}{{end}}
   </header>
   {{if lt $at 0}}
   <div class="zl-recipe-text">{{.Body}}</div>

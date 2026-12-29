@@ -40,7 +40,7 @@ func menuBook(t *testing.T) string {
 	put(t, root, ".zenmd.yml", "version: 1\ntemplates:\n  \"menus/**\": menu\n")
 	put(t, root, "recipes/soups/lentil.md", "# Lentil soup\n")
 	put(t, root, "recipes/mains/chili.md", "# Chili\n")
-	put(t, root, "recipes/mains/it/risotto.md", "# Risotto [al] *funghi*\n")
+	put(t, root, "recipes/mains/it/risotto.md", "# Risotto [al] \\*funghi\\*\n")
 	return root
 }
 
@@ -99,7 +99,7 @@ func TestAddMeal(t *testing.T) {
 			t.Errorf("%+v was added", p)
 		}
 	}
-	if _, _, err := AddToMenu(root, "menus/2027/e.md", []Pick{lentil}, "Monday", false); err == nil {
+	if _, _, err := AddToMenu(root, "menus/2027/e.md", []Pick{{Path: "recipes/mains/chili.md"}}, "Monday", false); err == nil {
 		t.Error("a day on a meal menu")
 	}
 	if got(t, root, "menus/2027/e.md") != text {

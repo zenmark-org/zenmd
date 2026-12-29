@@ -18,6 +18,7 @@ func TestRecipesMenuAdd(t *testing.T) {
 		"recipes/soups/lentil.md": "# Lentil soup\n",
 		"recipes/mains/chili.md":  "# Chili\n",
 		"recipes/mains/cod.md":    "# Cod\n",
+		"recipes/mains/stew.md":   "# Stew\n",
 	} {
 		p := filepath.Join(root, filepath.FromSlash(name))
 		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
@@ -69,7 +70,7 @@ func TestRecipesMenuAdd(t *testing.T) {
 		"bad option":    {2, []string{"menus/sunday.md", "--nope", "recipes/mains/cod.md"}},
 		"bad day":       {2, []string{"menus/week.md", "--day", "noday", "recipes/mains/cod.md"}},
 		"week, no day":  {1, []string{"menus/week.md", "recipes/soups/lentil.md"}},
-		"bad course":    {1, []string{"menus/sunday.md", "recipes/soups/lentil.md=feast"}},
+		"bad course":    {1, []string{"menus/sunday.md", "recipes/mains/stew.md=feast"}},
 		"not a menu":    {1, []string{"recipes/mains/cod.md", "recipes/soups/lentil.md"}},
 		"no menu":       {1, []string{"menus/none.md", "recipes/soups/lentil.md"}},
 		"nothing to do": {1, []string{"menus/sunday.md", "recipes/gone.md"}},

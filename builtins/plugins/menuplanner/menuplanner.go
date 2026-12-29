@@ -1,6 +1,8 @@
 // Package menuplanner renders :::menu-planner, the folder's recipes as cards a reader ticks to make a
 // menu page. Go draws the cards, so the list shows without a script; assets/planner.js does the
 // picking, keeps it in ctx.storage and saves through the action below (engine/recipes WriteMenu).
+// It also renders :::add-to-menu, the recipe page's button (assets/addtomenu.js), which puts the
+// page into a menu (engine/recipes AddToMenu).
 package menuplanner
 
 import (
@@ -23,10 +25,11 @@ import (
 	"github.com/zenmark-org/zenmd/engine/layouts"
 	"github.com/zenmark-org/zenmd/engine/plugins"
 	"github.com/zenmark-org/zenmd/engine/recipes"
+	"github.com/zenmark-org/zenmd/engine/render"
 	"github.com/zenmark-org/zenmd/engine/structure"
 )
 
-//go:embed assets/planner.js assets/planner.css
+//go:embed assets/planner.js assets/planner.css assets/addtomenu.js assets/addtomenu.css
 var assets embed.FS
 
 const (
@@ -43,21 +46,22 @@ func New() plugins.Plugin { return plugin{} }
 func (plugin) Manifest() plugins.Manifest {
 	return plugins.Manifest{
 		ID:          "menu-planner",
-		Version:     "0.1.0",
+		Version:     "0.2.0",
 		APIVersion:  plugins.APIVersion,
 		Category:    "interactive",
-		Description: "Tick recipes and save a menu page with its shopping list",
+		Description: "Tick recipes and save a menu page with its shopping list, or add a recipe to a menu",
 		Default:     true,
-		Blocks:      []string{"menu-planner"},
+		Blocks:      []string{"menu-planner", "add-to-menu"},
 		Allow: []plugins.AllowRule{
 			{Element: "div", Attrs: []string{"data-path", "data-title", "data-course", "data-search", "data-servings", "data-readonly"}},
 			{Element: "img", Attrs: []string{"loading"}},
 		},
 		Help: plugins.Help{
-			Summary: "A menu planner shows the recipes of the folder as cards. Tick the ones you want, give each a course or a day, and Save makes a new page in menus/ that links them and has their shopping list. No page is overwritten. In an exported website it gives the page's markdown to copy.",
+			Summary: "A menu planner shows the recipes of the folder as cards. Tick the ones you want, give each a course or a day, and Save makes a new page in menus/ that links them and has their shopping list. No page is overwritten. In an exported website it gives the page's markdown to copy. :::add-to-menu draws the Add to menu button, which the recipe layout puts on every recipe: it puts the page into a menu, or starts a new one.",
 			Snippets: []plugins.Snippet{
 				{Title: "A menu planner", Markdown: ":::menu-planner\n:::\n"},
 				{Title: "The recipes of one folder", Markdown: ":::menu-planner{from=recipes/mains}\n:::\n"},
+				{Title: "A button that adds this page to a menu", Markdown: ":::add-to-menu\n:::\n"},
 			},
 		},
 	}
@@ -70,6 +74,10 @@ type recipe struct {
 }
 
 func (plugin) RenderBlock(ctx plugins.Context, b plugins.Block) (string, error) {
+	if b.Name == "add-to-menu" {
+		plugins.WarnUnknownOptions(ctx, b.Attrs, nil)
+		return addButton(ctx), nil
+	}
 	plugins.WarnUnknownOptions(ctx, b.Attrs, options)
 	from := defaultFrom
 	if v := strings.Trim(b.Attrs["from"], " /"); v != "" {
@@ -127,7 +135,7 @@ func (plugin) RenderBlock(ctx plugins.Context, b plugins.Block) (string, error) 
 	attr := func(k, v string) { out.WriteString(" " + k + `="` + html.EscapeString(v) + `"`) }
 	out.WriteString(`<div class="zm-planner"`)
 	attr("data-servings", strconv.Itoa(recipes.CommonServings(servings)))
-	if ctx.Output != "" || ctx.Workspace == "" {
+	if readOnly(ctx) {
 		attr("data-readonly", "true")
 	}
 	out.WriteString(`><div class="zm-cols"><div class="zm-picker">`)
@@ -161,6 +169,21 @@ func (plugin) RenderBlock(ctx plugins.Context, b plugins.Block) (string, error) 
 	}
 	out.WriteString(`</div></div></div>`)
 	return out.String(), nil
+}
+
+// readOnly reports whether nothing can be written from the page: an export, or no open folder.
+func readOnly(ctx plugins.Context) bool { return ctx.Output != "" || ctx.Workspace == "" }
+
+// courseOf is the course the recipe at p starts in, from its folder.
+func courseOf(p string) string { return recipes.CourseFor(path.Base(path.Dir(p))) }
+
+// addButton is where addtomenu.js draws the button: nothing shows without it.
+func addButton(ctx plugins.Context) string {
+	attrs := ` data-course="` + courseOf(ctx.Path) + `"`
+	if readOnly(ctx) {
+		attrs += ` data-readonly="true"`
+	}
+	return `<div class="zm-add"` + attrs + `></div>`
 }
 
 // categoryName is the title of the folder's index page, else its name with a capital.
@@ -269,10 +292,77 @@ type request struct {
 		Path   string `json:"path"`
 		Course string `json:"course"`
 	} `json:"picks"`
+
+	// op add: an existing menu, or a new one. The recipe is the page the button is on.
+	Menu string `json:"menu"`
+	New  *struct {
+		Title string `json:"title"`
+		Week  bool   `json:"week"`
+	} `json:"new"`
+	Course string `json:"course"`
+	Day    string `json:"day"`
 }
 
-// Action saves a menu as a new page of menus/: {path}, or {gone: [paths]} with nothing written
-// when a picked recipe is no longer there.
+type menuEntry struct {
+	Path       string `json:"path"`
+	Title      string `json:"title"`
+	Week       bool   `json:"week"`
+	HasCourses bool   `json:"hasCourses"`
+}
+
+// menus is the answer of op menus: the folder's menus, the last modified first.
+func menus(root string) ([]byte, error) {
+	list, err := recipes.ListMenus(root, menuDir)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]menuEntry, len(list))
+	for i, m := range list {
+		out[i] = menuEntry{m.Path, m.Title, m.Week, m.HasCourses}
+	}
+	return json.Marshal(map[string][]menuEntry{"menus": out})
+}
+
+// add is the answer of op add: the page of the context goes into a menu, or into a new one.
+func add(ctx plugins.Context, req request) ([]byte, error) {
+	if (req.Menu == "") == (req.New == nil) {
+		return nil, errors.New("name a menu, or a new one")
+	}
+	pick, err := recipes.ReadPick(ctx.Workspace, ctx.Path, req.Course)
+	if err != nil {
+		return nil, errors.New("this page is not a page of the folder")
+	}
+	if strings.HasPrefix(pick.Path, menuDir+"/") {
+		return nil, errors.New("a menu cannot be added to a menu")
+	}
+	var rel string
+	already := false
+	if req.New != nil {
+		if pick.Course == "" {
+			pick.Course = courseOf(pick.Path)
+		}
+		if req.New.Week {
+			pick.Course = strings.TrimSpace(req.Day + " " + pick.Course)
+		}
+		rel, err = recipes.WriteMenu(ctx.Workspace, menuDir, recipes.Menu{Title: req.New.Title, Date: time.Now(),
+			Servings: recipes.ServingsIn(ctx.Workspace, pick.Path), Week: req.New.Week, Picks: []recipes.Pick{pick}})
+	} else {
+		var res recipes.Added
+		res, _, err = recipes.AddToMenu(ctx.Workspace, req.Menu, []recipes.Pick{pick}, req.Day, false)
+		rel, already = res.Path, len(res.Added) == 0
+	}
+	if err != nil {
+		return nil, err
+	}
+	title := rel
+	if src, err := fs.ReadFile(layouts.FolderFS(ctx.Workspace), rel); err == nil {
+		title = render.TitleOf(rel, src)
+	}
+	return json.Marshal(map[string]any{"path": rel, "title": title, "already": already})
+}
+
+// Action saves a menu as a new page of menus/ (op save): {path}, or {gone: [paths]} with nothing
+// written when a picked recipe is no longer there. Ops menus and add are the recipe page's button.
 func (plugin) Action(ctx plugins.Context, payload []byte) ([]byte, error) {
 	if len(payload) > maxPayload {
 		return nil, errors.New("the request is too large")
@@ -282,10 +372,14 @@ func (plugin) Action(ctx plugins.Context, payload []byte) ([]byte, error) {
 		return nil, errors.New("the request is not valid JSON")
 	}
 	switch {
-	case req.Op != "save":
+	case req.Op != "save" && req.Op != "menus" && req.Op != "add":
 		return nil, fmt.Errorf("unknown op %q", req.Op)
 	case ctx.Workspace == "":
 		return nil, errors.New("no folder is open")
+	case req.Op == "menus":
+		return menus(ctx.Workspace)
+	case req.Op == "add":
+		return add(ctx, req)
 	case len(req.Picks) > recipes.MaxPicks:
 		return nil, fmt.Errorf("a menu holds at most %d recipes", recipes.MaxPicks)
 	}
@@ -323,5 +417,6 @@ func (plugin) Assets() fs.FS {
 }
 
 func (plugin) Entry() plugins.Assets {
-	return plugins.Assets{CSS: []string{"planner.css"}, JS: []string{"planner.js"}}
+	// One script per plugin: planner.js hands an add-to-menu block to addtomenu.js.
+	return plugins.Assets{CSS: []string{"planner.css", "addtomenu.css"}, JS: []string{"planner.js"}}
 }

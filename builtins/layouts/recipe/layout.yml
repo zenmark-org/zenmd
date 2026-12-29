@@ -1,5 +1,5 @@
 id: recipe
-version: 0.3.0
+version: 0.4.0
 description: "A recipe: servings, times and difficulty at the top, and the ingredients beside the method"
 category: pages
 template: layout.html
@@ -17,6 +17,7 @@ fields:
 options:
   ingredients: { type: string, default: Ingredients, description: "The heading of the section shown beside the method" }
   category-cover: { type: bool, default: true, description: "Show the folder's picture on a recipe with no picture of its own" }
+  add-to-menu: { type: bool, default: true, description: "Show the Add to menu button under the facts and labels (needs the menu-planner plugin)" }
 structure:
   fields:
     servings:   { type: int }
@@ -33,7 +34,7 @@ structure:
   rules:
     image-alt: true
 help:
-  summary: "A recipe: a photo, the title, facts, and Ingredients beside the rest. Frontmatter: servings, prep, cook (20m, 1h30m; total worked out), difficulty (easy, medium, hard), cuisine, diet and tags (lists), cover, source. With no cover the photo is assets/images/<folder>/<recipe>.jpeg, else assets/images/<folder>.jpeg. An image in a numbered step shows under it. Options: ingredients (the side heading, default Ingredients), category-cover (false: no folder photo)."
+  summary: "A recipe: a photo, the title, facts, and Ingredients beside the rest. Frontmatter: servings, prep, cook (20m, 1h30m; total worked out), difficulty (easy, medium, hard), cuisine, diet and tags (lists), cover, source. With no cover the photo is assets/images/<folder>/<recipe>.jpeg, else assets/images/<folder>.jpeg. An image in a numbered step shows under it. Options: ingredients (side heading), category-cover, add-to-menu (false: none)."
   snippets:
     - title: A recipe
       markdown: "---\nlayout: recipe\nservings: 4\nprep: 15m\ncook: 40m\ndifficulty: easy\ntags: [soup]\n---\n# Bean soup\n\nA thick soup for a cold day.\n\n## Ingredients\n\n- 500 g cooked white beans\n- 2 carrots\n- 1 onion\n- 1.5 l water\n\n## Method\n\n1. Chop the carrots and the onion, and soften them in a little oil.\n2. Add the beans and the water, and simmer for 30 minutes.\n3. Season, and serve hot.\n"

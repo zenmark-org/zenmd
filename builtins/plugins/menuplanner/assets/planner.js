@@ -4,6 +4,8 @@
 //                Clear writes null
 // Everything is set with textContent; nothing is parsed as HTML. The page text is the one
 // engine/recipes writes (Menu.Markdown); ../testdata/menu.json holds the two together.
+import addToMenu from "./addtomenu.js"; // :::add-to-menu, the other block of this plugin
+
 const COURSES = ["Breakfast", "Starter", "Soup", "Main", "Side", "Dessert", "Drink", "Snack"];
 const DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
 const MEALS = ["Breakfast", "Lunch", "Dinner"];
@@ -91,6 +93,7 @@ function markdown({ title, servings, week, picks }) {
 // ---- mounting ----
 
 async function mount(root, ctx) {
+  if (root.querySelector(".zm-add")) return addToMenu.mount(root, ctx);
   const planner = root.querySelector(".zm-planner");
   const picker = planner?.querySelector(".zm-picker");
   if (!picker) return;
