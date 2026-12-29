@@ -38,6 +38,8 @@ type Options struct {
 	// OpenedEvent, or nil to emit nothing (cancelled by the user).
 	OpenWith    func(path string) (any, error)
 	OpenedEvent string
+	// OnDrop takes files dropped on the main window before OpenWith does; true means they were used.
+	OnDrop func(files []string) bool
 	// OnShutdown runs when the application is about to terminate, after the main window and every editor
 	// settled (unsaved changes asked about). The updates feature starts its installer here.
 	OnShutdown func()
@@ -216,9 +218,14 @@ func Run(o Options) error {
 	if o.OpenWith != nil {
 		win.OnWindowEvent(events.Common.WindowFilesDropped, func(e *application.WindowEvent) {
 			files := e.Context().DroppedFiles()
-			go handleDrop(files, o, windows.CloseEditorsWait, o.Sink.Emit, func(title, msg string) {
-				a.Dialog.Warning().SetTitle(title).SetMessage(msg).Show()
-			})
+			go func() {
+				if o.OnDrop != nil && o.OnDrop(files) {
+					return
+				}
+				handleDrop(files, o, windows.CloseEditorsWait, o.Sink.Emit, func(title, msg string) {
+					a.Dialog.Warning().SetTitle(title).SetMessage(msg).Show()
+				})
+			}()
 		})
 	}
 

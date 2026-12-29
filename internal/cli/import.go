@@ -3,6 +3,7 @@ package cli
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -20,8 +21,9 @@ import (
 	"github.com/zenmark-org/zenmd/engine/pageimport"
 )
 
-const importUsage = `Usage: zenmd import <file>... [--template <id>] [--folder <path>] [--name <file>] [--dish <photo>]
-                    [--step <n>=<photo>]... [--agent <id>] [--keep-original] [--no-images] [--save] [--dry-run] [--yes]
+const importUsage = `Usage: zenmd import <file>... [--template <id>] [--folder <path>] [--name <file>] [--recipe <file>]...
+                    [--dish <photo>] [--step <n>=<photo>]... [--agent <id>] [--keep-original] [--no-images]
+                    [--save] [--dry-run] [--json] [--yes]
 
 Turn a photo or a text file into a page with your agent, such as a recipe. Without --save the page is printed and nothing
 is written. With --save the page is written into the folder you are in and its path is printed. The suggested path and
@@ -33,21 +35,26 @@ are cut out, trimmed and saved in assets/images/ under the page's name.
 With a text file you may give up to 6 photos too. They are not sent to the agent: they become the page's pictures, the
 first one the cover and the next ones steps 1, 2, 3 and so on. A photo past the last step is left out.
 
-  <file>           1 to 6 photos of one page (JPEG, PNG; on a Mac also HEIC, WebP), or one text file (.md, .txt) with
-                   up to 6 photos
+Photos alone are all read, as the pages of one page. --recipe marks the ones that are read: the other photos are then
+pictures, as with a text file, and are never sent. --dish and --step mark a picture too.
+
+  <file>           1 to 6 photos of one page (JPEG, PNG; on a Mac also HEIC, WebP) or one text file (.md, .txt), and up
+                   to 6 photos that are pictures of the page
   --template       the page template (default: the one the folder's path rules give; in a cookbook, recipe)
   --folder         the category, a folder such as recipes/soups (default: the agent picks one of them)
   --name           the file name (default: from the title; a name that is taken gets -2)
+  --recipe <file>  a photo the agent reads (repeat it for more pages)
   --dish           a photo of the dish: it becomes the page's picture and is not sent to the agent; with a text file,
                    the other photos start at step 1
   --step <n>=<photo>
-                   with a text file, the photo of step n (repeat it for more; two photos of one step are both kept)
+                   the photo of step n, not sent to the agent (repeat it for more; two photos of one step are both kept)
   --agent          the agent to use (default: agents.default, else the first). Photos need preset: claude or endpoint:
   --keep-original  with --save, keep the photo in assets/originals/ and link to it from source (also the
                    import.keep-original setting of .zenmd.yml); it is published if you export the folder as a website
   --no-images      leave the pictures out
   --save           write the page and its pictures; no file is replaced
   --dry-run        list the files --save would write, with their sizes, and write nothing
+  --json           print the draft as JSON: text, folder, name, pictures and checks
   --yes            send without asking, for this run only
 
 The first time an agent gets text, and the first time it gets photos, zenmd asks in the terminal, as zenmd ask does.
@@ -57,8 +64,8 @@ Exit code 0 done, 1 refused or failed (nothing is written), 2 for a wrong reques
 // runImport is `zenmd import` (engine/page-import).
 func runImport(args []string, cwd string, stdout, stderr io.Writer) int {
 	var templateID, folder, name, dish, agentID string
-	var keep, save, yes, noImages, dryRun bool
-	var files, stepFlags []string
+	var keep, save, yes, noImages, dryRun, asJSON bool
+	var files, stepFlags, recipes []string
 	for i := 0; i < len(args); i++ {
 		arg := args[i]
 		flag, val, hasVal := arg, "", false
@@ -66,7 +73,7 @@ func runImport(args []string, cwd string, stdout, stderr io.Writer) int {
 			flag, val, hasVal = strings.Cut(arg, "=")
 		}
 		var into *string
-		var step string
+		var step, recipe string
 		switch {
 		case arg == "-h" || arg == "--help":
 			fmt.Fprint(stdout, importUsage)
@@ -81,6 +88,10 @@ func runImport(args []string, cwd string, stdout, stderr io.Writer) int {
 			dryRun = true
 		case arg == "--keep-original":
 			keep = true
+		case arg == "--json":
+			asJSON = true
+		case flag == "--recipe":
+			into = &recipe
 		case flag == "--step":
 			into = &step
 		case flag == "--template":
@@ -111,8 +122,14 @@ func runImport(args []string, cwd string, stdout, stderr io.Writer) int {
 		if step != "" {
 			stepFlags = append(stepFlags, step)
 		}
+		if recipe != "" {
+			recipes = append(recipes, recipe)
+		}
 	}
-	if len(files) == 0 {
+	if asJSON && (save || dryRun) {
+		return fail(stderr, usageError("--json prints the draft; it does not go with --save or --dry-run"))
+	}
+	if len(files) == 0 && len(recipes) == 0 && len(stepFlags) == 0 {
 		return fail(stderr, usageError("zenmd import needs a photo or a text file (zenmd import --help)"))
 	}
 	abs := func(p string) string {
@@ -125,13 +142,27 @@ func runImport(args []string, cwd string, stdout, stderr io.Writer) int {
 		files[i] = abs(files[i])
 	}
 	dish = abs(dish)
-	// --step <n>=<photo>: a photo may be named by one flag, once. It need not be among the files.
+	// A photo may be named by one flag, once. It need not be among the files.
 	var steps []pageimport.Attached
 	named := map[string]bool{}
 	if dish != "" {
 		named[filepath.Clean(dish)] = true
 	}
 	all := slices.Clone(files)
+	add := func(f string) {
+		if !slices.ContainsFunc(all, samePath(f)) {
+			all = append(all, f)
+		}
+	}
+	read := map[string]bool{}
+	for _, v := range recipes {
+		f := abs(v)
+		if named[filepath.Clean(f)] {
+			return fail(stderr, namedTwice(f))
+		}
+		named[filepath.Clean(f)], read[filepath.Clean(f)] = true, true
+		add(f)
+	}
 	for _, v := range stepFlags {
 		number, photo, ok := strings.Cut(v, "=")
 		if !ok || photo == "" {
@@ -149,29 +180,50 @@ func runImport(args []string, cwd string, stdout, stderr io.Writer) int {
 		}
 		named[filepath.Clean(photo)] = true
 		steps = append(steps, pageimport.Attached{File: photo, Role: pageimport.RoleStep, Step: n})
-		if !slices.ContainsFunc(all, samePath(photo)) {
-			all = append(all, photo)
+		add(photo)
+	}
+	// The roles: a text file is read; photos are all read unless --recipe says which, or there is a text file.
+	textFile := slices.ContainsFunc(all, isTextFile)
+	sources := []pageimport.Source{}
+	var photos []string // the pictures, without the dish photo of a photo import
+	if dish != "" && !slices.ContainsFunc(all, samePath(dish)) {
+		sources = append(sources, pageimport.Source{File: dish, Role: pageimport.RoleDish})
+	}
+	for _, f := range all {
+		s := pageimport.Source{File: f}
+		i := slices.IndexFunc(steps, func(a pageimport.Attached) bool { return samePath(a.File)(f) })
+		switch {
+		case dish != "" && samePath(dish)(f):
+			s.Role = pageimport.RoleDish
+		case i >= 0:
+			s.Role, s.Step = pageimport.RoleStep, steps[i].Step
+		case isTextFile(f) || read[filepath.Clean(f)] || !textFile && len(recipes) == 0:
+			s.Role = pageimport.RoleRecipe
+		}
+		sources = append(sources, s)
+		if s.Role == pageimport.RoleStep || s.Role == "" {
+			if slices.ContainsFunc(photos, samePath(f)) {
+				return fail(stderr, namedTwice(f))
+			}
+			photos = append(photos, f)
 		}
 	}
-	// With a text file the photos are attached: they are never sent.
-	own, photos := pageimport.Split(all)
-	for i, f := range photos {
-		if slices.ContainsFunc(photos[:i], samePath(f)) {
-			return fail(stderr, namedTwice(f))
-		}
-	}
-	kind, err := pageimport.Accepts(all, dish)
+	kind, err := pageimport.AcceptsSources(sources)
 	if err != nil {
 		return fail(stderr, err)
 	}
 	cover := ""
+	files = pageimport.Read(sources)
 	if kind == pageimport.KindText {
-		files, cover, dish = own, dish, ""
-		if cover != "" && !slices.ContainsFunc(photos, samePath(cover)) {
+		cover, dish = dish, ""
+		switch {
+		case cover == "":
+		case slices.ContainsFunc(all, samePath(cover)):
+			// In the order the photos were given in.
+			photos = slices.DeleteFunc(slices.Clone(all), isTextFile)
+		default:
 			photos = append([]string{cover}, photos...)
 		}
-	} else if len(steps) > 0 {
-		return fail(stderr, usageError("--step goes with a text file"))
 	}
 	if noImages {
 		photos, steps = nil, nil
@@ -289,7 +341,7 @@ func runImport(args []string, cwd string, stdout, stderr io.Writer) int {
 		return fails(err)
 	}
 	if len(photos) > 0 {
-		o.Attached, err = attachedRoles(photos, cover, steps, d.Steps)
+		o.Attached, err = attachedRoles(photos, cover, o.Dish, steps, d.Steps)
 		if err != nil {
 			return fail(stderr, err)
 		}
@@ -309,6 +361,9 @@ func runImport(args []string, cwd string, stdout, stderr io.Writer) int {
 		for _, c := range d.Check {
 			fmt.Fprintln(stderr, "  - "+c)
 		}
+	}
+	if asJSON {
+		return printDraft(o, d, stdout, stderr)
 	}
 	if !save && !dryRun {
 		fmt.Fprint(stdout, d.Text)
@@ -364,9 +419,15 @@ func samePath(a string) func(string) bool {
 func namedTwice(photo string) error { return usageError(filepath.Base(photo) + " is named twice") }
 
 // attachedRoles are the default roles of the attached photos, with the ones --step gives. steps is how many numbered
-// steps the page has.
-func attachedRoles(photos []string, cover string, given []pageimport.Attached, steps int) ([]pageimport.Attached, error) {
-	roles, _ := pageimport.DefaultRoles(photos, cover, steps)
+// steps the page has. cover is the --dish photo among them; dish is one that is not among them, so they start at step 1.
+func attachedRoles(photos []string, cover, dish string, given []pageimport.Attached, steps int) ([]pageimport.Attached, error) {
+	var roles []pageimport.Attached
+	if dish != "" {
+		roles, _ = pageimport.DefaultRoles(append([]string{dish}, photos...), dish, steps)
+		roles = roles[1:]
+	} else {
+		roles, _ = pageimport.DefaultRoles(photos, cover, steps)
+	}
 	for _, g := range given {
 		if i := slices.IndexFunc(roles, func(a pageimport.Attached) bool { return samePath(g.File)(a.File) }); i >= 0 {
 			roles[i].Role, roles[i].Step = g.Role, g.Step
@@ -376,6 +437,42 @@ func attachedRoles(photos []string, cover string, given []pageimport.Attached, s
 		return nil, usageError(strings.TrimSuffix(err.Error(), "."))
 	}
 	return roles, nil
+}
+
+func isTextFile(f string) bool {
+	return slices.Contains(pageimport.TextExts, strings.ToLower(filepath.Ext(f)))
+}
+
+// printDraft prints the draft and what there is to check as JSON.
+func printDraft(o pageimport.Options, d pageimport.Draft, stdout, stderr io.Writer) int {
+	type picture struct {
+		pageimport.Picture
+		File string `json:"file,omitempty"` // the chosen photo it is in
+	}
+	out := struct {
+		Text     string             `json:"text"`
+		Folder   string             `json:"folder"`
+		Name     string             `json:"name"`
+		Pictures []picture          `json:"pictures"`
+		Checks   []pageimport.Check `json:"checks"`
+	}{d.Text, d.Folder, d.Name, []picture{}, pageimport.Checks(o, d)}
+	for _, p := range d.Pictures {
+		x := picture{Picture: p}
+		switch {
+		case p.Photo < 0 && -1-p.Photo < len(o.Attached):
+			x.File = filepath.Base(o.Attached[-1-p.Photo].File)
+		case p.Photo >= 0 && p.Photo < len(o.Files) && !isTextFile(o.Files[0]):
+			x.File = filepath.Base(o.Files[p.Photo])
+		}
+		out.Pictures = append(out.Pictures, x)
+	}
+	e := json.NewEncoder(stdout)
+	e.SetEscapeHTML(false)
+	e.SetIndent("", "  ")
+	if err := e.Encode(out); err != nil {
+		return fail(stderr, err)
+	}
+	return 0
 }
 
 // importQuestion is the question before an agent's first import: what runs, the photos and the exact text.

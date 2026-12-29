@@ -121,6 +121,7 @@ func Run(opts Options) error {
 			return st, nil
 		},
 		OpenedEvent: EventWorkspaceOpened,
+		OnDrop:      z.dropImport, // photos and text files go to an open import (ui/import-window)
 		// Menu: see menu.go.
 		Menu: func(a *application.App, win *application.WebviewWindow) *application.Menu {
 			return buildMenu(a, menuActions{

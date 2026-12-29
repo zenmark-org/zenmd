@@ -296,3 +296,80 @@ func TestAttachedNoImages(t *testing.T) {
 		t.Errorf("%v %v", paths(files), err)
 	}
 }
+
+func TestOnlyRecipeSent(t *testing.T) {
+	o := options(t)
+	dir := t.TempDir()
+	colour := func(name string, side int) string {
+		return write(t, filepath.Join(dir, name), string(jpegBytes(t, picture(side, side))))
+	}
+	sources := []Source{
+		{File: colour("zzdish.jpg", 32), Role: RoleDish},
+		{File: colour("page1.jpg", 40), Role: RoleRecipe},
+		{File: colour("zzstep.jpg", 48), Role: RoleStep, Step: 1},
+		{File: colour("unused.jpg", 56)},
+		{File: colour("page2.jpg", 64), Role: RoleRecipe},
+	}
+	files := Read(sources)
+	if len(files) != 2 || filepath.Base(files[0]) != "page1.jpg" || filepath.Base(files[1]) != "page2.jpg" {
+		t.Fatalf("read: %v", files)
+	}
+	dish, attached := SourcePictures(sources, KindPhotos, true)
+	if filepath.Base(dish) != "zzdish.jpg" || len(attached) != 2 || attached[0].Role != RoleStep || attached[1].Role != "" {
+		t.Fatalf("%s %+v", dish, attached)
+	}
+	// without a picture field, or with a text file, the dish photo is an attached cover
+	for _, c := range []struct {
+		kind  Kind
+		image bool
+	}{{KindPhotos, false}, {KindText, true}} {
+		if d, a := SourcePictures(sources, c.kind, c.image); d != "" || len(a) != 3 || a[0].Role != RoleCover {
+			t.Errorf("%v: %q %+v", c, d, a)
+		}
+	}
+	o.Files, o.Attached = files, attached
+	r, err := Request(o)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(r.Images) != 2 {
+		t.Fatalf("%d images", len(r.Images))
+	}
+	for i, side := range []int{40, 64} {
+		cfg, err := jpeg.DecodeConfig(bytes.NewReader(r.Images[i].Data))
+		if err != nil || cfg.Width != side {
+			t.Errorf("image %d is %d wide", i, cfg.Width)
+		}
+	}
+	for _, not := range []string{"zzdish.jpg", "zzstep.jpg", "unused.jpg", "page1.jpg"} {
+		if strings.Contains(r.Text, not) {
+			t.Errorf("a file name is sent: %s", not)
+		}
+	}
+}
+
+// A photo import takes pictures too: a chosen one replaces the one the agent found for the same role.
+func TestAttachedToPhotos(t *testing.T) {
+	o := options(t)
+	dir := t.TempDir()
+	d, err := Parse(o, withPictures(
+		`  - {photo: 0, box: [0, 0, 1, 1], role: cover}`,
+		`  - {photo: 0, box: [0, 0, 0.5, 0.5], role: step, step: 2}`,
+	))
+	if err != nil {
+		t.Fatal(err)
+	}
+	o.Attached = []Attached{{File: photoFile(t, dir, "cook.jpg"), Role: RoleStep, Step: 2}}
+	if err := Attach(o, &d); err != nil {
+		t.Fatal(err)
+	}
+	if d.Pictures[0].Role != RoleCover || d.Pictures[1].Role != "" || d.Pictures[2].Photo != -1 {
+		t.Errorf("%+v", d.Pictures)
+	}
+	if !strings.Contains(strings.Join(d.Check, "\n"), "replaces the picture found for step 2") {
+		t.Errorf("%q", d.Check)
+	}
+	if _, err := SaveWithAttached(o, d); err != nil {
+		t.Fatal(err)
+	}
+}

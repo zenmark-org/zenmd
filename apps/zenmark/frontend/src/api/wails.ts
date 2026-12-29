@@ -11,7 +11,7 @@ const windowShown = new Promise<void>((resolve) => {
   const off = Events.On("app:shown", () => { off(); resolve(); });
 });
 import type { CatalogItem, CatalogSource } from "@zenmd/kit";
-import type { AddonInfo, Alert, Api, BlueprintNode, CheckInfo, FileTree, SearchResult, BuildInfo, BuildOptions, Crumb, ThemeForm, ThemeInfo, DialectInfo, LayoutField, LayoutInfo, LintResult, NavNode, Page, PdfOptions, PluginInfo, PluginOption, PluginSnippet, Startup, Workspace } from "./index";
+import type { AddonInfo, Alert, Api, BlueprintNode, CheckInfo, FileTree, SearchResult, BuildInfo, BuildOptions, Crumb, ImportCheck, ImportFiles, ThemeForm, ThemeInfo, DialectInfo, LayoutField, LayoutInfo, LintResult, NavNode, Page, PdfOptions, PluginInfo, PluginOption, PluginSnippet, Startup, Workspace } from "./index";
 import type { UpdateStatus } from "../shell/updates";
 
 type Raw = Record<string, any> | null | undefined;
@@ -63,6 +63,28 @@ const STATUSES: PluginInfo["status"][] = ["on", "off", "blocked", "undecided", "
 const KINDS: PluginInfo["kind"][] = ["program", "page", "script", "builtin"];
 
 const strings = (v: unknown): string[] => (Array.isArray(v) ? v.map(String) : []);
+
+function importFiles(value: unknown): ImportFiles {
+  const r = (value as Raw | null) ?? {};
+  return {
+    id: String(r.id ?? ""),
+    kind: r.kind === "text" ? "text" as const : "photos" as const,
+    files: ((r.files as Raw[] | null) ?? []).map((f) => ({
+      id: Number(f?.id ?? 0), name: String(f?.name ?? ""), kind: f?.kind === "text" ? "text" as const : "photo" as const,
+      photo: String(f?.photo ?? ""), preview: String(f?.preview ?? ""), role: String(f?.role ?? ""), step: Number(f?.step ?? 0),
+    })),
+    templates: ((r.templates as Raw[] | null) ?? []).map((t) => ({ id: String(t?.id ?? ""), name: String(t?.name ?? ""), dish: Boolean(t?.dish), original: Boolean(t?.original) })),
+    keepOriginal: Boolean(r.keepOriginal),
+  };
+}
+
+function importChecks(list: unknown): ImportCheck[] {
+  const kinds = ["field", "section", "unsure", "name"];
+  return ((Array.isArray(list) ? list : []) as Raw[]).map((c) => ({
+    kind: (kinds.includes(String(c?.kind)) ? String(c?.kind) : "other") as ImportCheck["kind"], text: String(c?.text ?? ""),
+    field: String(c?.field ?? ""), section: String(c?.section ?? ""), quote: String(c?.quote ?? ""), value: String(c?.value ?? ""),
+  }));
+}
 
 function catalogItems(list: unknown): CatalogItem[] {
   return ((Array.isArray(list) ? list : []) as Raw[]).map((i) => ({
@@ -620,14 +642,17 @@ const api: Api = {
     return list.map((x) => { const a: Raw = x ?? {}; return { id: String(a.id ?? ""), command: String(a.command ?? ""), found: Boolean(a.found), default: Boolean(a.default), allowed: Boolean(a.allowed), preset: Boolean(a.preset), kind: a.kind === "endpoint" ? "endpoint" as const : a.kind === "preset" || a.preset ? "preset" as const : "run" as const, endpoint: a.endpoint ? String(a.endpoint) : undefined, model: a.model ? String(a.model) : undefined, ...(typeof a.maxTokens === "number" && a.maxTokens > 0 ? { maxTokens: a.maxTokens } : {}) }; });
   },
   async pickImport() {
-    const r = ((await call(Zen.PickImport())) as Raw | null) ?? {};
-    return {
-      id: String(r.id ?? ""),
-      kind: r.kind === "text" ? "text" as const : "photos" as const,
-      files: ((r.files as Raw[] | null) ?? []).map((f) => ({ name: String(f?.name ?? ""), photo: String(f?.photo ?? "") })),
-      templates: ((r.templates as Raw[] | null) ?? []).map((t) => ({ id: String(t?.id ?? ""), name: String(t?.name ?? ""), dish: Boolean(t?.dish), original: Boolean(t?.original) })),
-      keepOriginal: Boolean(r.keepOriginal),
-    };
+    return importFiles(await call(Zen.PickImport()));
+  },
+  async addImportFiles(id) {
+    return importFiles(await call(Zen.AddImportFiles(id)));
+  },
+  async setImportRoles(id, roles) {
+    await call(Zen.SetImportRoles(id, roles));
+  },
+  async fixImport(id, f) {
+    const r = ((await call(Zen.FixImport(id, { text: f.text, folder: f.folder, name: f.name, field: f.field ?? "", value: f.value ?? "", section: f.section ?? "" }))) as Raw | null) ?? {};
+    return { text: String(r.text ?? ""), line: Number(r.line ?? 0), checks: importChecks(r.checks) };
   },
   async importTemplateFor(folder) {
     return String((await call(Zen.ImportTemplateFor(folder))) ?? "");
@@ -649,9 +674,10 @@ const api: Api = {
       text: String(r.text ?? ""),
       folders: ((r.folders as Raw[] | null) ?? []).map((f) => ({ path: String(f?.path ?? ""), title: String(f?.title ?? "") })),
       check: strings(r.check),
+      checks: importChecks(r.checks),
       pictures: ((r.pictures as Raw[] | null) ?? []).map((p) => ({
         photo: Number(p?.photo ?? 0), box: ((p?.box as unknown[] | null) ?? []).map(Number), role: String(p?.role ?? ""),
-        step: Number(p?.step ?? 0), alt: String(p?.alt ?? ""), src: String(p?.src ?? ""),
+        step: Number(p?.step ?? 0), alt: String(p?.alt ?? ""), src: String(p?.src ?? ""), source: Number(p?.source ?? 0),
       })),
       steps: Number(r.steps ?? 0),
       stepHeading: String(r.stepHeading ?? ""),
@@ -777,12 +803,18 @@ const api: Api = {
       if (list.length) fn(list);
     });
   },
-  on(event: "workspace:changed" | "page:changed" | "workspace:opened" | "page:draft" | "plugin:stream" | "plugins:changed" | "layouts:changed" | "menu:new-page" | "menu:new-from-file" | "menu:settings" | "menu:close-folder" | "workspace:opening" | "menu:new-site" | "menu:build-website" | "build:progress" | "pdf:export" | "menu:print-page" | "menu:find" | "menu:find-next" | "menu:find-previous" | "menu:zoom-in" | "menu:zoom-out" | "menu:zoom-reset" | "menu:search-folder" | "menu:selection-actions" | "menu:agent-panel" | "dictionary:changed" | "agents:changed" | "catalog:changed" | "menu:updates" | "updates:changed" | "agent:output", fn: (p: any) => void): () => void {
+  on(event: "workspace:changed" | "page:changed" | "workspace:opened" | "page:draft" | "plugin:stream" | "plugins:changed" | "layouts:changed" | "menu:new-page" | "menu:new-from-file" | "menu:settings" | "menu:close-folder" | "workspace:opening" | "menu:new-site" | "menu:build-website" | "build:progress" | "pdf:export" | "menu:print-page" | "menu:find" | "menu:find-next" | "menu:find-previous" | "menu:zoom-in" | "menu:zoom-out" | "menu:zoom-reset" | "menu:search-folder" | "menu:selection-actions" | "menu:agent-panel" | "dictionary:changed" | "agents:changed" | "catalog:changed" | "menu:updates" | "updates:changed" | "agent:output" | "import:files", fn: (p: any) => void): () => void {
     if (event === "agent:output") {
       return Events.On("agent:output", (e: { data: unknown }) => {
         const d = payload(e.data) as { id?: unknown; text?: unknown; done?: unknown; error?: unknown } | null;
         if (typeof d?.id !== "string" || !d.id) return;
         fn({ id: d.id, text: typeof d.text === "string" ? d.text : "", done: d.done === true, error: typeof d.error === "string" ? d.error : "" });
+      });
+    }
+    if (event === "import:files") {
+      return Events.On("import:files", (e: { data: unknown }) => {
+        const d = payload(e.data) as Raw | null;
+        fn({ ...importFiles(d), error: String(d?.error ?? "") });
       });
     }
     if (event === "menu:updates") return Events.On("menu:updates", () => fn(undefined));

@@ -23,6 +23,47 @@ type Attached struct {
 	Step int    // 1-based, for "step"
 }
 
+// The roles of a chosen file (ui/import-window), beside RoleStep: read by the agent, or the dish photo. "" is not used.
+const (
+	RoleRecipe = "recipe"
+	RoleDish   = "dish"
+)
+
+// Source is a chosen file and what it is for.
+type Source struct {
+	File string
+	Role string // "recipe", "dish", "step" or ""
+	Step int    // 1-based, for "step"
+}
+
+// Read are the files of the sources that the agent reads. No other file is ever put in a request.
+func Read(sources []Source) []string {
+	var out []string
+	for _, s := range sources {
+		if s.Role == RoleRecipe {
+			out = append(out, s.File)
+		}
+	}
+	return out
+}
+
+// SourcePictures are the sources that are pictures of the page: the photo for Options.Dish, and Options.Attached.
+// image says the template has a picture field; without one, or with a text file, the dish photo is an attached cover.
+func SourcePictures(sources []Source, kind Kind, image bool) (dish string, attached []Attached) {
+	for _, s := range sources {
+		switch {
+		case s.Role == RoleRecipe:
+		case s.Role == RoleDish && kind == KindPhotos && image:
+			dish = s.File
+		case s.Role == RoleDish:
+			attached = append(attached, Attached{File: s.File, Role: RoleCover})
+		default:
+			attached = append(attached, Attached{File: s.File, Role: s.Role, Step: s.Step})
+		}
+	}
+	return dish, attached
+}
+
 // Split separates a text file from the photos chosen with it, which become Options.Attached. Without a text file the
 // files are the import's own and there are no photos.
 func Split(files []string) (own, photos []string) {
@@ -136,8 +177,8 @@ func (o Options) DraftSource(i int) ([]byte, error) {
 	return nil, errors.New("there is no such picture")
 }
 
-// Attach adds o.Attached to a draft that Parse made, those left out too. A picture the text file links for a role that
-// a photo has is not used, and the draft's notes say so. A cover takes the name of a page that has no picture yet.
+// Attach adds o.Attached to a draft that Parse made, those left out too. A picture the text file links, or the agent
+// found, for a role that a photo has is not used, and the draft's notes say so. A cover takes the name of a page that has no picture yet.
 func Attach(o Options, d *Draft) error {
 	if o.NoPictures || len(o.Attached) == 0 {
 		return nil
@@ -155,8 +196,10 @@ func Attach(o Options, d *Draft) error {
 			d.Check = append(d.Check, s)
 		}
 	}
+	// A text file's pictures have names; the ones found in photos do not.
 	var linked []linkedPicture
-	if len(d.Pictures) > 0 {
+	text := len(o.Files) > 0 && isExt(o.Files[0], TextExts)
+	if text && len(d.Pictures) > 0 {
 		var err error
 		if linked, err = linkedPictures(o.Files[0]); err != nil {
 			return err
@@ -164,7 +207,7 @@ func Attach(o Options, d *Draft) error {
 	}
 	for i := range d.Pictures {
 		p := &d.Pictures[i]
-		if p.Role == "" || p.Photo < 0 || p.Photo >= len(linked) || !slices.ContainsFunc(o.Attached, func(a Attached) bool {
+		if p.Role == "" || p.Photo < 0 || text && p.Photo >= len(linked) || !slices.ContainsFunc(o.Attached, func(a Attached) bool {
 			return a.Role == p.Role && (p.Role == RoleCover || a.Step == p.Step)
 		}) {
 			continue
@@ -173,7 +216,11 @@ func Attach(o Options, d *Draft) error {
 		if p.Role == RoleStep {
 			what = "step " + strconv.Itoa(p.Step)
 		}
-		note(fmt.Sprintf("The attached photo replaces %s for %s", oneLine(filepath.Base(linked[p.Photo].file), 80), what))
+		replaced := "the picture found"
+		if text {
+			replaced = oneLine(filepath.Base(linked[p.Photo].file), 80)
+		}
+		note(fmt.Sprintf("The attached photo replaces %s for %s", replaced, what))
 		p.Role, p.Step = "", 0
 	}
 	for i, a := range o.Attached {

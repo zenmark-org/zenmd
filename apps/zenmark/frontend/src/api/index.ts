@@ -70,20 +70,39 @@ export type BlueprintNode = {
 /** What a blueprint is made of, in sidebar order, and what it needs: worked out from its page templates. */
 export type BlueprintTree = { nodes: BlueprintNode[]; needs: BlueprintNeeds; written: BlueprintNeeds; missing: BlueprintNeeds; notes: string[] };
 /** A page template (Settings › Templates): where it comes from, its fields, structure outline and skeleton. */
-/** New from Photo or File… (engine/page-import): what was chosen; id is "" when the choosing was cancelled. */
+/** A chosen file of New from Photo or File… (ui/import-window). Go keeps its path; the frontend names it by id. */
+export type ImportSource = {
+  id: number;
+  name: string;
+  kind: "photo" | "text";
+  /** A photo is its prepared picture as a data: address; "" for a text file. */
+  photo: string;
+  /** A text file's first lines; "" for a photo. */
+  preview: string;
+  /** "recipe" (read by the agent), "dish", "step" or "" (not used). */
+  role: string;
+  step: number;
+};
+export type ImportRole = { id: number; role: string; step: number };
+/** What was chosen; id is "" when the choosing was cancelled. kind is "text" with a text file. */
 export type ImportFiles = {
   id: string;
   kind: "photos" | "text";
-  /** A photo is its prepared picture as a data: address; "" for a text file. */
-  files: { name: string; photo: string }[];
+  files: ImportSource[];
   templates: { id: string; name: string; dish: boolean; original: boolean }[];
   keepOriginal: boolean;
 };
-/** agent "" is the default one; dish is the index of the dish photo, -1 for none. */
-export type ImportOptions = { agent: string; template: string; dish: number };
-export type ImportPicture = { photo: number; box: number[]; role: string; step: number; alt: string; src?: string };
-export type ImportDraft = { folder: string; name: string; text: string; folders: { path: string; title: string }[]; check: string[]; pictures?: ImportPicture[]; steps?: number; stepHeading?: string };
-export type ImportSave = { folder: string; name: string; text: string; keepOriginal: boolean; pictures?: Omit<ImportPicture, "src">[] };
+/** agent "" is the default one. */
+export type ImportOptions = { agent: string; template: string };
+/** A picture found in what was read; source is the id of the file it is in. */
+export type ImportPicture = { photo: number; box: number[]; role: string; step: number; alt: string; src?: string; source?: number };
+export type ImportCheck = { kind: "field" | "section" | "unsure" | "name" | "other"; text: string; field: string; section: string; quote: string; value: string };
+export type ImportDraft = { folder: string; name: string; text: string; folders: { path: string; title: string }[]; check: string[]; checks?: ImportCheck[]; pictures?: ImportPicture[]; steps?: number; stepHeading?: string };
+export type ImportSave = { folder: string; name: string; text: string; keepOriginal: boolean; pictures?: Omit<ImportPicture, "src" | "source">[] };
+/** A fix in the draft's text: a field's value or a section to add; with neither, the checks are worked out again. */
+export type ImportFix = { text: string; folder: string; name: string; field?: string; value?: string; section?: string };
+/** line is that of an added section, from 1; 0 for none. */
+export type ImportFixed = { text: string; line: number; checks: ImportCheck[] };
 
 export type PageTemplate = {
   id: string; name: string; description: string; version: string; layout: string;
@@ -410,6 +429,14 @@ export interface Api extends KitHost {
   on(event: "menu:selection-actions" | "menu:agent-panel" | "dictionary:changed" | "agents:changed", fn: () => void): () => void;
   /** New from Photo or File…: the file chooser, then the files kept under an id (engine/page-import). */
   pickImport(): Promise<ImportFiles>;
+  /** The chooser again: what is picked is appended. id is "" when it was cancelled. */
+  addImportFiles(id: string): Promise<ImportFiles>;
+  /** Each file's role; a file that is not named is removed. */
+  setImportRoles(id: string, roles: ImportRole[]): Promise<void>;
+  /** A fix in the draft, and the checks of the new text. Nothing is written. */
+  fixImport(id: string, fix: ImportFix): Promise<ImportFixed>;
+  /** Files dropped on the window were added to the open import, or error says why not. */
+  on(event: "import:files", fn: (e: ImportFiles & { error: string }) => void): () => void;
   /** The template the path rules give a page of folder; "" when you choose. */
   importTemplateFor(folder: string): Promise<string>;
   /** The exact text startImport sends. */

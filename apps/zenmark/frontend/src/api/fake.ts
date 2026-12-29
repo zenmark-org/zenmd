@@ -2,19 +2,19 @@
 // sample workspace, emit() to simulate Go events, and a record of every call.
 import { FEATURE_IDS, findSpans, type LogEntry } from "@zenmd/kit";
 import type { CatalogChange, CatalogItem, CatalogSource } from "@zenmd/kit";
-import type { AddonInfo, AgentInfo, AgentOutput, Api, CheckInfo, FileNode, FileTree, SearchOptions, SearchPage, SearchResult, BuildInfo, BuildProgress, Crumb, DialectInfo, Draft, SiteTemplate, BlueprintTree, PageTemplate, TemplateUpdate, BlueprintCheck, BlueprintSaved, SectionAdded, ThemeInfo, LayoutInfo, LintResult, NavNode, OpenProgress, Page, PdfExported, PdfOptions, PluginInfo, PluginStreamEvent, Startup, Workspace } from "./index";
+import type { AddonInfo, AgentInfo, AgentOutput, Api, CheckInfo, FileNode, FileTree, ImportFiles, ImportSource, SearchOptions, SearchPage, SearchResult, BuildInfo, BuildProgress, Crumb, DialectInfo, Draft, SiteTemplate, BlueprintTree, PageTemplate, TemplateUpdate, BlueprintCheck, BlueprintSaved, SectionAdded, ThemeInfo, LayoutInfo, LintResult, NavNode, OpenProgress, Page, PdfExported, PdfOptions, PluginInfo, PluginStreamEvent, Startup, Workspace } from "./index";
 import type { UpdateStatus } from "../shell/updates";
 
 type Method = "startup" | "appReady" | "pickFolder" | "cancelOpen" | "closeFolder" | "openEnclosingFolder" | "reload"
   | "siteTemplates" | "blueprintTree" | "newBlueprint" | "saveBlueprint" | "checkBlueprint" | "addSection" | "pickSiteFolder" | "createSite" | "revealTemplates" | "templatesDir"
   | "pageTemplates" | "updateTemplate" | "revealPageTemplates" | "copyPageTemplate" | "openPageTemplate" | "catalogItems" | "catalogCheck" | "catalogInstall" | "catalogUpdate" | "catalogUseNew" | "catalogKeepMine" | "catalogDiff" | "catalogSources" | "catalogSetSource"
   | "buildOptions" | "buildWebsite" | "cancelBuild" | "saveBuildDefaults" | "pickBuildFolder" | "openBuiltSite" | "revealBuiltSite" | "themes" | "themeTrust" | "pickThemeFile" | "previewTheme"
-  | "printPage" | "printSite" | "printWindow" | "exportPdf" | "revealExport" | "printReady" | "printFailed" | "pdfDefaults" | "savePdfDefaults" | "pickPdfFile" | "runPdfExport" | "previewPdf" | "openExport" | "pdfExportFailed" | "page" | "source" | "preview" | "save" | "openExternal" | "openEditor" | "lint" | "pageInfo" | "revealInFinder" | "openConfig" | "createPage" | "createPageFrom" | "pageTemplateFor" | "suggestPageName" | "newTerm" | "glossaryFolders" | "selectionInfo" | "addWord" | "removeWord" | "agents" | "agentPrompt" | "allowAgent" | "forgetAgent" | "setDefaultAgent" | "askAgent" | "cancelAgent" | "pickImport" | "importTemplateFor" | "importPrompt" | "importAllow" | "startImport" | "importDraft" | "importName" | "saveImport" | "cancelImport" | "shareSelection" | "assistCheck"
+  | "printPage" | "printSite" | "printWindow" | "exportPdf" | "revealExport" | "printReady" | "printFailed" | "pdfDefaults" | "savePdfDefaults" | "pickPdfFile" | "runPdfExport" | "previewPdf" | "openExport" | "pdfExportFailed" | "page" | "source" | "preview" | "save" | "openExternal" | "openEditor" | "lint" | "pageInfo" | "revealInFinder" | "openConfig" | "createPage" | "createPageFrom" | "pageTemplateFor" | "suggestPageName" | "newTerm" | "glossaryFolders" | "selectionInfo" | "addWord" | "removeWord" | "agents" | "agentPrompt" | "allowAgent" | "forgetAgent" | "setDefaultAgent" | "askAgent" | "cancelAgent" | "pickImport" | "importTemplateFor" | "importPrompt" | "importAllow" | "startImport" | "importDraft" | "addImportFiles" | "setImportRoles" | "fixImport" | "importName" | "saveImport" | "cancelImport" | "shareSelection" | "assistCheck"
   | "plugins" | "pluginTrust" | "pluginStorageGet" | "pluginStorageSet" | "pluginInvoke" | "pluginStream" | "pluginCancel" | "pluginStorageKeys"
   | "reorderNav" | "setNavHidden" | "fileTree" | "structureErrors" | "search" | "dialects" | "setDialect" | "dialectHint" | "dismissDialectHint" | "checks" | "setCheck"
   | "updateStatus" | "checkForUpdates" | "downloadUpdate" | "restartToUpdate" | "openReleasePage" | "setUpdatePrefs"
   | "logs" | "layouts" | "layoutTrust" | "layoutStorageGet" | "layoutStorageSet" | "layoutStorageKeys";
-type Events = { "workspace:changed": Workspace; "page:changed": { path: string; dependent?: boolean }; "workspace:opened": Startup; "page:draft": Draft; "plugin:stream": PluginStreamEvent; "plugins:changed": undefined; "layouts:changed": undefined; "menu:new-page": undefined; "menu:new-from-file": undefined; "menu:settings": undefined; "menu:close-folder": undefined; "workspace:opening": OpenProgress; "menu:new-site": undefined; "menu:build-website": undefined; "build:progress": BuildProgress; "pdf:export": PdfExported; "menu:print-page": undefined; "menu:find": undefined; "menu:find-next": undefined; "menu:find-previous": undefined; "menu:zoom-in": undefined; "menu:zoom-out": undefined; "menu:zoom-reset": undefined; "menu:search-folder": undefined; "menu:selection-actions": undefined; "menu:agent-panel": undefined; "dictionary:changed": undefined; "agents:changed": undefined; "catalog:changed": undefined; "menu:updates": undefined; "updates:changed": UpdateStatus; "agent:output": AgentOutput };
+type Events = { "workspace:changed": Workspace; "page:changed": { path: string; dependent?: boolean }; "workspace:opened": Startup; "page:draft": Draft; "plugin:stream": PluginStreamEvent; "plugins:changed": undefined; "layouts:changed": undefined; "menu:new-page": undefined; "menu:new-from-file": undefined; "menu:settings": undefined; "menu:close-folder": undefined; "workspace:opening": OpenProgress; "menu:new-site": undefined; "menu:build-website": undefined; "build:progress": BuildProgress; "pdf:export": PdfExported; "menu:print-page": undefined; "menu:find": undefined; "menu:find-next": undefined; "menu:find-previous": undefined; "menu:zoom-in": undefined; "menu:zoom-out": undefined; "menu:zoom-reset": undefined; "menu:search-folder": undefined; "menu:selection-actions": undefined; "menu:agent-panel": undefined; "dictionary:changed": undefined; "agents:changed": undefined; "catalog:changed": undefined; "menu:updates": undefined; "updates:changed": UpdateStatus; "agent:output": AgentOutput; "import:files": ImportFiles & { error: string } };
 
 /** A plugin as tests write it: the help and what it adds default to nothing. */
 export type PluginSeed = Omit<PluginInfo, "help" | "blocks" | "inlines" | "layouts" | "options" | "category" | "categoryLabel"> & Partial<Pick<PluginInfo, "help" | "blocks" | "inlines" | "layouts" | "options" | "category" | "categoryLabel">>;
@@ -331,6 +331,7 @@ export function createFakeApi(options: FakeOptions = {}): FakeApi {
     "menu:updates": new Set(),
     "updates:changed": new Set(),
     "agent:output": new Set(),
+    "import:files": new Set(),
     "menu:new-from-file": new Set(),
   };
   const logListeners = new Set<(e: LogEntry[]) => void>();
@@ -353,6 +354,11 @@ export function createFakeApi(options: FakeOptions = {}): FakeApi {
   // New from Photo or File…: the browser preview reads by itself; a test that opens the dialog sends the events.
   let importSeq = 0;
   let importPicked = false;
+  let importSources: ImportSource[] = [];
+  const importFiles = (): ImportFiles => ({
+    id: "import-1", kind: importSources.some((f) => f.kind === "text") ? "text" : "photos", keepOriginal: false,
+    files: importSources.map((f) => ({ ...f })), templates: [{ id: "recipe", name: "Recipe", dish: true, original: true }],
+  });
   const importAgent = (id: string) => {
     const a = id ? agentList.find((x) => x.id === id) : agentList.find((x) => x.default) ?? agentList[0];
     if (!a) throw new Error("No agents are set up. Add one under agents: in config.yml.");
@@ -694,10 +700,25 @@ export function createFakeApi(options: FakeOptions = {}): FakeApi {
     agents: () => call("agents", [], () => agentList.map((a) => ({ ...a }))),
     pickImport: () => call("pickImport", [], () => {
       importPicked = true;
-      return {
-        id: "import-1", kind: "text" as const, keepOriginal: false, files: [{ name: "recipe.md", photo: "" }, { name: "soup.jpg", photo: pixel }],
-        templates: [{ id: "recipe", name: "Recipe", dish: true, original: true }],
-      };
+      importSources = [
+        { id: 1, name: "recipe.md", kind: "text", photo: "", preview: "Bean soup\n500 g white beans", role: "recipe", step: 0 },
+        { id: 2, name: "soup.jpg", kind: "photo", photo: pixel, preview: "", role: "dish", step: 0 },
+      ];
+      return importFiles();
+    }),
+    addImportFiles: (id) => call("addImportFiles", [id], () => {
+      const n = importSources.length + 1;
+      importSources.push({ id: n, name: `photo-${n}.jpg`, kind: "photo", photo: pixel, preview: "", role: "", step: 0 });
+      return importFiles();
+    }),
+    setImportRoles: (id, roles) => call("setImportRoles", [id, roles], () => {
+      importSources = roles.flatMap((r) => importSources.filter((f) => f.id === r.id).map((f) => ({ ...f, role: r.role, step: r.step })));
+    }),
+    fixImport: (id, f) => call("fixImport", [id, f], () => {
+      let text = f.text;
+      if (f.field) text = text.startsWith("---\n") ? `---\n${f.field}: ${f.value}\n${text.slice(4)}` : `---\n${f.field}: ${f.value}\n---\n${text}`;
+      if (f.section) text = `${text.replace(/\n+$/, "")}\n\n## ${f.section}\n\n`;
+      return { text, line: f.section ? text.split("\n").length - 2 : 0, checks: [] };
     }),
     importTemplateFor: (folder) => call("importTemplateFor", [folder], () => (folder.startsWith("recipes") ? "recipe" : "")),
     importPrompt: (id, o) => call("importPrompt", [id, o], () => `Request: import\nTemplate: ${o.template}`),
@@ -720,7 +741,11 @@ export function createFakeApi(options: FakeOptions = {}): FakeApi {
       folder: "", name: "bean-soup", text: "---\nservings: 4\n---\n# Bean soup\n\nA sample page.\n",
       folders: [{ path: "recipes/mains", title: "Mains" }, { path: "recipes/soups", title: "Soups" }],
       check: ["Servings: not in the photo, set to 4", "Choose a category."],
-      pictures: [{ photo: -1, box: [0, 0, 1, 1], role: "cover", step: 0, alt: "", src: pixel }], steps: 0, stepHeading: "Method",
+      checks: [
+        { kind: "field" as const, text: "Servings: not in the photo, set to 4", field: "servings", section: "", quote: "", value: "4" },
+        { kind: "other" as const, text: "Choose a category.", field: "", section: "", quote: "", value: "" },
+      ],
+      pictures: [], steps: 0, stepHeading: "Method",
     })),
     importName: (id, folder, name) => call("importName", [id, folder, name], () => name),
     saveImport: (id, s) => call("saveImport", [id, s], () => {

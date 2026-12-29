@@ -2,6 +2,7 @@ package pageimport
 
 import (
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -20,7 +21,7 @@ func TestAccepts(t *testing.T) {
 		{files: []string{"a.JPEG", "b.png", "c.heic", "d.webp"}, kind: KindPhotos},
 		{files: seven[:6], kind: KindPhotos},
 		{files: seven, err: "1 to 6 photos"},
-		{files: seven[:6], dish: "z.jpg", err: "1 to 6 photos"},
+		{files: seven[:6], dish: "z.jpg", kind: KindPhotos},
 		{files: []string{"a.jpg"}, dish: "soup.jpg", kind: KindPhotos},
 		{files: []string{"a.jpg", "soup.jpg"}, dish: "soup.jpg", kind: KindPhotos},
 		{files: []string{"soup.jpg"}, dish: "soup.jpg", err: "Recipe text"},
@@ -191,5 +192,51 @@ func TestSaveAllOrNothing(t *testing.T) {
 		if got := tree(t, o.Root); got != before {
 			t.Fatalf("file %d left something:\n%s", fail, got)
 		}
+	}
+}
+
+func TestAcceptsSources(t *testing.T) {
+	recipe := func(f string) Source { return Source{File: f, Role: RoleRecipe} }
+	dish := func(f string) Source { return Source{File: f, Role: RoleDish} }
+	step := func(f string, n int) Source { return Source{File: f, Role: RoleStep, Step: n} }
+	many := func(role string, n int) []Source {
+		var out []Source
+		for i := range n {
+			out = append(out, Source{File: fmt.Sprintf("%s%d.jpg", role, i), Role: role, Step: 1})
+		}
+		return out
+	}
+	both := append(many(RoleRecipe, 6), many(RoleStep, 6)...)
+	for name, c := range map[string]struct {
+		s    []Source
+		kind Kind
+		err  string
+	}{
+		"one photo":       {s: []Source{recipe("a.jpg")}, kind: KindPhotos},
+		"six and six":     {s: both, kind: KindPhotos},
+		"seven recipes":   {s: many(RoleRecipe, 7), err: "1 to 6 photos"},
+		"seven pictures":  {s: append(many(RoleStep, 7), recipe("r.jpg")), err: "6 pictures"},
+		"text and photos": {s: []Source{dish("a.jpg"), recipe("n.md"), step("b.jpg", 1), {File: "c.jpg"}}, kind: KindText},
+		"two texts":       {s: []Source{recipe("a.md"), recipe("b.txt")}, err: "one text file"},
+		"text as picture": {s: []Source{recipe("a.jpg"), dish("b.md")}, err: "text file is read"},
+		"photo with text": {s: []Source{recipe("a.md"), recipe("b.jpg")}, err: "not read with a text file"},
+		"two dishes":      {s: []Source{recipe("r.jpg"), dish("a.jpg"), dish("b.jpg")}, err: "one dish photo"},
+		"step zero":       {s: []Source{recipe("r.jpg"), step("a.jpg", 0)}, err: "step"},
+		"unknown role":    {s: []Source{{File: "a.jpg", Role: "x"}}, err: "role"},
+		"type":            {s: []Source{recipe("a.pdf")}, err: "JPEG, PNG"},
+		"nothing to read": {s: []Source{dish("a.jpg")}, err: "Choose a source to read"},
+		"nothing":         {err: "Choose a source to read"},
+	} {
+		kind, err := AcceptsSources(c.s)
+		switch {
+		case c.err == "" && (err != nil || kind != c.kind):
+			t.Errorf("%s: %v, %v", name, kind, err)
+		case c.err != "" && (err == nil || !strings.Contains(err.Error(), c.err)):
+			t.Errorf("%s: err = %v, want %q", name, err, c.err)
+		}
+	}
+	// a dish photo is not one of the six that are read
+	if _, err := Accepts(strings.Split("a.jpg b.jpg c.jpg d.jpg e.jpg f.jpg", " "), "z.jpg"); err != nil {
+		t.Error(err)
 	}
 }
