@@ -225,3 +225,68 @@ test("pictures: with a dish photo there is no other cover", async () => {
   const first = t.d.el.querySelector<HTMLSelectElement>(".zen-import-picture select")!;
   expect(Array.from(first.options).find((o) => o.value === "cover")!.disabled).toBe(true);
 });
+
+const textWithPhotos: ImportFiles = {
+  ...photos, kind: "text",
+  files: [{ name: "note.md", photo: "" }, { name: "a.jpg", photo: "data:image/jpeg;base64,AAAA" }, { name: "b.jpg", photo: "data:image/jpeg;base64,BBBB" }],
+};
+const recipe = (steps: number) => `<h1>Bean soup</h1><h2>Method</h2><ol>${"<li>Cook</li>".repeat(steps)}</ol>`;
+const full = [0, 0, 1, 1];
+
+test("attached photos get roles", async () => {
+  api = createFakeApi({ agents: [{ ...agent, allowed: false }] });
+  api.importDraft = async () => ({
+    folder: "recipes/soups", name: "bean-soup", text: "# Bean soup", check: [],
+    folders: [{ path: "recipes/soups", title: "Soups" }], steps: 2, stepHeading: "Method",
+    pictures: [
+      { photo: -1, box: full, role: "cover", step: 0, alt: "", src: "data:image/jpeg;base64,AAAA" },
+      { photo: -2, box: full, role: "step", step: 2, alt: "", src: "data:image/jpeg;base64,BBBB" },
+    ],
+  });
+  let steps = 2;
+  api.preview = async () => ({ path: "x.md", title: "Bean soup", html: recipe(steps), assets: { css: [], js: [] }, layout: { name: "article", source: "" } }) as never;
+  const t = await open(textWithPhotos);
+  const cards = () => Array.from(t.d.el.querySelectorAll<HTMLElement>(".zen-import-picture"));
+  // before reading: thumbnails under the text, no roles
+  expect(t.q(".zen-import-pictures").hidden).toBe(false);
+  expect(cards().map((c) => c.querySelector("img")!.getAttribute("src"))).toEqual(textWithPhotos.files.slice(1).map((f) => f.photo));
+  expect(t.d.el.querySelector(".zen-import-picture select")).toBeNull();
+  await read(t);
+  // the permission shows the text only: the photos are not sent
+  const box = document.querySelector(".zen-confirm")!;
+  expect(box.querySelectorAll("img")).toHaveLength(0);
+  Array.from(box.querySelectorAll("button")).find((b) => b.textContent === "Allow")!.click();
+  await settle();
+  await finish();
+
+  const role = (i: number) => cards()[i].querySelector<HTMLSelectElement>("select.zen-field")!;
+  expect(cards()).toHaveLength(2);
+  expect(cards()[0].querySelector("input")).toBeNull();
+  expect(Array.from(role(0).options).map((o) => o.textContent)).toEqual(["Cover", "Step 1", "Step 2", "Leave out"]);
+  expect([role(0).value, role(1).value]).toEqual(["cover", "step2"]);
+  expect(role(1).getAttribute("aria-label")).toContain("b.jpg");
+
+  // the draft's steps are edited: the choices follow, and a role that is gone is left out, with a note
+  t.btn("Source")!.click();
+  const src = t.q<HTMLTextAreaElement>(".zen-import-source");
+  src.value = "# Bean soup\n\n## Method\n\n1. Cook\n";
+  src.dispatchEvent(new Event("input"));
+  steps = 1;
+  t.btn("Source")!.click();
+  await settle();
+  expect(Array.from(role(1).options).map((o) => o.textContent)).toEqual(["Cover", "Step 1", "Leave out"]);
+  expect(role(1).value).toBe("none");
+  const note = t.q<HTMLElement>(".zen-import-note");
+  expect(note.hidden).toBe(false);
+  expect(note.textContent).toContain("b.jpg");
+  expect(note.classList.contains("zen-newpage-hint")).toBe(true);
+  role(1).value = "step1";
+  role(1).dispatchEvent(new Event("change"));
+  await settle();
+  t.btn("Save")!.click();
+  await settle();
+  expect((api.callsTo("saveImport")[0][1] as unknown as { pictures: unknown[] }).pictures).toEqual([
+    { photo: -1, box: full, role: "cover", step: 0, alt: "" },
+    { photo: -2, box: full, role: "step", step: 1, alt: "" },
+  ]);
+});
