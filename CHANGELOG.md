@@ -18,6 +18,7 @@ follows [Semantic Versioning](https://semver.org) (see docs/wiki/VERSIONING.md).
 - Cookbook blueprint 2.0: a cover home, recipe categories as picture cards that need no links, technique pages, a glossary, timers, a shopping list and a menu planner; the DASHBook is its reference (plugins/cookbook-book).
 - nav: { children: folder } also lists each subfolder's index page, so a new folder needs no link.
 - zenmd mcp --allow-add (or mcp.add: true) lets an agent add new pages from the folder's templates, with their pictures; it never replaces or deletes a file (engine/mcp-add-page).
+- The Menus page of a cookbook shows the saved menus first and the planner at full width, its form beside the cards as you scroll; the landing layout's cards-first option, and plugin blocks on a landing page get the cards' width.
 - Right-click a word that the spelling check marks to add it to a dictionary, without selecting it first (ui/selection-menu).
 - Spelling in Romanian with `zenmd spelling install ro`, and in any other language from your own Hunspell files or word list with `zenmd spelling add`; `spelling.languages` and a page's `lang` choose the languages (engine/spelling-languages, phase 1).
 - New from Photo or File… and `zenmd import` turn a photo or a text file into a page with your agent, such as a recipe in the right category, and show it for checking before anything is saved (engine/page-import).

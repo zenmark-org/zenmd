@@ -1,13 +1,14 @@
 id: menus-index
 name: Menus index
-description: "The start page of the menus: the menu planner above a card for each saved menu"
+description: "The start page of the menus: a card for each saved menu above the menu planner"
 category: pages
-version: 1.0.0
+version: 1.1.0
 layout: landing
 plugins: [menu-planner, ingredients]
 fields:
   title: { required: true }
   tagline: { default: "{{tagline}}" }
+  layoutOptions: { default: "{ cards-first: true }" }   # the saved menus above the planner
 skeleton: |
   # {{title}}
 

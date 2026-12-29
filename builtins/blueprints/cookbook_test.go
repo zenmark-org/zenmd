@@ -280,8 +280,9 @@ func TestCookbookPlugins(t *testing.T) {
 	pageHTML(t, s, "shopping-list.md", "docs")
 	html := pageHTML(t, s, "menus/index.md", "landing")
 	contains(t, "planner", html, "menu-planner", `class="zl-card"`)
-	if strings.Index(html, "menu-planner") > strings.Index(html, `class="zl-cards"`) {
-		t.Error("the planner is below the cards")
+	contains(t, "menus index", readFile(t, root, "menus/index.md"), "layoutOptions: { cards-first: true }")
+	if strings.Index(html, "menu-planner") < strings.Index(html, `class="zl-cards"`) {
+		t.Error("the planner is above the saved menus")
 	}
 }
 

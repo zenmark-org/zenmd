@@ -8,11 +8,12 @@
 .zm-card { overflow: hidden; border: 1px solid var(--rule); border-radius: var(--radius); }
 .zm-card[hidden], .zm-group[hidden] { display: none; }
 .zm-card img { display: block; width: 100%; height: auto; aspect-ratio: 3 / 2; object-fit: cover; margin: 0; border-radius: 0; background: var(--bg-subtle); }
-.zm-card .zm-tick.zen-choice { flex-wrap: wrap; margin: 0; padding: 0; }
+/* The tick sits on the picture's corner; the text has the same space on every side. */
+.zm-card .zm-tick.zen-choice { position: relative; flex-wrap: wrap; gap: 0; height: 100%; margin: 0; padding: 0; }
 .zm-card .zm-tick > img { flex-basis: 100%; }
-.zm-card .zm-box { margin: 8px 0 0 8px; }
-.zm-card .zm-text { display: flex; flex-direction: column; flex: 1 1 0; min-width: 0; padding: 7px 8px 8px; }
-.zm-card .zm-tick > .zm-text { padding-left: 0; }
+.zm-card .zm-tick > .zm-box { position: absolute; top: 8px; left: 8px; z-index: 1; margin: 0; padding: 2px; box-sizing: content-box; border-radius: 4px; background: var(--bg); }
+.zm-card .zm-text { display: flex; flex-direction: column; gap: 2px; flex: 1 1 100%; min-width: 0; padding: 10px 12px 12px; }
+.zm-card .zm-tick:not(:has(> img)) > .zm-text { padding-left: 36px; }
 .zm-meta { color: var(--fg-muted); font-size: 13px; }
 .zm-kinds { display: flex; flex-wrap: wrap; gap: 4px 16px; }
 .zm-picks { margin: 6px 0; padding: 0; list-style: none; }
@@ -27,7 +28,7 @@
 .zm-note { margin: 8px 0 0; color: var(--lint-error); font-size: 13px; }
 @container (min-width: 600px) {
   .zm-cols { display: grid; grid-template-columns: minmax(0, 1fr) 280px; align-items: start; gap: 0 20px; }
-  .zm-planner .zm-menu { position: sticky; top: 8px; max-height: calc(100vh - 16px); margin-top: 0; overflow: auto; }
+  .zm-planner .zm-menu { position: sticky; top: calc(var(--zen-sticky-top, 0px) + 8px); max-height: calc(100vh - var(--zen-sticky-top, 0px) - 16px); margin-top: 0; overflow: auto; }
 }
 @media print {
   .zm-planner .zm-menu .zen-block-bar, .zm-planner .zm-box, .zm-picker > .zen-field, .zm-controls .zen-btn { display: none; }

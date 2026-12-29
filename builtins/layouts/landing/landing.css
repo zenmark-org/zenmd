@@ -51,7 +51,10 @@
   line-height: 1.45;
 }
 [data-zen-layout="landing"] .zl-landing-text > h1:first-child { display: none; }
-[data-zen-layout="landing"] .zl-landing-text { max-width: 68ch; margin: 0 auto; padding: var(--space-7) var(--space-6) 0; box-sizing: border-box; }
+/* The text keeps the reading width; a plugin block, such as a menu planner, gets the cards' width. */
+[data-zen-layout="landing"] .zl-landing-text { max-width: 960px; margin: 0 auto; padding: var(--space-7) var(--space-6) 0; box-sizing: border-box; }
+[data-zen-layout="landing"] .zl-landing-text > :not([data-zen-plugin]) { max-width: 68ch; margin-left: auto; margin-right: auto; }
+[data-zen-layout="landing"] .zl-cards + .zl-landing-text { padding-top: var(--space-6); }
 [data-zen-layout="landing"] .zl-landing-text > :first-child { margin-top: 0; }
 [data-zen-layout="landing"] .zl-cards { max-width: 960px; margin: var(--space-7) auto 0; padding: 0 var(--space-6); box-sizing: border-box; }
 [data-zen-layout="landing"] .zl-cards ul {

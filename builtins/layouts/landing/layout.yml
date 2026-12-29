@@ -1,5 +1,5 @@
 id: landing
-version: 0.2.0
+version: 0.3.0
 description: Home page of a folder with a hero and cards for its pages
 category: pages
 template: layout.html
@@ -9,6 +9,7 @@ fields:
   cover:   { type: image, description: "Image shown behind the title; without it, the page's picture in assets/images" }
 options:
   cards: { type: bool, default: true, description: Show a card for each page under this one }
+  cards-first: { type: bool, default: false, description: "Show the cards above the text, such as saved menus above a menu planner" }
   hero-image: { type: bool, default: true, description: "Show the page's picture from assets/images behind the title" }
 structure:
   fields:

@@ -23,6 +23,7 @@ The title is the page's H1.
 |---|---|---|---|
 | `cards` | `true`/`false` | `true` | Show a card for each page under this one in the sidebar. |
 | `hero-image` | `true`/`false` | `true` | Show the page's picture by name behind the title when it has no `cover:`. |
+| `cards-first` | `true`/`false` | `false` | Show the cards above the text, such as a cookbook's saved menus above its menu planner. A plugin block in the text gets the cards' width. |
 
 A card shows the page's picture, its title and its first paragraph. A release page shows its
 date and name instead.
