@@ -1,0 +1,29 @@
+[
+  {
+    "name": "meal",
+    "title": "Sunday lunch", "date": "2026-12-29", "servings": 4, "week": false,
+    "picks": [
+      { "path": "recipes/soups/lentil-tomato-soup.md", "title": "Lentil and tomato soup", "course": "Soup" },
+      { "path": "recipes/mains/chicken-asparagus-bulgur.md", "title": "Chicken with asparagus and bulgur", "course": "Main" }
+    ],
+    "markdown": "---\nservings: 4\ndate: 2026-12-29\n---\n# Sunday lunch\n\n## Courses\n\n- **Soup:** [Lentil and tomato soup](../recipes/soups/lentil-tomato-soup.md)\n- **Main:** [Chicken with asparagus and bulgur](../recipes/mains/chicken-asparagus-bulgur.md)\n\n## Shopping list\n\n:::shopping-list{from=page}\n:::\n\n## Ahead of time\n\n- [ ] What to buy or cook the day before\n"
+  },
+  {
+    "name": "week, an empty day left out, days in order",
+    "title": "A week", "date": "2026-12-29", "servings": 0, "week": true,
+    "picks": [
+      { "path": "recipes/mains/cod.md", "title": "Cod", "course": "Friday Dinner" },
+      { "path": "recipes/mains/chili.md", "title": "Chili", "course": "Monday Dinner" },
+      { "path": "recipes/soups/lentil.md", "title": "Lentil soup", "course": "Monday Lunch" }
+    ],
+    "markdown": "---\ndate: 2026-12-29\n---\n# A week\n\n## Courses\n\n### Monday\n\n- **Lunch:** [Lentil soup](../recipes/soups/lentil.md)\n- **Dinner:** [Chili](../recipes/mains/chili.md)\n\n### Friday\n\n- **Dinner:** [Cod](../recipes/mains/cod.md)\n\n## Shopping list\n\n:::shopping-list{from=page}\n:::\n\n## Ahead of time\n\n- [ ] What to buy or cook the day before\n"
+  },
+  {
+    "name": "markup in titles and paths",
+    "title": "  *Mum's* [best] <b>&\n # ", "date": "2026-12-29", "servings": 2, "week": false,
+    "picks": [
+      { "path": "recipes/odd folder/a (1) & b.md", "title": "A [odd] `one` <img src=x>", "course": "Main" }
+    ],
+    "markdown": "---\nservings: 2\ndate: 2026-12-29\n---\n# \\*Mum's\\* \\[best\\] \\<b\\>\\& \\#\n\n## Courses\n\n- **Main:** [A \\[odd\\] \\`one\\` \\<img src=x\\>](../recipes/odd%20folder/a%20%281%29%20%26%20b.md)\n\n## Shopping list\n\n:::shopping-list{from=page}\n:::\n\n## Ahead of time\n\n- [ ] What to buy or cook the day before\n"
+  }
+]

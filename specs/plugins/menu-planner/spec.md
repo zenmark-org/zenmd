@@ -1,6 +1,6 @@
 ---
 layout: spec
-status: draft
+status: done
 wave: 107
 depends-on: [plugins/shopping-list, engine/page-images, engine/page-query]
 owns:
