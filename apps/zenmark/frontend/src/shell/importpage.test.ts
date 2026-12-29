@@ -178,7 +178,7 @@ const withPictures = () => {
       { photo: 1, box: [0, 0, 0.5, 0.5], role: "step", step: 2, alt: "Simmering" },
     ],
   });
-  api.preview = async () => ({ path: "x.md", title: "Bean soup", html: "<h1>Bean soup</h1><h2>Method</h2><ol><li>Soak</li><li>Cook</li></ol>" }) as never;
+  api.preview = async () => ({ path: "x.md", title: "Bean soup", html: "<h1>Bean soup</h1><h2>Method</h2><ol><li>Soak</li><li>Cook</li></ol>", assets: { css: [], js: [] }, layout: { name: "article", source: "" } }) as never;
 };
 
 test("pictures: thumbnails, untick, change role", async () => {

@@ -17,6 +17,11 @@ type Options struct {
 	Files    []string
 	// KeepOriginal saves the prepared photos in assets/originals/ and links to them from source.
 	KeepOriginal bool
+	// NoPictures leaves the pictures of the photos or of the text file out (engine/import-images).
+	NoPictures bool
+	// CoverPicture says the draft has a cover picture, so its name must have no picture yet. Parse and Save set it
+	// for themselves; the app sets it for FreeName.
+	CoverPicture bool
 
 	// PageTemplates are the built-in page templates and Plugins the built-in plugins: the app and the command line set
 	// them (engine packages don't import builtins). Nil is none.
@@ -51,6 +56,18 @@ type Draft struct {
 	Text    string   `json:"text"`
 	Folders []Folder `json:"folders"`
 	Check   []string `json:"check"` // what to check before saving
+	// Pictures are the pictures found, cut out at Save. Steps is how many numbered steps the page has, under the
+	// heading StepHeading.
+	Pictures    []Picture `json:"pictures"`
+	Steps       int       `json:"steps"`
+	StepHeading string    `json:"stepHeading"`
+}
+
+// File is a file that Save writes.
+type File struct {
+	Path string // in the folder
+	Size int
+	data []byte
 }
 
 // Cache holds prepared photos by path.

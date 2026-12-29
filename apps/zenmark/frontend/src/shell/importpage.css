@@ -33,6 +33,13 @@
 .zen-import-foot .zen-newpage-actions { margin-left: auto; }
 .zen-import-keeprow { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-2); }
 .zen-import-keeprow .zen-newpage-hint { margin: 0; }
+/* The pictures found (engine/import-images): a card each, cut from the photo. */
+.zen-import-pictures { list-style: none; display: flex; flex-wrap: wrap; gap: var(--space-2); margin: var(--space-3) 0 0; padding: 0; }
+.zen-import-picture { box-sizing: border-box; width: 150px; padding: var(--space-2); border: 1px solid var(--rule); border-radius: var(--radius); }
+.zen-import-picture .zen-import-crop { flex: 1 1 0; min-width: 0; margin-bottom: var(--space-1); }
+.zen-import-crop { display: block; position: relative; overflow: hidden; }
+.zen-import .zen-import-crop img { position: absolute; max-width: none; height: auto; margin: 0; }
+.zen-import-placed { width: 100%; max-width: 280px; margin: var(--space-2) 0; }
 /* They stack under 900px, as the editor's Split does. */
 @media (max-width: 900px) {
   .zen-import { overflow: auto; }

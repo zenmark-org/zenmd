@@ -20,11 +20,14 @@ import (
 )
 
 const importUsage = `Usage: zenmd import <file>... [--template <id>] [--folder <path>] [--name <file>] [--dish <photo>]
-                    [--agent <id>] [--keep-original] [--save] [--yes]
+                    [--agent <id>] [--keep-original] [--no-images] [--save] [--dry-run] [--yes]
 
 Turn a photo or a text file into a page with your agent, such as a recipe. Without --save the page is printed and nothing
 is written. With --save the page is written into the folder you are in and its path is printed. The suggested path and
 what to check go to standard error.
+
+Pictures of the dish and of the steps that the agent finds in the photos, or that a text file links from its own folder,
+are cut out, trimmed and saved in assets/images/ under the page's name.
 
   <file>           1 to 6 photos of one page (JPEG, PNG; on a Mac also HEIC, WebP) or one text file (.md, .txt)
   --template       the page template (default: the one the folder's path rules give; in a cookbook, recipe)
@@ -34,7 +37,9 @@ what to check go to standard error.
   --agent          the agent to use (default: agents.default, else the first). Photos need preset: claude or endpoint:
   --keep-original  with --save, keep the photo in assets/originals/ and link to it from source (also the
                    import.keep-original setting of .zenmd.yml); it is published if you export the folder as a website
+  --no-images      leave the pictures out
   --save           write the page and its pictures; no file is replaced
+  --dry-run        list the files --save would write, with their sizes, and write nothing
   --yes            send without asking, for this run only
 
 The first time an agent gets text, and the first time it gets photos, zenmd asks in the terminal, as zenmd ask does.
@@ -44,7 +49,7 @@ Exit code 0 done, 1 refused or failed (nothing is written), 2 for a wrong reques
 // runImport is `zenmd import` (engine/page-import).
 func runImport(args []string, cwd string, stdout, stderr io.Writer) int {
 	var templateID, folder, name, dish, agentID string
-	var keep, save, yes bool
+	var keep, save, yes, noImages, dryRun bool
 	var files []string
 	for i := 0; i < len(args); i++ {
 		arg := args[i]
@@ -61,6 +66,10 @@ func runImport(args []string, cwd string, stdout, stderr io.Writer) int {
 			save = true
 		case arg == "--yes":
 			yes = true
+		case arg == "--no-images":
+			noImages = true
+		case arg == "--dry-run":
+			dryRun = true
 		case arg == "--keep-original":
 			keep = true
 		case flag == "--template":
@@ -125,7 +134,7 @@ func runImport(args []string, cwd string, stdout, stderr io.Writer) int {
 	if rel, err := filepath.Rel(dir, cwd); err == nil && rel != "." {
 		here = filepath.ToSlash(rel)
 	}
-	o := pageimport.Options{PageTemplates: builtins.PageTemplates(), Plugins: builtins.Plugins(), Root: dir, Template: templateID, Name: name, Dish: dish, Files: files, GlobalPath: gp, Cache: &pageimport.Cache{}}
+	o := pageimport.Options{PageTemplates: builtins.PageTemplates(), Plugins: builtins.Plugins(), Root: dir, Template: templateID, Name: name, Dish: dish, Files: files, GlobalPath: gp, Cache: &pageimport.Cache{}, NoPictures: noImages}
 	if o.Template == "" {
 		if o.Template = pageimport.DefaultTemplate(o, here); o.Template == "" {
 			return fail(stderr, usageError("choose a page template with --template; zenmd templates list shows them"))
@@ -224,7 +233,7 @@ func runImport(args []string, cwd string, stdout, stderr io.Writer) int {
 			fmt.Fprintln(stderr, "  - "+c)
 		}
 	}
-	if !save {
+	if !save && !dryRun {
 		fmt.Fprint(stdout, d.Text)
 		return 0
 	}
@@ -236,6 +245,16 @@ func runImport(args []string, cwd string, stdout, stderr io.Writer) int {
 		return fail(stderr, fmt.Errorf("No category fits, so nothing was written. Give one with --folder:\n%s", strings.Join(list, "\n")))
 	}
 	o.KeepOriginal = keep || config.Load(gp, dir).ImportKeepOriginal()
+	if dryRun {
+		_, list, err := pageimport.Files(o, d)
+		if err != nil {
+			return fails(err)
+		}
+		for _, f := range list {
+			fmt.Fprintf(stdout, "%s (%d bytes)\n", f.Path, f.Size)
+		}
+		return 0
+	}
 	page, err := pageimport.Save(o, d)
 	if err != nil {
 		return fails(err)

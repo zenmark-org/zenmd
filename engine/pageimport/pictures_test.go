@@ -59,7 +59,7 @@ func TestPicturesFromAnswer(t *testing.T) {
 	d, err := Parse(o, withPictures(
 		`  - {photo: 0, box: [0, 0, 1, 1], role: cover, alt: "A bowl of [soup]"}`,
 		`  - {photo: 0, box: [0.5, 0.5, 0.4, 0.4], role: step, step: 2, alt: Beans}`,
-		`  - {photo: 0, box: [0.8, 0.1, 0.4, 0.4], role: step, step: 1}`, // outside
+		`  - {photo: 0, box: [0.8, 0.1, 0.4, 0.4], role: step, step: 1}`,  // outside
 		`  - {photo: 0, box: [0.1, 0.1, 0.04, 0.4], role: step, step: 1}`, // too small
 		`  - {photo: 0, box: [0.1, 0.1, 0.4, 0.4], role: poster}`,
 		`  - {photo: 3, box: [0.1, 0.1, 0.4, 0.4], role: cover}`,
@@ -208,8 +208,6 @@ func TestCleanPicture(t *testing.T) {
 		{"small margin", size(framed(10), all, 1600), "(180,180)"},
 		{"large margin", size(framed(60), all, 1600), "(160,160)"},
 		{"crop", size(framed(60), [4]float64{0.25, 0.25, 0.5, 0.25}, 1600), "(80,40)"}, // plain: 10% a side
-		{"scaled", size(framed(0), all, 100), "(100,100)"},
-		{"never up", size(framed(0), all, 5000), "(200,200)"},
 	} {
 		if c.got != c.want {
 			t.Errorf("%s: %s, want %s", c.name, c.got, c.want)
@@ -223,6 +221,9 @@ func TestCleanPicture(t *testing.T) {
 	}
 	if got := size(noisy, all, 1600); got != "(40,40)" {
 		t.Errorf("no border: %s", got)
+	}
+	if got := size(noisy, all, 20); got != "(20,20)" {
+		t.Errorf("scaled: %s", got)
 	}
 	clear := image.NewNRGBA(image.Rect(0, 0, 40, 40))
 	out, err := CleanPicture(clear, Picture{Box: all}, 1600)

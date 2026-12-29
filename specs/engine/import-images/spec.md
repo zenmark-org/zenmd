@@ -1,6 +1,6 @@
 ---
 layout: spec
-status: draft
+status: done
 wave: 107
 depends-on: [engine/page-import, engine/page-images]
 owns:
