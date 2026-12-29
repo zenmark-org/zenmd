@@ -909,6 +909,9 @@ func (s *Session) handle(evs []watch.Event) {
 			}
 		default:
 			assets = true
+			if s.site != nil && (e.Path == "assets" || strings.HasPrefix(e.Path, "assets/")) {
+				s.site.images.Reset()
+			}
 		}
 	}
 	changed := false
