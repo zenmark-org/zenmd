@@ -31,12 +31,7 @@ Open **Settings › Developer › Edit Config** and add the server to `claude_de
 }
 ```
 
-Instead of `--allow-add` you can turn adding on in the folder's `.zenmd.yml`. It then holds for every agent that serves this folder, so check this key in a folder you got from someone else.
-
-```yaml
-mcp:
-  add: true
-```
+Only `--allow-add` turns adding on. A folder's `.zenmd.yml` cannot, so a folder you got from someone else never lets an agent write to it by itself.
 
 ## Add a recipe
 
@@ -57,6 +52,6 @@ The agent has to send the picture itself to `zenmd`. Some agents can read a past
 
 ## Troubleshooting
 
-- **The agent has no `add_page` tool:** adding is off. Check `--allow-add` or `mcp.add`, then start the agent again.
+- **The agent has no `add_page` tool:** adding is off. Check that `--allow-add` is in the command, then start the agent again.
 - **"This folder has no path rule that gives a page template":** add a `templates:` rule to `.zenmd.yml`, and serve the folder that holds that file, not one inside it.
 - **A category is refused:** it needs an `index.md`. The answer lists the folders that work.

@@ -24,8 +24,8 @@ standard output. The agent starts it; it opens no port, needs no window and runs
 The folder is the current one by default. Only markdown pages inside it are read. Nothing is written
 unless adding pages is turned on.
 
-  --allow-add  let the agent add new pages from the folder's page templates, with their pictures (also
-               mcp: { add: true } in the folder's .zenmd.yml). No file is ever replaced or deleted.
+  --allow-add  let the agent add new pages from the folder's page templates, with their pictures. Only
+               this flag turns it on, never the folder's settings. No file is ever replaced or deleted.
 
 Tools: list_pages, read_page, search, check, glossary and selection (the text you shared with
 Share with Agents in Zenmark, only for this folder and for an hour). With --allow-add also

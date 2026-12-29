@@ -17,7 +17,7 @@ follows [Semantic Versioning](https://semver.org) (see docs/wiki/VERSIONING.md).
 - Importing a recipe keeps its pictures: the agent finds them in the screenshot, and Zenmark cuts them out, trims and scales them, and saves the cover and step photos where the cookbook finds them (engine/import-images).
 - Cookbook blueprint 2.0: a cover home, recipe categories as picture cards that need no links, technique pages, a glossary, timers, a shopping list and a menu planner; the DASHBook is its reference (plugins/cookbook-book).
 - nav: { children: folder } also lists each subfolder's index page, so a new folder needs no link.
-- zenmd mcp --allow-add (or mcp.add: true) lets an agent add new pages from the folder's templates, with their pictures; it never replaces or deletes a file (engine/mcp-add-page).
+- zenmd mcp --allow-add lets an agent add new pages from the folder's templates, with their pictures; it never replaces or deletes a file (engine/mcp-add-page).
 - The Menus page of a cookbook shows the saved menus first and the planner at full width, its form beside the cards as you scroll; the landing layout's cards-first option, and plugin blocks on a landing page get the cards' width.
 - Add to menu on recipe pages: put the recipe into a menu, or start a new one, without leaving the page; zenmd recipes menu add does the same (plugins/add-to-menu).
 - Import a recipe file together with its photos: the text goes to the agent, the photos become the cover and step pictures (engine/import-text-photos).
@@ -25,6 +25,7 @@ follows [Semantic Versioning](https://semver.org) (see docs/wiki/VERSIONING.md).
 - The import window: one list of sources with a role each, Add files and drag and drop, fixes in place for what the agent was unsure of, and a skeleton instead of a flash while it reads; zenmd import --recipe and --json (ui/import-window).
 - Selects and text fields are one height in every dialog and plugin block (the control-height token), with the select's arrow drawn in CSS.
 - Pages with a layout follow Settings › Accessibility too: their text takes the reading size and spacing, and Sans changes their font, titles included; each layout keeps its own width.
+- zenmd mcp adds pages only with --allow-add: a folder's .zenmd.yml can no longer turn it on, and an mcp: key there is ignored with a warning.
 - The cover layout shows a list of links that only repeats its contents once, as the contents (the cookbook's home page listed them twice).
 - A folder's index page that no link reaches heads its folder in the sidebar, rather than sitting in Other pages.
 - Right-click a word that the spelling check marks to add it to a dictionary, without selecting it first (ui/selection-menu).

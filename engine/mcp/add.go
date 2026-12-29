@@ -55,18 +55,14 @@ type AddOptions struct {
 // Option changes what Serve does.
 type Option func(*server)
 
-// WithAdd gives the server what it needs to add pages. They are added only with o.Allow or the folder's mcp.add: true.
+// WithAdd gives the server what it needs to add pages. They are added only with o.Allow (--allow-add): a folder's
+// own settings cannot turn it on.
 func WithAdd(o AddOptions) Option {
 	return func(sv *server) {
-		if o.Allow || folderAllowsAdd(sv.root) {
+		if o.Allow {
 			sv.add = &o
 		}
 	}
-}
-
-// folderAllowsAdd is mcp.add of the folder's own settings file (config.yml cannot turn it on for every folder).
-func folderAllowsAdd(root string) bool {
-	return config.Load("", root).MCPAdd()
 }
 
 type (

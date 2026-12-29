@@ -24,7 +24,7 @@ Photo or File….
 
 ### Turning it on
 
-1. `zenmd mcp` stays read only. Writing needs `zenmd mcp --allow-add` (or `mcp.add: true` in the folder's `.zenmd.yml`).
+1. `zenmd mcp` stays read only. Writing needs `zenmd mcp --allow-add`. A folder's `.zenmd.yml` cannot turn it on: an old `mcp:` key is ignored with a warning (changed after the merge, so a folder from someone else never makes an agent write).
    Without it the two new tools are not listed. Even with it, nothing is ever replaced or deleted.
 
 ### The tools
@@ -97,7 +97,7 @@ Claude Code with `--allow-add` for one folder.
 ## Notes
 
 - **Out of scope:** editing or deleting pages from MCP, more than one page per call, fetching a URL.
-- **Integration:** the MCP section of `docs/public/zenmd/reference/cli.md`; `mcp.add` in `reference/configuration.md`;
+- **Integration:** the MCP section of `docs/public/zenmd/reference/cli.md`;
   the how-to in `docs/public/zenmd/how-tos/index.md`.
 - **App Store / sandbox:** the App Store build has no `zenmd mcp` command line; nothing changes there.
 - **Changelog:** `zenmd mcp --allow-add: an agent such as Claude can list the page templates and add a page, such as a recipe from a screenshot with its pictures, checked as an import is (engine/mcp-add-page).`

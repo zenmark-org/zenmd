@@ -48,7 +48,6 @@ type Config struct {
 	limits     Limits
 	layouts    LayoutDefaults
 	dialects   []string            // markdown.dialects of the folder's .zenmd.yml
-	mcpAdd     bool                // mcp.add (mcp.go): whether zenmd mcp may add pages
 	logo       string              // logo: a folder-relative image path (the folder's, else the global one)
 	navFolders string              // nav.folders: "off" turns folder groups in the sidebar off; "" and "auto" leave them on
 	importKeep bool                // import.keep-original: keep the original of an imported page (engine/page-import)
@@ -647,11 +646,8 @@ func (c *Config) loadFile(path string, global bool) {
 		switch k {
 		case "version":
 		case "mcp":
-			if global {
-				warn("mcp can only be set in a folder's .zenmd.yml")
-				continue
-			}
-			c.parseMCP(v, warn)
+			// Adding pages from an agent is the command's choice (zenmd mcp --allow-add): a folder cannot turn it on.
+			warn("mcp: is ignored; adding pages from an agent needs zenmd mcp --allow-add")
 		case "theme":
 			if t, ok := v.(string); ok && validTheme(t) {
 				c.theme = t

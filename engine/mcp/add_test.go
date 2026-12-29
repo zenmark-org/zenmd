@@ -181,7 +181,7 @@ func TestAddOffByDefault(t *testing.T) {
 		on     bool
 	}{
 		"flag":      {bookConfig, true, true},
-		"key":       {bookConfig + "mcp:\n  add: true\n", false, true},
+		"key":       {bookConfig + "mcp:\n  add: true\n", false, false}, // a folder cannot turn it on: only the flag
 		"key false": {bookConfig + "mcp:\n  add: false\n", false, false},
 		"not bool":  {bookConfig + "mcp:\n  add: \"yes please\"\n", false, false},
 	} {
