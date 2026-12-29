@@ -72,7 +72,7 @@ func TestApplyDataModel(t *testing.T) {
 	site := &fakeSite{
 		crumbs:   []Crumb{{"Home", "README.md"}, {"Post", "blog/p.md"}},
 		prev:     &Link{"Before", "blog/a.md"},
-		children: []Child{{"One", "blog/one.md", "First."}, {"Two", "blog/two.md", "Second."}},
+		children: []Child{{"One", "blog/one.md", "First.", ""}, {"Two", "blog/two.md", "Second.", ""}},
 	}
 	tpl := `P={{.Path}}|
 {{range .Breadcrumb}}[{{.Title}}:{{.Path}}]{{end}}|
