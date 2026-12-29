@@ -99,13 +99,13 @@ func TestCookbookPages(t *testing.T) {
 	}
 }
 
-// The example recipe has its step pictures only when it is made, and they are shown. Its cover is found by
-// name under assets/images, which every cookbook has (a blueprint cannot leave out a file there).
+// The example recipe has its pictures, only when it is made, and they are shown. Its cover is found by name.
 func TestCookbookExampleRecipe(t *testing.T) {
-	steps := []string{"bean-soup-1.svg", "bean-soup-2.svg", "bean-soup-3.svg"}
+	pics := []string{"assets/images/recipes/soups/bean-soup.svg", "recipes/soups/images/bean-soup-1.svg",
+		"recipes/soups/images/bean-soup-2.svg", "recipes/soups/images/bean-soup-3.svg"}
 	with, without := freshCookbook(t, "true"), freshCookbook(t, "false")
-	for _, f := range steps {
-		if !exists(with, "recipes/soups/images/"+f) || exists(without, "recipes/soups/images/"+f) {
+	for _, f := range pics {
+		if !exists(with, f) || exists(without, f) {
 			t.Errorf("%s is not made with the examples only", f)
 		}
 	}
@@ -113,7 +113,8 @@ func TestCookbookExampleRecipe(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, w := range append(steps, "bean-soup.svg", "zl-recipe-cover", "zl-recipe-cols", "Cook</dt><dd>40 min") {
+	for _, w := range []string{"bean-soup.svg", "bean-soup-1.svg", "bean-soup-2.svg", "bean-soup-3.svg", "zl-recipe-cover",
+		"zl-recipe-cols", "Cook</dt><dd>40 min"} {
 		if !strings.Contains(p.HTML, w) {
 			t.Errorf("no %q in:\n%s", w, p.HTML)
 		}
