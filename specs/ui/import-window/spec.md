@@ -62,11 +62,26 @@ unsure of with a click, before saving.
 11. Photo previews always show: the app window's image policy allows `data:` images (fixed in
     `apps/zenmark/service.go`, outside this spec).
 
+**Loading without a flash**
+
+12. While the agent reads, the draft column shows a **skeleton** of the page instead of the raw
+    streamed text: a picture block, a title bar, a facts row and a few text lines in
+    `var(--bg-subtle)`, with "Reading IMG_6997.HEIC…" and a progress line under the fields. The
+    streamed text is still available behind **Show what the agent writes** (a quiet toggle), for
+    those who want to watch it.
+13. The draft is rendered off screen first (a hidden box), and shown only when its layout's
+    stylesheets have loaded and its pictures have decoded, or after 1.5 s at most; then it
+    replaces the skeleton in one step, with a 150 ms fade (none under `prefers-reduced-motion`).
+    The skeleton has the page's widths, so nothing jumps when the draft comes in.
+14. Re-rendering after an edit (Source, a fix, a new category or name) keeps the old render on
+    screen until the new one is ready, the same way, so the page never goes blank or unstyled.
+15. The checks list and the fields appear with the draft, not before it.
+
 **Command line**
 
-12. `zenmd import` takes the same mix: `--recipe <file>` marks a photo as read by the agent,
+16. `zenmd import` takes the same mix: `--recipe <file>` marks a photo as read by the agent,
     `--dish` and `--step n=<photo>` mark pictures; with no marks the rules of 1 apply.
-13. `zenmd import --json` prints the draft as JSON: `text`, `folder`, `name`, `pictures` and
+17. `zenmd import --json` prints the draft as JSON: `text`, `folder`, `name`, `pictures` and
     `checks` (`[{kind, text, field, section, quote, value}]`), so the checks and their fixes
     are the engine's and the CLI's too.
 
@@ -106,7 +121,9 @@ func (z *Zen) SetImportRoles(id string, roles []ImportRole) error
 | 7 | Each check kind and its fix | `checks_test.go: TestChecksKinds`, `TestFixField`, `TestAddSection`, `TestQuoteFound` |
 | 8–9 | Fixed/OK'd move to Checked; checks redone | `importpage.test.ts: checks fix in place` |
 | 10 | Layout: two columns, footer, wraps narrow | `importpage.test.ts: layout` |
-| 12–13 | CLI marks and --json | `import_test.go: TestImportSources`, `TestImportJSON` |
+| 12 | Skeleton while reading; stream behind the toggle | `importpage.test.ts: skeleton while reading` |
+| 13–14 | Shown only when styles and pictures are ready (or 1.5 s); old render kept on re-render | `importpage.test.ts: no unstyled flash` (fake stylesheet and image load events, fake timers) |
+| 16–17 | CLI marks and --json | `import_test.go: TestImportSources`, `TestImportJSON` |
 
 Edge cases: a quote that is not in the text (no Show); a field the template does not have; a
 section already there; Unicode quotes (`‘…’`, `„…“`); 6 + 6 sources; removing the only Recipe source
@@ -116,7 +133,7 @@ section already there; Unicode quotes (`‘…’`, `„…“`); 6 + 6 sources;
 
 Pattern: the New page dialog frame with the panel columns (docs/wiki/UI.md Principles); cards like
 the import thumbnails; buttons `.zen-btn`, primary for Read again and Save, quiet for OK. States: no
-draft yet (the sources and "Reading…"), reading, draft, error (one line above the draft, Read again).
+draft yet (the sources and the skeleton), reading (skeleton, progress line), draft, error (one line above the draft, Read again).
 Keyboard: Tab goes Sources (each card's role), Add files, the fields, the checks (each fix), the
 draft, the footer; Esc closes; ⌘Enter saves. Black and white tokens only, `prefers-reduced-motion`.
 
