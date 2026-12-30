@@ -1,0 +1,57 @@
+id: project-home
+name: Project home
+description: "The home of a hardware project folder: status, next step, block diagram, the way through, folders and commands"
+category: project
+version: 1.0.0
+layout: project
+plugins: [lini, codeblock]
+fields:
+  title:  { required: true }
+  status: { type: string, default: planning }
+  next:   { type: string, default: "fill in the [project page](docs/plan/project.md)" }
+structure:
+    - heading: { level: 1, count: 1 }
+    - section: { heading: The way through, severity: warning, contains: [ { list: { type: ordered, severity: warning } } ] }
+    - section: { heading: Folders, severity: warning }
+    - section: { heading: Commands, severity: warning }
+skeleton: |
+  # {{title}}
+
+  One sentence: what it is and what it does.
+
+  ```lini docs/public/assets/diagrams/block-diagram.lini
+  ```
+
+  ## The way through
+
+  Everything written is in the [docs](docs/index.md): [public](docs/public/index.md), [plan](docs/plan/index.md) and [wiki](docs/wiki/index.md).
+
+  1. **Plan:** write the [plan](docs/plan/project.md) and the [parts list](docs/wiki/bom.md).
+  2. **Test each part** on a breadboard: learn to [measure](docs/public/how-to/measure.md), then follow the [how-to guides](docs/public/how-to/index.md).
+  3. **Write the firmware** and [test it in the simulator](docs/public/how-to/simulate.md).
+  4. **Solder** the main board: [how to solder](docs/public/how-to/solder.md).
+  5. **Build the box:** [how to build the enclosure](docs/public/how-to/enclosure.md).
+  6. **Write the [manual](docs/public/manual/manual.md).**
+
+  ## Folders
+
+  | Folder | What |
+  |---|---|
+  | [docs/public/](docs/public/index.md) | What anyone may read: how-to guides, the manual, and the pictures |
+  | [docs/wiki/](docs/wiki/index.md) | Internal: [parts](docs/wiki/bom.md), [test log](docs/wiki/test-log.md), [upgrades](docs/wiki/upgrades.md) |
+  | [docs/plan/](docs/plan/index.md) | The source of truth: the [project page](docs/plan/project.md) and one spec for each piece of work |
+  | [firmware/](firmware/README.md) | The program for the controller |
+  | [hardware/](hardware/README.md) | The parts file and the breadboard layouts |
+  | [enclosure/](enclosure/README.md) | Sizes and drawings of the box |
+  | [renders/](renders/README.md) | Scripts that make realistic pictures with Blender |
+
+  ## Commands
+
+  | Command | What it does |
+  |---|---|
+  | `make check` | Checks the docs, links and diagrams |
+  | `make drawings` | Draws the breadboards as SVG files |
+  | `make parts` | Prints the parts list |
+  | `make renders` | Makes the pictures with Blender |
+  | `make site` | Builds the website |
+  | `make pdf` | Builds the PDF |

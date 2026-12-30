@@ -1,0 +1,15 @@
+currency: EUR
+groups: [Electronics, Enclosure]
+# status is needed, ordered or have. Say what a part is and does, never where it was bought.
+parts:
+  - id: controller
+    name: >-
+      {{controller}}, with header pins
+    refs: [U1]
+    group: Electronics
+    status: needed
+    used: The controller
+  - { id: led-red, name: "LED, 5 mm", value: red, refs: [D1], group: Electronics, status: needed, used: The light }
+  - { id: resistor-330, name: Resistor, value: 330 Ω, refs: [R1], group: Electronics, status: needed, used: Limits the LED's current }
+  - { id: push-button, name: Push button, refs: [S1], group: Electronics, status: needed, used: Turns the light on and off }
+  - { id: breadboard-half, name: "Solderable breadboard, half size", group: Electronics, status: needed, used: The main board }

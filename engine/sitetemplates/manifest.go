@@ -59,7 +59,8 @@ type Template struct {
 	Err                                 string // invalid: why
 
 	Layout        string    // layout: the folder's default layout (written to .zenmd.yml)
-	Home          *Home     // home: the index.md start page; nil without sections
+	Home          *Home     // home: the start page; nil without sections
+	HomeFile      string    // home.file: its name, index.md (also "") or README.md
 	Sections      []Section // sections: folders, index pages and path rules built on creation
 	Files         []string  // files: other files copied as they are (all files are copied anyway)
 	PageTemplates []string  // templates: page template ids copied into .zen/templates
@@ -72,7 +73,9 @@ type Template struct {
 	PagesDir string
 
 	ignore []string // names or paths not copied
-	fsys   fs.FS    // where the files are; set by List and Builtins
+	// overlays: a boolean ask to a folder of the blueprint whose files are copied over the root when it is true.
+	overlays []overlay
+	fsys     fs.FS // where the files are; set by List and Builtins
 }
 
 const (
@@ -153,7 +156,11 @@ func ParseManifest(data []byte) (Template, error) {
 				err = fmt.Errorf("layout %q must be a layout id such as docs", t.Layout)
 			}
 		case "home":
-			t.Home, err = parseHome(v)
+			if v, t.HomeFile, err = homeFile(v); err == nil {
+				t.Home, err = parseHome(v)
+			}
+		case "overlays":
+			t.overlays, err = parseOverlays(v)
 		case "sections":
 			t.Sections, err = parseSections(v)
 		case "files":
@@ -181,6 +188,11 @@ func ParseManifest(data []byte) (Template, error) {
 			}
 		}
 		return false
+	}
+	for _, o := range t.overlays {
+		if !boolean(o.ask) {
+			return Template{}, fmt.Errorf("blueprint.yml: overlays: %q must name a boolean ask (type: boolean)", o.ask)
+		}
 	}
 	for _, sec := range t.Sections {
 		if sec.When != "" && !boolean(sec.When) {
@@ -219,6 +231,46 @@ func ParseManifest(data []byte) (Template, error) {
 		return Template{}, fmt.Errorf("blueprint.yml: version %q is not a version such as 1.0.0", t.Version)
 	}
 	return t, nil
+}
+
+// overlay is one entry of overlays:.
+type overlay struct{ ask, folder string }
+
+func parseOverlays(v *yaml.Node) ([]overlay, error) {
+	if v.Kind == yaml.ScalarNode && v.Tag == "!!null" {
+		return nil, nil
+	}
+	var out []overlay
+	err := mapping(v, "overlays", func(k string, x *yaml.Node) error {
+		if x.Kind != yaml.ScalarNode || !safeRel(x.Value) {
+			return fmt.Errorf("overlays: %s must be a folder of the blueprint", k)
+		}
+		out = append(out, overlay{k, x.Value})
+		return nil
+	})
+	return out, err
+}
+
+// homeFile takes file: out of the home: mapping and returns the rest. Only index.md and README.md are a
+// folder's home.
+func homeFile(v *yaml.Node) (*yaml.Node, string, error) {
+	if v.Kind != yaml.MappingNode {
+		return v, "", nil
+	}
+	rest, file := *v, ""
+	rest.Content = nil
+	for i := 0; i+1 < len(v.Content); i += 2 {
+		if v.Content[i].Value != "file" {
+			rest.Content = append(rest.Content, v.Content[i], v.Content[i+1])
+			continue
+		}
+		x := v.Content[i+1]
+		if x.Kind != yaml.ScalarNode || (x.Value != "index.md" && x.Value != "README.md") {
+			return v, "", errors.New("home: file must be index.md or README.md")
+		}
+		file = x.Value
+	}
+	return &rest, file, nil
 }
 
 // parseAsk reads the ask: mapping; title always comes first.

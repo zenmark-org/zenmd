@@ -1,0 +1,69 @@
+id: bench-test
+name: Bench test
+description: "Test one part on a breadboard: get the parts, wire it, run it, check what you see"
+category: project
+version: 1.0.0
+layout: course
+plugins: [breadboard, steps, check, measure]
+fields:
+  title: { required: true }
+structure:
+    - heading: { level: 1, count: 1 }
+    - section: { heading: Get the parts, severity: warning, contains: [ { block: { name: check, severity: warning } } ] }
+    - section: { heading: Wire it, severity: warning, contains: [ { block: { name: breadboard, severity: warning } } ] }
+    - section: { heading: Run the test, severity: warning }
+    - section: { heading: Check what you see, severity: warning, contains: [ { block: { name: measure, severity: warning } } ] }
+    - section: { heading: If it fails, severity: warning }
+skeleton: |
+  # {{title}}
+
+  What this checks.
+
+  ## Get the parts
+
+  - The part to test
+  - Jumper wires
+
+  :::check
+  - [ ] I have the parts
+  - [ ] The power is off
+  :::
+
+  ## Wire it
+
+  Step through the drawing and place one thing at a time.
+
+  :::breadboard{src=/hardware/breadboard/{{slug}}.breadboard.yml}
+  :::
+
+  :::check
+  - [ ] Every wire is in the hole the table says
+  :::
+
+  ## Run the test
+
+  Turn the power on.
+
+  :::check
+  - [ ] It does what I expect
+  :::
+
+  ## Check what you see
+
+  :::measure
+  | Test | Expected | Measured | Result |
+  |---|---|---|---|
+  | Supply rail | 3.2 to 3.4 V | | |
+  :::
+
+  :::check
+  - [ ] I wrote the result in the test log, with the date
+  :::
+
+  ## If it fails
+
+  | You see | Look at |
+  |---|---|
+  | Nothing happens | The wires, one hole at a time |
+
+  **Next:** the next test.

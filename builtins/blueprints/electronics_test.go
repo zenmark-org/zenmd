@@ -46,7 +46,7 @@ func electronics(t *testing.T, examples bool, more map[string]string) string {
 	t.Helper()
 	isolate(t)
 	target := filepath.Join(t.TempDir(), "Lamp")
-	vals := map[string]string{"title": "Button lamp", "author": "Ana", "examples": "true"}
+	vals := map[string]string{"title": "My lamp", "author": "Ana", "examples": "true"}
 	if !examples {
 		vals["examples"] = "false"
 	}
@@ -116,6 +116,7 @@ var baseFiles = []string{
 	"docs/wiki/parts/index.md",
 	"hardware/README.md", "hardware/parts.yml", "firmware/README.md", "enclosure/README.md",
 	"renders/README.md", "renders/lib/studio.py", "renders/lib/parts.py",
+	"assets/README.txt", "assets/images/README.txt", "assets/diagrams/README.txt", "assets/files/README.txt",
 	".zen/templates/project-home.yml", ".zen/templates/part.yml", ".zen/templates/bench-test.yml",
 	".zen/templates/manual.yml", ".zen/templates/spec.yml", ".zen/templates/section-index.yml",
 }
@@ -164,7 +165,7 @@ func TestElectronicsTree(t *testing.T) {
 	if !strings.Contains(list.Parts[0].Name, "FeatherS3[D]") {
 		t.Errorf("the controller is %q", list.Parts[0].Name)
 	}
-	if !strings.Contains(readFile(t, root, "README.md"), "# Button lamp\n") {
+	if !strings.Contains(readFile(t, root, "README.md"), "# My lamp\n") {
 		t.Error("the home has no title")
 	}
 	for _, f := range []string{"docs/public/how-to/test-parts/board.md", "docs/public/how-to/test-parts/led.md",
@@ -419,8 +420,8 @@ func TestMakefile(t *testing.T) {
 			t.Errorf("no target %s", target)
 		}
 	}
-	for _, w := range []string{`renders/%:`, "--background --factory-startup", "--python renders/", "--size 1200", "--samples", "64",
-		"check docs/public", "--check --strict", "breadboard draw --pages", "docs/public/assets/breadboards",
+	for _, w := range []string{`renders/%:`, "--background --factory-startup", "--python renders/", "SIZE ?= 1200", "SAMPLES ?= 64", "--samples",
+		"in . docs/public; do", "--check --strict", "breadboard draw --pages", "docs/public/assets/breadboards",
 		"export site -o exports/html", "export pdf", "/Applications/Blender.app", ".PHONY"} {
 		if !strings.Contains(src, w) {
 			t.Errorf("Makefile lacks %q", w)
@@ -448,9 +449,9 @@ func TestAgentInstructions(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	cmds := []string{"check", "tree", "plugins guide", "layouts", "templates list", "templates show", "search", "parts", "breadboard check", "breadboard draw", "export site", "export pdf"}
+	cmds := []string{"check", "tree", "plugins guide", "layouts", "templates list", "templates show", "search", "parts", "breadboard check"}
 	for _, c := range cmds {
-		if !strings.Contains(claude, "zenmd "+c) && c != "breadboard draw" && c != "export site" && c != "export pdf" {
+		if !strings.Contains(claude, "zenmd "+c) {
 			t.Errorf("CLAUDE.md does not name zenmd %s", c)
 		}
 	}

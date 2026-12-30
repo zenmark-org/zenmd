@@ -1,6 +1,6 @@
 ---
 layout: spec
-status: specified
+status: done
 wave: 112
 depends-on: [plugins/bom, plugins/pinout, plugins/measure, plugins/breadboard, plugins/electronics-layouts, plugins/specbook-blueprint]
 owns:

@@ -1,0 +1,9 @@
+.DS_Store
+.vscode/
+__pycache__/
+exports/
+
+# Blender: saved scenes and caches stay out; renders are committed once someone has looked at them
+*.blend
+*.blend1
+blendcache_*/

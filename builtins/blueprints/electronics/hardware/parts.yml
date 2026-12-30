@@ -1,0 +1,5 @@
+currency: EUR
+groups: [Electronics, Enclosure]
+# One part per line: - { id: my-part, name: What it is, refs: [R1], group: Electronics, status: needed, used: What it does }
+# status is needed, ordered or have. Say what a part is and does, never where it was bought.
+parts: []

@@ -169,10 +169,14 @@ func (t Template) plan(vals map[string]string) ([]item, error) {
 		if p == ManifestFile || p == LegacyManifestFile {
 			return nil
 		}
-		if t.inactive(replace(p, vals), vals) {
+		rel, ok := t.overlaid(p, vals)
+		if !ok {
+			return nil // an overlay that is off, or a file an overlay replaces
+		}
+		if t.inactive(replace(rel, vals), vals) {
 			return nil // a file of a section that is not made
 		}
-		clean, err := cleanDest(p, replace(p, vals), seen)
+		clean, err := cleanDest(p, replace(rel, vals), seen)
 		if err != nil {
 			return err
 		}
@@ -201,6 +205,9 @@ func (t Template) plan(vals map[string]string) ([]item, error) {
 		return nil, err
 	}
 	for _, g := range gens {
+		if g.dest == "index.md" && t.HomeFile != "" { // the home the sections make
+			g.dest = t.HomeFile
+		}
 		clean, err := cleanDest(g.dest, g.dest, seen)
 		if err != nil {
 			return nil, err
@@ -231,6 +238,27 @@ func (t Template) plan(vals map[string]string) ([]item, error) {
 		return nil, fmt.Errorf("the blueprint is larger than %d MB", MaxBytes>>20)
 	}
 	return items, nil
+}
+
+// overlaid is where the blueprint's file p goes, before placeholders: a file of an overlay folder goes to
+// the same path without the folder when its ask is true, and takes the place of the file there. ok is false
+// for a file that is not copied.
+func (t Template) overlaid(p string, vals map[string]string) (rel string, ok bool) {
+	for _, o := range t.overlays {
+		if rest, in := strings.CutPrefix(p, o.folder+"/"); in {
+			on, _ := parseBool(vals[o.ask])
+			return rest, on
+		}
+	}
+	for _, o := range t.overlays {
+		if on, _ := parseBool(vals[o.ask]); !on {
+			continue
+		}
+		if _, err := fs.Stat(t.fsys, o.folder+"/"+p); err == nil {
+			return "", false
+		}
+	}
+	return p, true
 }
 
 // cleanDest checks a destination (slash path) stays inside the new folder and
