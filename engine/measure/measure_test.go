@@ -134,7 +134,7 @@ func TestJudge(t *testing.T) {
 		{"≥ 3 V", "3 V", "pass", ""},
 		{"> 3 V", "3 V", "fail", "expected > 3 V"},
 		{"> 3 V", "3.001 V", "pass", ""},
-		{"< 10 mA", "10 mA", "fail", ""+"measured 10 mA"},
+		{"< 10 mA", "10 mA", "fail", "" + "measured 10 mA"},
 		{"≤ 10 mA", "10 mA", "pass", ""},
 		{"> 0 V", "0 V", "fail", "measured 0 V"},
 		{"max 10 mA", "4 mA", "pass", ""},

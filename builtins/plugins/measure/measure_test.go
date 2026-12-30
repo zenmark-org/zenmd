@@ -238,7 +238,7 @@ func TestSummary(t *testing.T) {
 	b.WriteString(strings.Repeat("| 1 V | 1 V | |\n", 5))
 	b.WriteString("| 1 V | 2 V | |\n| 1 V | | |\n| text | | |\n| | | |\n:::\n")
 	p := page(t, b.String())
-	want := `<p class="zm-summary"><span>5 pass</span> · <strong>1 fail</strong> · <span>2 open</span></p>`
+	want := `<div class="zm-summary"><span>5 pass</span> · <strong>1 fail</strong> · <span>2 open</span></div>`
 	if !strings.Contains(p.HTML, want) {
 		t.Fatalf("want %s in %s", want, p.HTML)
 	}
