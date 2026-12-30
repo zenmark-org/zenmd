@@ -41,7 +41,7 @@ func (plugin) Manifest() plugins.Manifest {
 		APIVersion:  plugins.APIVersion,
 		Category:    "figures",
 		Description: "A hardware project's parts list as a table with totals or as picture cards",
-		Default:     true,
+		Default:     false,
 		Blocks:      []string{"bom"},
 		Config: map[string]plugins.Option{
 			"src":    {Type: "string", Default: defaultSrc, Description: "The parts file, from the folder's root (.yml, .yaml or .csv)"},

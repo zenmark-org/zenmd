@@ -29,12 +29,12 @@ func goList(t *testing.T, args ...string) []string {
 func TestPackageLayout(t *testing.T) {
 	public := []string{
 		"engine",
-		"engine/agents", "engine/catalog", "engine/config", "engine/dialects", "engine/extplugins", "engine/index", "engine/layouts", "engine/lint", "engine/mcp", "engine/pageimport", "engine/pagesetup",
+		"engine/agents", "engine/catalog", "engine/config", "engine/dialects", "engine/extplugins", "engine/index", "engine/layouts", "engine/lint", "engine/mcp", "engine/pageimport", "engine/pagesetup", "engine/parts", "engine/measure", "engine/breadboard",
 		"engine/plugins", "engine/recipes", "engine/releases", "engine/render", "engine/scriptplugins", "engine/search", "engine/session",
 		"engine/session/sessiontest", "engine/site", "engine/sitetemplates", "engine/spelling", "engine/structure", "engine/watch", "engine/workspace",
 		"builtins", "builtins/themes", "builtins/dialects/myst", "builtins/dialects/comment", "builtins/layouts", "builtins/blueprints", "builtins/pagetemplates",
 		"builtins/plugins/check", "builtins/plugins/codeblock", "builtins/plugins/diagram", "builtins/plugins/ingredients", "builtins/plugins/lini", "builtins/plugins/steps",
-		"builtins/plugins/quiz", "builtins/plugins/rating", "builtins/plugins/sandbox", "builtins/plugins/specs", "builtins/plugins/todo", "builtins/plugins/timer", "builtins/plugins/menuplanner",
+		"builtins/plugins/quiz", "builtins/plugins/rating", "builtins/plugins/sandbox", "builtins/plugins/specs", "builtins/plugins/todo", "builtins/plugins/timer", "builtins/plugins/menuplanner", "builtins/plugins/measure", "builtins/plugins/pinout", "builtins/plugins/bom", "builtins/plugins/breadboard",
 		"builtins/plugins/callout", "builtins/plugins/figure", "builtins/plugins/table", "builtins/plugins/math", "builtins/plugins/openapi", "builtins/plugins/tabs", "builtins/plugins/dropdown", "builtins/plugins/cards", "builtins/plugins/text", "builtins/plugins/quote", "builtins/plugins/aside", "builtins/plugins/include", "builtins/plugins/terms", "builtins/plugins/xref",
 	}
 	internal := []string{"internal/atomicfile", "internal/cli", "internal/proc"}

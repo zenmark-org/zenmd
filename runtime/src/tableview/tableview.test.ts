@@ -58,12 +58,13 @@ test("expandableTable: which tables", () => {
   root.innerHTML = md() + zt() +
     `<div data-zen-plugin="quiz">${md()}</div>` +
     `<div data-zen-plugin="table">${md()}</div>` +
+    `<div data-zen-plugin="bom">${md()}</div>` +
     `<a href="x.md">${md()}</a><button>${md()}</button>` +
     `<table id="outer"><tbody><tr><td><table id="inner"><tbody><tr><td>n</td></tr></tbody></table></td></tr></tbody></table>` +
     md(WIDE, " data-zen-nozoom");
   const tables = Array.from(root.querySelectorAll("table"));
   const ok = tables.filter((t) => expandableTable(t, root));
-  expect(ok.map((t) => t.id || t.closest("[data-zen-plugin]")?.getAttribute("data-zen-plugin") || "md")).toEqual(["md", "t1", "table", "outer"]);
+  expect(ok.map((t) => t.id || t.closest("[data-zen-plugin]")?.getAttribute("data-zen-plugin") || "md")).toEqual(["md", "t1", "table", "bom", "outer"]);
   expect(expandableTable(root.querySelector("#inner")!, root)).toBeNull();
   expect(expandableTable(document.createElement("table"), root)).toBeNull(); // not in root
   expect(expandableTable(root.querySelector("tr")!, root)).toBeNull(); // not a table

@@ -10,6 +10,8 @@ import (
 	"github.com/zenmark-org/zenmd/builtins/dialects/myst"
 	"github.com/zenmark-org/zenmd/builtins/layouts"
 	"github.com/zenmark-org/zenmd/builtins/plugins/aside"
+	"github.com/zenmark-org/zenmd/builtins/plugins/bom"
+	"github.com/zenmark-org/zenmd/builtins/plugins/breadboard"
 	"github.com/zenmark-org/zenmd/builtins/plugins/callout"
 	"github.com/zenmark-org/zenmd/builtins/plugins/cards"
 	"github.com/zenmark-org/zenmd/builtins/plugins/check"
@@ -21,8 +23,10 @@ import (
 	"github.com/zenmark-org/zenmd/builtins/plugins/ingredients"
 	"github.com/zenmark-org/zenmd/builtins/plugins/lini"
 	"github.com/zenmark-org/zenmd/builtins/plugins/math"
+	"github.com/zenmark-org/zenmd/builtins/plugins/measure"
 	"github.com/zenmark-org/zenmd/builtins/plugins/menuplanner"
 	"github.com/zenmark-org/zenmd/builtins/plugins/openapi"
+	"github.com/zenmark-org/zenmd/builtins/plugins/pinout"
 	"github.com/zenmark-org/zenmd/builtins/plugins/quiz"
 	"github.com/zenmark-org/zenmd/builtins/plugins/quote"
 	"github.com/zenmark-org/zenmd/builtins/plugins/rating"
@@ -45,7 +49,7 @@ import (
 // assemblyPlugins is the registry of the built-in plugins this app includes.
 func assemblyPlugins() *plugins.Registry {
 	r := plugins.NewRegistry()
-	for _, p := range []plugins.Plugin{codeblock.New(), diagram.New(), check.New(), quiz.New(), sandbox.New(), rating.New(), ingredients.New(), callout.New(), figure.New(), table.New(), math.New(), tabs.New(), dropdown.New(), cards.New(), text.New(), quote.New(), aside.New(), include.New(), terms.New(), xref.New(), lini.New(), steps.New(), openapi.New(), specs.New(), todo.New(), timer.New(), menuplanner.New()} {
+	for _, p := range []plugins.Plugin{codeblock.New(), diagram.New(), check.New(), quiz.New(), sandbox.New(), rating.New(), ingredients.New(), callout.New(), figure.New(), table.New(), math.New(), tabs.New(), dropdown.New(), cards.New(), text.New(), quote.New(), aside.New(), include.New(), terms.New(), xref.New(), lini.New(), steps.New(), openapi.New(), specs.New(), todo.New(), timer.New(), menuplanner.New(), measure.New(), pinout.New(), bom.New(), breadboard.New()} {
 		if err := r.Register(p); err != nil {
 			panic(err)
 		}
@@ -56,7 +60,7 @@ func assemblyPlugins() *plugins.Registry {
 // assemblyLayouts is the registry of the built-in layouts this app includes
 // (article, the fallback, is always there).
 func assemblyLayouts(version string) *enginelayouts.Registry {
-	return layouts.Registry(version, "article", "docs", "post", "recipe", "technique", "landing", "cover", "wide", "handout", "term", "glossary", "release", "troubleshooting", "spec", "slides", "course")
+	return layouts.Registry(version, "article", "docs", "post", "recipe", "technique", "landing", "cover", "wide", "handout", "term", "glossary", "release", "troubleshooting", "spec", "slides", "course", "project", "part", "manual")
 }
 
 // assemblyTemplates holds the built-in blueprints this app includes.
@@ -82,8 +86,8 @@ func assemblyDialects() *dialects.Registry {
 var assemblyInfo = session.BuildInfo{
 	App:       "zenmark",
 	Features:  []string{"reader", "nav", "inspector", "developer", "find", "editor", "print", "export", "newsite", "updates", "agents"},
-	Plugins:   []string{"codeblock", "diagram", "check", "quiz", "sandbox", "rating", "ingredients", "callout", "figure", "table", "math", "tabs", "dropdown", "cards", "text", "quote", "aside", "include", "terms", "xref", "lini", "steps", "openapi", "specs", "todo", "timer", "menu-planner"},
-	Layouts:   []string{"article", "docs", "post", "recipe", "technique", "landing", "cover", "wide", "handout", "term", "glossary", "release", "troubleshooting", "spec", "slides", "course"},
+	Plugins:   []string{"codeblock", "diagram", "check", "quiz", "sandbox", "rating", "ingredients", "callout", "figure", "table", "math", "tabs", "dropdown", "cards", "text", "quote", "aside", "include", "terms", "xref", "lini", "steps", "openapi", "specs", "todo", "timer", "menu-planner", "measure", "pinout", "bom", "breadboard"},
+	Layouts:   []string{"article", "docs", "post", "recipe", "technique", "landing", "cover", "wide", "handout", "term", "glossary", "release", "troubleshooting", "spec", "slides", "course", "project", "part", "manual"},
 	Templates: []string{"techdocs", "learning", "planner", "specbook", "cookbook"},
 	Dialects:  []string{"myst", "comment"},
 	Theme:     "default",

@@ -3,13 +3,26 @@ package measure
 import (
 	"fmt"
 	"io/fs"
+	"os"
+	"path/filepath"
 	"regexp"
 	"strings"
 	"testing"
 
+	"github.com/zenmark-org/zenmd/engine/config"
 	"github.com/zenmark-org/zenmd/engine/plugins"
 	"github.com/zenmark-org/zenmd/engine/render"
 )
+
+// on is a folder config that turns measure on, as a hardware folder does (it is off by default).
+func on(t *testing.T) *config.Config {
+	t.Helper()
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, ".zenmd.yml"), []byte("plugins:\n  measure: {}\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	return config.Load(filepath.Join(t.TempDir(), "none.yml"), dir)
+}
 
 func page(t *testing.T, src string) render.Page {
 	t.Helper()
@@ -17,7 +30,7 @@ func page(t *testing.T, src string) render.Page {
 	if err := reg.Register(New()); err != nil {
 		t.Fatal(err)
 	}
-	p, err := render.New(reg, nil, nil).Render("log.md", []byte(src))
+	p, err := render.New(reg, on(t), nil).Render("log.md", []byte(src))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -56,7 +69,7 @@ func rows(t *testing.T, html string) []string {
 
 func TestManifest(t *testing.T) {
 	m := New().Manifest()
-	if m.ID != "measure" || m.APIVersion != plugins.APIVersion || !plugins.ValidSemVer(m.Version) || !m.Default {
+	if m.ID != "measure" || m.APIVersion != plugins.APIVersion || !plugins.ValidSemVer(m.Version) || m.Default {
 		t.Fatalf("%+v", m)
 	}
 	if plugins.CategoryOf(m) != "figures" || len(m.Blocks) != 1 || m.Blocks[0] != "measure" {
@@ -299,7 +312,7 @@ func TestCheckPage(t *testing.T) {
 	if err := reg.Register(New()); err != nil {
 		t.Fatal(err)
 	}
-	found := render.New(reg, nil, nil).CheckPage("log.md", []byte(src))
+	found := render.New(reg, on(t), nil).CheckPage("log.md", []byte(src))
 	if len(found) != len(want) || found[0].Plugin != "measure" {
 		t.Fatalf("%+v", found)
 	}

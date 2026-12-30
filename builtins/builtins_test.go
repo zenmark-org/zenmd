@@ -19,7 +19,7 @@ func TestDefaultSets(t *testing.T) {
 	for _, m := range Plugins().All() {
 		plugins = append(plugins, m.ID)
 	}
-	if want := []string{"codeblock", "diagram", "check", "quiz", "sandbox", "rating", "ingredients", "callout", "figure", "table", "math", "tabs", "dropdown", "cards", "text", "quote", "aside", "include", "terms", "xref", "lini", "steps", "openapi", "specs", "todo", "timer", "menu-planner"}; !reflect.DeepEqual(plugins, want) {
+	if want := []string{"codeblock", "diagram", "check", "quiz", "sandbox", "rating", "ingredients", "callout", "figure", "table", "math", "tabs", "dropdown", "cards", "text", "quote", "aside", "include", "terms", "xref", "lini", "steps", "openapi", "specs", "todo", "timer", "menu-planner", "measure", "pinout", "bom", "breadboard"}; !reflect.DeepEqual(plugins, want) {
 		t.Errorf("plugins = %v, want %v", plugins, want)
 	}
 
@@ -27,7 +27,7 @@ func TestDefaultSets(t *testing.T) {
 	for _, l := range Layouts("test").All() {
 		layouts = append(layouts, l.Manifest().ID)
 	}
-	if want := []string{"article", "docs", "post", "recipe", "technique", "landing", "cover", "wide", "handout", "term", "glossary", "release", "troubleshooting", "spec", "slides", "course"}; !reflect.DeepEqual(layouts, want) {
+	if want := []string{"article", "docs", "post", "recipe", "technique", "landing", "cover", "wide", "handout", "term", "glossary", "release", "troubleshooting", "spec", "slides", "course", "project", "part", "manual"}; !reflect.DeepEqual(layouts, want) {
 		t.Errorf("layouts = %v, want %v", layouts, want)
 	}
 
@@ -99,7 +99,7 @@ func TestFor(t *testing.T) {
 	if l, _ = LayoutsFor("1", []string{"docs", "article"}); l.All()[0].Manifest().ID != "docs" {
 		t.Error("a listed article keeps its place")
 	}
-	if _, err := LayoutsFor("1", []string{"nope"}); err == nil || !strings.Contains(err.Error(), "article, docs, post, recipe, technique, landing, cover, wide, handout, term, glossary, release, troubleshooting, spec, slides, course") {
+	if _, err := LayoutsFor("1", []string{"nope"}); err == nil || !strings.Contains(err.Error(), "article, docs, post, recipe, technique, landing, cover, wide, handout, term, glossary, release, troubleshooting, spec, slides, course, project, part, manual") {
 		t.Errorf("unknown layout: %v", err)
 	}
 

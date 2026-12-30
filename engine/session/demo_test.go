@@ -13,6 +13,8 @@ import (
 	"testing"
 
 	"github.com/zenmark-org/zenmd/builtins/plugins/aside"
+	"github.com/zenmark-org/zenmd/builtins/plugins/bom"
+	"github.com/zenmark-org/zenmd/builtins/plugins/breadboard"
 	"github.com/zenmark-org/zenmd/builtins/plugins/callout"
 	"github.com/zenmark-org/zenmd/builtins/plugins/cards"
 	"github.com/zenmark-org/zenmd/builtins/plugins/check"
@@ -24,6 +26,8 @@ import (
 	"github.com/zenmark-org/zenmd/builtins/plugins/ingredients"
 	"github.com/zenmark-org/zenmd/builtins/plugins/lini"
 	"github.com/zenmark-org/zenmd/builtins/plugins/math"
+	"github.com/zenmark-org/zenmd/builtins/plugins/measure"
+	"github.com/zenmark-org/zenmd/builtins/plugins/pinout"
 	"github.com/zenmark-org/zenmd/builtins/plugins/quiz"
 	"github.com/zenmark-org/zenmd/builtins/plugins/quote"
 	"github.com/zenmark-org/zenmd/builtins/plugins/rating"
@@ -281,7 +285,7 @@ func demoDir() string {
 func TestDemoFolder(t *testing.T) {
 	demo := demoDir()
 	reg := plugins.NewRegistry()
-	for _, p := range []plugins.Plugin{codeblock.New(), diagram.New(), check.New(), rating.New(), ingredients.New(), callout.New(), figure.New(), table.New(), math.New(), tabs.New(), dropdown.New(), cards.New(), text.New(), quote.New(), aside.New(), include.New(), terms.New(), xref.New(), lini.New(), steps.New()} {
+	for _, p := range []plugins.Plugin{codeblock.New(), diagram.New(), check.New(), rating.New(), ingredients.New(), callout.New(), figure.New(), table.New(), math.New(), tabs.New(), dropdown.New(), cards.New(), text.New(), quote.New(), aside.New(), include.New(), terms.New(), xref.New(), lini.New(), steps.New(), bom.New(), pinout.New(), measure.New(), breadboard.New()} {
 		if err := reg.Register(p); err != nil {
 			t.Fatal(err)
 		}
@@ -319,7 +323,7 @@ func TestDemoFolder(t *testing.T) {
 	sub := map[string]string{
 		"features/index.md":         "features/reader.md,features/open-a-file.md,features/navigation.md,features/heading-rail.md,features/find.md,features/editor.md,features/inspector.md,features/printing.md,features/export.md,features/blueprints.md,features/developer.md,features/updates.md,features/agents.md",
 		"features/reader.md":        "features/markdown.md,features/myst.md",
-		"plugins/index.md":          "plugins/aside.md,plugins/callout.md,plugins/quote.md,plugins/text.md,plugins/todo.md,plugins/cards.md,plugins/dropdown.md,plugins/tabs.md,plugins/diagram.md,plugins/figure.md,plugins/lini.md,plugins/math.md,plugins/steps.md,plugins/table.md,plugins/codeblock.md,plugins/openapi.md,plugins/sandbox.md,plugins/include.md,plugins/specs.md,plugins/terms.md,plugins/xref.md,plugins/check.md,plugins/ingredients.md,plugins/timer.md,plugins/menu-planner.md,plugins/quiz.md,plugins/rating.md", // by category, as the index lists them
+		"plugins/index.md":          "plugins/aside.md,plugins/callout.md,plugins/quote.md,plugins/text.md,plugins/todo.md,plugins/cards.md,plugins/dropdown.md,plugins/tabs.md,plugins/bom.md,plugins/breadboard.md,plugins/diagram.md,plugins/figure.md,plugins/lini.md,plugins/math.md,plugins/measure.md,plugins/pinout.md,plugins/steps.md,plugins/table.md,plugins/codeblock.md,plugins/openapi.md,plugins/sandbox.md,plugins/include.md,plugins/specs.md,plugins/terms.md,plugins/xref.md,plugins/check.md,plugins/ingredients.md,plugins/timer.md,plugins/menu-planner.md,plugins/quiz.md,plugins/rating.md", // by category, as the index lists them
 		"layouts/index.md":          "layouts/article.md,layouts/cover.md,layouts/landing.md,layouts/post.md,layouts/recipe.md,layouts/technique.md,layouts/wide.md,layouts/docs.md,layouts/glossary/index.md,layouts/course.md,layouts/handout.md,layouts/slides.md",                                                                                                                                                                                                                             // by category, as the index lists them
 		"layouts/glossary/index.md": "",                                                                                                                                                                                                                                                                                                                                                                                                                                                           // the terms are not in the sidebar: layout: term hides them
 		"configuration/settings.md": "configuration/reference.md",

@@ -27,6 +27,9 @@ parts:
 func folder(t *testing.T, files map[string]string) string {
 	t.Helper()
 	root := t.TempDir()
+	if _, ok := files[".zenmd.yml"]; !ok { // bom is off by default: a hardware folder turns it on
+		files[".zenmd.yml"] = "plugins:\n  bom: {}\n"
+	}
 	for rel, body := range files {
 		p := filepath.Join(root, filepath.FromSlash(rel))
 		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {

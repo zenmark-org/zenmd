@@ -45,6 +45,9 @@ Every `zenmd` command and what it does. `zenmd help` prints the same, and `zenmd
 | `zenmd recipes shopping <file>...` | Print the shopping list of recipes and menus, the same item added up: --servings N, --have <item>, --by item\|recipe, --json. |
 | `zenmd recipes menu --title <t> <recipe>[=<course>]...` | Write a menu page that links the recipes, with its shopping list: --servings N, --week, --out, --dry-run. |
 | `zenmd recipes menu add <menu.md> <recipe>[=<course>]...` | Add recipes to a menu page under menus/, at the end of its Courses list, changing nothing else; a recipe already there is reported and skipped: --day <Day> for a week menu, --dry-run. |
+| `zenmd parts [file] [--folder dir] [--group G] [--status S] [--json\|--csv]` | Print a hardware project's parts list (hardware/parts.yml, or the bom plugin's src) with totals; exits 1 when the file has errors. |
+| `zenmd breadboard draw <file>... [-o <dir>] [--pages]` | Draw each breadboard layout as <name>.svg; --pages also rewrites the wiring tables between <!-- breadboard:<path> --> and <!-- /breadboard --> in the folder's pages. |
+| `zenmd breadboard check <file>...` | List the problems of breadboard layouts; exits 1 on errors. |
 | `zenmd search <text> [folder] [--case] [--word] [--hidden] [--json]` | Find text in every page of the folder, one line per match, <page>:<line>:<col>: <line>; exits 1 when nothing is found. |
 | `zenmd tree [folder] [--files] [--json] [--nav-folders auto\|off]` | Print the Pages tree (titles, paths in parentheses), or with --files the folder as it is on disk, with (other) or (hidden) after pages; --json for either. |
 | `zenmd plugins [folder] [--json]` | List the plugins a folder renders with, grouped by category, with whether each is on and where it comes from. |

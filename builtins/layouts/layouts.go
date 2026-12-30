@@ -14,11 +14,11 @@ import (
 	core "github.com/zenmark-org/zenmd/engine/layouts"
 )
 
-//go:embed article slides course docs post landing wide handout term glossary release troubleshooting spec recipe technique cover
+//go:embed article slides course docs post landing wide handout term glossary release troubleshooting spec recipe technique cover project part manual
 var files embed.FS
 
 // IDs lists the built-in layouts in the order Settings shows them.
-var IDs = []string{"article", "docs", "post", "recipe", "technique", "landing", "cover", "wide", "handout", "term", "glossary", "release", "troubleshooting", "spec", "slides", "course"}
+var IDs = []string{"article", "docs", "post", "recipe", "technique", "landing", "cover", "wide", "handout", "term", "glossary", "release", "troubleshooting", "spec", "slides", "course", "project", "part", "manual"}
 
 // load loads the built-in layout id. It panics on a broken built-in, which
 // the tests catch.

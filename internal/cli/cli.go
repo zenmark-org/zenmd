@@ -282,6 +282,10 @@ func Run(args []string, cwd string, stdout, stderr io.Writer, launch Launcher, b
 			return runCheck(args[i+1:], cwd, stdout, stderr)
 		case flags && first && arg == "recipes":
 			return runRecipes(args[i+1:], cwd, stdout, stderr)
+		case flags && first && arg == "parts":
+			return runParts(args[i+1:], cwd, stdout, stderr)
+		case flags && first && arg == "breadboard":
+			return runBreadboard(args[i+1:], cwd, stdout, stderr)
 		case flags && first && arg == "search":
 			return runSearch(args[i+1:], cwd, stdout, stderr)
 		case flags && first && arg == "plugins":

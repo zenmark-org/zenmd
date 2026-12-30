@@ -32,7 +32,7 @@ export function expandableTable(el: Element, root: HTMLElement): HTMLTableElemen
   if (!isTable(el) || el === (root as Element) || !root.contains(el)) return null;
   if (el.closest("a[href], button, [data-zen-nozoom]")) return null;
   const plugin = el.closest("[data-zen-plugin]");
-  if (plugin && plugin.getAttribute("data-zen-plugin") !== "table") return null;
+  if (plugin && !["table", "bom"].includes(plugin.getAttribute("data-zen-plugin") ?? "")) return null;
   if (el.parentElement?.closest("table")) return null; // nested
   return el;
 }

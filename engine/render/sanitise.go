@@ -100,6 +100,8 @@ func newLayoutPolicy() *bluemonday.Policy {
 	p.AllowAttrs("loading").Matching(regexp.MustCompile(`^lazy$`)).OnElements("img")
 	p.AllowAttrs("datetime").Matching(regexp.MustCompile(`^[0-9T:+\-. Z]{1,40}$`)).OnElements("time")
 	p.AllowAttrs("aria-label").Matching(regexp.MustCompile(`^[^<>]{1,80}$`)).OnElements("nav", "a", "section", "aside", "div")
+	// A part page names its bom part, so a drawing can point at it later.
+	p.AllowAttrs("data-part").Matching(regexp.MustCompile(`^[A-Za-z0-9._:-]{1,80}$`)).OnElements("article")
 	p.AllowAttrs("data-zen-action").Matching(regexp.MustCompile(`^(edit|print|new-term)$`)).OnElements("a")
 	// The folder a glossary page's New Term… adds to (the app reads it; it is never a link).
 	p.AllowAttrs("data-folder").Matching(regexp.MustCompile(`^[^<>"'\\]{0,200}$`)).OnElements("a")

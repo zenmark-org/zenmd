@@ -30,10 +30,14 @@ Each plugin has a page with its names, options and an example; the list is in
 
 | Plugin | What it does | Written as | MyST names |
 |---|---|---|---|
+| [`bom`](plugins/bom.md) | A parts list from a file, as a table with totals or as picture cards. Off by default. | a `:::bom` block | `bom` |
+| [`breadboard`](plugins/breadboard.md) | Draws a breadboard layout from a file, one step at a time. Off by default. | a `:::breadboard` block | `breadboard` |
 | [`diagram`](plugins/diagram.md) | Draws Mermaid diagrams. | a `mermaid` fence | `mermaid` |
 | [`figure`](plugins/figure.md) | A picture with a numbered caption, or the picture alone. | `:::figure` | `figure`, `image` |
 | [`lini`](plugins/lini.md) | Draws Lini figures. | a `lini` fence | `lini` |
 | [`math`](plugins/math.md) | Display and inline equations, drawn with KaTeX. | `:::math`, `$$` | `math`, roles `{math}`, `{eq}` |
+| [`measure`](plugins/measure.md) | A test log that works out pass or fail from the expected and measured values. Off by default. | a `:::measure` block | `measure` |
+| [`pinout`](plugins/pinout.md) | A module's pins drawn from a table. Off by default. | a `:::pinout` block | `pinout` |
 | [`steps`](plugins/steps.md) | Shows a figure being built, one part at a time. Off by default. | a `:::steps` container | `steps` |
 | [`table`](plugins/table.md) | A table with a numbered caption, from markdown, a list or CSV. | `:::table` | `table`, `list-table`, `csv-table` |
 
@@ -77,7 +81,10 @@ sections it expects; the list is in [Layouts](layouts/index.md).
 | [`article`](layouts/article.md) | The reading view, the default. |
 | [`cover`](layouts/cover.md) | A book's first page: the cover picture, title, author and the table of contents. |
 | [`landing`](layouts/landing.md) | A folder's home, with cards for its pages. |
+| [`manual`](layouts/manual.md) | An owner's manual as a booklet: a cover, contents and a numbered section per page. |
+| [`part`](layouts/part.md) | One component: its picture, facts, pins and how to test it. |
 | [`post`](layouts/post.md) | Blog posts, with a cover, date, author and tags. |
+| [`project`](layouts/project.md) | A hardware project's home: status, next step and the way through as cards. |
 | [`recipe`](layouts/recipe.md) | Recipes, with servings and times, and the ingredients beside the method. |
 | [`technique`](layouts/technique.md) | Cooking techniques: time and equipment, large numbered steps, and the common mistakes set apart. |
 | [`wide`](layouts/wide.md) | The whole pane, for wide tables and diagrams. |

@@ -349,7 +349,8 @@ export function installDiagramView(root: HTMLElement): DiagramView {
     const viewport = doc.createElement("div");
     viewport.className = "zen-figure-view";
     viewport.tabIndex = 0;
-    viewport.setAttribute("role", "img");
+    // A figure with focusable parts (a pinout's pins) is a group, so a screen reader reaches them.
+    viewport.setAttribute("role", svg.querySelector("[tabindex]") ? "group" : "img");
     viewport.setAttribute("aria-label", labelOf(svg) || "Diagram");
     const v: Viewer = {
       holder, svg, viewport, saved, w: first.width, h: first.height, vw: 0,

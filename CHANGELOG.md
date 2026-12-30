@@ -7,6 +7,11 @@ follows [Semantic Versioning](https://semver.org) (see docs/wiki/VERSIONING.md).
 ## [Unreleased]
 
 ### Added
+- A parts list for hardware projects: :::bom shows hardware/parts.yml as a table with totals or as picture cards, and zenmd parts prints it (plugins/bom, #56).
+- A pinout diagram: :::pinout draws a module's pins from a table, with what each is used for, and lights a pin's row when you point at it (plugins/pinout, #56).
+- A test log that checks itself: :::measure reads Expected and Measured, works out pass or fail, sums it up and reports failures in Problems and zenmd check (plugins/measure, #56).
+- Breadboard layouts from a file: :::breadboard draws the board, the controller, parts and wires one step at a time with the wiring table, and zenmd breadboard draw writes the SVG (plugins/breadboard, #56).
+- Three layouts for hardware projects: project (the home with status, next step and the way through as cards), part (a component with its picture, facts and test) and manual (an owner's booklet) (plugins/electronics-layouts, #56).
 - Pages find their picture by name: assets/images/<folder>/<page>.jpeg, else the folder's picture, shown on landing cards, landing heroes and recipe covers (engine/page-images).
 - A cover layout: a book's first page with its cover picture behind the whole page in its own colours, the title, author and table of contents (plugins/cover-layout).
 - Landing pages show their picture in its own colours behind a white title, and a card with no first paragraph shows the page's tagline.
@@ -42,6 +47,7 @@ follows [Semantic Versioning](https://semver.org) (see docs/wiki/VERSIONING.md).
 - Zenmark for Windows: the app on WebView2, with the menu bar in the window, Ctrl shortcuts and labels, and one running app that opens what a second launch is given (packaging/windows, phase 2).
 
 ### Fixed
+- A zoomable figure with parts you can tab to, such as a pinout's pins, is a group for screen readers, not one image.
 - A read-only app (built without the editor, and the iOS reader) no longer shows or runs the menu planner's Save and Add to menu, which wrote menu pages; plugins learn it from Context.ReadOnly.
 
 ## [0.11.0] - 2026-12-22

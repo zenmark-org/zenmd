@@ -137,3 +137,16 @@ func TestConfigDefaultsAndPatterns(t *testing.T) {
 }
 
 func writeFile(path, content string) error { return os.WriteFile(path, []byte(content), 0o644) }
+
+// A part page's data-part (plugins/electronics-layouts) survives the layout sanitiser on article, with a safe value only.
+func TestLayoutKeepsDataPart(t *testing.T) {
+	part := layoutFS(t, "part", "id: part\nversion: 1.0.0\ntemplate: t.html\n",
+		map[string]string{"t.html": `<article data-part="led-red">{{.Content}}</article><p data-part="x">p</p><article data-part="a b<c">{{.Title}}</article>`})
+	pg, err := layoutRenderer(t, nil, part).Render("a.md", []byte("---\nlayout: part\n---\n# T\n"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(pg.HTML, `<article data-part="led-red">`) || strings.Count(pg.HTML, "data-part=") != 1 {
+		t.Errorf("data-part: %s", pg.HTML)
+	}
+}

@@ -35,7 +35,7 @@ func (plugin) Manifest() plugins.Manifest {
 		APIVersion:  plugins.APIVersion,
 		Category:    "figures",
 		Description: "A test log that checks itself: pass or fail from the Expected and Measured columns",
-		Default:     true,
+		Default:     false,
 		Blocks:      []string{"measure"},
 		Help: plugins.Help{
 			Summary: "measure wraps tables with an Expected and a Measured column. Where Result is empty it works out pass or fail, and sums the rows up. Expected takes 3.2 to 3.4 V, 330 Ω ±5%, ≥ 3 V, max 10 mA, a value, OL or text. Failures show in Problems and zenmd check. The options expected=, measured= and result= rename the columns. The page is never changed.",

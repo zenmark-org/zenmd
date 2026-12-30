@@ -10,6 +10,10 @@ them in one table, with the MyST names each one owns.
 | [diagram](diagram.md) | Mermaid diagrams. |
 | [lini](lini.md) | Lini figures. |
 | [steps](steps.md) | A figure built one part at a time. Off by default. |
+| [bom](bom.md) | A parts list, as a table or picture cards. Off by default. |
+| [breadboard](breadboard.md) | A breadboard layout, one step at a time. Off by default. |
+| [pinout](pinout.md) | A module's pins. Off by default. |
+| [measure](measure.md) | A test log that checks itself. Off by default. |
 | [check](check.md) | Checklists. |
 | [quiz](quiz.md) | Questions with answers and scores. |
 | [sandbox](sandbox.md) | Code you can run, in a container. |

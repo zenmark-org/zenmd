@@ -29,10 +29,14 @@ page can never inject scripts into it.
 
 | Plugin | Does | On by default |
 |---|---|---|
+| [bom](bom.md) | a parts list as a table with totals or as picture cards | no |
+| [breadboard](breadboard.md) | a breadboard layout from a file, one step at a time | no |
 | [diagram](diagram.md) | draws mermaid diagrams | yes |
 | [figure](figure.md) | a picture with a numbered caption | yes |
 | [lini](lini.md) | draws Lini figures | yes |
 | [math](math.md) | TeX math: equations, inline math, links to equations | yes |
+| [measure](measure.md) | a test log that works out pass or fail | no |
+| [pinout](pinout.md) | a module's pins drawn from a table | no |
 | [steps](steps.md) | shows a figure being built, one part at a time | no |
 | [table](table.md) | a table with a numbered caption | yes |
 

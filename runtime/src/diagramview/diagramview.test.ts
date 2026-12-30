@@ -162,6 +162,11 @@ test("the viewport starts fitted and keeps the height", () => {
   expect(root.querySelectorAll(".zen-figure-view")).toHaveLength(1);
 });
 
+test("a figure with focusable parts is a group, so its parts can be reached", () => {
+  set(`<div class="zen-diagram"><div class="zen-diagram-svg" data-zen-zoomable><svg id="a" data-test-w="600" data-test-h="300"><g tabindex="0"><title>Pin 1</title></g></svg></div></div>`);
+  expect(viewport().getAttribute("role")).toBe("group");
+});
+
 test("a narrower figure is centred, and with no title the label is Diagram", () => {
   set(`<div class="zen-diagram"><div class="zen-diagram-svg" data-zen-zoomable><svg id="a" data-test-w="300" data-test-h="150"><g/></svg></div></div>`);
   expect(state()).toEqual({ x: 150, y: 0, scale: 1 });

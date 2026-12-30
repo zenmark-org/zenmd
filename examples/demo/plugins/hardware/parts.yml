@@ -1,0 +1,8 @@
+currency: EUR
+groups: [Electronics, Enclosure]
+parts:
+  - { id: controller, name: "ESP32-S3 board, with header pins", refs: [U1], group: Electronics, status: have, cost: 24, used: The controller }
+  - { id: led-red, name: "LED, 5 mm", value: red, refs: [D1], group: Electronics, status: have, cost: 0.1, used: The light }
+  - { id: resistor-330, name: Resistor, value: 330 Ω, refs: [R1], group: Electronics, status: ordered, cost: 0.05, used: Limits the LED's current }
+  - { id: push-button, name: Push button, refs: [S1], group: Electronics, status: needed, cost: 0.3, used: Turns the light on and off }
+  - { id: sheet-3mm, name: "Sheet, 3 mm, 240 × 205 mm", group: Enclosure, status: needed, used: The six panels of the box }

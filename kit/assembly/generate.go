@@ -40,6 +40,10 @@ var pluginPackages = map[string]string{
 	"todo":         "builtins/plugins/todo",
 	"timer":        "builtins/plugins/timer",
 	"menu-planner": "builtins/plugins/menuplanner",
+	"measure":      "builtins/plugins/measure",
+	"pinout":       "builtins/plugins/pinout",
+	"bom":          "builtins/plugins/bom",
+	"breadboard":   "builtins/plugins/breadboard",
 }
 
 // dialectPackages maps a built-in dialect id to its package.

@@ -8,6 +8,8 @@ owns:
   - "builtins/layouts/part/**"
   - "builtins/layouts/manual/**"
   - "builtins/layouts/electronics_test.go"
+  - "engine/layouts/electronics.go"
+  - "engine/layouts/electronics_test.go"
 target: 0.12.0
 branch: feature/plugins-electronics-layouts
 ---
@@ -129,8 +131,7 @@ order. Reduced motion: no transitions.
 - **Out of scope:** a full booklet export with exact page numbers (needs the PDF export to report them), a parts page
   inside the manual drawn from the bom (a `:::bom{view=cards}` in the page does it), a `bench-test` layout (test pages
   keep the `course` layout with `:::measure`).
-- **Integration (lead, at merge):** none in shared files: `layouts: all` in the assembly takes them. Reference pages
-  `docs/public/zenmd/reference/layouts/{project,part,manual}.md`.
+- **Integration (lead, at merge):** the three ids in `builtins/layouts/layouts.go` (embed and `IDs`), the fixed lists in `builtins/builtins_test.go`, `kit/assembly/assembly_test.go` and `TestLayoutNeeds` (`project` needs `specs`), `data-part` on `article` in `engine/render/sanitise.go`, the regenerated assemblies, and reference pages `docs/public/zenmd/reference/layouts/{project,part,manual}.md` with their rows.
 - **App Store / sandbox:** none.
 - **Changelog:** `Three layouts for hardware projects: project (the home with status, next step and the way through as cards), part (a component with its picture, facts and test) and manual (an owner's booklet) (plugins/electronics-layouts, #56).`
 
