@@ -21,7 +21,7 @@ branch: feature/plugins-electronics-blueprint
 
 ## Purpose
 
-New from Blueprint › Electronics project (`zenmd init --blueprint electronics`) makes a hardware project folder in
+New from Blueprint › Electronics (`zenmd init --blueprint electronics`) makes a hardware project folder in
 the shape of `~/Developer/DIY/_template_project_`: a project home, the plan with its spec board, public how-tos and a
 manual, an internal wiki with the parts, part pages and the test log, and the hardware, firmware and enclosure folders.
 It uses the electronics plugins and layouts of wave 111, and it comes with instructions for a coding agent that know
@@ -151,7 +151,7 @@ zenmd init --blueprint electronics <folder> --title "Button lamp" [--set control
 ```yaml
 # builtins/blueprints/electronics/blueprint.yml (shape)
 id: electronics
-name: Electronics project
+name: Electronics
 description: A hardware project: plan and specs, parts with pictures, breadboards step by step, tests that check themselves, a manual, and agent instructions
 version: 1.0.0
 ask:
@@ -202,7 +202,7 @@ None of its own: the card in New from Blueprint, as the Cookbook has, and the la
   the built-in template list in `builtins/pagetemplates/pagetemplates.go`; regenerate the assembly; a line in
   `docs/public/zenmd/how-tos/index.md`; the blueprint in `docs/public/zenmd/reference/blueprints.md`.
 - **App Store / sandbox:** none; the Makefile and Blender run only in the user's terminal.
-- **Changelog:** `An Electronics project blueprint (zenmd init --blueprint electronics): plan and specs, a parts list with picture cards, breadboards step by step, a test log that checks itself, a manual, and agent instructions that know zenmd and how to render part pictures with Blender (plugins/electronics-blueprint, #56).`
+- **Changelog:** `An Electronics blueprint (zenmd init --blueprint electronics): plan and specs, a parts list with picture cards, breadboards step by step, a test log that checks itself, a manual, and agent instructions that know zenmd and how to render part pictures with Blender (plugins/electronics-blueprint, #56).`
 
 ## Prompt
 

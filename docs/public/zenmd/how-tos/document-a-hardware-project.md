@@ -11,7 +11,7 @@ pictures, breadboards step by step, a test log that checks itself and a manual.
    ```
    It asks for your board's name. A button that turns an LED on and off comes
    with it as an example; `--no-examples` leaves it out. In the app, choose
-   **New from Blueprint** and pick **Electronics project**.
+   **New from Blueprint** and pick **Electronics**.
 2. Open it with `zenmd ~/Projects/lamp`. The home shows the status, the next
    step, a block diagram and the way through the build.
 3. List your parts in `hardware/parts.yml`, one line each with an `id`, a name

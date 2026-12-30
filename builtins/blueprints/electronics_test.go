@@ -123,7 +123,7 @@ var baseFiles = []string{
 
 func TestElectronicsTree(t *testing.T) {
 	tp := electronicsTemplate(t)
-	if tp.ID != "electronics" || tp.Name != "Electronics project" {
+	if tp.ID != "electronics" || tp.Name != "Electronics" {
 		t.Errorf("id %q name %q", tp.ID, tp.Name)
 	}
 	var asks []string
