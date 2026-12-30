@@ -1,0 +1,16 @@
+/* pinout: only the layout and the drawing's own states; the frame and type are the plugin kit's
+   (docs/wiki/PLUGIN-UI.md). Without the script the drawing and the table are plain. */
+svg[data-pinout] { display: block; max-width: 100%; height: auto; margin: 0 auto; color: var(--fg); font-family: var(--font-mono); }
+svg[data-pinout] [data-base] { fill: var(--bg); }
+svg[data-pinout] g[data-muted] { color: var(--fg-muted); }
+svg[data-pinout] text[data-muted] { color: var(--fg-muted); fill: var(--fg-muted); }
+/* The drawing's rules hang from the svg, not the block, since Expand moves it over the window.
+   A pin's ring is drawn when it or its row is pointed at, and in the focus colour when it is focused */
+svg[data-pinout] g[data-i]:focus { outline: none; }
+svg[data-pinout] g[data-lit] [data-ring] { stroke: var(--fg); }
+svg[data-pinout] g[data-i]:focus-visible [data-ring] { stroke: var(--focus); }
+.zen-pinout-table { overflow-x: auto; }
+.zen-pinout-table table { margin: 12px 0 0; }
+.zen-pinout tr[data-lit] > td { box-shadow: inset 0 2px 0 var(--fg), inset 0 -2px 0 var(--fg); }
+.zen-pinout tr[data-i]:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+@media print { .zen-pinout-drawing { break-inside: avoid; } }

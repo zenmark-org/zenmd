@@ -365,6 +365,10 @@ func TestManifest(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	// Expand moves the svg out of the block: the drawing's rules hang from the svg itself
+	has(t, string(css), "svg[data-pinout] [data-base]", "svg[data-pinout] g[data-lit]", "svg[data-pinout] g[data-muted]")
+	lacks(t, string(css), ".zen-pinout g", ".zen-pinout text", ".zen-pinout [data-base]")
+	has(t, Draw("M", []Pin{{Number: "1", Side: "left"}}, false), "data-pinout")
 	lacks(t, string(css), "rgb(", "hsl(", "transition:", "animation")
 	if regexp.MustCompile(`#[0-9a-fA-F]{3}`).Match(css) {
 		t.Error("hex colour in the CSS")
