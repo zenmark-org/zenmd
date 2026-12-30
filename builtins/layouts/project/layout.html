@@ -6,7 +6,7 @@
 <article class="zl-project">
   <header class="zl-project-head">
     <div class="zl-project-title">
-      {{with .Image}}<img class="zl-project-picture" src="{{.}}" alt="">{{end}}
+      {{with .Logo}}<img class="zl-project-logo" src="{{.}}" alt="">{{else}}{{with $.Image}}<img class="zl-project-picture" src="{{.}}" alt="">{{end}}{{end}}
       <h1>{{.Title}}</h1>
     </div>
     {{if $intro}}<div class="zl-project-intro">{{(index $sections 0).HTML}}</div>{{end}}
@@ -25,7 +25,7 @@
     {{end}}
   </header>
   {{range $i, $s := $sections}}{{if not (and $intro (eq $i 0))}}
-  <div class="{{if and $s.Text (eq (lower $s.Text) $steps)}}zl-project-steps{{else}}zl-project-section{{end}}">{{$s.HTML}}</div>
+  {{if and $s.Text (eq (lower $s.Text) $steps)}}<div class="zl-project-steps">{{$.MarkDone $s.HTML}}</div>{{else}}<div class="zl-project-section">{{$s.HTML}}</div>{{end}}
   {{end}}{{end}}
 </article>
 </div>

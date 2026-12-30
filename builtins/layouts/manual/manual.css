@@ -21,8 +21,9 @@
 }
 [data-zen-layout="manual"] .zl-manual-cover h1 { margin: 0 0 var(--space-5); padding: 0; border: 0; font-size: 3rem; line-height: 1.1; overflow-wrap: anywhere; }
 [data-zen-layout="manual"] .zl-manual-picture { max-width: 100%; max-height: 50vh; margin: 0 0 var(--space-5); }
-/* A figure before the first heading is the cover's picture. */
-[data-zen-layout="manual"] .zl-manual-cover:has(.zl-manual-intro img) .zl-manual-picture { display: none; }
+/* The page's first figure is the cover's picture. */
+[data-zen-layout="manual"] .zl-manual-figure { max-width: 100%; min-width: 0; margin: 0 0 var(--space-5); }
+[data-zen-layout="manual"] .zl-manual-figure > :first-child { margin-top: 0; margin-bottom: 0; }
 [data-zen-layout="manual"] .zl-manual-intro { max-width: 100%; min-width: 0; }
 [data-zen-layout="manual"] .zl-manual-intro > h1 { display: none; }
 [data-zen-layout="manual"] .zl-manual-intro > :last-child { margin-bottom: 0; }
@@ -44,6 +45,22 @@
   font-family: var(--font-ui);
   font-size: .8em;
   line-height: 1.8em;
+  text-align: center;
+}
+
+/* Callout numbers under a figure, one a line. */
+[data-zen-layout="manual"] .zl-manual ol.zl-legend { margin: var(--space-2) 0 0; padding: 0; list-style: none; text-align: left; }
+[data-zen-layout="manual"] .zl-manual ol.zl-legend > li { margin: 0 0 var(--space-1); }
+[data-zen-layout="manual"] .zl-manual ol.zl-legend > li::before {
+  content: counter(list-item);
+  display: inline-block;
+  min-width: 1.6em;
+  margin-right: var(--space-2);
+  border: 1px solid var(--fg);
+  border-radius: 999px;
+  color: var(--fg);
+  font-weight: 600;
+  line-height: 1.6em;
   text-align: center;
 }
 
@@ -72,7 +89,8 @@
   [data-zen-layout="manual"] .zl-manual { max-width: none; padding: 0; }
   /* The cover has its own page. */
   [data-zen-layout="manual"] .zl-manual-cover { justify-content: center; min-height: 22cm; border: 0; break-after: page; }
-  [data-zen-layout="manual"] .zl-manual-picture { max-height: 13cm; }
+  [data-zen-layout="manual"] .zl-manual-picture,
+  [data-zen-layout="manual"] .zl-manual-figure img { max-height: 13cm; }
   [data-zen-layout="manual"] .zl-manual-contents ol { display: block; }
   [data-zen-layout="manual"] .zl-manual-contents li { margin: 0 0 var(--space-2); }
   [data-zen-layout="manual"] .zl-manual-contents a { text-decoration: none; }

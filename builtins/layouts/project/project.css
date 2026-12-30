@@ -17,6 +17,8 @@
   border-radius: var(--radius);
   background: var(--bg-subtle);
 }
+/* The folder's logo: the whole of it, whatever its shape. */
+[data-zen-layout="project"] .zl-project-logo { flex: none; width: 96px; height: 96px; margin: 0; object-fit: contain; }
 [data-zen-layout="project"] .zl-project-title h1 { min-width: 0; margin: 0; padding: 0; border: 0; font-size: 2.5rem; line-height: 1.15; overflow-wrap: anywhere; }
 [data-zen-layout="project"] .zl-project-intro { display: contents; }
 [data-zen-layout="project"] .zl-project-intro > * { order: 3; min-width: 0; }
@@ -80,6 +82,14 @@
 [data-zen-layout="project"] .zl-project-steps > ol > li > p:first-child > strong:first-child { display: block; margin-bottom: var(--space-1); }
 [data-zen-layout="project"] .zl-project-steps > ol > li > :last-child { margin-bottom: 0; }
 
+/* A card whose page is done gets a tick beside its number. */
+[data-zen-layout="project"] .zl-project-steps > ol > li[data-done]::before,
+[data-zen-layout="project"] .zl-project-steps > ol > li.zl-done::before {
+  content: counter(list-item) "  ✓";
+  content: counter(list-item) "  ✓" / counter(list-item) ", done";
+  color: var(--fg);
+  white-space: pre;
+}
 @container (min-width: 480px) {
   [data-zen-layout="project"] .zl-project-steps > ol { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
@@ -94,7 +104,8 @@
 @container (max-width: 600px) {
   [data-zen-layout="project"] .zl-project { padding: var(--space-4) var(--space-4) 64px; }
   [data-zen-layout="project"] .zl-project-title h1 { font-size: 2rem; }
-  [data-zen-layout="project"] .zl-project-picture { width: 64px; height: 64px; }
+  [data-zen-layout="project"] .zl-project-picture,
+  [data-zen-layout="project"] .zl-project-logo { width: 64px; height: 64px; }
   [data-zen-layout="project"] .zl-project-section table { display: block; overflow-x: auto; }
 }
 @media print {

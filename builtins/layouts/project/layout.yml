@@ -21,7 +21,7 @@ structure:
   rules:
     image-alt: true
 help:
-  summary: "The home of a hardware project: title and picture, a lead, then Status, Next step and Version, and what precedes the first heading across the page. The numbered list under The way through shows as cards, titled by the bold words an item starts with. Frontmatter: status (planning, building, testing, done or any word), next (markdown), version, cover. Option: steps (the heading)."
+  summary: "The home of a hardware project: title and logo (or picture), a lead, Status, Next step, Version, then what precedes the first heading. The numbered list under The way through shows as cards, titled by an item's opening bold words, ticked when the first linked page is done. Frontmatter: status (planning, building, testing, done, any word), next (markdown), version, cover. Option: steps (the heading)."
   snippets:
     - title: A project's home page
       markdown: "---\nlayout: project\nstatus: building\nnext: \"solder the [main board](board.md)\"\nversion: \"0.1\"\n---\n# My Project\n\nA button that turns a light on and off.\n\n## The way through\n\n1. **Plan:** write the parts list.\n2. **Test each part** on a breadboard.\n3. **Solder** the main board.\n"

@@ -270,7 +270,7 @@ A small lamp with one button.
 func TestManualLayout(t *testing.T) {
 	p := electronicsRender(t, "docs/public/manual/manual.md", manualPage)
 	mustHave(t, p.HTML, `data-zen-layout="manual"`, "zl-manual-paged", `class="zl-manual-cover"`, "<h1>My Project: manual</h1>",
-		`aria-label="Contents"`, "1: light. 2: button.", "<th></th>")
+		`aria-label="Contents"`, `<ol class="zl-legend">`, "<th></th>")
 	ordered(t, p.HTML, "zl-manual-cover", "For the person", "zl-manual-contents", `href="#what-it-does"`, `href="#use"`, `href="#facts"`,
 		`class="zl-manual-section"`, `id="what-it-does"`, `class="zl-manual-section"`, `id="use"`, `class="zl-manual-section"`, `id="facts"`)
 	lacks(t, p.HTML, "zl-manual-picture")
@@ -334,7 +334,7 @@ func TestElectronicsInAFolder(t *testing.T) {
 	html = renderPage(t, r, "manual.md", "---\nlayout: manual\n---\n# M\n\nLead.\n\n## What it does\n\nA lamp.\n\n:::figure{src=front.svg alt=\"Front\" nonumber}\n1: light. 2: button.\n:::\n")
 	ordered(t, html, "zl-manual-cover", "<h1>M</h1>", "zl-manual-figure", "front.svg", `<ol class="zl-legend"><li value="1">light</li><li value="2">button</li></ol>`,
 		"Lead.", "zl-manual-contents", `class="zl-manual-section"`, "A lamp.")
-	if strings.Count(html, "front.svg") != 1 {
+	if strings.Count(html, "<img") != 1 {
 		t.Errorf("the figure shows once:\n%s", html)
 	}
 	mustHave(t, layoutCSS(t, "project"), "li[data-done]", "li.zl-done", ".zl-project-logo")

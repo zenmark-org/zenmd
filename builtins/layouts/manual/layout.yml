@@ -5,7 +5,7 @@ category: pages
 template: layout.html
 css: [manual.css]
 fields:
-  cover: { type: image, description: "The cover's picture, when the text before the first heading has none; without it, the page's picture in assets/images" }
+  cover: { type: image, description: "The cover's picture, when the page has no figure; without it, the page's picture in assets/images" }
 options:
   pages: { type: bool, default: true, description: "Start each section on a new page in print" }
 structure:
@@ -16,7 +16,7 @@ structure:
   rules:
     image-alt: true
 help:
-  summary: "An owner's manual as a booklet: a cover (title, the text and figure before the first heading, else cover:), contents, then numbered sections, each on its own page in print. A two-column table with headings (You do, It does) is shown full width; one with an empty header row as a box of facts. Frontmatter: cover. Option: pages (false: no page breaks)."
+  summary: "An owner's manual as a booklet: a cover (title, the page's first figure, else cover:, and the text before the first heading), contents, then numbered sections, each on its own page in print. A caption like 1: light. 2: button. becomes a numbered legend. A two-column table with headings is shown full width; one with an empty header row as a box of facts. Frontmatter: cover. Option: pages (false: no page breaks)."
   snippets:
     - title: An owner's manual
       markdown: "---\nlayout: manual\n---\n# Lamp: manual\n\nFor the person who uses it.\n\n## Use\n\n| You do | It does |\n|---|---|\n| Press the button | The light turns on |\n\n## Facts\n\n| | |\n|---|---|\n| Power | USB-C, 5 V |\n"
