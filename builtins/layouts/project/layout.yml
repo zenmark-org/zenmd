@@ -1,0 +1,29 @@
+id: project
+version: 0.1.0
+description: "The home of a hardware project folder: its status and next step, the main drawing, and the way through as numbered cards"
+category: pages
+template: layout.html
+css: [project.css]
+requires: [specs]
+fields:
+  status:  { type: string, description: "planning, building, testing, done, or any word" }
+  next:    { type: string, description: "The next step, as text or markdown with links" }
+  version: { type: string, description: "The version of the build" }
+options:
+  steps: { type: string, default: "The way through", description: "The heading of the section whose numbered list is shown as cards" }
+structure:
+  fields:
+    status:  { type: string }
+    next:    { type: string }
+    version: { type: string }
+  body:
+    - heading: { level: 1, count: 1, severity: suggestion }
+  rules:
+    image-alt: true
+help:
+  summary: "The home of a hardware project: title and logo (or picture), a lead, Status, Next step, Version, then what precedes the first heading. The numbered list under The way through shows as cards, titled by an item's opening bold words, ticked when the first linked page is done. Frontmatter: status (planning, building, testing, done, any word), next (markdown), version, cover. Option: steps (the heading)."
+  snippets:
+    - title: A project's home page
+      markdown: "---\nlayout: project\nstatus: building\nnext: \"solder the [main board](board.md)\"\nversion: \"0.1\"\n---\n# My Project\n\nA button that turns a light on and off.\n\n## The way through\n\n1. **Plan:** write the parts list.\n2. **Test each part** on a breadboard.\n3. **Solder** the main board.\n"
+    - title: A project in another language
+      markdown: "---\nlayout: project\nlayoutOptions: { steps: Drumul }\nstatus: planning\n---\n# Lampă\n\nO lampă mică.\n\n## Drumul\n\n1. **Plan:** lista de piese.\n"

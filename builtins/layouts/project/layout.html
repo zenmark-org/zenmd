@@ -1,0 +1,31 @@
+{{- $status := .Field "status"}}{{$next := .Field "next"}}{{$version := .Field "version"}}
+{{- $steps := lower (.Option "steps")}}
+{{- $sections := .Sections}}{{$intro := false}}
+{{- range $i, $s := $sections}}{{if and (eq $i 0) (not $s.Text)}}{{$intro = true}}{{end}}{{end -}}
+<div class="zl-project-pane">
+<article class="zl-project">
+  <header class="zl-project-head">
+    <div class="zl-project-title">
+      {{with .Logo}}<img class="zl-project-logo" src="{{.}}" alt="">{{else}}{{with $.Image}}<img class="zl-project-picture" src="{{.}}" alt="">{{end}}{{end}}
+      <h1>{{.Title}}</h1>
+    </div>
+    {{if $intro}}<div class="zl-project-intro">{{(index $sections 0).HTML}}</div>{{end}}
+    {{if or $status $next $version}}
+    <dl class="zl-project-facts">
+      {{with $status}}<div><dt>Status</dt><dd>
+        {{- if eq . "planning"}}<span class="zen-status zen-status-draft">Planning</span>
+        {{- else if eq . "building"}}<span class="zen-status zen-status-in-progress">Building</span>
+        {{- else if eq . "testing"}}<span class="zen-status zen-status-in-progress">Testing</span>
+        {{- else if eq . "done"}}<span class="zen-status zen-status-done">Done</span>
+        {{- else}}<span class="zen-status zen-status-other">{{.}}</span>{{end -}}
+      </dd></div>{{end}}
+      {{with $next}}<div class="zl-project-next"><dt>Next step</dt><dd>{{markdown .}}</dd></div>{{end}}
+      {{with $version}}<div><dt>Version</dt><dd>{{.}}</dd></div>{{end}}
+    </dl>
+    {{end}}
+  </header>
+  {{range $i, $s := $sections}}{{if not (and $intro (eq $i 0))}}
+  {{if and $s.Text (eq (lower $s.Text) $steps)}}<div class="zl-project-steps">{{$.MarkDone $s.HTML}}</div>{{else}}<div class="zl-project-section">{{$s.HTML}}</div>{{end}}
+  {{end}}{{end}}
+</article>
+</div>

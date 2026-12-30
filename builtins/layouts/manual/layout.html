@@ -1,0 +1,21 @@
+{{- $figure := .CoverFigure}}{{$sections := .SectionsWithoutCoverFigure}}{{$intro := false}}{{$titled := false}}
+{{- range $i, $s := $sections}}{{if and (eq $i 0) (not $s.Text)}}{{$intro = true}}{{end}}{{if $s.Text}}{{$titled = true}}{{end}}{{end -}}
+<div class="zl-manual-pane">
+<article class="zl-manual{{if .Option "pages"}} zl-manual-paged{{end}}">
+  <header class="zl-manual-cover">
+    <h1>{{.Title}}</h1>
+    {{if $figure}}<div class="zl-manual-figure">{{.Legend $figure}}</div>{{else}}{{with .Image}}<img class="zl-manual-picture" src="{{.}}" alt="">{{end}}{{end}}
+    {{if $intro}}<div class="zl-manual-intro">{{.Legend (index $sections 0).HTML}}</div>{{end}}
+  </header>
+  {{if $titled}}
+  <nav class="zl-manual-contents" aria-label="Contents">
+    <ol>
+      {{range $sections}}{{if .Text}}<li><a href="#{{.ID}}">{{.Text}}</a></li>{{end}}{{end}}
+    </ol>
+  </nav>
+  {{end}}
+  {{range $i, $s := $sections}}{{if not (and $intro (eq $i 0))}}
+  <section class="zl-manual-section">{{$.Legend $s.HTML}}</section>
+  {{end}}{{end}}
+</article>
+</div>

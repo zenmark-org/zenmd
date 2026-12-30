@@ -1,0 +1,24 @@
+id: manual
+version: 0.1.0
+description: "An owner's manual laid out as a booklet: a cover, the contents, and one numbered section a page in print"
+category: pages
+template: layout.html
+css: [manual.css]
+fields:
+  cover: { type: image, description: "The cover's picture, when the page has no figure; without it, the page's picture in assets/images" }
+options:
+  pages: { type: bool, default: true, description: "Start each section on a new page in print" }
+structure:
+  fields:
+    cover: { type: image }
+  body:
+    - heading: { level: 1, count: 1, severity: suggestion }
+  rules:
+    image-alt: true
+help:
+  summary: "An owner's manual as a booklet: a cover (title, the page's first figure, else cover:, and the text before the first heading), contents, then numbered sections, each on its own page in print. A caption like 1: light. 2: button. becomes a numbered legend. A two-column table with headings is shown full width; one with an empty header row as a box of facts. Frontmatter: cover. Option: pages (false: no page breaks)."
+  snippets:
+    - title: An owner's manual
+      markdown: "---\nlayout: manual\n---\n# Lamp: manual\n\nFor the person who uses it.\n\n## Use\n\n| You do | It does |\n|---|---|\n| Press the button | The light turns on |\n\n## Facts\n\n| | |\n|---|---|\n| Power | USB-C, 5 V |\n"
+    - title: A manual without page breaks
+      markdown: "---\nlayout: { name: manual, pages: false }\n---\n# Lamp: manual\n\nA short one.\n\n## Start\n\n1. Plug it in.\n2. Press the button.\n"

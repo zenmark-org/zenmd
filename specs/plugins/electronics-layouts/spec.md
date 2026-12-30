@@ -1,6 +1,6 @@
 ---
 layout: spec
-status: specified
+status: done
 wave: 111
 depends-on: [core/layouts, engine/page-images, ui/layout-categories]
 owns:
