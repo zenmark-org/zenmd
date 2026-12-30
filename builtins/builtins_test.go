@@ -41,7 +41,7 @@ func TestDefaultSets(t *testing.T) {
 			templates = append(templates, e.Name())
 		}
 	}
-	if want := []string{"cookbook", "learning", "planner", "specbook", "techdocs"}; !reflect.DeepEqual(templates, want) {
+	if want := []string{"cookbook", "electronics", "learning", "planner", "specbook", "techdocs"}; !reflect.DeepEqual(templates, want) {
 		t.Errorf("site templates = %v, want %v", templates, want)
 	}
 }

@@ -14,4 +14,4 @@ import "embed"
 var FS embed.FS
 
 // IDs lists the built-in page templates.
-var IDs = []string{"overview", "tutorial", "how-to", "explanation", "reference", "api-reference", "troubleshooting", "term", "release-notes", "spec", "post", "recipe", "lesson", "adr", "meeting", "readme", "section-index", "glossary-index", "releases-index", "home", "course", "authoring", "roadmap", "ideas", "week", "decision", "technique", "menu"}
+var IDs = []string{"overview", "tutorial", "how-to", "explanation", "reference", "api-reference", "troubleshooting", "term", "release-notes", "spec", "post", "recipe", "lesson", "adr", "meeting", "readme", "section-index", "glossary-index", "releases-index", "home", "course", "authoring", "roadmap", "ideas", "week", "decision", "technique", "menu", "project-home", "part", "bench-test", "manual"}

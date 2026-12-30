@@ -17,12 +17,12 @@ import (
 // FS has one folder per preset: techdocs, learning, planner, specbook and cookbook. The "all:"
 // prefix keeps dotfiles such as .zenmd.yml.
 //
-//go:embed all:techdocs all:learning all:planner all:specbook all:cookbook
+//go:embed all:techdocs all:learning all:planner all:specbook all:cookbook all:electronics
 var FS embed.FS
 
 // IDs lists the built-in templates in the order New Site shows them (the
 // order of their template.yml files).
-var IDs = []string{"techdocs", "learning", "planner", "specbook", "cookbook"}
+var IDs = []string{"techdocs", "learning", "planner", "specbook", "cookbook", "electronics"}
 
 // Sub returns a file system with only the named templates, in the order
 // given; it reports an unknown id with the known ones. Without ids it is

@@ -156,8 +156,12 @@ func TestTechdocsPagesAndRules(t *testing.T) {
 func TestBuiltinBlueprintsBuild(t *testing.T) {
 	for _, id := range blueprints.IDs {
 		root := fresh(t, id)
-		if _, err := os.Stat(filepath.Join(root, "index.md")); err != nil {
-			t.Errorf("%s: no index.md", id)
+		home := "index.md"
+		if id == "electronics" {
+			home = "README.md" // the hardware template's home
+		}
+		if _, err := os.Stat(filepath.Join(root, home)); err != nil {
+			t.Errorf("%s: no %s", id, home)
 		}
 		if w := config.Load("", root).Warnings(); len(w) != 0 {
 			t.Errorf("%s: config warnings %v", id, w)

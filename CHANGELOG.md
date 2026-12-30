@@ -7,6 +7,7 @@ follows [Semantic Versioning](https://semver.org) (see docs/wiki/VERSIONING.md).
 ## [Unreleased]
 
 ### Added
+- An Electronics project blueprint (zenmd init --blueprint electronics): plan and specs, a parts list with picture cards, breadboards step by step, a test log that checks itself, a manual, and agent instructions that know zenmd and how to render part pictures with Blender (plugins/electronics-blueprint, #56).
 - A parts list for hardware projects: :::bom shows hardware/parts.yml as a table with totals or as picture cards, and zenmd parts prints it (plugins/bom, #56).
 - A pinout diagram: :::pinout draws a module's pins from a table, with what each is used for, and lights a pin's row when you point at it (plugins/pinout, #56).
 - A test log that checks itself: :::measure reads Expected and Measured, works out pass or fail, sums it up and reports failures in Problems and zenmd check (plugins/measure, #56).
