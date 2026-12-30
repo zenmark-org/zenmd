@@ -18,6 +18,7 @@ import (
 	"github.com/zenmark-org/zenmd/engine/plugins"
 	"github.com/zenmark-org/zenmd/engine/render"
 	"github.com/zenmark-org/zenmd/engine/structure"
+	"github.com/zenmark-org/zenmd/engine/workspace"
 )
 
 var electronics = []string{"project", "part", "manual"}
@@ -289,6 +290,55 @@ func TestManualLayout(t *testing.T) {
 	css := layoutCSS(t, "manual")
 	mustHave(t, css, "break-after: page", ".zl-manual-paged .zl-manual-section { break-before: page", "counter(zl-manual)",
 		":has(thead th:nth-child(2):last-child)", "thead th:empty")
+}
+
+// Against a real folder: the logo, the tick of a done page, and the manual's cover figure and legend,
+// all as they come out of the page's sanitiser.
+func TestElectronicsInAFolder(t *testing.T) {
+	dir := pictureFolder(t, map[string]string{
+		".zenmd.yml":    "version: 1\nlogo: logo.svg\n",
+		"logo.svg":      "<svg xmlns=\"http://www.w3.org/2000/svg\"/>",
+		"front.svg":     "<svg xmlns=\"http://www.w3.org/2000/svg\"/>",
+		"docs/plan.md":  "---\nstatus: done\n---\n# Plan\n",
+		"docs/build.md": "# Build\n",
+	})
+	ws, err := workspace.Open(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	reg := core.NewRegistry()
+	for _, id := range append([]string{"article"}, electronics...) {
+		l := load("article")
+		if id != "article" {
+			l = loadElectronics(t, id)
+		}
+		if err := reg.Register(l); err != nil {
+			t.Fatal(err)
+		}
+	}
+	pl := plugins.NewRegistry()
+	if err := pl.Register(figure.New()); err != nil {
+		t.Fatal(err)
+	}
+	s := pictureSite{images: core.NewImages(core.FolderFS(ws.Root()))}
+	r := render.New(pl, nil, ws).WithLayouts(reg, s)
+
+	html := renderPage(t, r, "README.md", "---\nlayout: project\n---\n# P\n\n## The way through\n\n1. [Plan](docs/plan.md)\n2. [Build](docs/build.md)\n")
+	mustHave(t, html, `class="zl-project-logo" src="/_ws/logo.svg`, `data-path="docs/plan.md"`)
+	lacks(t, html, "zl-project-picture")
+	if strings.Count(html, "zl-done") != 1 || !strings.Contains(html, `<li class="zl-done">`) && !strings.Contains(html, `data-done=""`) {
+		t.Errorf("one done card:\n%s", html)
+	}
+	ordered(t, html, "zl-done", "docs/plan.md", "docs/build.md")
+
+	html = renderPage(t, r, "manual.md", "---\nlayout: manual\n---\n# M\n\nLead.\n\n## What it does\n\nA lamp.\n\n:::figure{src=front.svg alt=\"Front\" nonumber}\n1: light. 2: button.\n:::\n")
+	ordered(t, html, "zl-manual-cover", "<h1>M</h1>", "zl-manual-figure", "front.svg", `<ol class="zl-legend"><li value="1">light</li><li value="2">button</li></ol>`,
+		"Lead.", "zl-manual-contents", `class="zl-manual-section"`, "A lamp.")
+	if strings.Count(html, "front.svg") != 1 {
+		t.Errorf("the figure shows once:\n%s", html)
+	}
+	mustHave(t, layoutCSS(t, "project"), "li[data-done]", "li.zl-done", ".zl-project-logo")
+	mustHave(t, layoutCSS(t, "manual"), "ol.zl-legend", "counter(list-item)")
 }
 
 func TestCategories(t *testing.T) {
