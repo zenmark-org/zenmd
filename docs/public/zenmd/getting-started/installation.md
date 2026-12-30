@@ -141,13 +141,13 @@ a website. See [the command reference](../reference/cli.md#the-command-line-buil
 ## Build from source
 
 If you work on zenmd itself, install Go 1.26 or newer, Node 22.12 or newer and, on
-a Mac, the Xcode command line tools. `make setup` installs the rest: the Wails
+a Mac, the Xcode command line tools. `sh build/setup.sh` installs the rest: the Wails
 CLI, Task and the frontend's packages. When your terminal can't find them yet, it
 prints the command that fixes that.
 
 ```sh
 git clone https://github.com/zenmark-org/zenmd && cd zenmd
-make setup        # once; safe to run again
+sh build/setup.sh # once; later, task setup refreshes the tools
 task build        # the frontend, the runtime and bin/zenmd
 task install      # links zenmd into ~/.local/bin
 task package      # bin/Zenmark.app, for this Mac

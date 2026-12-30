@@ -19,7 +19,7 @@ The code is proprietary: [LICENSE](LICENSE) grants no right to use, copy, modify
 
 - Go 1.26 or newer (see `go.mod`).
 - Node 22.12 or newer, for the frontend and the browser runtime.
-- To build the Zenmark app: macOS 13 or newer with the Xcode command line tools, the Wails CLI and [Task](https://taskfile.dev). `make setup` installs the last two and the frontend's packages, and says what else is missing.
+- To build the Zenmark app: macOS 13 or newer with the Xcode command line tools, the Wails CLI and [Task](https://taskfile.dev). `sh build/setup.sh` installs the last two (later, `task setup`) and the frontend's packages, and says what else is missing.
 
 The command line tool `zenmd` alone needs no Wails and no cgo. On Linux the Go tests also need `libgtk-4-dev` and `libwebkitgtk-6.0-dev`, as `.github/workflows/ci.yml` installs them.
 

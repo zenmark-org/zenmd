@@ -9,7 +9,7 @@ import (
 	"testing"
 )
 
-// make setup (build/setup.sh), with stand-in commands on the PATH: nothing is
+// task setup (build/setup.sh), with stand-in commands on the PATH: nothing is
 // downloaded or installed.
 
 // setupPath makes a folder with only the given commands: a name with an empty
@@ -17,7 +17,7 @@ import (
 func setupPath(t *testing.T, cmds map[string]string) string {
 	t.Helper()
 	if runtime.GOOS == "windows" {
-		t.Skip("make setup is for macOS and Linux")
+		t.Skip("setup is for macOS and Linux")
 	}
 	dir := t.TempDir()
 	for _, name := range []string{"sh", "dirname", "awk", "find"} {

@@ -49,6 +49,7 @@ follows [Semantic Versioning](https://semver.org) (see docs/wiki/VERSIONING.md).
 - Zenmark for Windows: the app on WebView2, with the menu bar in the window, Ctrl shortcuts and labels, and one running app that opens what a second launch is given (packaging/windows, phase 2).
 
 ### Changed
+- The Makefile is gone: the iPhone and iPad builds are task ios:iphone, ios:iphone-max, ios:ipad and ios:device, and the build tools are refreshed with task setup (a fresh clone runs sh build/setup.sh once).
 - The Electronics blueprint's part renders have no shadow, and the Spec book blueprint is now called Specbook.
 
 ### Fixed

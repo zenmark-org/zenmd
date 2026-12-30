@@ -1,9 +1,9 @@
 #!/bin/bash
 # Builds an app of apps/ios and opens it in a simulator or on a connected iPhone or iPad
-# (specs/kit/ios). The Makefile calls it:
+# (specs/kit/ios). Taskfile.yml calls it:
 #
-#   make ios-iphone | ios-iphone-max | ios-ipad     # the newest such simulator of this Xcode
-#   make ios-device                                 # the connected iPhone or iPad
+#   task ios:iphone | ios:iphone-max | ios:ipad     # the newest such simulator of this Xcode
+#   task ios:device                                 # the connected iPhone or iPad
 #
 # Settings, on the command line or in the environment; none is written to the repository:
 #   APP=cookbook        the app, a folder here (default: zenmark)

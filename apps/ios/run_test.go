@@ -9,7 +9,7 @@ import (
 	"testing"
 )
 
-// make ios-iphone and the others (run.sh), with stand-in commands on the PATH: nothing is built, signed or
+// task ios:iphone and the others (run.sh), with stand-in commands on the PATH: nothing is built, signed or
 // installed. The stand-in build.sh fails, so each run ends after the choice of what to run on.
 
 const simulators = `== Devices ==

@@ -40,6 +40,38 @@ includes:
   windows: ./build/windows/Taskfile.yml
 
 tasks:
+  setup:
+    desc: Install or refresh the build tools (Wails CLI, Task, frontend packages); safe to run again
+    summary: |
+      Checks for Go, Node and a C toolchain, then installs the Wails CLI, Task and the frontend's packages.
+      On a fresh clone, before Task is installed, run sh build/setup.sh instead.
+    cmds:
+      - sh build/setup.sh
+
+  # The iPhone and iPad apps (apps/ios/run.sh). Settings: APP=cookbook, SIM="simulator name",
+  # DEVICE="device name or UDID", TEAM=, BUNDLE_ID=, e.g. task ios:device DEVICE="My iPad".
+  ios:iphone:
+    desc: Build the iOS app and open it in an iPhone Pro simulator
+    cmds: [apps/ios/run.sh iphone]
+    env: &ios-env
+      APP: '{{.APP}}'
+      SIM: '{{.SIM}}'
+      DEVICE: '{{.DEVICE}}'
+      TEAM: '{{.TEAM}}'
+      BUNDLE_ID: '{{.BUNDLE_ID}}'
+  ios:iphone-max:
+    desc: The same, in an iPhone Pro Max simulator
+    cmds: [apps/ios/run.sh iphone-max]
+    env: *ios-env
+  ios:ipad:
+    desc: The same, in an iPad simulator
+    cmds: [apps/ios/run.sh ipad]
+    env: *ios-env
+  ios:device:
+    desc: Build the iOS app, sign it, and open it on the connected iPhone or iPad
+    cmds: [apps/ios/run.sh device]
+    env: *ios-env
+
   build:
     summary: Builds the application
     cmds:

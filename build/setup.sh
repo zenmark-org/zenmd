@@ -3,7 +3,7 @@
 # toolchain, then installs the Wails CLI, Task and the frontend's packages.
 # Safe to run again: what is already there is kept. It never uses sudo and never
 # edits a shell profile; it prints the command instead.
-# Usage: make setup
+# Usage: sh build/setup.sh on a fresh clone, then task setup
 set -eu
 root="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$root"
@@ -11,7 +11,7 @@ cd "$root"
 os="$(uname -s)"
 case "$os" in
   Darwin|Linux) ;;
-  *) echo "make setup supports macOS and Linux, not $os." >&2; exit 1 ;;
+  *) echo "setup supports macOS and Linux, not $os." >&2; exit 1 ;;
 esac
 
 # 1. What this script does not install. Everything missing is listed at once.
@@ -46,7 +46,7 @@ elif ! node -e 'const [a, b] = process.versions.node.split(".").map(Number); pro
 fi
 
 if [ -n "$missing" ]; then
-  echo "Install these first, then run make setup again:$missing" >&2
+  echo "Install these first, then run sh build/setup.sh again:$missing" >&2
   exit 1
 fi
 
