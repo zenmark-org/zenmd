@@ -18,8 +18,8 @@ const on = "---\nplugins:\n  steps: {}\n  breadboard: {}\n---\n"
 
 type folder struct{ root string }
 
-func (f folder) Root() string                             { return f.root }
-func (f folder) Resolve(from, href string) workspace.Link { return workspace.Link{} }
+func (f folder) Root() string                                 { return f.root }
+func (f folder) ResolveLink(from, href string) workspace.Link { return workspace.Link{} }
 
 func setup(t *testing.T, files map[string]string) (*render.Renderer, folder) {
 	t.Helper()

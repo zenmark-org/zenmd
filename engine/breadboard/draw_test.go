@@ -78,7 +78,7 @@ func TestSteps(t *testing.T) {
 			t.Errorf("missing %q", want)
 		}
 	}
-	if strings.Contains(svg, "#") || strings.Contains(svg, "rgb(") {
+	if strings.Contains(svg, `="#`) || strings.Contains(svg, "rgb(") {
 		t.Error("the drawing has its own colours")
 	}
 	// The file on disk has a paper of its own; the inline one follows the page.

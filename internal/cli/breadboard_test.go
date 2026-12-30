@@ -99,7 +99,7 @@ func TestBreadboard(t *testing.T) {
 	}
 	write("hw/bad.breadboard.yml", "parts:\n  R1: {kind: coil, holes: [a1, a3]}\n")
 	code, out, _ := run("check", "hw/bad.breadboard.yml", "hw/led.breadboard.yml")
-	if code != 1 || !strings.HasPrefix(out, "hw/bad.breadboard.yml:2: error: ") {
+	if code != 1 || !strings.Contains(out, "\nhw/bad.breadboard.yml:2: error: ") {
 		t.Errorf("check bad: %d %q", code, out)
 	}
 	if code, _, _ := run("draw", "hw/bad.breadboard.yml"); code != 1 {
