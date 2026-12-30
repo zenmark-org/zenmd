@@ -1,6 +1,6 @@
 ---
 layout: spec
-status: specified
+status: done
 wave: 111
 depends-on: [engine/page-images, engine/page-query]
 owns:

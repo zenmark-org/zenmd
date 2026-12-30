@@ -1,6 +1,7 @@
 package bom
 
 import (
+	"fmt"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -65,7 +66,7 @@ func page(t *testing.T, root, name, src string) render.Page {
 	return p
 }
 
-func html(t *testing.T, root, attrs string) string {
+func body(t *testing.T, root, attrs string) string {
 	t.Helper()
 	return page(t, root, "docs/index.md", ":::bom"+attrs+"\n:::\n").HTML
 }
@@ -119,7 +120,7 @@ func TestManifest(t *testing.T) {
 
 func TestTable(t *testing.T) {
 	root := folder(t, base(map[string]string{"docs/wiki/parts/resistor.md": "# Resistor\n"}))
-	got := html(t, root, "")
+	got := body(t, root, "")
 	want(t, got, "zb-view-table")
 	tb := view(got, "zb-table")
 	want(t, tb,
@@ -140,13 +141,13 @@ func TestTable(t *testing.T) {
 
 	// No part has a cost: no column, no money in the totals.
 	root = folder(t, map[string]string{"hardware/parts.yml": "parts:\n  - {id: a, name: A}\n"})
-	got = html(t, root, "")
+	got = body(t, root, "")
 	not(t, got, ">Cost</th>", "0.00")
 	want(t, got, "Total: 1 part · 0 in hand", `data-refs=""`)
 
 	// An empty file and a missing one.
 	for _, files := range []map[string]string{{"hardware/parts.yml": ""}, {"a.md": "x"}} {
-		got = html(t, folder(t, files), "")
+		got = body(t, folder(t, files), "")
 		want(t, got, "No parts yet. Add them to hardware/parts.yml.")
 		not(t, got, "<table", "Total:", "zen-plugin-error")
 	}
@@ -154,7 +155,7 @@ func TestTable(t *testing.T) {
 
 func TestCards(t *testing.T) {
 	root := folder(t, base(map[string]string{"assets/images/parts/resistor.png": "png", "docs/wiki/parts/resistor.md": "# R\n"}))
-	got := html(t, root, "{view=cards}")
+	got := body(t, root, "{view=cards}")
 	want(t, got, "zb-view-cards")
 	c := view(got, "zb-cards")
 	want(t, c,
@@ -180,10 +181,10 @@ func TestCards(t *testing.T) {
 
 func TestNoSwitch(t *testing.T) {
 	root := folder(t, base(nil))
-	got := html(t, root, "")
+	got := body(t, root, "")
 	want(t, got, "zb-switchable", `class="zb-table"`, `class="zb-cards"`)
 	for _, v := range []string{"table", "cards"} {
-		got = html(t, root, "{view="+v+" switch=false}")
+		got = body(t, root, "{view="+v+" switch=false}")
 		not(t, got, "zb-switchable")
 		other := map[string]string{"table": "cards", "cards": "table"}[v]
 		not(t, got, `class="zb-`+other+`"`)
@@ -193,7 +194,7 @@ func TestNoSwitch(t *testing.T) {
 			t.Error("no script is needed")
 		}
 	}
-	if New().(plugins.ScriptFree).ScriptFree(html(t, root, "")) {
+	if New().(plugins.ScriptFree).ScriptFree(body(t, root, "")) {
 		t.Error("the switch needs the script")
 	}
 	// An unknown view warns and shows the table.
@@ -212,11 +213,11 @@ func TestSource(t *testing.T) {
 	if err := os.Symlink(filepath.Join(outside, "secret.yml"), filepath.Join(root, "link.yml")); err != nil {
 		t.Skip("no symlinks")
 	}
-	want(t, html(t, root, ""), `data-part="default"`)
-	want(t, html(t, root, "{src=near.csv}"), `data-part="near"`)
-	want(t, html(t, root, "{src=/cfg/list.yml}"), `data-part="fromcfg"`)
+	want(t, body(t, root, ""), `data-part="default"`)
+	want(t, body(t, root, "{src=near.csv}"), `data-part="near"`)
+	want(t, body(t, root, "{src=/cfg/list.yml}"), `data-part="fromcfg"`)
 	for _, src := range []string{"/link.yml", "../../secret.yml", "/notes.txt"} {
-		got := html(t, root, "{src="+src+"}")
+		got := body(t, root, "{src="+src+"}")
 		want(t, got, "zen-plugin-error")
 		not(t, got, `data-part="secret"`)
 	}
@@ -224,19 +225,19 @@ func TestSource(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(root, ".zenmd.yml"), []byte("plugins:\n  bom:\n    src: cfg/list.yml\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	want(t, html(t, root, ""), `data-part="fromcfg"`)
-	want(t, html(t, root, "{src=near.csv}"), `data-part="near"`)
+	want(t, body(t, root, ""), `data-part="fromcfg"`)
+	want(t, body(t, root, "{src=near.csv}"), `data-part="near"`)
 }
 
 func TestFilters(t *testing.T) {
 	root := folder(t, base(nil))
-	got := html(t, root, "{group=Electronics}")
+	got := body(t, root, "{group=Electronics}")
 	want(t, got, `data-part="resistor"`, `data-part="led"`, "Total: 2 parts · 1 in hand · €0.20")
 	not(t, got, `data-part="screw"`)
-	got = html(t, root, `{status="ordered, have"}`)
+	got = body(t, root, `{status="ordered, have"}`)
 	want(t, got, `data-part="resistor"`, `data-part="led"`)
 	not(t, got, `data-part="screw"`, `data-part="evil"`)
-	got = html(t, root, "{group=Nothing}")
+	got = body(t, root, "{group=Nothing}")
 	want(t, got, "No parts match.")
 	p := page(t, root, "a.md", ":::bom{status=lost colour=red}\n:::\n")
 	want(t, strings.Join(p.Warnings, "\n"), "lost", "colour")
@@ -259,14 +260,14 @@ func TestPictures(t *testing.T) {
 	if err := os.Symlink(filepath.Join(outside, "o.png"), filepath.Join(root, "assets/images/parts/linked.png")); err != nil {
 		t.Skip("no symlinks")
 	}
-	got := html(t, root, "{view=cards}")
+	got := body(t, root, "{view=cards}")
 	want(t, got, `src="/_ws/hardware/img/a%20b.png"`, `src="/_ws/assets/images/parts/ById.WEBP"`, `src="/_ws/assets/images/parts/two.jpg"`)
 	want(t, got, ">Climb</span>", ">Linked</span>", ">Text</span>")
 	not(t, got, "o.png", "linked.png", "parts.yml\"")
-	got = html(t, root, "{view=cards images=pics}")
+	got = body(t, root, "{view=cards images=pics}")
 	want(t, got, `src="/_ws/pics/byid.png"`)
 	not(t, got, "ById.WEBP")
-	not(t, html(t, root, "{view=cards images=../x}"), "ById.WEBP")
+	not(t, body(t, root, "{view=cards images=../x}"), "ById.WEBP")
 
 	probs := check(t, root, "a.md", ":::bom\n:::\n")
 	for _, s := range []string{"climb", "text"} {
@@ -291,10 +292,10 @@ func TestPages(t *testing.T) {
 	if err := os.Symlink(filepath.Join(outside, "o.md"), filepath.Join(root, "docs/wiki/parts/linked.md")); err != nil {
 		t.Skip("no symlinks")
 	}
-	got := html(t, root, "")
+	got := body(t, root, "")
 	want(t, got, `data-path="hardware/notes/own.md"`, `data-path="docs/wiki/parts/byid.md"`)
 	not(t, got, "nope.md", "o.md", "linked.md")
-	want(t, html(t, root, "{pages=p}"), `data-path="p/byid.md"`)
+	want(t, body(t, root, "{pages=p}"), `data-path="p/byid.md"`)
 	probs := check(t, root, "a.md", ":::bom\n:::\n")
 	for _, s := range []string{"gone", "climb"} {
 		if !has(probs, "warning", `page of "`+s+`"`) {
@@ -362,5 +363,19 @@ func TestAssets(t *testing.T) {
 	css, _ := fs.ReadFile(a.Assets(), "bom.css")
 	if m := regexp.MustCompile(`#[0-9a-fA-F]{3,8}\b|rgba?\(|hsla?\(`).Find(css); m != nil {
 		t.Errorf("colour %s", m)
+	}
+}
+
+func TestLargeAndOddPaths(t *testing.T) {
+	var sb strings.Builder
+	sb.WriteString("id,name,url,page\nodd,Odd,https://example.com/a?b=1&c=(2),my notes/a & b.md\n")
+	for i := range 1999 {
+		fmt.Fprintf(&sb, "p%d,Part %d,https://example.com/%d,\n", i, i, i)
+	}
+	root := folder(t, map[string]string{"hardware/parts.csv": sb.String(), "hardware/my notes/a & b.md": "# A\n"})
+	p := page(t, root, "docs/deep/index.md", ":::bom{src=/hardware/parts.csv}\n:::\n")
+	want(t, p.HTML, `data-path="hardware/my notes/a &amp; b.md"`, `href="https://example.com/a?b=1&amp;c=(2)"`, "Total: 2000 parts")
+	if len(p.Warnings) != 0 {
+		t.Errorf("warnings: %v", p.Warnings)
 	}
 }

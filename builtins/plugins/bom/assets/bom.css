@@ -1,0 +1,60 @@
+/* :::bom — only what is its own: the frames, the switch's choices and the type of the bar are the plugin kit's
+   (docs/wiki/PLUGIN-UI.md), the table is the table plugin's look and the cards are the menu planner's small cards.
+   Colours are tokens only; no animation. */
+.zb { margin: 1em 0; }
+.zb.zb-view-table > .zb-cards, .zb.zb-view-cards > .zb-table { display: none; }
+.zb-bar.zen-block { margin: 0 0 12px; }
+.zb-bar > .zen-block-head { align-items: center; }
+.zb-switch { display: flex; gap: 16px; font-weight: 400; }
+.zb-empty { color: var(--fg-muted); font: 13px/1.4 var(--font-ui); }
+.zb-total { margin: 8px 0 0; font: 600 14px/1.4 var(--font-ui); color: var(--fg); }
+
+/* The table: the table plugin's look. */
+.zb-group > .zen-block-body { padding: 8px 0 0; }
+.zb .zt-scroll { overflow-x: auto; }
+.zb .zen-block-body > .zen-table-tools { margin: 0 12px var(--space-1); }
+.zb-table table { width: 100%; margin: 0; border-collapse: collapse; font: 14px/1.4 var(--font-ui); color: var(--fg); }
+.zb-table caption { caption-side: top; padding: 0 12px 8px; text-align: left; color: var(--fg); font: 600 14px/1.4 var(--font-ui); }
+.zb-table th, .zb-table td { padding: 6px 12px; border: 0; border-bottom: 1px solid var(--rule); text-align: left; vertical-align: top; background: transparent; }
+.zb-table th { font-weight: 600; }
+.zb-table tbody tr:last-child > td { border-bottom: 0; }
+.zb-table td:first-child { white-space: nowrap; }
+.zb-table .zb-value, .zb-table .zb-supplier { display: block; color: var(--fg-muted); font-size: 13px; }
+.zb-ordered { margin-left: 4px; color: var(--fg-muted); font-size: 13px; }
+.zb-totals.zen-block-bar { margin: 0; color: var(--fg-muted); font-family: var(--font-ui); }
+
+/* The cards. */
+.zb-cards { font: 14px/1.4 var(--font-ui); color: var(--fg); }
+.zb-group-name { margin: 14px 0 6px; font-weight: 600; }
+.zb-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px; }
+.zb-card { display: flex; flex-direction: column; min-width: 0; overflow: hidden; border: 1px solid var(--rule); border-radius: var(--radius); }
+.zb a.zb-card { color: var(--fg); text-decoration: none; }
+.zb a.zb-card:hover { background: var(--bg-subtle); }
+.zb a.zb-card:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.zb-pic, .zb-noimg { display: block; aspect-ratio: 3 / 2; background: var(--bg-subtle); }
+.zb .zb-pic img { display: block; width: 100%; height: 100%; margin: 0; border-radius: 0; object-fit: cover; }
+.zb-noimg { display: flex; align-items: center; justify-content: center; padding: 8px 12px; overflow: hidden; text-align: center; font: 600 20px/1.25 var(--font-ui); overflow-wrap: anywhere; }
+.zb-text { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; padding: 10px 12px 12px; overflow-wrap: anywhere; }
+.zb-name { font-weight: 600; }
+.zb-cards .zb-value, .zb-refs { color: var(--fg-muted); font-size: 13px; }
+.zb-meta { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; }
+.zb-qty { padding: 0 6px; border: 1px solid var(--rule); border-radius: var(--radius); font: 600 12px/1.6 var(--font-ui); white-space: nowrap; }
+
+/* The status badge of plugins/specs (specs.css), which is only loaded on pages with a spec board. */
+.zb .zen-status { display: inline-flex; align-items: center; gap: 6px; box-sizing: border-box; padding: 0 8px 0 6px; border: 1px solid var(--rule); border-radius: var(--radius); background: transparent; color: var(--fg); font: 600 12px/1.6 var(--font-ui); white-space: nowrap; }
+.zb .zen-status::before { content: ""; flex: none; box-sizing: border-box; width: 9px; height: 9px; border-radius: 50%; border: 1.5px solid currentColor; background: transparent; }
+.zb .zen-status-specified::before { border-style: dashed; }
+.zb .zen-status-in-progress::before { background: linear-gradient(90deg, currentColor 50%, transparent 50%); }
+.zb .zen-status-done::before { background: currentColor; }
+
+@media (forced-colors: active) {
+  .zb .zen-status { border-color: CanvasText; }
+  .zb .zen-status-in-progress::before { background: transparent; border-style: double; border-width: 3px; }
+  .zb .zen-status-done::before { background: CanvasText; }
+}
+/* Print shows the view the page is on, without the switch. */
+@media print {
+  .zb-bar { display: none; }
+  .zb .zt-scroll { overflow: visible; }
+  .zb-card, .zb-table tr { break-inside: avoid; }
+}
