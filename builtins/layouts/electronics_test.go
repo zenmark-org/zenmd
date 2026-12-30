@@ -54,8 +54,8 @@ func electronicsRender(t *testing.T, path, src string) render.Page {
 	return p
 }
 
-// inOrder fails unless every part is in html, in this order.
-func inOrder(t *testing.T, html string, parts ...string) {
+// ordered is inOrder for parts that repeat: each is found after the one before.
+func ordered(t *testing.T, html string, parts ...string) {
 	t.Helper()
 	last := -1
 	for _, s := range parts {
@@ -120,7 +120,7 @@ func TestProjectLayout(t *testing.T) {
 	p := electronicsRender(t, "README.md", projectPage)
 	mustHave(t, p.HTML, `data-zen-layout="project"`, "<h1>My Project</h1>", `class="zl-project-picture" src="https://example.com/box.png"`,
 		`<span class="zen-status zen-status-in-progress">Building</span>`, "<dt>Next step</dt>", ">project page</a>", "<dt>Version</dt><dd>1.2</dd>")
-	inOrder(t, p.HTML, "zl-project-head", "<h1>My Project", "zl-project-intro", "One sentence", "blocks.png", "zl-project-facts",
+	ordered(t, p.HTML, "zl-project-head", "<h1>My Project", "zl-project-intro", "One sentence", "blocks.png", "zl-project-facts",
 		`class="zl-project-steps"`, ">The way through</h2>", "Plan:", "Solder the main board.",
 		`class="zl-project-section"`, ">Folders</h2>", `class="zl-project-section"`, ">Commands</h2>")
 	if noVer(p.Assets.CSS) != "/_layouts/project/project.css" || len(p.Assets.JS) != 0 {
@@ -191,15 +191,24 @@ Keep spares.
 | 1 | LED |
 `
 
+// The template's own output: the page's sanitiser must also let data-part through (engine/render, the lead's).
+func TestPartID(t *testing.T) {
+	r, err := loadElectronics(t, "part").Apply(core.Input{Title: "T", Frontmatter: map[string]any{"id": "r-330"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	mustHave(t, r.HTML, `<article class="zl-part" data-part="r-330">`)
+}
+
 func TestPartLayout(t *testing.T) {
 	p := electronicsRender(t, "docs/wiki/parts/r.md", partPage)
-	mustHave(t, p.HTML, `data-zen-layout="part"`, `data-part="r-330"`, `class="zl-part-picture" src="https://example.com/r.jpg"`,
+	mustHave(t, p.HTML, `data-zen-layout="part"`, `class="zl-part-picture" src="https://example.com/r.jpg"`,
 		"<th scope=\"row\">Value</th><td>330 Ω</td>", "<th scope=\"row\">Package</th><td>0805</td>",
 		"<th scope=\"row\">Refs</th><td>R1, R2</td>", "<th scope=\"row\">Qty</th><td>2</td>",
 		`href="https://example.com/ds.pdf" data-zen-link="external" rel="noopener noreferrer">Datasheet</a>`,
 		`href="https://example.com/buy" data-zen-link="external" rel="noopener noreferrer">Mouser</a>`)
 	// Pins right under the head; the rest in the page's order.
-	inOrder(t, p.HTML, "zl-part-head", "<h1>Resistor", "Limits the LED", "zl-part-facts", `class="zl-part-pins"`, ">Pins</h2>",
+	ordered(t, p.HTML, "zl-part-head", "<h1>Resistor", "Limits the LED", "zl-part-facts", `class="zl-part-pins"`, ">Pins</h2>",
 		`class="zl-part-used"`, `class="zl-part-test"`, "Read about 330.", `class="zl-part-section"`, "Keep spares.")
 	if strings.Count(p.HTML, ">Pins</h2>") != 1 {
 		t.Errorf("pins show once:\n%s", p.HTML)
@@ -225,7 +234,7 @@ func TestPartLayout(t *testing.T) {
 	mustHave(t, p.HTML, "&lt;b&gt;x", "&lt;i&gt;y")
 
 	p = electronicsRender(t, "r.md", "---\nlayout: { name: part, pins: Picioare, test: Probă, used: Folosit }\n---\n# T\n\n## Folosit\n\n- a\n\n## Probă\n\n1. b\n\n## Picioare\n\nc\n")
-	inOrder(t, p.HTML, `class="zl-part-pins"`, `class="zl-part-used"`, `class="zl-part-test"`)
+	ordered(t, p.HTML, `class="zl-part-pins"`, `class="zl-part-used"`, `class="zl-part-test"`)
 	mustHave(t, layoutCSS(t, "part"), ".zl-part-test > ol", "li::marker", "@media print")
 }
 
@@ -261,7 +270,7 @@ func TestManualLayout(t *testing.T) {
 	p := electronicsRender(t, "docs/public/manual/manual.md", manualPage)
 	mustHave(t, p.HTML, `data-zen-layout="manual"`, "zl-manual-paged", `class="zl-manual-cover"`, "<h1>My Project: manual</h1>",
 		`aria-label="Contents"`, "1: light. 2: button.", "<th></th>")
-	inOrder(t, p.HTML, "zl-manual-cover", "For the person", "zl-manual-contents", `href="#what-it-does"`, `href="#use"`, `href="#facts"`,
+	ordered(t, p.HTML, "zl-manual-cover", "For the person", "zl-manual-contents", `href="#what-it-does"`, `href="#use"`, `href="#facts"`,
 		`class="zl-manual-section"`, `id="what-it-does"`, `class="zl-manual-section"`, `id="use"`, `class="zl-manual-section"`, `id="facts"`)
 	lacks(t, p.HTML, "zl-manual-picture")
 	if noVer(p.Assets.JS) != "" || !strings.Contains(noVer(p.Assets.CSS), "/_layouts/manual/manual.css") {
@@ -275,7 +284,7 @@ func TestManualLayout(t *testing.T) {
 	// A page that starts with a section has a cover with the title only.
 	p = electronicsRender(t, "m.md", "---\nlayout: manual\n---\n## Start\n\nPlug it in.\n")
 	lacks(t, p.HTML, "zl-manual-intro", "zl-manual-picture")
-	inOrder(t, p.HTML, "zl-manual-cover", "zl-manual-contents", `class="zl-manual-section"`, "Plug it in.")
+	ordered(t, p.HTML, "zl-manual-cover", "zl-manual-contents", `class="zl-manual-section"`, "Plug it in.")
 
 	css := layoutCSS(t, "manual")
 	mustHave(t, css, "break-after: page", ".zl-manual-paged .zl-manual-section { break-before: page", "counter(zl-manual)",

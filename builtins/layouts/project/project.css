@@ -1,0 +1,108 @@
+/* project layout: title and picture, lead, a line of facts, the main drawing, then the way through as cards
+   (the landing layout's) and the other sections at the wide width. The status badge is the specs plugin's.
+   Tokens only, no motion. */
+[data-zen-layout="project"] .zl-project-pane { container-type: inline-size; }
+[data-zen-layout="project"] .zl-project { padding: var(--space-6) var(--space-6) 96px; box-sizing: border-box; }
+
+/* The head, in the order shown: title, lead, facts, then the rest of what comes before the first heading (the
+   drawing). The intro's parts are placed one by one. */
+[data-zen-layout="project"] .zl-project-head { display: flex; flex-direction: column; }
+[data-zen-layout="project"] .zl-project-title { display: flex; align-items: center; gap: var(--space-5); margin: 0 0 var(--space-4); }
+[data-zen-layout="project"] .zl-project-picture {
+  flex: none;
+  width: 96px;
+  height: 96px;
+  margin: 0;
+  object-fit: cover;
+  border-radius: var(--radius);
+  background: var(--bg-subtle);
+}
+[data-zen-layout="project"] .zl-project-title h1 { min-width: 0; margin: 0; padding: 0; border: 0; font-size: 2.5rem; line-height: 1.15; overflow-wrap: anywhere; }
+[data-zen-layout="project"] .zl-project-intro { display: contents; }
+[data-zen-layout="project"] .zl-project-intro > * { order: 3; min-width: 0; }
+/* The title is shown above; the page's own first heading would repeat it. */
+[data-zen-layout="project"] .zl-project-intro > h1 { display: none; }
+[data-zen-layout="project"] .zl-project-intro > p:first-of-type { order: 1; max-width: 68ch; margin: 0 0 var(--space-4); font-size: 1.2em; line-height: 1.5; }
+/* The drawing or picture, across the page. */
+[data-zen-layout="project"] .zl-project-intro > [data-zen-plugin],
+[data-zen-layout="project"] .zl-project-intro > p > img:only-child:not([width]),
+[data-zen-layout="project"] .zl-project-intro > p > svg:only-child { display: block; width: 100%; max-width: 100%; height: auto; }
+[data-zen-layout="project"] .zl-project-intro figure img:not([width]),
+[data-zen-layout="project"] .zl-project-intro [data-zen-plugin] > svg { width: 100%; height: auto; }
+
+[data-zen-layout="project"] .zl-project-facts {
+  order: 2;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3) var(--space-6);
+  margin: 0 0 var(--space-5);
+  padding-bottom: var(--space-4);
+  border-bottom: 1px solid var(--rule);
+  font: 14px/1.5 var(--font-ui);
+}
+[data-zen-layout="project"] .zl-project-facts > div { min-width: 0; max-width: 100%; }
+[data-zen-layout="project"] .zl-project-facts dt {
+  margin: 0 0 2px;
+  color: var(--fg-muted);
+  font-size: 11px;
+  font-weight: 400;
+  letter-spacing: .06em;
+  text-transform: uppercase;
+}
+[data-zen-layout="project"] .zl-project-facts dd { margin: 0; overflow-wrap: anywhere; }
+[data-zen-layout="project"] .zl-project-facts dd p { max-width: 68ch; margin: 0; }
+
+/* The way through: the list's numbers on cards, the bold words an item starts with as the card's title. */
+[data-zen-layout="project"] .zl-project-steps > ol {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+[data-zen-layout="project"] .zl-project-steps > ol > li {
+  min-width: 0;
+  margin: 0;
+  padding: var(--space-4) var(--space-5);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius);
+  overflow-wrap: anywhere;
+}
+[data-zen-layout="project"] .zl-project-steps > ol > li::before {
+  content: counter(list-item);
+  display: block;
+  margin-bottom: var(--space-2);
+  color: var(--fg-muted);
+  font: 600 1.5rem/1 var(--font-ui);
+}
+[data-zen-layout="project"] .zl-project-steps > ol > li > strong:first-child,
+[data-zen-layout="project"] .zl-project-steps > ol > li > p:first-child > strong:first-child { display: block; margin-bottom: var(--space-1); }
+[data-zen-layout="project"] .zl-project-steps > ol > li > :last-child { margin-bottom: 0; }
+
+@container (min-width: 480px) {
+  [data-zen-layout="project"] .zl-project-steps > ol { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@container (min-width: 760px) {
+  [data-zen-layout="project"] .zl-project-steps > ol { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@container (min-width: 1040px) {
+  [data-zen-layout="project"] .zl-project-steps > ol { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+[data-zen-layout="project"] .zl-project-section table { display: table; width: 100%; }
+[data-zen-layout="project"] .zl-project-section td { overflow-wrap: anywhere; }
+@container (max-width: 600px) {
+  [data-zen-layout="project"] .zl-project { padding: var(--space-4) var(--space-4) 64px; }
+  [data-zen-layout="project"] .zl-project-title h1 { font-size: 2rem; }
+  [data-zen-layout="project"] .zl-project-picture { width: 64px; height: 64px; }
+  [data-zen-layout="project"] .zl-project-section table { display: block; overflow-x: auto; }
+}
+@media print {
+  /* A size container has no width of its own, and the printed page sizes itself by its content. */
+  [data-zen-layout="project"] .zl-project-pane { container-type: normal; }
+  [data-zen-layout="project"] .zl-project { padding: 0; }
+  [data-zen-layout="project"] .zl-project-title h1 { font-size: 1.75rem; }
+  [data-zen-layout="project"] .zl-project-head .zl-project-title { break-after: avoid; }
+  [data-zen-layout="project"] .zl-project-steps > ol { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  [data-zen-layout="project"] .zl-project-steps > ol > li { break-inside: avoid; }
+}

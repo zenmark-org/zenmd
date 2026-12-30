@@ -1,0 +1,42 @@
+id: part
+version: 0.1.0
+description: "One component of a hardware project: its picture and facts, its pins, how to test it and where it is used"
+category: pages
+template: layout.html
+css: [part.css]
+fields:
+  value:     { type: string, description: "Its value, such as 330 Ω" }
+  package:   { type: string, description: "Its package, such as 0805" }
+  refs:      { type: list, description: "Its references on the schematic, such as R1" }
+  qty:       { type: int, description: "How many one build takes" }
+  datasheet: { type: string, description: "The http or https address of its datasheet" }
+  supplier:  { type: string, description: "Who sells it" }
+  url:       { type: string, description: "The http or https address to buy it at" }
+  image:     { type: image, description: "A picture of the part; without it, the page's picture in assets/images" }
+  id:        { type: string, description: "Its id in the parts list" }
+options:
+  pins: { type: string, default: "Pins", description: "The heading of the section shown right under the head" }
+  test: { type: string, default: "Test it", description: "The heading of the section shown as numbered blocks" }
+  used: { type: string, default: "Where it is used", description: "The heading of the list of pages that use it" }
+structure:
+  fields:
+    value:     { type: string }
+    package:   { type: string }
+    refs:      { type: list }
+    qty:       { type: int }
+    datasheet: { type: string }
+    supplier:  { type: string }
+    url:       { type: string }
+    image:     { type: image }
+    id:        { type: string }
+  body:
+    - heading: { level: 1, count: 1, severity: suggestion }
+  rules:
+    image-alt: true
+help:
+  summary: "One component: picture and facts beside the title, then Pins (pinout or table), Test it as numbered blocks, Where it is used and other sections. Frontmatter: value, package, refs (list), qty, datasheet and url (http or https), supplier, image, id (its parts list id). Options: pins, test and used, the headings in another language."
+  snippets:
+    - title: A part
+      markdown: "---\nlayout: part\nvalue: 330 Ω\nrefs: [R1]\nqty: 1\n---\n# Resistor 330 Ω\n\nLimits the LED's current.\n\n## Pins\n\n| Pin | Goes to |\n|---|---|\n| 1 | LED |\n\n## Test it\n\n1. Set the multimeter to Ω.\n2. Read about 330.\n"
+    - title: A part in another language
+      markdown: "---\nlayout: part\nlayoutOptions: { pins: Picioare, test: Probă, used: Folosit în }\nvalue: 5 mm\n---\n# LED\n\nLumina.\n\n## Probă\n\n1. Pune-l pe breadboard.\n"

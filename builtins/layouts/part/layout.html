@@ -1,0 +1,36 @@
+{{- $value := .Field "value"}}{{$package := .Field "package"}}{{$refs := .Field "refs"}}{{$qty := .Field "qty"}}
+{{- $supplier := .Field "supplier"}}{{$sheet := ""}}{{$buy := ""}}
+{{- /* Only http and https addresses become links. */}}
+{{- with .Field "datasheet"}}{{$l := lower .}}{{if or (and (gt (len $l) 7) (eq (slice $l 0 7) "http://")) (and (gt (len $l) 8) (eq (slice $l 0 8) "https://"))}}{{$sheet = .}}{{end}}{{end}}
+{{- with .Field "url"}}{{$l := lower .}}{{if or (and (gt (len $l) 7) (eq (slice $l 0 7) "http://")) (and (gt (len $l) 8) (eq (slice $l 0 8) "https://"))}}{{$buy = .}}{{end}}{{end}}
+{{- $pins := lower (.Option "pins")}}{{$test := lower (.Option "test")}}{{$used := lower (.Option "used")}}
+{{- $picture := .Field "image"}}{{if not $picture}}{{$picture = .Image}}{{end}}
+{{- $sections := .Sections}}{{$intro := false}}
+{{- range $i, $s := $sections}}{{if and (eq $i 0) (not $s.Text)}}{{$intro = true}}{{end}}{{end -}}
+<div class="zl-part-pane">
+<article class="zl-part"{{with .Field "id"}} data-part="{{.}}"{{end}}>
+  <header class="zl-part-head">
+    {{with $picture}}<img class="zl-part-picture" src="{{.}}" alt="">{{end}}
+    <div class="zl-part-about">
+      <h1>{{.Title}}</h1>
+      {{if $intro}}<div class="zl-part-intro">{{(index $sections 0).HTML}}</div>{{end}}
+      {{if or $value $package $refs $qty $sheet $supplier $buy}}
+      <table class="zl-part-facts"><tbody>
+        {{with $value}}<tr><th scope="row">Value</th><td>{{.}}</td></tr>{{end}}
+        {{with $package}}<tr><th scope="row">Package</th><td>{{.}}</td></tr>{{end}}
+        {{with $refs}}<tr><th scope="row">Refs</th><td>{{join . ", "}}</td></tr>{{end}}
+        {{with $qty}}<tr><th scope="row">Qty</th><td>{{.}}</td></tr>{{end}}
+        {{with $sheet}}<tr><th scope="row">Datasheet</th><td><a href="{{.}}" data-zen-link="external" rel="noopener noreferrer">Datasheet</a></td></tr>{{end}}
+        {{if or $supplier $buy}}<tr><th scope="row">Supplier</th><td>{{if $buy}}<a href="{{$buy}}" data-zen-link="external" rel="noopener noreferrer">{{or $supplier "Supplier page"}}</a>{{else}}{{$supplier}}{{end}}</td></tr>{{end}}
+      </tbody></table>
+      {{end}}
+    </div>
+  </header>
+  {{range $i, $s := $sections}}{{if and $s.Text (eq (lower $s.Text) $pins)}}
+  <div class="zl-part-pins">{{$s.HTML}}</div>
+  {{end}}{{end}}
+  {{range $i, $s := $sections}}{{if not (or (and $intro (eq $i 0)) (and $s.Text (eq (lower $s.Text) $pins)))}}
+  <div class="{{if and $s.Text (eq (lower $s.Text) $test)}}zl-part-test{{else if and $s.Text (eq (lower $s.Text) $used)}}zl-part-used{{else}}zl-part-section{{end}}">{{$s.HTML}}</div>
+  {{end}}{{end}}
+</article>
+</div>
