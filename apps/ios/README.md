@@ -36,6 +36,20 @@ did not let it use your key: unlock the Mac and run it again.
 4. Choose the scheme and your iPhone, and Run. Product ▸ Test runs the tests and measurements;
    lines start with `TRIAL`.
 
+## Read a git repository on the iPad
+
+The official GitHub app cannot clone. Use a git client that shows its folders in Files, such as Working Copy (cloning and
+pulling are free):
+
+1. In Working Copy, clone the repository.
+2. Make it visible in Files. Either switch on **Working Copy** under Locations (Files, **Browse**, **…** › **Edit**), or, if it
+   does not appear there, open the repository in Working Copy and use **Setup Folder Sync** to link it to a folder in
+   **On My iPad**.
+3. In Zenmark, **Open a Folder** and pick the repository (or the linked folder). Zenmark opens it again at every start.
+
+Zenmark reads a copy of the folder, brought up to date each time it opens it. After a pull, open the page again to see the
+new text. Without a git client, a folder in iCloud Drive kept up to date from the Mac works too.
+
 ## Add an app
 
 1. Make `apps/ios/<app>/` with an `app-assembly.yml` (`app: <app>`, `platform: ios`).
