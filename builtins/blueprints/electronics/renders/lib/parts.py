@@ -53,11 +53,14 @@ def cylinder(radius, length, location, mat, axis="z", sides=32):
     half = length / 2
     ring = [(math.cos(a) * radius, math.sin(a) * radius)
             for a in (2 * math.pi * i / sides for i in range(sides))]
-    verts = [(x, y, -half) for x, y in ring] + [(x, y, half) for x, y in ring]
+    # The ends have their own vertices, so the round side can be smooth and the ends stay flat.
+    verts = [(x, y, z) for z in (-half, half, -half, half) for x, y in ring]
     faces = [(i, (i + 1) % sides, (i + 1) % sides + sides, i + sides) for i in range(sides)]
-    faces += [tuple(range(sides - 1, -1, -1)), tuple(range(sides, 2 * sides))]
+    faces += [tuple(range(3 * sides - 1, 2 * sides - 1, -1)), tuple(range(3 * sides, 4 * sides))]
     mesh = bpy.data.meshes.new("cylinder")
     mesh.from_pydata(verts, [], faces)
+    for face in mesh.polygons[:sides]:
+        face.use_smooth = True
     mesh.update()
     obj = add("cylinder", mesh, mat, location)
     obj.rotation_euler = {"x": (0, math.pi / 2, 0), "y": (math.pi / 2, 0, 0), "z": (0, 0, 0)}[axis]
@@ -82,6 +85,8 @@ def dome(radius, location, mat, sides=32, rings=10):
     faces += [((rings - 1) * sides + i, (rings - 1) * sides + (i + 1) % sides, top) for i in range(sides)]
     mesh = bpy.data.meshes.new("dome")
     mesh.from_pydata(verts, [], faces)
+    for face in mesh.polygons:
+        face.use_smooth = True
     mesh.update()
     return add("dome", mesh, mat, location)
 
@@ -102,7 +107,8 @@ def resistor(ohms):
     for end in (-3.15, 3.15):
         cylinder(1.25, 0.8, (end, 0, height), body, axis="x")
     for i, (at, colour) in enumerate(zip((-2.0, -0.8, 0.4, 2.0), band_colours(ohms))):
-        cylinder(1.19, 0.55, (at, 0, height), material(f"band {i}", colour), axis="x")
+        metal = 1.0 if colour in (GOLD, SILVER) else 0.0  # the tolerance band is metallic paint
+        cylinder(1.19, 0.55, (at, 0, height), material(f"band {i}", colour, roughness=0.35, metallic=metal), axis="x")
     wire = material("leg", SILVER, roughness=0.3, metallic=1.0)
     for side in (-1, 1):
         cylinder(0.3, 2.8, (side * 4.9, 0, height), wire, axis="x")
