@@ -1,0 +1,7 @@
+/* breadboard: the drawing only. The frame, controls and type of a block are the plugin kit's and steps'
+   (docs/wiki/PLUGIN-UI.md). The drawing uses currentColor, so it follows the text; what is filled with the
+   page's background is marked data-paper. Wire and LED colours are content, set in the drawing itself. */
+.zen-breadboard { padding: var(--space-3, 12px); }
+svg[data-breadboard] { display: block; max-width: 100%; height: auto; margin: 0 auto; color: var(--fg); }
+svg[data-breadboard] text { font-family: var(--font-ui); }
+svg[data-breadboard] [data-paper] { fill: var(--bg); }

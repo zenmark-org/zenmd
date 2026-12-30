@@ -1,6 +1,6 @@
 ---
 layout: spec
-status: specified
+status: done
 wave: 111
 depends-on: [plugins/build-steps, plugins/steps-svg-files, plugins/diagrams]
 owns:
