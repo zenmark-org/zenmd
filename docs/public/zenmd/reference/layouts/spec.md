@@ -7,7 +7,7 @@ needs.
 
 ## Turn it on
 
-Write `layout: spec` in a page's frontmatter. The Spec book blueprint and
+Write `layout: spec` in a page's frontmatter. The Specbook blueprint and
 New Page › Spec do it for you. See [Layouts](index.md#turn-a-layout-on).
 
 ## Fields

@@ -90,12 +90,13 @@ def camera(centre, radius, aspect):
 
 
 def floor(centre, radius, z, transparent):
-    """For part cards a floor that only catches the shadow; else a seamless grey backdrop."""
-    size = radius * 40
-    plane = parts.box((size, size, 0.1), (centre.x, centre.y, z - 0.06),
-                      parts.material("backdrop", (0.75, 0.75, 0.75), roughness=0.9))
+    """A seamless grey backdrop for covers. Part cards have none: no floor and no shadow,
+    so the part stands on the card by itself."""
     if transparent:
-        plane.is_shadow_catcher = True
+        return
+    size = radius * 40
+    parts.box((size, size, 0.1), (centre.x, centre.y, z - 0.06),
+              parts.material("backdrop", (0.75, 0.75, 0.75), roughness=0.9))
 
 
 def render(build, aspect=1.0, transparent=True):

@@ -63,7 +63,7 @@ func frontmatter(t *testing.T, src string) map[string]any {
 
 func TestSpecbookManifest(t *testing.T) {
 	tp := specbookTemplate(t)
-	if tp.ID != "specbook" || tp.Name != "Spec book" || tp.Order != 40 {
+	if tp.ID != "specbook" || tp.Name != "Specbook" || tp.Order != 40 {
 		t.Errorf("id %q name %q order %d", tp.ID, tp.Name, tp.Order)
 	}
 	if want := "Specs for planned work: a status board, waves, rules for agents and a spec template"; tp.Description != want {

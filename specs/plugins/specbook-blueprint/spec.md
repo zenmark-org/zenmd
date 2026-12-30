@@ -11,7 +11,7 @@
 
 ## Purpose
 
-New Site › Spec book (`zenmd init site --specbook`) sets up a folder for
+New Site › Specbook (`zenmd init site --specbook`) sets up a folder for
 planning work as specs, the way this repository is built:
 - a home page with the status board and the waves;
 - the rules every agent follows;
@@ -23,7 +23,7 @@ A how-to explains the flow, from spec to wave to review to merge.
 ## Behaviour
 
 1. **The blueprint.** `builtins/blueprints/specbook/blueprint.yml` has:
-   - id `specbook`, name "Spec book", and the description "Specs for
+   - id `specbook`, name "Specbook", and the description "Specs for
      planned work: a status board, waves, rules for agents and a spec
      template";
    - `order: 40`;

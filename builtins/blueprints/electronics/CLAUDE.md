@@ -72,7 +72,7 @@ They use Zenmark's `course` layout: every H2 is a step, and the reader ticks its
 
 Blender 4 or later (checked with 5.3) makes realistic pictures from small Python scripts.
 
-- **One script per picture:** `renders/<name>.py`. It uses `renders/lib/studio.py` (a clean scene: seamless light grey backdrop, soft three-light setup, camera at a three-quarter view, Cycles on the CPU, a fixed seed, a transparent background for part cards) and `renders/lib/parts.py` (simple models at real size: a resistor with colour bands from its value, a 5 mm LED in a colour, a tactile button, a board of a given size with header pins, a breadboard).
+- **One script per picture:** `renders/<name>.py`. It uses `renders/lib/studio.py` (a clean scene: seamless light grey backdrop, soft three-light setup, camera at a three-quarter view, Cycles on the CPU, a fixed seed, a transparent background with no shadow for part cards) and `renders/lib/parts.py` (simple models at real size: a resistor with colour bands from its value, a 5 mm LED in a colour, a tactile button, a board of a given size with header pins, a breadboard).
 - **Build models from these helpers** with real sizes in millimetres. Add a helper to `renders/lib/parts.py` when one is missing. Models are never downloaded.
 - **Run** `make renders` (all) or `make renders/<name>`. Each calls `blender --background --factory-startup --python renders/<name>.py -- --out <png> --size 1200 --samples 64`.
 - **Size:** part cards are square, 1:1; covers and the manual's front are 2:1 (name those scripts `cover-…` or `manual-…`).
