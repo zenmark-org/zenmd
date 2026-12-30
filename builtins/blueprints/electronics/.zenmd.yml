@@ -1,0 +1,36 @@
+# Zenmark settings for this folder. A page's frontmatter overrides them. zenmd reads them too.
+version: 1
+
+# The first match wins.
+layouts:
+  "README.md": project
+  "docs/**/index.md": landing           # every docs folder has one
+  "docs/public/how-to/**": course       # one step at a time, with checklists
+  "docs/public/manual/manual.md": manual
+  "docs/plan/specs/**/spec.md": spec
+  "docs/wiki/parts/**": part
+  "docs/plan/**": wide
+  "docs/wiki/**": wide
+
+# New Page in these folders starts from the template, with every section in place.
+templates:
+  "docs/plan/specs/**": spec
+  "docs/wiki/parts/**": part
+  "docs/public/how-to/test-parts/**": bench-test
+
+plugins:
+  specs: { root: docs/plan/specs }      # the spec board and its checks
+  steps: {}                             # drawings built up one part at a time
+  lini: {}                              # diagrams
+  bom: { src: hardware/parts.yml, images: docs/public/assets/parts, pages: docs/wiki/parts }
+  pinout: {}
+  measure: {}                           # test logs that check themselves
+  breadboard: {}
+  check: {}                             # checklists
+  figure: {}
+
+check:
+  links: true
+
+export:
+  lini: browser                         # not fixed images, so step-by-step Lini drawings can play

@@ -1,0 +1,7 @@
+// What connects to what
+{ layout: grid; columns: repeat(3); gap: 40 80; }
+|box#usb| "USB-C\n5 V" { cell: 1 1; fill: --rose-wash; stroke: --rose-ink; }
+|box#mcu| "Controller" { cell: 2 1; fill: --sky-wash; stroke: --sky-ink; }
+|box#out| "Output" { cell: 3 1; fill: --amber-wash; stroke: --amber-ink; }
+usb -> mcu "power"
+mcu -> out

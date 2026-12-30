@@ -1,0 +1,22 @@
+board: full
+controller:
+  name: >-
+    {{controller}}
+  from: 1
+  pins:
+    c: {3: RST, 4: 3V3, 5: IO0, 6: GND, 7: IO17, 8: IO18, 9: IO14, 10: IO12, 11: IO6, 12: IO5, 13: IO36, 14: IO35, 15: IO37, 16: RX, 17: TX, 18: LDO2}
+    i: {7: VBAT, 8: EN, 9: 5V, 10: IO11, 11: IO10, 12: IO7, 13: IO3, 14: IO1, 15: IO38, 16: IO33, 17: IO9, 18: IO8}
+parts:
+  R1: { kind: resistor, value: 330 Ω, holes: [b26, b30] }
+  D1: { kind: led, colour: red, holes: [c30, c31] }
+  S1: { kind: button, holes: [e40, f42] }
+wires:
+  "1": { from: a6, to: "B-:6", colour: black, does: Ground to the bottom − rail }
+  "2": { from: b9, to: a26, colour: green, does: IO14 to the resistor }
+  "3": { from: a31, to: "B-:31", colour: black, does: LED short leg (−) to ground }
+  "4": { from: b7, to: a40, colour: blue, does: IO17 to the button }
+  "5": { from: a42, to: "B-:42", colour: black, does: Button to ground }
+steps:
+  - { caption: The controller and its ground wire, show: [board, "1"] }
+  - { caption: The LED and its resistor, show: [R1, D1, "2", "3"] }
+  - { caption: The button, show: [S1, "4", "5"] }

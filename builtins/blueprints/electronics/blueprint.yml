@@ -1,0 +1,200 @@
+id: electronics
+name: Electronics project
+description: "A hardware project: plan and specs, parts with pictures, breadboards step by step, tests that check themselves, a manual, and agent instructions"
+version: 1.0.0
+order: 60
+requires:
+  layouts: [project, part, manual, landing, course, docs, spec, wide]
+  plugins: [specs, steps, lini, bom, pinout, measure, breadboard, check, figure, codeblock]
+ask:
+  title:      { label: Project title, default: "{{folder}}" }
+  author:     { label: Author, default: "{{user}}" }
+  controller: { label: Controller board, default: "ESP32-S3 board" }
+  examples:   { label: "Include the button lamp example", type: boolean, default: true }
+ignore: [".DS_Store"]
+# The files of _examples/ are copied over the project only with the example.
+overlays: { examples: _examples }
+home:
+  file: README.md
+  title: "{{title}}"
+  template: project-home
+templates: [project-home, part, bench-test, manual, spec, section-index]
+sections:
+  - id: firmware
+    title: Firmware specs
+    folder: docs/plan/specs/firmware
+    order: title
+    index: { tagline: "What runs on the board: add a spec in <name>/spec.md, and see it on the plan" }
+    pages:
+      - file: button-lamp/spec.md
+        title: Button lamp
+        when: examples
+        template: spec
+        set: { status: in-progress, wave: "1", depends-on: "[]", owns: '["firmware/**"]', target: 0.1.0, branch: feature/firmware-button-lamp }
+        body: |
+          # {{title}}
+
+          ## Purpose
+
+          One button turns the light on and off. Copy this spec, then replace it.
+
+          ## Behaviour
+
+          1. The light is off after power-on.
+          2. One press toggles the light.
+          3. A bouncing contact counts as one press.
+
+          ## Architecture
+
+          The main loop reads the button and sets the LED. The debounce is plain C++, so it is tested without a board.
+
+          ## Interfaces
+
+          - `bool Debounce::pressed(bool contact, long long now_ms)`: true once per press
+          - Log: `EVENT boot`, `EVENT led on=0` and `on=1`
+          - Pins: the LED and the button, as on the project page
+
+          ## Tests
+
+          | # | Behaviour | Test |
+          |---|---|---|
+          | 1 | Off after power-on | By hand: plug in USB, the light stays off |
+          | 2 | One press toggles | A simulator scenario in `firmware/` |
+          | 3 | A bounce is one press | A test of the debounce in `firmware/` |
+
+          ## UI
+
+          One button, one light. No other feedback.
+
+          ## Security
+
+          None: no network and no stored data.
+
+          ## Notes
+
+          - **Out of scope:** dimming, sleep.
+          - **Not checked yet:** test 1, on a real board.
+
+          ## Prompt
+
+          > Implement `docs/plan/specs/firmware/button-lamp/spec.md`, following `docs/plan/rules.md` and `CLAUDE.md`. Change only the paths the spec owns.
+          >
+          > Write the tests first.
+          >
+          > Report what you built, the test results, and what you could not check.
+  - id: hardware
+    title: Hardware specs
+    folder: docs/plan/specs/hardware
+    order: title
+    index: { tagline: "The circuit and the main board: add a spec in <name>/spec.md, and see it on the plan" }
+    pages:
+      - file: main-board/spec.md
+        title: Main board
+        when: examples
+        template: spec
+        set: { status: draft, wave: "2", depends-on: "[firmware/button-lamp]", owns: '["hardware/**"]', target: 0.1.0, branch: feature/hardware-main-board }
+        body: |
+          # {{title}}
+
+          ## Purpose
+
+          The breadboard circuit, soldered onto one board.
+
+          ## Behaviour
+
+          1. It works the same as the breadboard.
+          2. Power and ground are never shorted.
+
+          ## Architecture
+
+          Parts sit in the same order as on the breadboard, with the controller in sockets. The layouts are in `hardware/breadboard/`.
+
+          ## Interfaces
+
+          Two connectors: LED and ground, button and ground. The pins are on the project page.
+
+          ## Tests
+
+          | # | Behaviour | Test |
+          |---|---|---|
+          | 1 | Same as the breadboard | By hand: flash the firmware, then press the button |
+          | 2 | No shorts | Continuity before power: 3.3 V to ground is silent |
+
+          ## UI
+
+          None.
+
+          ## Security
+
+          No network. Check for shorts before the first power-on.
+
+          ## Notes
+
+          - **Out of scope:** a custom circuit board.
+
+          ## Prompt
+
+          > Implement `docs/plan/specs/hardware/main-board/spec.md`, following `docs/plan/rules.md` and `CLAUDE.md`. Change only the paths the spec owns.
+          >
+          > Update the breadboard layouts and run `zenmd breadboard check`. A person does the soldering.
+          >
+          > Report what you built, the test results, and what you could not check.
+  - id: enclosure
+    title: Enclosure specs
+    folder: docs/plan/specs/enclosure
+    order: title
+    index: { tagline: "The box and everything fixed to it: add a spec in <name>/spec.md, and see it on the plan" }
+    pages:
+      - file: box/spec.md
+        title: Box
+        when: examples
+        template: spec
+        set: { status: draft, wave: "3", depends-on: "[hardware/main-board]", owns: '["enclosure/**"]', target: 0.1.0, branch: feature/enclosure-box }
+        body: |
+          # {{title}}
+
+          ## Purpose
+
+          A box that holds the main board, the light and the button.
+
+          ## Behaviour
+
+          1. The outside is 110 × 70 × 50 mm.
+          2. Every part fits without pressing on another.
+          3. The back comes off with four M3 screws.
+
+          ## Architecture
+
+          The sizes and drawings are in `enclosure/`.
+
+          ## Interfaces
+
+          Holes: LED 5.2 mm, button 12.2 mm, USB slot 12 × 7 mm.
+
+          ## Tests
+
+          | # | Behaviour | Test |
+          |---|---|---|
+          | 1 | Outside size | Measure the built box |
+          | 2 | Everything fits | Lay the real parts on the printed panel drawings |
+          | 3 | The back comes off | By hand |
+
+          ## UI
+
+          Light on the left, button on the right, USB at the back.
+
+          ## Security
+
+          None: no electronics of its own.
+
+          ## Notes
+
+          - **Before cutting:** measure the real parts.
+
+          ## Prompt
+
+          > Implement `docs/plan/specs/enclosure/box/spec.md`, following `docs/plan/rules.md` and `CLAUDE.md`. Change only the paths the spec owns.
+          >
+          > Change the sizes to the measured ones and check the drawings. A person does the cutting.
+          >
+          > Report what you built, the test results, and what you could not check.

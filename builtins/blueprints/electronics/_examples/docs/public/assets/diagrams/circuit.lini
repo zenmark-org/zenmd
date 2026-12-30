@@ -1,0 +1,19 @@
+// The whole circuit, with the part refs of the parts list
+{ layout: schematic; }
+
+|component#U1| "Controller" [
+  |pin#IO14| "IO14 LED" { side: right; number: 22; }
+  |pin#IO17| "IO17 BTN" { side: right; number: 24; }
+  |pin#GND| { side: bottom; number: 25; }
+]
+U1.GND - |gnd|
+
+|R#R1| "330"
+|LED#D1| "red"
+U1.IO14 - R1 "LED"
+R1 - D1 - |gnd|
+
+// Pressed = IO17 to ground; the chip's own pull-up holds it high otherwise
+|SW#S1| "button"
+U1.IO17 - S1 "BTN"
+S1 - |gnd|

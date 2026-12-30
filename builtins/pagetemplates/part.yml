@@ -1,0 +1,38 @@
+id: part
+name: Part
+description: "One component of a hardware project: its facts, its pins, how to test it and where it is used"
+category: project
+version: 1.0.0
+layout: part
+fields:
+  title:     { required: true }
+  id:        { type: string, default: "{{slug}}" }
+  value:     { type: string }
+  package:   { type: string }
+  refs:      { type: list }
+  qty:       { type: number }
+  datasheet: { type: string }
+structure:
+    - heading: { level: 1, count: 1 }
+    - section: { heading: Pins, severity: warning }
+    - section: { heading: Test it, severity: warning }
+    - section: { heading: Where it is used, severity: warning }
+skeleton: |
+  # {{title}}
+
+  What it is and what it does.
+
+  ## Pins
+
+  | Pin | Goes to |
+  |---|---|
+  | 1 | |
+
+  ## Test it
+
+  1. Turn the power off.
+  2. Measure it and write what you expect.
+
+  ## Where it is used
+
+  - The page that uses it

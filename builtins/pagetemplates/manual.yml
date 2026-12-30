@@ -1,0 +1,54 @@
+id: manual
+name: Owner's manual
+description: "For the person who uses it: what it does, how to start and use it, what to do when something is wrong"
+category: project
+version: 1.0.0
+layout: manual
+fields:
+  title: { required: true }
+structure:
+    - heading: { level: 1, count: 1 }
+    - section: { heading: What it does, severity: warning }
+    - section: { heading: Start, severity: warning }
+    - section: { heading: Use, severity: warning }
+    - section: { heading: If something is wrong, severity: warning }
+    - section: { heading: Care and safety, severity: warning }
+    - section: { heading: Facts, severity: warning }
+skeleton: |
+  # {{title}}
+
+  For the person who uses it. No building, no code.
+
+  ## What it does
+
+  One or two sentences.
+
+  <!-- A figure of the front goes here: :::figure{src=front.svg alt="What the picture shows"} with the caption 1: the first part. 2: the second. -->
+
+  ## Start
+
+  1. Plug it in.
+  2. The first thing to do.
+
+  ## Use
+
+  | You do | It does |
+  |---|---|
+  | The first action | What happens |
+
+  ## If something is wrong
+
+  | You see | Do this |
+  |---|---|
+  | Nothing happens | Check the cable |
+
+  ## Care and safety
+
+  - Keep it dry.
+  - Unplug it before you open it.
+
+  ## Facts
+
+  | | |
+  |---|---|
+  | Power | |
