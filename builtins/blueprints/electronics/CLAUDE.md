@@ -70,7 +70,7 @@ They use Zenmark's `course` layout: every H2 is a step, and the reader ticks its
 
 ## Realistic pictures with Blender
 
-Blender 4 or later makes realistic pictures from small Python scripts.
+Blender 4 or later (checked with 5.3) makes realistic pictures from small Python scripts.
 
 - **One script per picture:** `renders/<name>.py`. It uses `renders/lib/studio.py` (a clean scene: seamless light grey backdrop, soft three-light setup, camera at a three-quarter view, Cycles on the CPU, a fixed seed, a transparent background for part cards) and `renders/lib/parts.py` (simple models at real size: a resistor with colour bands from its value, a 5 mm LED in a colour, a tactile button, a board of a given size with header pins, a breadboard).
 - **Build models from these helpers** with real sizes in millimetres. Add a helper to `renders/lib/parts.py` when one is missing. Models are never downloaded.
@@ -78,7 +78,10 @@ Blender 4 or later makes realistic pictures from small Python scripts.
 - **Size:** part cards are square, 1:1; covers and the manual's front are 2:1 (name those scripts `cover-…` or `manual-…`).
 - **Name:** the output name is the bom id, so a new render replaces the line drawing everywhere the card is shown.
 - **Blender is installed by the user.** If it is missing, ask. Never install or download it, or any model, texture or add-on. Render only the scripts in `renders/`.
-- **Keep each render under 2 minutes.** Lower `--samples` for a draft (`make renders/<name> SAMPLES=16`).
+- **Every part gets a full-quality render.** When a part is added to `hardware/parts.yml` or its model changes, write `renders/<bom id>.py`, try it as a draft (`make renders/<bom id> SAMPLES=16 SIZE=600`, a few seconds), look at the picture, then render it at full quality with `make renders/<bom id>` (1200 px, 64 samples). Point the part page's `image:` at the PNG and remove the old line drawing.
+- **Look before you keep it.** Open the PNG and check it against the real part: colours (a resistor's bands from its value), proportions, legs, no faceted round surfaces, nothing cut off at the edges. Fix the model in `renders/lib/parts.py` and render again; never retouch a PNG.
+- **Time.** A full-quality render takes about a minute on the CPU, all parts together a few minutes: run `make renders` in the background. Keep each render under 2 minutes; if one takes longer, simplify the model rather than lowering the quality.
+- **Never ship a draft.** Drafts are for checking the model only. The pictures in `docs/public/assets/parts/` are always full quality; the studio saves them as 8-bit PNGs at full compression, without dates or file names in them.
 - **Git:** saved `.blend` files and caches stay out (`.gitignore`). Commit a render only when the user has looked at it.
 
 ## Drawings

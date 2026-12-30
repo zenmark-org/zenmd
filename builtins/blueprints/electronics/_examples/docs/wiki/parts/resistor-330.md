@@ -4,7 +4,7 @@ value: 330 Ω
 package: THT, 1/4 W
 refs: [R1]
 qty: 1
-image: ../../public/assets/parts/resistor-330.svg
+image: ../../public/assets/parts/resistor-330.png
 ---
 # Resistor 330 Ω
 

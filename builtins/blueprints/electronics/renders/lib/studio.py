@@ -119,6 +119,11 @@ def render(build, aspect=1.0, transparent=True):
     scene.render.film_transparent = transparent
     scene.render.image_settings.file_format = "PNG"
     scene.render.image_settings.color_mode = "RGBA" if transparent else "RGB"
+    scene.render.image_settings.color_depth = "8"
+    scene.render.image_settings.compression = 100  # lossless; about half the size
+    for flag in dir(scene.render):  # no dates, times or file names written into the picture
+        if flag.startswith("use_stamp"):
+            setattr(scene.render, flag, False)
     scene.view_settings.view_transform = "Standard"
     out = Path(args.out).resolve()
     out.parent.mkdir(parents=True, exist_ok=True)

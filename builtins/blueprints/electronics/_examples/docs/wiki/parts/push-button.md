@@ -3,7 +3,7 @@ id: push-button
 package: Tactile, 6 mm
 refs: [S1]
 qty: 1
-image: ../../public/assets/parts/push-button.svg
+image: ../../public/assets/parts/push-button.png
 ---
 # Push button
 

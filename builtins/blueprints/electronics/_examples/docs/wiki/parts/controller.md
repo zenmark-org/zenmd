@@ -3,7 +3,7 @@ id: controller
 package: Module on a board with pins
 refs: [U1]
 qty: 1
-image: ../../public/assets/parts/controller.svg
+image: ../../public/assets/parts/controller.png
 ---
 # Controller: {{controller}}
 

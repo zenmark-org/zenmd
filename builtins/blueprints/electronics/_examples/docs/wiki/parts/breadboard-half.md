@@ -2,7 +2,7 @@
 id: breadboard-half
 package: PCB, half size
 qty: 1
-image: ../../public/assets/parts/breadboard-half.svg
+image: ../../public/assets/parts/breadboard-half.png
 ---
 # Solderable breadboard, half size
 

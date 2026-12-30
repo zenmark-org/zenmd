@@ -4,7 +4,7 @@ value: red
 package: THT, 5 mm
 refs: [D1]
 qty: 1
-image: ../../public/assets/parts/led-red.svg
+image: ../../public/assets/parts/led-red.png
 ---
 # LED, 5 mm, red
 

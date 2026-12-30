@@ -90,9 +90,9 @@ var exampleFiles = []string{
 	"docs/public/how-to/test-parts/index.md", "docs/public/how-to/test-parts/board.md",
 	"docs/public/how-to/test-parts/led.md", "docs/public/how-to/test-parts/button.md",
 	"docs/public/how-to/test-parts/together.md",
-	"docs/public/assets/parts/controller.svg", "docs/public/assets/parts/led-red.svg",
-	"docs/public/assets/parts/resistor-330.svg", "docs/public/assets/parts/push-button.svg",
-	"docs/public/assets/parts/breadboard-half.svg",
+	"docs/public/assets/parts/controller.png", "docs/public/assets/parts/led-red.png",
+	"docs/public/assets/parts/resistor-330.png", "docs/public/assets/parts/push-button.png",
+	"docs/public/assets/parts/breadboard-half.png",
 	"docs/wiki/parts/controller.md", "docs/wiki/parts/led-red.md", "docs/wiki/parts/resistor-330.md",
 	"docs/wiki/parts/push-button.md", "docs/wiki/parts/breadboard-half.md",
 	"docs/plan/specs/firmware/button-lamp/spec.md", "docs/plan/specs/hardware/main-board/spec.md",
@@ -397,8 +397,8 @@ func TestElectronicsRules(t *testing.T) {
 	}
 	// The parts list draws its cards with pictures and pages, and the part page its picture.
 	for page, wants := range map[string][]string{
-		"docs/wiki/bom.md":                     {"led-red.svg", `data-path="docs/wiki/parts/led-red.md"`},
-		"docs/wiki/parts/led-red.md":           {"led-red.svg", "zl-part-picture"},
+		"docs/wiki/bom.md":                     {"led-red.png", `data-path="docs/wiki/parts/led-red.md"`},
+		"docs/wiki/parts/led-red.md":           {"led-red.png", "zl-part-picture"},
 		"docs/public/how-to/test-parts/led.md": {"data-breadboard"},
 	} {
 		p, err := s.Page(page)
@@ -496,7 +496,7 @@ func TestAgentInstructions(t *testing.T) {
 		}
 	}
 	for _, f := range allFiles(t, root) {
-		if strings.HasPrefix(f, ".zen/") || strings.HasSuffix(f, ".svg") {
+		if strings.HasPrefix(f, ".zen/") || strings.HasSuffix(f, ".svg") || strings.HasSuffix(f, ".png") {
 			continue
 		}
 		for _, bad := range []string{"https://", "/Users/", "Ana@"} {
