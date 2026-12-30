@@ -33,7 +33,7 @@ func (plugin) CheckPage(_ plugins.Context, _ map[string]any, src []byte) []plugi
 	src = bytes.ReplaceAll(src, []byte("\r\n"), []byte("\n"))
 	md := goldmark.New(goldmark.WithExtensions(extension.GFM, extension.Footnote), goldmark.WithRendererOptions(gmhtml.WithUnsafe()))
 	found := map[int]plugins.Problem{} // by line: a block inside a block reads its rows again
-	budget := 8 * len(src) // blocks nested in blocks are read again, as deep as a page renders
+	budget := 8 * len(src)             // blocks nested in blocks are read again, as deep as a page renders
 	for _, b := range blocksOf(src) {
 		if budget -= len(b.body); budget < 0 {
 			break
