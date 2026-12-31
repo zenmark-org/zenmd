@@ -1,6 +1,6 @@
 ---
 layout: spec
-status: specified
+status: done
 wave: 114
 depends-on: [app/ipad-reader, kit/ios]
 owns: ["engine/readerfiles/**", "internal/cli/files.go", "internal/cli/files_test.go", "kit/ios/bridge/readerfiles.go", "kit/ios/bridge/readerfiles_test.go", "kit/ios/Sources/ZenmarkKit/Mirror.swift", "kit/ios/Sources/ZenmarkKit/Library.swift", "kit/ios/Sources/ZenmarkKit/PageView.swift", "kit/ios/Sources/ZenmarkKit/Engine.swift", "apps/ios/Tests/**"]
