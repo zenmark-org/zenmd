@@ -115,7 +115,7 @@ func TestCArchive(t *testing.T) {
 	}
 	const closed = `{"error":"no folder is open"}`
 	for _, want := range []string{
-		`info {"app":"cookbook","features":["reader","nav","find","listen","capture"],`,
+		`info {"app":"cookbook","features":["reader","nav","find","listen","capture","trial"],`,
 		"call-none " + closed + "\n",
 		`open1 {"session":1,"name":"` + filepath.Base(one) + `","home":"README.md"}`,
 		`open2 {"session":2,"name":"` + filepath.Base(two) + `","home":"README.md"}`,
