@@ -80,7 +80,7 @@ the page list and pages, then pictures as they arrive
   step 1 and the counts; `PageView.swift` swaps in pictures as they arrive (a
   message to the page: for each `img` whose file arrived, set its `src` again).
 
-Added after the first try on a Samba share: while a folder opens, the foot of the list says what it waits for: "Finding the folder…", "Reading the folder… N folders", then "Copying… N pages". A folder that gives no sign for 15 seconds before its pages are copied (2 minutes after) counts as out of reach, with Try Again; a copy still stuck on the server holds up the next try at most 30 seconds (tests `testStagesShown`, `testSilentFolderTimesOut`, `testStepsInOrder`).
+Added after the first try on a Samba share: while a folder opens, the foot of the list says what it waits for: "Finding the folder…", "Reading the folder… N folders", then "Copying… N pages". A share that gives no answer for 15 seconds, before it has listed a folder, counts as out of reach (after it answered: 2 minutes without a sign), with Try Again; a copy still stuck on the server holds up the next try at most 30 seconds (tests `testStagesShown`, `testSilentFolderTimesOut`, `testStepsInOrder`).
 
 ## Interfaces
 

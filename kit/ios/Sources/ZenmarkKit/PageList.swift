@@ -28,6 +28,7 @@ struct PageList: View {
                 }
             }
             .listStyle(.sidebar)
+            .environment(\.defaultMinListRowHeight, PageList.rowHeight)
             .onChange(of: library.page, initial: true) { _, _ in reveal(proxy) }
             .onChange(of: library.folder?.session) { _, _ in reveal(proxy) }
         }
@@ -84,12 +85,12 @@ struct PageList: View {
                     } label: {
                         Image(systemName: model.folded.contains(item.id) ? "chevron.right" : "chevron.down")
                             .font(.caption)
-                            .frame(width: 44, height: 44)
+                            .frame(width: PageList.indent, height: PageList.rowHeight)
                             .contentShape(Rectangle())
                     }
                     .accessibilityLabel((model.folded.contains(item.id) ? "Unfold " : "Fold ") + item.node.title)
                 } else {
-                    Spacer().frame(width: 44)
+                    Spacer().frame(width: PageList.indent)
                 }
                 Button {
                     if item.node.isPage {
@@ -100,7 +101,8 @@ struct PageList: View {
                 } label: {
                     Text(item.node.title)
                         .font(item.node.isPage ? .body : .headline)
-                        .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                        .multilineTextAlignment(.leading)
+                        .frame(maxWidth: .infinity, minHeight: PageList.rowHeight, alignment: .leading)
                         .contentShape(Rectangle())
                 }
                 .accessibilityAddTraits(marked ? .isSelected : [])
@@ -109,9 +111,14 @@ struct PageList: View {
             .buttonStyle(.borderless)
             .foregroundStyle(.primary)
             .padding(.leading, CGFloat(item.depth) * 16)
-            .listRowBackground(marked ? RoundedRectangle(cornerRadius: 10).fill(Color.primary.opacity(0.1)) : nil)
+            .listRowInsets(EdgeInsets(top: 0, leading: 4, bottom: 0, trailing: 8))
+            .listRowBackground(marked ? RoundedRectangle(cornerRadius: 8).fill(Color.primary.opacity(0.1)) : nil)
         }
     }
+
+    /// Rows as close as the Mac's sidebar, still easy to tap.
+    static let rowHeight: CGFloat = 36
+    static let indent: CGFloat = 28
 
     @ViewBuilder private var foot: some View {
         Group {

@@ -425,18 +425,18 @@ final class Library: ObservableObject {
         let (events, continuation) = AsyncStream.makeStream(of: SyncEvent.self)
         let heard = Heard()
         DispatchQueue.global(qos: .userInitiated).async {
-            let result = Result { try sync(source, destination) { heard.now($0.phase); continuation.yield(.progress($0)) } }
+            let result = Result { try sync(source, destination) { heard.now($0); continuation.yield(.progress($0)) } }
             continuation.yield(.done(result))
             continuation.finish()
         }
         // A server that stops answering leaves the copy waiting: after a while without a report it ends
-        // as out of reach, and the copy's own late reports are dropped. Once the pages are there, a big
-        // picture may take a while to come, so the wait is longer.
+        // as out of reach, and the copy's own late reports are dropped. The short wait is only for a share
+        // that never answered: once it has, a folder of thousands of files or a big picture may take a while.
         let patience = Library.patience
         let watch = Task.detached {
             while !Task.isCancelled {
                 try? await Task.sleep(nanoseconds: 1_000_000_000)
-                if heard.silence > (heard.pagesDone ? patience * 8 : patience) {
+                if heard.silence > (heard.answered ? patience * 8 : patience) {
                     continuation.yield(.done(.failure(EngineError(message: "The folder can't be reached."))))
                     continuation.finish()
                     return
@@ -663,20 +663,20 @@ private final class Once: @unchecked Sendable {
 private final class Heard: @unchecked Sendable {
     private let lock = NSLock()
     private var last = Date()
-    private var phase = FolderMirror.Phase.listing
+    private var heardBack = false
 
-    func now(_ phase: FolderMirror.Phase) {
+    func now(_ report: FolderMirror.Report) {
         lock.lock()
         last = Date()
-        self.phase = phase
+        if report.folders > 0 || report.phase != .listing { heardBack = true }
         lock.unlock()
     }
 
-    /// The pages are copied: what is left are the files they refer to and pictures.
-    var pagesDone: Bool {
+    /// The share has answered: it listed a folder.
+    var answered: Bool {
         lock.lock()
         defer { lock.unlock() }
-        return phase == .referenced || phase == .pictures
+        return heardBack
     }
 
     var silence: TimeInterval {

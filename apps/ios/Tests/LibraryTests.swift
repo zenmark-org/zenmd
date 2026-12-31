@@ -285,4 +285,24 @@ final class LibraryTests: XCTestCase {
         XCTAssertLessThan(Date().timeIntervalSince(started), 6)
         XCTAssertEqual(library.unreachableMessage, "The folder can't be reached.")
     }
+
+    func testSlowFolderAfterAnswerKeepsGoing() async throws {
+        let device = Device()
+        let source = try Fixtures.source(["README.md": "# Home\n", "a/b.md": "# Bee\n"])
+        let slow = DispatchSemaphore(value: 0)
+        device.gate.hold = { phase in
+            if phase == .pages { slow.wait() }
+        }
+        let saved = Library.patience
+        Library.patience = 1
+        defer { Library.patience = saved }
+        let library = device.library()
+        let picking = Task { await library.pick(source) }
+        try await Task.sleep(nanoseconds: 2_500_000_000)
+        XCTAssertNotEqual(library.state, .unreachable(copyFrom: nil), "a share that answered is not out of reach after 2 s")
+        slow.signal()
+        await picking.value
+        await library.settle()
+        XCTAssertEqual(library.state, .ready)
+    }
 }
