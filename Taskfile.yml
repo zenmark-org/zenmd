@@ -71,6 +71,10 @@ tasks:
     desc: Build the iOS app, sign it, and open it on the connected iPhone or iPad
     cmds: [apps/ios/run.sh device]
     env: *ios-env
+  ios:release:
+    desc: Build the iOS app for ad hoc distribution and install it, so that it opens with Developer Mode off
+    cmds: [apps/ios/release.sh]
+    env: *ios-env
 
   build:
     summary: Builds the application

@@ -96,14 +96,7 @@ turned off.
     certificate and an ad hoc profile for the registered devices (Xcode makes
     both on first use with `-allowProvisioningUpdates`), and installs it on the
     connected device. That build opens with Developer Mode turned off.
-17. **How-to.** `apps/ios/README.md` gets "Use Zenmark without Developer Mode":
-    why a development build needs Developer Mode, the one-time steps (an Apple
-    Distribution certificate in Xcode › Settings › Accounts › Manage
-    Certificates; the iPad registered to the team, which `task ios:device` already
-    did), then `task ios:release`, then turning Developer Mode off in
-    Settings › Privacy & Security. It says an ad hoc build stops opening when its
-    profile expires (one year) and how to renew (run `task ios:release` again),
-    and names TestFlight as the other way.
+17. **How-to.** `apps/ios/README.md` gets a short "Use Zenmark without Developer Mode": why a development build needs Developer Mode, `task ios:release`, then turning Developer Mode off, and a link to [docs/wiki/IOS-SIGNING.md](../../../docs/wiki/IOS-SIGNING.md), the guide to the certificates, the device steps, the yearly renewal and what to do when it goes wrong.
 
 ## Architecture
 
@@ -179,7 +172,7 @@ with `xcodebuild test` on a simulator; Go tests check the scripts and files.
 | 14 | unreachable → copy with message | `LibraryTests.swift: testUnreachableOpensCopy` |
 | 15 | features | `FeatureTests.swift: testReaderHasNoListenRecordDemoResults`; `kit/assembly/assembly_test.go` (lead, Integration) |
 | 16 | release script | `apps/ios/release_test.go: TestReleaseScript` (stand-in xcodebuild and devicectl on PATH, as run_test.go does: archive, export with ExportOptions method release-testing, install) |
-| 17 | how-to | `apps/ios/release_test.go: TestReleaseHowTo` (README section names task ios:release, Developer Mode, the expiry) |
+| 17 | how-to | `apps/ios/release_test.go: TestReleaseHowTo` (README section names task ios:release and Developer Mode, and links IOS-SIGNING.md) |
 
 Edge cases: a folder with one page and no sections; a page deleted while open
 (history skips it with "That page is gone."); a fragment that no longer exists;

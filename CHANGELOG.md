@@ -7,6 +7,7 @@ follows [Semantic Versioning](https://semver.org) (see docs/wiki/VERSIONING.md).
 ## [Unreleased]
 
 ### Added
+- Zenmark for iPad as a reader: one button to open a folder, the page list beside the page like the Mac, back and forward, pages that open at once from the last copy, and task ios:release for a build that works with Developer Mode off (app/ipad-reader).
 - An Electronics blueprint (zenmd init --blueprint electronics): plan and specs, a parts list with picture cards, breadboards step by step, a test log that checks itself, a manual, and agent instructions that know zenmd and how to render part pictures with Blender (plugins/electronics-blueprint, #56).
 - The Electronics blueprint's example parts come with full-quality Blender renders, and its agent instructions say to render, check and keep every part at full quality (#56).
 - A parts list for hardware projects: :::bom shows hardware/parts.yml as a table with totals or as picture cards, and zenmd parts prints it (plugins/bom, #56).

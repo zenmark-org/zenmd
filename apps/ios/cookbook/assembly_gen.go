@@ -85,7 +85,7 @@ func assemblyDialects() *dialects.Registry {
 // Settings. The add-ons are the ones linked in (build tags), added at run time.
 var assemblyInfo = session.BuildInfo{
 	App:       "cookbook",
-	Features:  []string{"reader", "nav", "find", "listen", "capture"},
+	Features:  []string{"reader", "nav", "find", "listen", "capture", "trial"},
 	Plugins:   []string{"codeblock", "diagram", "check", "quiz", "sandbox", "rating", "ingredients", "callout", "figure", "table", "math", "tabs", "dropdown", "cards", "text", "quote", "aside", "include", "terms", "xref", "lini", "steps", "openapi", "specs", "todo", "timer", "menu-planner", "measure", "pinout", "bom", "breadboard"},
 	Layouts:   []string{"article", "recipe", "technique", "cover", "wide", "landing", "docs", "glossary", "term"},
 	Templates: []string{},

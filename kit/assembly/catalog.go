@@ -23,10 +23,10 @@ var featureNeeds = map[string][]string{
 	"agents": {"reader", "inspector"},
 }
 
-// iosFeatures are the optional pieces of an iPhone and iPad app (specs/kit/ios); capture is Add by voice.
-var iosFeatures = []string{"reader", "nav", "find", "listen", "capture"}
+// iosFeatures are the optional pieces of an iPhone and iPad app (specs/kit/ios); capture is Add by voice; trial shows the trial's Demo and Results.
+var iosFeatures = []string{"reader", "nav", "find", "listen", "capture", "trial"}
 
-var iosFeatureNeeds = map[string][]string{"nav": {"reader"}, "find": {"reader"}, "listen": {"reader"}, "capture": {"reader"}}
+var iosFeatureNeeds = map[string][]string{"nav": {"reader"}, "find": {"reader"}, "listen": {"reader"}, "capture": {"reader"}, "trial": {"reader"}}
 
 // addonNeeds says which features an add-on requires (vale's Linting tab shows
 // only when the inspector is also there).

@@ -2,7 +2,7 @@
 # go run ./kit/assembly/cmd/gen apps/ios/cookbook (apps/ios/build.sh does too) and commit assembly_gen.go.
 app: cookbook
 platform: ios
-features: all
+features: [reader, nav, find, listen, capture, trial]
 plugins: all
 layouts: [article, recipe, technique, cover, wide, landing, docs, glossary, term]
 blueprints: []

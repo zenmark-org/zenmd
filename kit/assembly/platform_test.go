@@ -6,7 +6,7 @@ import (
 	"testing"
 )
 
-var wantIOSFeatures = []string{"reader", "nav", "find", "listen", "capture"}
+var wantIOSFeatures = []string{"reader", "nav", "find", "listen", "capture", "trial"}
 
 func builtinLoad(t *testing.T, content string) (Assembly, error) {
 	t.Helper()
@@ -60,7 +60,7 @@ func TestPlatformFeatures(t *testing.T) {
 	// A desktop feature in an iOS assembly fails and lists the known ones, and the other way round.
 	for _, f := range []string{"editor", "inspector", "newsite", "updates", "agents"} {
 		_, err := builtinLoad(t, "app: x\nplatform: ios\nfeatures: [reader, "+f+"]\n")
-		want := `unknown feature "` + f + `" for platform ios; known ios features: reader, nav, find, listen, capture`
+		want := `unknown feature "` + f + `" for platform ios; known ios features: reader, nav, find, listen, capture, trial`
 		if err == nil || !strings.Contains(err.Error(), want) {
 			t.Errorf("%s on ios: %v, want %q", f, err, want)
 		}
