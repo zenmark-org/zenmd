@@ -37,6 +37,8 @@ final class Library: ObservableObject {
     @Published var notice: String?
     /// Pages read so far of a folder that has no copy yet.
     @Published private(set) var copied = 0
+    /// What an opening folder is waiting for, in words for the foot of the list.
+    @Published private(set) var stage = OpeningStage.finding
     /// Pictures and documents still on their way.
     @Published private(set) var picturesLeft = 0
     /// The page on screen is not the copy's any more.
@@ -274,6 +276,7 @@ final class Library: ObservableObject {
         let generation = self.generation
         open = entry.id
         name = entry.name
+        stage = .finding
         state = .opening
         var dropped: [RecentFolder] = []
         change { folders in
@@ -314,7 +317,7 @@ final class Library: ObservableObject {
         var late = 0
         let report = try await mirror(from: source, to: destination, generation: generation) { [weak self] report in
             guard let self = self, generation == self.generation else { return }
-            if !shown && report.phase != .pages {
+            if !shown && (report.phase == .referenced || report.phase == .pictures) {
                 shown = true
                 try await self.read(destination, place: place, generation: generation)
                 guard generation == self.generation else { return }
@@ -369,7 +372,9 @@ final class Library: ObservableObject {
     private func reach(_ entry: RecentFolder, source: URL?) async -> URL? {
         if let source = source { return source }
         let bookmark = entry.bookmark
-        guard let found = await Library.away({ RecentFolder.resolve(bookmark) }) else { return nil }
+        // A share that dropped can keep this waiting for minutes: after a while it counts as out of reach.
+        guard let resolved = await Library.away(within: Library.patience, { RecentFolder.resolve(bookmark) }),
+              let found = resolved else { return nil }
         if let fresh = found.fresh {
             change { folders in
                 if let index = folders.firstIndex(where: { $0.id == entry.id }) {
@@ -389,6 +394,24 @@ final class Library: ObservableObject {
         }
     }
 
+    /// How long a folder may give no sign before it counts as out of reach.
+    nonisolated(unsafe) static var patience: TimeInterval = 15
+
+    /// The same, but gives up after seconds; the work itself goes on and its result is dropped.
+    private static func away<T: Sendable>(within seconds: TimeInterval,
+                                          _ work: @escaping @Sendable () -> T) async -> T? {
+        let once = Once()
+        return await withCheckedContinuation { (continuation: CheckedContinuation<T?, Never>) in
+            DispatchQueue.global(qos: .userInitiated).async {
+                let value = work()
+                if once.claim() { continuation.resume(returning: value) }
+            }
+            DispatchQueue.global(qos: .userInitiated).asyncAfter(deadline: .now() + seconds) {
+                if once.claim() { continuation.resume(returning: nil) }
+            }
+        }
+    }
+
     private enum SyncEvent: Sendable {
         case progress(FolderMirror.Report)
         case done(Result<FolderMirror.Report, Error>)
@@ -400,11 +423,27 @@ final class Library: ObservableObject {
                         each: ((FolderMirror.Report) async throws -> Void)? = nil) async throws -> FolderMirror.Report {
         let sync = self.sync
         let (events, continuation) = AsyncStream.makeStream(of: SyncEvent.self)
+        let heard = Heard()
         DispatchQueue.global(qos: .userInitiated).async {
-            let result = Result { try sync(source, destination) { continuation.yield(.progress($0)) } }
+            let result = Result { try sync(source, destination) { heard.now($0.phase); continuation.yield(.progress($0)) } }
             continuation.yield(.done(result))
             continuation.finish()
         }
+        // A server that stops answering leaves the copy waiting: after a while without a report it ends
+        // as out of reach, and the copy's own late reports are dropped. Once the pages are there, a big
+        // picture may take a while to come, so the wait is longer.
+        let patience = Library.patience
+        let watch = Task.detached {
+            while !Task.isCancelled {
+                try? await Task.sleep(nanoseconds: 1_000_000_000)
+                if heard.silence > (heard.pagesDone ? patience * 8 : patience) {
+                    continuation.yield(.done(.failure(EngineError(message: "The folder can't be reached."))))
+                    continuation.finish()
+                    return
+                }
+            }
+        }
+        defer { watch.cancel() }
         for await event in events {
             switch event {
             case .progress(let report):
@@ -425,6 +464,7 @@ final class Library: ObservableObject {
         }
         if state == .opening {
             copied = report.pages
+            stage = report.phase == .listing ? .reading(folders: report.folders) : .copying(pages: report.pages)
         } else if case .updating = state {
             let done = report.copied + report.unchanged
             if done % 10 == 0 && syncingCopy {
@@ -587,5 +627,61 @@ final class Library: ObservableObject {
                 folders[index].place = place
             }
         }
+    }
+}
+
+/// What an opening folder is waiting for.
+enum OpeningStage: Equatable {
+    case finding
+    case reading(folders: Int)
+    case copying(pages: Int)
+
+    var text: String {
+        switch self {
+        case .finding: return "Finding the folder…"
+        case .reading(let folders): return folders > 0 ? "Reading the folder… \(folders) folders" : "Reading the folder…"
+        case .copying(let pages): return pages > 0 ? "Copying… \(pages) pages" : "Copying…"
+        }
+    }
+}
+
+/// Lets only the first of two racing answers through.
+private final class Once: @unchecked Sendable {
+    private let lock = NSLock()
+    private var done = false
+
+    func claim() -> Bool {
+        lock.lock()
+        defer { lock.unlock() }
+        if done { return false }
+        done = true
+        return true
+    }
+}
+
+/// When a copy last reported.
+private final class Heard: @unchecked Sendable {
+    private let lock = NSLock()
+    private var last = Date()
+    private var phase = FolderMirror.Phase.listing
+
+    func now(_ phase: FolderMirror.Phase) {
+        lock.lock()
+        last = Date()
+        self.phase = phase
+        lock.unlock()
+    }
+
+    /// The pages are copied: what is left are the files they refer to and pictures.
+    var pagesDone: Bool {
+        lock.lock()
+        defer { lock.unlock() }
+        return phase == .referenced || phase == .pictures
+    }
+
+    var silence: TimeInterval {
+        lock.lock()
+        defer { lock.unlock() }
+        return Date().timeIntervalSince(last)
     }
 }

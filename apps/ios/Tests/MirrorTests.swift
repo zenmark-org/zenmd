@@ -153,7 +153,7 @@ final class MirrorTests: XCTestCase {
         }
 
         XCTAssertTrue(report.failed.isEmpty, "\(report.failed)")
-        XCTAssertEqual(phases, [.pages, .referenced, .pictures])
+        XCTAssertEqual(phases, [.listing, .pages, .referenced, .pictures])
         // The pages, their data and the settings; the pictures only as empty places for them.
         XCTAssertEqual(atPages, [".zenmd.yml", "README.md", "data/parts.yml", "doc.pdf", "img/p.png"])
         XCTAssertEqual(emptyAtPages, 0)

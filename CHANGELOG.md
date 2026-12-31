@@ -8,6 +8,7 @@ follows [Semantic Versioning](https://semver.org) (see docs/wiki/VERSIONING.md).
 
 ### Added
 - Zenmark for iPad copies only what a reader needs, pages first: pages, the files they refer to and pictures, never code, CAD files or node_modules; zenmd files lists them (app/reader-copy).
+- Zenmark for iPad says what an opening folder waits for (finding it, reading its folders, copying pages) and, when a share gives no answer for 15 seconds, says it can't be reached, with Try Again.
 - Zenmark for iPad as a reader: one button to open a folder, the page list beside the page like the Mac, back and forward, pages that open at once from the last copy, and task ios:release for a build that works with Developer Mode off (app/ipad-reader).
 - An Electronics blueprint (zenmd init --blueprint electronics): plan and specs, a parts list with picture cards, breadboards step by step, a test log that checks itself, a manual, and agent instructions that know zenmd and how to render part pictures with Blender (plugins/electronics-blueprint, #56).
 - The Electronics blueprint's example parts come with full-quality Blender renders, and its agent instructions say to render, check and keep every part at full quality (#56).

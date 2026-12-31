@@ -120,7 +120,7 @@ struct PageList: View {
             } else if case .updating(let files) = library.state {
                 Text(files > 0 ? "Updating… \(files) files" : "Updating…")
             } else if library.state == .opening {
-                Text(library.copied > 0 ? "Copying… \(library.copied) pages" : "Opening…")
+                Text(library.stage.text)
             } else if let message = library.unreachableMessage {
                 if alone {
                     OutOfReach(library: library, message: message, choose: chooseFolder)

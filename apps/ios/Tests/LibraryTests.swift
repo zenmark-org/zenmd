@@ -242,4 +242,47 @@ final class LibraryTests: XCTestCase {
         XCTAssertEqual(library.picturesLeft, 0)
         XCTAssertTrue(FileManager.default.fileExists(atPath: copy.appendingPathComponent("main.py").path))
     }
+
+    func testStagesShown() async throws {
+        let device = Device()
+        let source = try Fixtures.source(["README.md": "# Home\n", "a/b.md": "# Bee\n", "a/c/d.md": "# Dee\n"])
+        let listing = DispatchSemaphore(value: 0), pages = DispatchSemaphore(value: 0)
+        device.gate.hold = { phase in
+            if phase == .listing { listing.wait() }
+            if phase == .pages { pages.wait() }
+        }
+        let library = device.library()
+        XCTAssertEqual(OpeningStage.finding.text, "Finding the folder…")
+        let picking = Task { await library.pick(source) }
+        let reading = await eventually { if case .reading = library.stage { return true } else { return false } }
+        XCTAssertTrue(reading, "stage \(library.stage)")
+        listing.signal()
+        let counted = await eventually { library.stage == .copying(pages: 0) || library.stage == .reading(folders: 3) }
+        XCTAssertTrue(counted, "stage \(library.stage)")
+        pages.signal()
+        await picking.value
+        await library.settle()
+        XCTAssertEqual(library.state, .ready)
+        XCTAssertEqual(OpeningStage.reading(folders: 3).text, "Reading the folder… 3 folders")
+        XCTAssertEqual(OpeningStage.copying(pages: 2).text, "Copying… 2 pages")
+    }
+
+    func testSilentFolderTimesOut() async throws {
+        let device = Device()
+        let source = try Fixtures.source(["README.md": "# Home\n"])
+        let stuck = DispatchSemaphore(value: 0)
+        device.gate.hold = { phase in
+            if phase == .listing { stuck.wait() }
+        }
+        let saved = Library.patience
+        Library.patience = 1
+        defer { Library.patience = saved; stuck.signal() }
+        let library = device.library()
+        let started = Date()
+        await library.pick(source)
+        let out = await eventually(6) { library.state == .unreachable(copyFrom: nil) }
+        XCTAssertTrue(out, "state \(library.state)")
+        XCTAssertLessThan(Date().timeIntervalSince(started), 6)
+        XCTAssertEqual(library.unreachableMessage, "The folder can't be reached.")
+    }
 }

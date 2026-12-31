@@ -4,6 +4,8 @@ import Foundation
 enum FolderMirror {
     /// The steps of a copy. The folder can be shown once the first is done.
     enum Phase: Int, Sendable {
+        /// Listing the source's folders, before anything is copied.
+        case listing = 0
         /// Pages, the data their blocks read and the folder's settings.
         case pages = 1
         /// The other files pages refer to.
@@ -20,6 +22,8 @@ enum FolderMirror {
         var downloaded = 0
         var failed: [String] = []
         var phase = Phase.pages
+        /// Folders of the source listed so far.
+        var folders = 0
         /// Pages seen to, copied or not.
         var pages = 0
         /// Pictures and documents still to be copied.
@@ -126,7 +130,8 @@ enum FolderMirror {
                      progress: ((Report) -> Void)? = nil) throws -> Report {
         mark(destination, doomed: false)
         let lock = lock(for: destination)
-        lock.lock()
+        // A copy that hangs on a server must not hold up the next try for ever.
+        guard lock.lock(before: Date(timeIntervalSinceNow: 30)) else { throw Busy() }
         defer { lock.unlock() }
         let scoped = source.startAccessingSecurityScopedResource()
         defer { if scoped { source.stopAccessingSecurityScopedResource() } }
@@ -151,11 +156,18 @@ enum FolderMirror {
         return report
     }
 
-    private static func list(_ folder: URL, prefix: String, into listing: inout Listing) throws {
+    /// A copy of the same folder is still waiting on the server.
+    struct Busy: LocalizedError {
+        var errorDescription: String? { "The folder is still busy from the last try." }
+    }
+
+    private static func list(_ folder: URL, prefix: String, into listing: inout Listing,
+                             listed: () -> Void) throws {
         let keys: Set<URLResourceKey> = [.isDirectoryKey, .isSymbolicLinkKey, .fileSizeKey,
                                          .contentModificationDateKey, .ubiquitousItemDownloadingStatusKey]
         let items = try FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: Array(keys),
                                                                 options: [])
+        listed()
         for item in items {
             var name = item.lastPathComponent
             var placeholder = false
@@ -172,7 +184,7 @@ enum FolderMirror {
                 if values?.isDirectory == true {
                     if skips(folder: name, atRoot: prefix.isEmpty) { continue }
                     do {
-                        try list(item, prefix: path + "/", into: &listing)
+                        try list(item, prefix: path + "/", into: &listing, listed: listed)
                     } catch {
                         listing.unread.append(path + "/")
                     }
@@ -207,7 +219,15 @@ enum FolderMirror {
             try FileManager.default.createDirectory(at: destination, withIntermediateDirectories: true,
                                                     attributes: [.protectionKey: FileProtectionType.complete])
             var listing = Listing()
-            try FolderMirror.list(folder, prefix: "", into: &listing)
+            report.phase = .listing
+            tell()
+            let progress = self.progress
+            var listed = report
+            try FolderMirror.list(folder, prefix: "", into: &listing) {
+                listed.folders += 1
+                progress?(listed)
+            }
+            report.folders = listed.folders
             report.failed += listing.unread.map { "\($0): the folder cannot be listed" }
             let files = listing.files.values.sorted { $0.path < $1.path }
 
