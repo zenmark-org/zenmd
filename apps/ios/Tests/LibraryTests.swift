@@ -215,4 +215,31 @@ final class LibraryTests: XCTestCase {
         XCTAssertEqual(library.page, "b.md")
         XCTAssertTrue(library.history.canGoBack)
     }
+
+    func testFolderShownAfterPages() async throws {
+        let device = Device()
+        let source = try Fixtures.source(["README.md": "# Home\n\n![p](p.png) [c](main.py)\n", "b.md": "# Bee\n",
+                                          "main.py": "print(1)\n", "p.png": "a picture"])
+        let held = DispatchSemaphore(value: 0)
+        device.gate.hold = { phase in
+            if phase == .referenced { held.wait() }
+        }
+        let library = device.library()
+        let picking = Task { await library.pick(source) }
+
+        let shown = await eventually { library.folder != nil }
+        XCTAssertTrue(shown, "the folder shows after the pages")
+        XCTAssertTrue(titles(library).contains("Bee"), "\(titles(library))")
+        XCTAssertEqual(library.page, "README.md")
+        XCTAssertNotEqual(library.state, .ready)
+        let copy = try device.folders.mirror(for: source)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: copy.appendingPathComponent("main.py").path))
+
+        held.signal()
+        await picking.value
+        await library.settle()
+        XCTAssertEqual(library.state, .ready)
+        XCTAssertEqual(library.picturesLeft, 0)
+        XCTAssertTrue(FileManager.default.fileExists(atPath: copy.appendingPathComponent("main.py").path))
+    }
 }
