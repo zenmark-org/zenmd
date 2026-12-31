@@ -73,14 +73,18 @@ final class MirrorTests: XCTestCase {
     func testBookmarkRoundTrip() throws {
         let defaults = try XCTUnwrap(UserDefaults(suiteName: "org.zenmark.ios.mirror.tests"))
         defaults.removePersistentDomain(forName: "org.zenmark.ios.mirror.tests")
-        let store = BookmarkStore(defaults: defaults, key: "folder")
-        XCTAssertNil(try store.restore())
+        let store = BookmarkStore(defaults: defaults)
+        XCTAssertTrue(store.load().folders.isEmpty)
 
         let folder = try makeSource()
-        try store.save(folder)
-        let restored = try XCTUnwrap(try store.restore())
+        // The one folder an earlier build remembered is still there.
+        defaults.set(try RecentFolder.bookmarkData(of: folder), forKey: "folderBookmark")
+        let migrated = store.load()
+        XCTAssertEqual(migrated.folders.map { $0.name }, ["source"])
+        XCTAssertEqual(migrated.current, migrated.folders.first?.id)
+        let found = try XCTUnwrap(RecentFolder.resolve(try XCTUnwrap(store.load().folders.first).bookmark))
 
-        XCTAssertEqual(restored.resolvingSymlinksInPath().path, folder.resolvingSymlinksInPath().path)
+        XCTAssertEqual(found.url.resolvingSymlinksInPath().path, folder.resolvingSymlinksInPath().path)
     }
 
     func testProtection() throws {

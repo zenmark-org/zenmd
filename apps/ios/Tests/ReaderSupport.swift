@@ -22,7 +22,7 @@ final class Gate: @unchecked Sendable {
 /// What the app keeps between runs, in places of this test only.
 @MainActor
 struct Device {
-    let store: RecentStore
+    let store: BookmarkStore
     let folders: DataFolders
     let defaults: UserDefaults
     let gate = Gate()
@@ -30,7 +30,7 @@ struct Device {
     init() {
         let name = "org.zenmark.ios.tests." + UUID().uuidString
         defaults = UserDefaults(suiteName: name)!
-        store = RecentStore(defaults: defaults)
+        store = BookmarkStore(defaults: defaults)
         folders = DataFolders(app: name)
     }
 

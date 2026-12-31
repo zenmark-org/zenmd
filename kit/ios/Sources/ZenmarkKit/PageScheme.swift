@@ -1,7 +1,9 @@
 import Foundation
 import WebKit
 
-/// Answers zenmark://app/... from one open folder, fixed when the web view is made.
+/// Answers zenmark://app/... from the open folder of the web view it was made for. A web view
+/// is made before its folder is chosen, and serves one folder only: another folder gets another
+/// web view (PageController). Only a newer session of the same copy takes a session's place.
 @MainActor
 final class PageScheme: NSObject, WKURLSchemeHandler {
     nonisolated static let scheme = "zenmark"
@@ -23,17 +25,21 @@ final class PageScheme: NSObject, WKURLSchemeHandler {
     }
 
     static func configuration(folder: Folder) -> WKWebViewConfiguration {
+        configuration(handler: PageScheme(folder: folder))
+    }
+
+    static func configuration(handler: PageScheme) -> WKWebViewConfiguration {
         let configuration = WKWebViewConfiguration()
-        configuration.setURLSchemeHandler(PageScheme(folder: folder), forURLScheme: scheme)
+        configuration.setURLSchemeHandler(handler, forURLScheme: scheme)
         return configuration
     }
 
     /// Held so that the session stays open while the web view and its tasks live.
-    private let folder: Folder
+    var folder: Folder?
     /// Tasks that still wait for an answer. A stopped task is taken out and is never called again.
     private var live: [ObjectIdentifier: UUID] = [:]
 
-    init(folder: Folder) {
+    init(folder: Folder? = nil) {
         self.folder = folder
     }
 
@@ -44,9 +50,9 @@ final class PageScheme: NSObject, WKURLSchemeHandler {
         let url = urlSchemeTask.request.url
         Task { @MainActor in
             var served = Served(status: 404, mime: "text/plain", data: Data())
-            if let url = url, url.host == "app" {
+            if let url = url, url.host == "app", let folder = self.folder {
                 let path = URLComponents(url: url, resolvingAgainstBaseURL: false)?.percentEncodedPath ?? ""
-                served = await self.folder.serve(path)
+                served = await folder.serve(path)
             }
             guard self.live[key] == token else { return }
             self.live[key] = nil

@@ -6,15 +6,35 @@ enum Panel: String, Identifiable {
     var id: String { rawValue }
 }
 
-/// A window: the page list and the page, as a stack when the width is compact and
-/// side by side when it is regular.
+/// A window: the start screen, or the page list and the page. They are side by side or one
+/// over the other when the width is regular, and a stack when it is compact.
 struct RootView: View {
+    /// How the list and the page are laid out.
+    enum Columns: Equatable {
+        case stack, beside, over
+    }
+
+    static func columns(compact: Bool, width: CGFloat) -> Columns {
+        compact ? .stack : width >= 1000 ? .beside : .over
+    }
+
     let brand: Brand
     @ObservedObject private var services: AppServices
     @StateObject private var library: Library
+    @StateObject private var list = PageListModel()
     @Environment(\.horizontalSizeClass) private var widthClass
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.scenePhase) private var phase
+    /// Each window remembers its list, and what is folded in it.
+    @SceneStorage("listHidden") private var listHidden = false
+    @SceneStorage("foldedSections") private var folds = ""
+    @State private var visibility = NavigationSplitViewVisibility.detailOnly
+    /// In a stack: the page is on top of the list.
+    @State private var reading = false
+    @State private var searching = false
     @State private var picking = false
     @State private var panel: Panel?
+    @State private var away = false
 
     init(brand: Brand, services: AppServices) {
         self.brand = brand
@@ -22,28 +42,16 @@ struct RootView: View {
         _library = StateObject(wrappedValue: Library(services: services))
     }
 
+    private var atStart: Bool { library.folder == nil && library.state != .opening }
+
     var body: some View {
-        ZStack {
-            if widthClass == .regular {
-                NavigationSplitView {
-                    list
-                } detail: {
-                    NavigationStack {
-                        if let path = library.page {
-                            page(path)
-                        } else {
-                            Text("No page is open.")
-                        }
-                    }
+        GeometryReader { proxy in
+            let columns = RootView.columns(compact: widthClass == .compact, width: proxy.size.width)
+            content(columns)
+                .background { shortcuts(columns) }
+                .onChange(of: columns, initial: true) { _, now in
+                    visibility = now == .beside && !listHidden ? .all : .detailOnly
                 }
-            } else {
-                NavigationStack {
-                    list
-                        .navigationDestination(item: $library.page) { path in
-                            page(path)
-                        }
-                }
-            }
         }
         // The picker and the sheet stay at the root, so that every layout reaches them.
         .fileImporter(isPresented: $picking, allowedContentTypes: [.folder]) { result in
@@ -64,28 +72,124 @@ struct RootView: View {
                 ResultsSheet(results: services.results)
             }
         }
-        .task { await library.restore() }
+        .task {
+            WebViewPool.shared.warm()
+            list.restore(folds)
+            await library.restore()
+        }
+        .onChange(of: list.saved) { _, saved in folds = saved }
+        .onChange(of: library.folder == nil) { _, none in
+            reading = !none && library.page != nil
+        }
+        .onChange(of: phase) { _, now in
+            if now == .background {
+                away = true
+                library.saveScroll()
+            } else if now == .active && away {
+                away = false
+                Task { await library.refresh() }
+            }
+        }
     }
 
-    private var list: some View {
-        PageList(library: library, features: services.features, picking: $picking)
-            .navigationTitle(brand.name)
-            .toolbar {
+    @ViewBuilder private func content(_ columns: Columns) -> some View {
+        if atStart {
+            StartView(library: library, features: services.features, choose: { picking = true },
+                      showResults: { panel = .results })
+        } else if columns == .stack {
+            NavigationStack {
+                pageList(columns)
+                    .navigationDestination(isPresented: $reading) {
+                        reader(nil)
+                    }
+            }
+        } else if columns == .beside {
+            split(columns).navigationSplitViewStyle(.balanced)
+        } else {
+            split(columns).navigationSplitViewStyle(.prominentDetail)
+        }
+    }
+
+    private func split(_ columns: Columns) -> some View {
+        NavigationSplitView(columnVisibility: $visibility) {
+            pageList(columns)
+                .navigationSplitViewColumnWidth(300)
+                .toolbar(removing: .sidebarToggle)
+        } detail: {
+            NavigationStack {
+                reader(ListButton(shown: visibility != .detailOnly) { toggleList(columns) })
+            }
+        }
+    }
+
+    private func pageList(_ columns: Columns) -> some View {
+        PageList(library: library, model: list, features: services.features, searching: $searching,
+                 chooseFolder: { picking = true }) { path in
+            library.open(path)
+            if columns == .stack {
+                reading = true
+            } else if columns == .over {
+                setList(.detailOnly)
+            }
+        }
+        .toolbar {
+            if services.recorder != nil || services.features.trial {
                 ToolbarItemGroup(placement: .bottomBar) {
                     if services.recorder != nil {
                         Button("Record") { panel = .record }
                     }
                     Spacer()
-                    Button("Results") { panel = .results }
+                    if services.features.trial {
+                        Button("Results") { panel = .results }
+                    }
                 }
             }
+        }
     }
 
-    @ViewBuilder private func page(_ path: String) -> some View {
-        if let folder = library.folder {
-            PageScreen(folder: folder, path: path, services: services, panel: $panel)
-                // A web view serves one session and one first page: another of either is another view.
-                .id("\(folder.session)/\(path)")
+    private func reader(_ listButton: ListButton?) -> some View {
+        ReaderView(library: library, pages: library.pages, services: services, panel: $panel,
+                   listButton: listButton, chooseFolder: { picking = true })
+    }
+
+    private func setList(_ now: NavigationSplitViewVisibility) {
+        var transaction = Transaction()
+        transaction.disablesAnimations = reduceMotion
+        withTransaction(transaction) { visibility = now }
+    }
+
+    private func toggleList(_ columns: Columns) {
+        let show = visibility == .detailOnly
+        setList(show ? .all : .detailOnly)
+        if columns == .beside {
+            listHidden = !show
         }
+    }
+
+    /// The keys that work wherever the focus is. ⌘[ and ⌘] are on their buttons.
+    private func shortcuts(_ columns: Columns) -> some View {
+        ZStack {
+            Button("Open Another Folder") { picking = true }
+                .keyboardShortcut("o")
+            if !atStart {
+                if columns != .stack {
+                    Button("Show or Hide the Page List") { toggleList(columns) }
+                        .keyboardShortcut("\\")
+                }
+                if services.features.find {
+                    Button("Search") {
+                        if columns == .stack {
+                            reading = false
+                        } else {
+                            setList(.all)
+                        }
+                        searching = true
+                    }
+                    .keyboardShortcut("f")
+                }
+            }
+        }
+        .opacity(0)
+        .accessibilityHidden(true)
     }
 }

@@ -69,7 +69,7 @@ final class LibraryTests: XCTestCase {
 
     func testOpensCopyBeforeSync() async throws {
         let device = Device()
-        let source = try Fixtures.source(["README.md": "# Home\n", "b.md": "# Bee\n"])
+        let source = try Fixtures.source(["README.md": "# Home\n\n[Bee](b.md)\n", "b.md": "# Bee\n"])
         let first = device.library()
         await first.pick(source)
         await first.settle()
@@ -96,6 +96,7 @@ final class LibraryTests: XCTestCase {
         await first.pick(source)
         await first.settle()
         try Fixtures.write("# Added\n", to: "added.md", in: source)
+        try Fixtures.write("# Home\n\n[Added](added.md)\n", to: "README.md", in: source)
 
         device.gate.close()
         let second = device.library()

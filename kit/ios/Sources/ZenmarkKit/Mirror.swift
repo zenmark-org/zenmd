@@ -1,30 +1,5 @@
 import Foundation
 
-/// Remembers the picked folder across restarts.
-struct BookmarkStore {
-    var defaults: UserDefaults = .standard
-    var key = "folderBookmark"
-
-    func save(_ folder: URL) throws {
-        let scoped = folder.startAccessingSecurityScopedResource()
-        defer { if scoped { folder.stopAccessingSecurityScopedResource() } }
-        // On iOS a bookmark of a picked URL carries its security scope; there is no option for it.
-        let data = try folder.bookmarkData(options: [], includingResourceValuesForKeys: nil, relativeTo: nil)
-        defaults.set(data, forKey: key)
-    }
-
-    /// The saved folder, nil when none was saved.
-    func restore() throws -> URL? {
-        guard let data = defaults.data(forKey: key) else { return nil }
-        var stale = false
-        let url = try URL(resolvingBookmarkData: data, options: [], relativeTo: nil, bookmarkDataIsStale: &stale)
-        if stale {
-            try? save(url)
-        }
-        return url
-    }
-}
-
 /// The phone's own copy of a picked folder. The source is only ever read.
 enum FolderMirror {
     struct Report: Sendable {
@@ -39,15 +14,38 @@ enum FolderMirror {
     /// Hidden files are skipped, except the folder's settings, which the engine needs.
     private static let keptHidden: Set<String> = [".zenmd.yml", ".zen.yml", ".zen-templates.yml"]
 
-    /// Two windows may open the same folder: one copy runs at a time.
-    private static let copying = NSLock()
+    /// Two windows may open the same folder: one copy of it runs at a time. Each copy has its
+    /// own lock, so that a server that hangs holds up no other folder.
+    private static let locks = NSLock()
+    private static var copying: [String: NSLock] = [:]
+
+    private static func lock(for destination: URL) -> NSLock {
+        locks.lock()
+        defer { locks.unlock() }
+        let key = destination.standardizedFileURL.path
+        if let lock = copying[key] { return lock }
+        let lock = NSLock()
+        copying[key] = lock
+        return lock
+    }
+
+    /// Deletes a copy, after any sync of it has ended.
+    static func remove(_ destination: URL) {
+        DispatchQueue.global(qos: .utility).async {
+            let lock = lock(for: destination)
+            lock.lock()
+            defer { lock.unlock() }
+            try? FileManager.default.removeItem(at: destination.deletingLastPathComponent())
+        }
+    }
 
     /// Brings destination up to date with source. It blocks while iCloud downloads,
     /// so it must not run on the main thread.
     static func sync(from source: URL, to destination: URL,
                      progress: ((Report) -> Void)? = nil) throws -> Report {
-        copying.lock()
-        defer { copying.unlock() }
+        let lock = lock(for: destination)
+        lock.lock()
+        defer { lock.unlock() }
         let scoped = source.startAccessingSecurityScopedResource()
         defer { if scoped { source.stopAccessingSecurityScopedResource() } }
 
@@ -148,7 +146,9 @@ enum FolderMirror {
         coordinator.coordinate(readingItemAt: source, options: [], error: &coordinationError) { url in
             do {
                 let data = try Data(contentsOf: url)
-                if files.fileExists(atPath: target.path) {
+                // Over the old file in one step: a page may be read while the copy is brought up to date.
+                var isDirectory: ObjCBool = false
+                if files.fileExists(atPath: target.path, isDirectory: &isDirectory), isDirectory.boolValue {
                     try files.removeItem(at: target)
                 }
                 try data.write(to: target, options: [.atomic, .completeFileProtection])

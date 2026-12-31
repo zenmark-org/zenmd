@@ -2,16 +2,249 @@ import SwiftUI
 import UIKit
 import WebKit
 
-/// The web view's state that the screen around it uses.
+/// The one web view of a window: it shows each page asked for, says which links were tapped,
+/// and keeps the place on the page. What is read, and in what order, is the Library's.
 @MainActor
-final class PageModel: ObservableObject {
+final class PageController: NSObject, ObservableObject {
+    /// Set when a link wants to leave the app; the screen asks first.
     @Published var outsideLink: URL?
-    weak var webView: WKWebView?
+    /// A page is being loaded.
+    @Published private(set) var isLoading = false
+
+    /// A tapped link between pages, or a jump within one.
+    var onLink: ((String, String?) -> Void)?
+    /// A page was shown: the milliseconds since it was asked for.
+    var onLoad: ((Int, String) -> Void)?
+    /// The reader stopped scrolling.
+    var onScrolled: (() -> Void)?
+    var canGoBack: () -> Bool = { false }
+    var goBack: (() -> Void)?
+
+    /// Pages loaded since the window opened.
+    private(set) var loads = 0
+    private(set) var lastMilliseconds = 0
+
+    /// Holds the web view on screen: another folder gets another web view inside it.
+    let host = UIView()
+
+    private let pool: WebViewPool
+    private var ready: WebViewPool.Ready?
+    private var folder: Folder?
+    /// The path of the document in the web view.
+    private(set) var shownPath: String?
+    private var navigation: WKNavigation?
+    /// The paths this controller asked for and has not seen shown: their navigation is its own,
+    /// also when a later one has taken their place.
+    private var asked: Set<String> = []
+    private var started: CFAbsoluteTime = 0
+    /// Where to scroll to once the page is long enough.
+    private var wanted: Double?
+    private var observations: [NSKeyValueObservation] = []
+    private var settling: Task<Void, Never>?
+
+    init(pool: WebViewPool = .shared) {
+        self.pool = pool
+        super.init()
+    }
+
+    var webView: WKWebView { current().webView }
+
+    private func current() -> WebViewPool.Ready {
+        if let ready = ready { return ready }
+        let made = pool.take()
+        ready = made
+        attach(made.webView)
+        return made
+    }
+
+    private func attach(_ webView: WKWebView) {
+        webView.stopLoading()
+        webView.navigationDelegate = self
+        webView.uiDelegate = self
+        webView.allowsBackForwardNavigationGestures = false
+        webView.frame = host.bounds
+        webView.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        host.addSubview(webView)
+
+        let swipe = UIPanGestureRecognizer(target: self, action: #selector(swiped(_:)))
+        swipe.delegate = self
+        webView.addGestureRecognizer(swipe)
+
+        observations = [
+            webView.scrollView.observe(\.contentOffset) { [weak self] _, _ in
+                MainActor.assumeIsolated { self?.scrolled() }
+            },
+        ]
+    }
+
+    /// Shows pages of another folder, in a web view of its own.
+    func open(_ folder: Folder) {
+        close()
+        self.folder = folder
+        current().scheme.folder = folder
+    }
+
+    /// A newer session of the same copy: the page on screen stays.
+    func update(_ folder: Folder) {
+        self.folder = folder
+        current().scheme.folder = folder
+    }
+
+    func close() {
+        settling?.cancel()
+        if let old = ready, shownPath != nil || folder != nil {
+            observations = []
+            old.webView.stopLoading()
+            old.webView.navigationDelegate = nil
+            old.webView.uiDelegate = nil
+            old.webView.removeFromSuperview()
+            ready = nil
+        }
+        folder = nil
+        shownPath = nil
+        navigation = nil
+        asked = []
+        wanted = nil
+        isLoading = false
+        outsideLink = nil
+    }
+
+    /// Shows a place: a jump when its page is on screen, else a load.
+    func show(_ place: Place, jumping: Bool = false) {
+        if place.path == shownPath {
+            if jumping, let fragment = place.fragment {
+                jump(to: fragment)
+            } else if isLoading {
+                wanted = place.scroll
+            } else {
+                wanted = place.scroll
+                restoreScroll()
+            }
+            return
+        }
+        load(place)
+    }
+
+    /// Loads the page on screen again, at the same place.
+    func reload(_ place: Place) {
+        // Without the fragment: the same address with one would only jump.
+        load(Place(path: place.path, fragment: nil, scroll: place.scroll))
+    }
+
+    private func load(_ place: Place) {
+        started = CFAbsoluteTimeGetCurrent()
+        loads += 1
+        isLoading = true
+        shownPath = place.path
+        // A kept place wins over the heading it was reached by.
+        wanted = place.scroll > 0 ? place.scroll : nil
+        // Not to show the top first and then jump.
+        webView.alpha = wanted == nil ? 1 : 0
+        let fragment = place.scroll > 0 ? nil : place.fragment
+        asked.insert(place.path)
+        navigation = webView.load(URLRequest(url: PageScheme.url(page: place.path, anchor: fragment)))
+    }
+
+    private func jump(to fragment: String) {
+        wanted = nil
+        // A heading that is gone leaves the page where it is.
+        webView.callAsyncJavaScript("""
+            var target = document.getElementById(fragment);
+            if (location.hash !== '#' + fragment) { location.hash = fragment; }
+            if (target) { target.scrollIntoView(); }
+            """, arguments: ["fragment": fragment], in: nil, in: .page, completionHandler: nil)
+    }
+
+    /// How far down the page is, from its top.
+    var scroll: Double {
+        guard let scrollView = ready?.webView.scrollView else { return 0 }
+        return max(0, Double(scrollView.contentOffset.y + scrollView.adjustedContentInset.top))
+    }
+
+    /// The place to keep: what is wanted while the page is not there yet.
+    var place: Double? {
+        if let wanted = wanted { return wanted }
+        return isLoading || shownPath == nil ? nil : scroll
+    }
+
+    /// Scrolls from inside the page: WebKit puts a new page at its top when it first paints, which
+    /// is after didFinish. Diagrams and pictures make a page longer later, so it tries for a while.
+    private static let restoreScript = """
+    var touched = false;
+    addEventListener('touchstart', function () { touched = true; }, { once: true, passive: true });
+    function pause() { return new Promise(function (done) { setTimeout(done, 30); }); }
+    await new Promise(function (done) {
+      requestAnimationFrame(function () { requestAnimationFrame(done); });
+      setTimeout(done, 200);
+    });
+    var end = Date.now() + 2000;
+    while (!touched) {
+      scrollTo(0, y);
+      if (Math.abs(scrollY - y) < 2 || Date.now() > end) { break; }
+      await pause();
+    }
+    """
+
+    private func restoreScroll() {
+        guard let target = wanted, !isLoading, let webView = ready?.webView else { return }
+        let load = loads
+        webView.callAsyncJavaScript(PageController.restoreScript, arguments: ["y": target], in: nil,
+                                    in: .defaultClient) { [weak self] _ in
+            guard let self = self, load == self.loads, self.wanted == target else { return }
+            self.wanted = nil
+            self.ready?.webView.alpha = 1
+        }
+    }
+
+    private func scrolled() {
+        guard !isLoading else { return }
+        if let webView = ready?.webView, webView.scrollView.isTracking {
+            wanted = nil
+            webView.alpha = 1
+        }
+        settling?.cancel()
+        settling = Task { @MainActor [weak self] in
+            try? await Task.sleep(nanoseconds: 300_000_000)
+            if !Task.isCancelled {
+                self?.onScrolled?()
+            }
+        }
+    }
+
+    /// Returns once the page asked for is shown.
+    func settle() async {
+        let end = Date().addingTimeInterval(10)
+        while isLoading && Date() < end {
+            try? await Task.sleep(nanoseconds: 5_000_000)
+        }
+    }
+
+    @objc private func swiped(_ gesture: UIPanGestureRecognizer) {
+        guard gesture.state == .ended else { return }
+        let moved = gesture.translation(in: gesture.view)
+        if moved.x > 80 && abs(moved.y) < moved.x {
+            goBack?()
+        }
+    }
+
+    private func shown() {
+        isLoading = false
+        navigation = nil
+        asked = []
+        lastMilliseconds = Int((CFAbsoluteTimeGetCurrent() - started) * 1000)
+        if let path = shownPath {
+            onLoad?(lastMilliseconds, path)
+        }
+        restoreScroll()
+        // So that the arrows and the space bar of a keyboard scroll the page.
+        if ready?.webView.window != nil {
+            ready?.webView.becomeFirstResponder()
+        }
+    }
 
     /// The sentences of the page's article, without code, tables, drawings and maths.
     func sentences() async -> (sentences: [String], language: String) {
-        guard let webView = webView,
-              let value = try? await webView.evaluateJavaScript(PageModel.textScript),
+        guard let value = try? await webView.evaluateJavaScript(PageController.textScript),
               let result = value as? [String: Any] else {
             return ([], "en-US")
         }
@@ -44,92 +277,134 @@ final class PageModel: ObservableObject {
       return { blocks: blocks, lang: document.documentElement.lang || '' };
     })();
     """
+
+    /// The page's path in a URL of the app, nil for another of the app's files.
+    private static func page(of url: URL) -> String? {
+        guard url.host == "app", url.path.hasPrefix("/page/") else { return nil }
+        return String(url.path.dropFirst("/page/".count))
+    }
+
+    private func leave(to url: URL) {
+        if let scheme = url.scheme?.lowercased(), ["http", "https", "mailto"].contains(scheme) {
+            outsideLink = url
+        }
+    }
 }
 
-struct PageView: UIViewRepresentable {
-    let folder: Folder
-    let path: String
-    @ObservedObject var model: PageModel
-    /// Milliseconds from load() to didFinish.
-    var onLoad: (Int) -> Void
-
-    func makeCoordinator() -> Coordinator {
-        Coordinator(model: model, onLoad: onLoad)
-    }
-
-    func makeUIView(context: Context) -> WKWebView {
-        let configuration = PageScheme.configuration(folder: folder)
-        let webView = WKWebView(frame: .zero, configuration: configuration)
-        webView.navigationDelegate = context.coordinator
-        webView.uiDelegate = context.coordinator
-        webView.allowsBackForwardNavigationGestures = true
-        context.coordinator.webView = webView
-        model.webView = webView
-        context.coordinator.load(path)
-        return webView
-    }
-
-    func updateUIView(_ webView: WKWebView, context: Context) {
-        context.coordinator.onLoad = onLoad
-    }
-
-    @MainActor
-    final class Coordinator: NSObject, WKNavigationDelegate, WKUIDelegate {
-        private let model: PageModel
-        var onLoad: (Int) -> Void
-        weak var webView: WKWebView?
-        private var started: CFAbsoluteTime?
-
-        init(model: PageModel, onLoad: @escaping (Int) -> Void) {
-            self.model = model
-            self.onLoad = onLoad
+extension PageController: WKNavigationDelegate, WKUIDelegate {
+    func webView(_ webView: WKWebView, decidePolicyFor navigationAction: WKNavigationAction,
+                 decisionHandler: @escaping @MainActor @Sendable (WKNavigationActionPolicy) -> Void) {
+        guard let url = navigationAction.request.url, let scheme = url.scheme?.lowercased() else {
+            decisionHandler(.cancel)
+            return
         }
-
-        func load(_ path: String) {
-            started = CFAbsoluteTimeGetCurrent()
-            webView?.load(URLRequest(url: PageScheme.url(page: path)))
-        }
-
-        func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
-            guard let started = started else { return }
-            self.started = nil
-            onLoad(Int((CFAbsoluteTimeGetCurrent() - started) * 1000))
-        }
-
-        func webView(_ webView: WKWebView, decidePolicyFor navigationAction: WKNavigationAction,
-                     decisionHandler: @escaping @MainActor @Sendable (WKNavigationActionPolicy) -> Void) {
-            guard let url = navigationAction.request.url, let scheme = url.scheme?.lowercased() else {
+        let mainFrame = navigationAction.targetFrame?.isMainFrame ?? true
+        if scheme == PageScheme.scheme || (scheme == "about" && !mainFrame) {
+            // Links between pages are real zenmark://app/page/… addresses (kit/ios/bridge/serve.go).
+            // Those the reader takes go through the history.
+            if mainFrame, let path = PageController.page(of: url) {
+                let tapped = navigationAction.navigationType == .linkActivated
+                if tapped || (path != shownPath && !asked.contains(path)) {
+                    decisionHandler(.cancel)
+                    onLink?(path, url.fragment(percentEncoded: false))
+                    return
+                }
+            } else if mainFrame {
+                // A file of the folder is not a page: it would take the page's place outside the history.
                 decisionHandler(.cancel)
                 return
             }
-            let mainFrame = navigationAction.targetFrame?.isMainFrame ?? true
-            // Links between pages are real zenmark://app/page/… addresses (apps/ios/bridge/serve.go).
-            if scheme == PageScheme.scheme || (scheme == "about" && !mainFrame) {
-                // A link to another page starts its load time here; a jump within the page loads nothing.
-                if mainFrame && url.path != webView.url?.path && started == nil {
-                    started = CFAbsoluteTimeGetCurrent()
+            decisionHandler(.allow)
+            return
+        }
+        // Only these may ever leave the app, and only after asking.
+        if mainFrame {
+            leave(to: url)
+        }
+        decisionHandler(.cancel)
+    }
+
+    /// Links that ask for a new window.
+    func webView(_ webView: WKWebView, createWebViewWith configuration: WKWebViewConfiguration,
+                 for navigationAction: WKNavigationAction, windowFeatures: WKWindowFeatures) -> WKWebView? {
+        if let url = navigationAction.request.url {
+            if url.scheme?.lowercased() == PageScheme.scheme {
+                if let path = PageController.page(of: url) {
+                    onLink?(path, url.fragment(percentEncoded: false))
                 }
-                decisionHandler(.allow)
-                return
+            } else {
+                leave(to: url)
             }
-            // Only these may ever leave the app, and only after asking.
-            if mainFrame && ["http", "https", "mailto"].contains(scheme) {
-                model.outsideLink = url
-            }
-            decisionHandler(.cancel)
+        }
+        return nil
+    }
+
+    func webView(_ webView: WKWebView, didFinish finished: WKNavigation!) {
+        guard isLoading, finished === navigation else { return }
+        shown()
+    }
+
+    func webView(_ webView: WKWebView, didFail failed: WKNavigation!, withError error: Error) {
+        guard failed === navigation else { return }
+        isLoading = false
+        webView.alpha = 1
+    }
+
+    func webView(_ webView: WKWebView, didFailProvisionalNavigation failed: WKNavigation!, withError error: Error) {
+        guard failed === navigation else { return }
+        isLoading = false
+        webView.alpha = 1
+    }
+
+    /// The system ends the web content process when it needs memory.
+    func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
+        guard let path = shownPath else { return }
+        load(Place(path: path, fragment: nil, scroll: wanted ?? scroll))
+    }
+}
+
+extension PageController: UIGestureRecognizerDelegate {
+    /// Only a touch at the page's left edge, and only with somewhere to go back to.
+    func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
+        touch.location(in: gestureRecognizer.view).x < 30 && canGoBack()
+    }
+
+    /// The system's swipe that shows the page list waits for ours.
+    func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer,
+                           shouldBeRequiredToFailBy other: UIGestureRecognizer) -> Bool {
+        other is UIPanGestureRecognizer && other.view !== gestureRecognizer.view?.superview
+            && !(other.view is UIScrollView)
+    }
+}
+
+/// The window's web view in SwiftUI.
+struct PageView: UIViewRepresentable {
+    let controller: PageController
+
+    /// The web view outlives the layouts: whichever is on screen takes it.
+    final class Container: UIView {
+        var content: UIView?
+
+        override func didMoveToWindow() {
+            super.didMoveToWindow()
+            adopt()
         }
 
-        /// Links that ask for a new window.
-        func webView(_ webView: WKWebView, createWebViewWith configuration: WKWebViewConfiguration,
-                     for navigationAction: WKNavigationAction, windowFeatures: WKWindowFeatures) -> WKWebView? {
-            if let url = navigationAction.request.url, let scheme = url.scheme?.lowercased() {
-                if scheme == PageScheme.scheme {
-                    webView.load(navigationAction.request)
-                } else if ["http", "https", "mailto"].contains(scheme) {
-                    model.outsideLink = url
-                }
-            }
-            return nil
+        func adopt() {
+            guard window != nil, let content = content, content.superview !== self else { return }
+            content.frame = bounds
+            content.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+            addSubview(content)
         }
+    }
+
+    func makeUIView(context: Context) -> Container {
+        let container = Container()
+        container.content = controller.host
+        return container
+    }
+
+    func updateUIView(_ view: Container, context: Context) {
+        view.adopt()
     }
 }

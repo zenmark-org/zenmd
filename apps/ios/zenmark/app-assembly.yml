@@ -3,7 +3,8 @@
 # No blueprints: iOS makes no sites.
 app: zenmark
 platform: ios
-features: all
+# A reader: no listening, no recording and none of the trial's tools (specs/app/ipad-reader).
+features: [reader, nav, find]
 plugins: all
 layouts: all
 blueprints: []

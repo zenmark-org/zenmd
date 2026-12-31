@@ -1,6 +1,16 @@
+import Combine
 import Foundation
 
-/// What one window has: the picked folder (or the demo), its tree and the page shown.
+/// How the window's folder stands.
+enum FolderState: Equatable {
+    case none, opening, ready
+    case updating(files: Int)
+    case unreachable(copyFrom: Date?)
+}
+
+/// What one window has: the folder, its tree, the history and the web view that shows it.
+///
+/// A folder with a copy shows at once from the copy, and the copy is brought up to date behind it.
 @MainActor
 final class Library: ObservableObject {
     struct Row: Identifiable {
@@ -9,87 +19,484 @@ final class Library: ObservableObject {
         let depth: Int
     }
 
+    typealias Sync = @Sendable (URL, URL, ((FolderMirror.Report) -> Void)?) throws -> FolderMirror.Report
+
     let services: AppServices
+    let history = History()
+    let pages: PageController
 
     @Published private(set) var folder: Folder?
+    @Published private(set) var nodes: [TreeNode] = []
     @Published private(set) var rows: [Row] = []
-    @Published private(set) var busy: String?
+    @Published var state: FolderState = .none
+    @Published var recent: [RecentFolder] = []
+    /// The folder's name, also while it is still being opened.
+    @Published private(set) var name = ""
     @Published var error: String?
-    /// The path of the page on screen, nil for none.
-    @Published var page: String?
+    /// A passing line: "That page is gone."
+    @Published var notice: String?
+    /// Files read so far of a folder that has no copy yet.
+    @Published private(set) var copied = 0
+    /// The page on screen is not the copy's any more.
+    @Published private(set) var pageChanged = false
 
-    private let bookmarks = BookmarkStore()
+    private let store: BookmarkStore
+    private let folders: DataFolders
+    private let sync: Sync
+    /// The open folder's entry in recent, nil for the demo and with nothing open.
+    private var open: UUID?
+    private var copy: URL?
+    private var demo = false
+    /// Counts the folders opened, so that a late answer for an old one is dropped.
+    private var generation = 0
+    private var background: Task<Void, Never>?
     private var restored = false
+    private var shownText: Data?
+    private var forwarding: [AnyCancellable] = []
 
-    init(services: AppServices) {
+    init(services: AppServices, store: BookmarkStore = BookmarkStore(), folders: DataFolders = .current,
+         pool: WebViewPool = .shared,
+         sync: @escaping Sync = { try FolderMirror.sync(from: $0, to: $1, progress: $2) }) {
         self.services = services
+        self.store = store
+        self.folders = folders
+        self.sync = sync
+        pages = PageController(pool: pool)
+        let saved = store.load()
+        recent = saved.folders
+        open = saved.current.flatMap { id in saved.folders.first { $0.id == id }?.id }
+        if let entry = entry {
+            // No flash of the start screen before the folder shows.
+            state = .opening
+            name = entry.name
+        }
+        forwarding = [history.objectWillChange.sink { [weak self] _ in self?.objectWillChange.send() }]
+        pages.onLink = { [weak self] path, fragment in self?.open(path, fragment: fragment) }
+        pages.onLoad = { [weak self] milliseconds, path in
+            self?.services.results.setPageLoad(milliseconds: milliseconds, path: path)
+        }
+        pages.onScrolled = { [weak self] in self?.saveScroll() }
+        pages.canGoBack = { [weak self] in self?.history.canGoBack ?? false }
+        pages.goBack = { [weak self] in self?.back() }
     }
+
+    private var entry: RecentFolder? { recent.first { $0.id == open } }
+
+    /// The recent folders but the one on screen.
+    var others: [RecentFolder] { recent.filter { $0.id != open } }
+
+    /// The path of the page on screen, nil for none.
+    var page: String? {
+        get { history.current?.path }
+        set {
+            if let path = newValue {
+                open(path)
+            } else {
+                history.clear()
+            }
+        }
+    }
+
+    /// The page's title as the page list has it, else the document's; never its path.
+    var title: String {
+        guard let path = page else { return "" }
+        if let row = rows.first(where: { $0.node.path == path && $0.node.isPage }) {
+            return row.node.title
+        }
+        let file = (path as NSString).lastPathComponent
+        return (file as NSString).deletingPathExtension
+    }
+
+    func title(of path: String) -> String {
+        rows.first { $0.node.path == path }?.node.title
+            ?? ((path as NSString).lastPathComponent as NSString).deletingPathExtension
+    }
+
+    var unreachableMessage: String? {
+        guard case .unreachable(let date) = state else { return nil }
+        guard let date = date else { return "The folder can't be reached." }
+        let time = date.formatted(date: Calendar.current.isDateInToday(date) ? .omitted : .abbreviated,
+                                  time: .shortened)
+        return "Showing the copy from \(time). The folder can't be reached."
+    }
+
+    /// Another window may have changed the folders: every change starts from what is stored.
+    private func change(_ edit: (inout [RecentFolder]) -> Void) {
+        var folders = store.load().folders
+        edit(&folders)
+        recent = folders
+        store.save(folders, current: open)
+    }
+
+    func lastPlace(for folder: Folder) -> Place? {
+        folder === self.folder ? entry?.place : nil
+    }
+
+    // MARK: Opening folders
 
     /// Opens the folder of the last run, once.
     func restore() async {
         guard !restored else { return }
         restored = true
-        do {
-            guard let source = try bookmarks.restore() else { return }
-            await open(source, demo: false, restoring: true)
-        } catch {
-            self.error = "The saved folder could not be opened: \(error.localizedDescription)"
+        if let entry = entry {
+            await show(entry)
         }
     }
 
     func pick(_ source: URL) async {
+        restored = true
+        let bookmark: Data
         do {
-            try bookmarks.save(source)
+            bookmark = try RecentFolder.bookmarkData(of: source)
         } catch {
-            self.error = "The folder cannot be remembered: \(error.localizedDescription)"
+            // A folder that is not there can't be bookmarked.
+            if FileManager.default.fileExists(atPath: source.path) {
+                self.error = "The folder cannot be remembered: \(error.localizedDescription)"
+            } else if folder == nil {
+                state = .unreachable(copyFrom: nil)
+            }
+            return
         }
-        await open(source, demo: false, restoring: false)
+        let path = source.standardizedFileURL.path
+        var entry = recent.first { $0.path == path }
+            ?? RecentFolder(id: UUID(), name: source.lastPathComponent, path: path, bookmark: bookmark)
+        entry.bookmark = bookmark
+        await show(entry, source: source)
+    }
+
+    func openRecent(_ entry: RecentFolder) async {
+        await show(recent.first { $0.id == entry.id } ?? entry)
+    }
+
+    /// Reads the folder again, after it could not be reached.
+    func tryAgain() async {
+        if let entry = entry {
+            await show(entry)
+        }
+    }
+
+    /// Brings the copy up to date while the folder stays on screen.
+    func refresh() async {
+        guard let entry = entry, folder != nil, let copy = copy else { return }
+        if case .updating = state { return }
+        if state == .opening { return }
+        update(entry, source: nil, copy: copy, generation: generation)
+    }
+
+    /// Returns when the background update is over.
+    func settle() async {
+        await background?.value
     }
 
     func openDemo() async {
-        guard let demo = Bundle.main.url(forResource: "demo", withExtension: nil) else {
+        guard let source = Bundle.main.url(forResource: "demo", withExtension: nil) else {
             error = "The demo folder is not in the app."
             return
         }
-        await open(demo, demo: true, restoring: false)
-    }
-
-    private func open(_ source: URL, demo: Bool, restoring: Bool) async {
-        guard busy == nil else { return }
-        busy = "Copying…"
-        error = nil
-        defer { busy = nil }
+        leave()
+        demo = true
+        name = "demo"
+        state = .opening
+        let generation = self.generation
         do {
-            let folders = DataFolders.current
-            let destination = try demo ? folders.demo() : folders.mirror(for: source)
-            let report = try await Task.detached(priority: .userInitiated) { () throws -> FolderMirror.Report in
-                try FolderMirror.sync(from: source, to: destination) { soFar in
-                    let done = soFar.copied + soFar.unchanged
-                    Task { @MainActor [weak self] in
-                        if self?.busy != nil { self?.busy = "Copying… \(done) files" }
-                    }
-                }
-            }.value
-            busy = "Opening…"
-            let opened = try await Engine.open(folder: destination, dataFolder: folders.engine())
-            let nodes = try await opened.tree()
-            page = nil
-            folder = opened
-            rows = TreeNode.flatten(nodes).enumerated().map {
-                Row(id: $0.offset, node: $0.element.node, depth: $0.element.depth)
-            }
-            // Without a page list the home page is all there is to choose.
-            if !services.features.nav && !opened.home.isEmpty {
-                page = opened.home
-            }
-            if !demo {
-                services.results.setFolder(report, restored: restoring)
-            }
-            if !report.failed.isEmpty {
-                error = "\(report.failed.count) files were not copied, first: \(report.failed[0])"
+            let destination = try folders.demo()
+            _ = try await mirror(from: source, to: destination, generation: generation)
+            try await read(destination, place: nil, generation: generation)
+            if generation == self.generation {
+                state = .ready
             }
         } catch {
-            self.error = error.localizedDescription
+            fail(error, generation: generation)
+        }
+    }
+
+    /// Back to the start screen, forgetting the folder.
+    func close() {
+        let entry = self.entry
+        leave()
+        state = .none
+        name = ""
+        open = nil
+        if let entry = entry {
+            remove(entry)
+        } else {
+            change { _ in }
+        }
+    }
+
+    /// Forgets a folder: its bookmark and its copy.
+    func remove(_ entry: RecentFolder) {
+        if entry.id == open {
+            close()
+            return
+        }
+        change { $0.removeAll { $0.id == entry.id } }
+        deleteCopy(of: entry)
+    }
+
+    private func copyPlace(of entry: RecentFolder) throws -> URL {
+        try folders.mirror(for: URL(fileURLWithPath: entry.path, isDirectory: true))
+    }
+
+    private func deleteCopy(of entry: RecentFolder) {
+        guard !recent.contains(where: { $0.path == entry.path }), let copy = try? copyPlace(of: entry) else { return }
+        FolderMirror.remove(copy)
+    }
+
+    /// Lets go of the folder on screen.
+    private func leave() {
+        saveScroll()
+        generation += 1
+        background = nil
+        demo = false
+        folder = nil
+        copy = nil
+        nodes = []
+        rows = []
+        error = nil
+        notice = nil
+        copied = 0
+        pageChanged = false
+        shownText = nil
+        history.clear()
+        pages.close()
+    }
+
+    private func show(_ entry: RecentFolder, source: URL? = nil) async {
+        leave()
+        let generation = self.generation
+        open = entry.id
+        name = entry.name
+        state = .opening
+        var dropped: [RecentFolder] = []
+        change { folders in
+            folders.removeAll { $0.id == entry.id }
+            folders.insert(entry, at: 0)
+            dropped = Array(folders.dropFirst(BookmarkStore.limit))
+            folders = Array(folders.prefix(BookmarkStore.limit))
+        }
+        dropped.forEach(deleteCopy)
+        do {
+            let destination = try copyPlace(of: entry)
+            if entry.syncedAt != nil && FileManager.default.fileExists(atPath: destination.path) {
+                try await read(destination, place: entry.place, generation: generation)
+                guard generation == self.generation else { return }
+                update(entry, source: source, copy: destination, generation: generation)
+                return
+            }
+            // No copy yet: there is nothing to show before the folder has been read.
+            guard let found = await reach(entry, source: source) else {
+                if generation == self.generation {
+                    state = .unreachable(copyFrom: nil)
+                }
+                return
+            }
+            let report = try await mirror(from: found, to: destination, generation: generation)
+            guard generation == self.generation else { return }
+            try await read(destination, place: entry.place, generation: generation)
+            finish(report, restored: source == nil, generation: generation)
+        } catch {
+            fail(error, generation: generation)
+        }
+    }
+
+    private func fail(_ error: Error, generation: Int) {
+        guard generation == self.generation else { return }
+        self.error = error.localizedDescription
+        state = .unreachable(copyFrom: nil)
+    }
+
+    /// The folder itself: the one just picked, or the bookmark's.
+    private func reach(_ entry: RecentFolder, source: URL?) async -> URL? {
+        if let source = source { return source }
+        let bookmark = entry.bookmark
+        guard let found = await Library.away({ RecentFolder.resolve(bookmark) }) else { return nil }
+        if let fresh = found.fresh {
+            change { folders in
+                if let index = folders.firstIndex(where: { $0.id == entry.id }) {
+                    folders[index].bookmark = fresh
+                }
+            }
+        }
+        return found.url
+    }
+
+    /// Runs work that may block on a server off the threads Swift's tasks share.
+    private static func away<T: Sendable>(_ work: @escaping @Sendable () -> T) async -> T {
+        await withCheckedContinuation { continuation in
+            DispatchQueue.global(qos: .userInitiated).async {
+                continuation.resume(returning: work())
+            }
+        }
+    }
+
+    private func mirror(from source: URL, to destination: URL, generation: Int) async throws -> FolderMirror.Report {
+        let sync = self.sync
+        let progress: @Sendable (FolderMirror.Report) -> Void = { [weak self] soFar in
+            let done = soFar.copied + soFar.unchanged
+            guard done % 10 == 0 else { return }
+            Task { @MainActor [weak self] in
+                self?.progress(done, generation: generation)
+            }
+        }
+        let result = await Library.away { () -> Result<FolderMirror.Report, Error> in
+            Result { try sync(source, destination, progress) }
+        }
+        return try result.get()
+    }
+
+    private func progress(_ files: Int, generation: Int) {
+        guard generation == self.generation else { return }
+        if case .updating = state {
+            state = .updating(files: files)
+        } else if state == .opening {
+            copied = files
+        }
+    }
+
+    /// Opens the copy and shows its list and last page.
+    private func read(_ destination: URL, place: Place?, generation: Int) async throws {
+        let opened = try await Engine.open(folder: destination, dataFolder: folders.engine())
+        let tree = try await opened.tree()
+        guard generation == self.generation else { return }
+        copy = destination
+        pages.open(opened)
+        setTree(tree)
+        folder = opened
+        name = opened.name
+        let first = services.features.nav ? (opened.home.isEmpty ? TreeNode.pages(tree).first?.path : opened.home)
+            : opened.home
+        if let place = place, exists(place) {
+            history.visit(place)
+        } else if let first = first, !first.isEmpty {
+            history.visit(Place(path: first, fragment: nil, scroll: 0))
+        }
+        showCurrent()
+    }
+
+    private func setTree(_ tree: [TreeNode]) {
+        nodes = tree
+        rows = TreeNode.flatten(tree).enumerated().map {
+            Row(id: $0.offset, node: $0.element.node, depth: $0.element.depth)
+        }
+    }
+
+    private func update(_ entry: RecentFolder, source: URL?, copy destination: URL, generation: Int) {
+        state = .updating(files: 0)
+        background = Task { @MainActor [weak self] in
+            guard let self = self else { return }
+            do {
+                guard let found = await self.reach(entry, source: source) else {
+                    throw EngineError(message: "The folder can't be reached.")
+                }
+                let report = try await self.mirror(from: found, to: destination, generation: generation)
+                guard generation == self.generation else { return }
+                if report.copied > 0 || report.removed > 0 {
+                    let opened = try await Engine.open(folder: destination, dataFolder: self.folders.engine())
+                    let tree = try await opened.tree()
+                    guard generation == self.generation else { return }
+                    self.pages.update(opened)
+                    self.setTree(tree)
+                    self.folder = opened
+                    if let path = self.page, self.shownText != self.text(of: path) {
+                        self.pageChanged = self.text(of: path) != nil
+                    }
+                }
+                self.finish(report, restored: source == nil, generation: generation)
+            } catch {
+                guard generation == self.generation else { return }
+                self.state = .unreachable(copyFrom: self.entry?.syncedAt)
+            }
+        }
+    }
+
+    private func finish(_ report: FolderMirror.Report, restored: Bool, generation: Int) {
+        guard generation == self.generation else { return }
+        state = .ready
+        change { folders in
+            if let index = folders.firstIndex(where: { $0.id == open }) {
+                folders[index].syncedAt = Date()
+            }
+        }
+        services.results.setFolder(report, restored: restored)
+        error = report.failed.isEmpty ? nil
+            : "\(report.failed.count) files were not copied, first: \(report.failed[0])"
+    }
+
+    // MARK: Moving around
+
+    /// Goes to a page, or to a heading of it.
+    func open(_ path: String, fragment: String? = nil) {
+        saveScroll()
+        if folder != nil && !exists(Place(path: path, fragment: nil, scroll: 0)) {
+            notice = "That page is gone."
+            return
+        }
+        notice = nil
+        history.visit(Place(path: path, fragment: fragment, scroll: 0))
+        showCurrent(jumping: fragment != nil && pages.shownPath == path)
+    }
+
+    func back() {
+        move(back: true)
+    }
+
+    func forward() {
+        move(back: false)
+    }
+
+    private func move(back: Bool) {
+        saveScroll()
+        let skipped = history.prune(back: back) { !exists($0) }
+        notice = skipped ? "That page is gone." : nil
+        if (back ? history.back() : history.forward()) != nil {
+            showCurrent()
+        }
+    }
+
+    private func exists(_ place: Place) -> Bool {
+        guard let copy = copy else { return true }
+        return FileManager.default.fileExists(atPath: copy.appendingPathComponent(place.path).path)
+    }
+
+    private func text(of path: String) -> Data? {
+        copy.flatMap { try? Data(contentsOf: $0.appendingPathComponent(path)) }
+    }
+
+    private func showCurrent(jumping: Bool = false) {
+        guard folder != nil, let place = history.current else { return }
+        if place.path != pages.shownPath {
+            shownText = text(of: place.path)
+            pageChanged = false
+        }
+        pages.show(place, jumping: jumping)
+        remember(place)
+    }
+
+    /// Loads the changed page, at the same place.
+    func showChanged() {
+        saveScroll()
+        guard let place = history.current else { return }
+        shownText = text(of: place.path)
+        pageChanged = false
+        pages.reload(place)
+    }
+
+    /// Keeps the place on the page, for back and for the next start.
+    func saveScroll() {
+        guard let current = history.current, current.path == pages.shownPath, let scroll = pages.place else { return }
+        history.updateScroll(scroll)
+        if let place = history.current {
+            remember(place)
+        }
+    }
+
+    private func remember(_ place: Place) {
+        guard open != nil, entry?.place != place else { return }
+        change { folders in
+            if let index = folders.firstIndex(where: { $0.id == open }) {
+                folders[index].place = place
+            }
         }
     }
 }
