@@ -43,8 +43,8 @@ type List struct {
 // maxReferences is the most different files the pages of a folder may refer to.
 const maxReferences = 10000
 
-// SettingsFiles are the hidden files that are copied, wherever they are.
-var settingsFiles = map[string]bool{".zenmd.yml": true, ".zen.yml": true, ".zen-templates.yml": true}
+// settingsFiles are the hidden files that are copied, wherever they are.
+var settingsFiles = map[string]bool{config.WorkspaceFile: true, config.LegacyWorkspaceFile: true, ".zen-templates.yml": true}
 
 var extensions = map[string]Step{
 	".md": StepPages, ".markdown": StepPages,
