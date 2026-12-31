@@ -35,8 +35,10 @@ final class Library: ObservableObject {
     @Published var error: String?
     /// A passing line: "That page is gone."
     @Published var notice: String?
-    /// Files read so far of a folder that has no copy yet.
+    /// Pages read so far of a folder that has no copy yet.
     @Published private(set) var copied = 0
+    /// Pictures and documents still on their way.
+    @Published private(set) var picturesLeft = 0
     /// The page on screen is not the copy's any more.
     @Published private(set) var pageChanged = false
 
@@ -50,6 +52,8 @@ final class Library: ObservableObject {
     private var generation = 0
     private var background: Task<Void, Never>?
     private var restored = false
+    /// The copy on screen is being brought up to date, not made: the foot counts its files.
+    private var syncingCopy = false
     private var shownText: Data?
     private var forwarding: [AnyCancellable] = []
 
@@ -250,6 +254,7 @@ final class Library: ObservableObject {
         saveScroll()
         generation += 1
         background = nil
+        syncingCopy = false
         folder = nil
         copy = nil
         nodes = []
@@ -257,6 +262,7 @@ final class Library: ObservableObject {
         error = nil
         notice = nil
         copied = 0
+        picturesLeft = 0
         pageChanged = false
         shownText = nil
         history.clear()
@@ -292,19 +298,71 @@ final class Library: ObservableObject {
                 }
                 return
             }
-            let report = try await mirror(from: found, to: destination, generation: generation)
-            guard generation == self.generation else { return }
-            try await read(destination, place: entry.place, generation: generation)
-            finish(report, restored: source == nil, generation: generation)
+            try await first(from: found, to: destination, place: entry.place,
+                            restored: source == nil, generation: generation)
         } catch {
             fail(error, generation: generation)
+        }
+    }
+
+    /// The first copy of a folder: it shows as soon as its pages are there.
+    private func first(from source: URL, to destination: URL, place: Place?, restored: Bool,
+                       generation: Int) async throws {
+        var shown = false
+        /// The document of the page on screen as it was when the folder was shown.
+        var before: Data?
+        var late = 0
+        let report = try await mirror(from: source, to: destination, generation: generation) { [weak self] report in
+            guard let self = self, generation == self.generation else { return }
+            if !shown && report.phase != .pages {
+                shown = true
+                try await self.read(destination, place: place, generation: generation)
+                guard generation == self.generation else { return }
+                self.state = .updating(files: 0)
+                self.synced()
+                before = await self.document()
+            }
+            if shown && report.phase == .pictures && report.late > late {
+                late = report.late
+                try await self.reread(destination, unlessSame: before, generation: generation)
+            }
+        }
+        guard generation == self.generation else { return }
+        if !shown {
+            try await read(destination, place: place, generation: generation)
+        }
+        finish(report, restored: restored, generation: generation)
+    }
+
+    /// The document the engine gives for the page on screen, without the versions in its addresses.
+    private func document() async -> Data? {
+        guard let folder = folder, let path = page, !path.hasPrefix("/") else { return nil }
+        let served = await folder.serve("/page/" + PageScheme.encoded(path))
+        let text = String(decoding: served.data, as: UTF8.self)
+        return Data(text.replacingOccurrences(of: "\\?v=[^\"]*", with: "", options: .regularExpression).utf8)
+    }
+
+    /// Opens the copy again, after files came that pages refer to.
+    private func reread(_ destination: URL, unlessSame before: Data?, generation: Int) async throws {
+        let opened = try await Engine.open(folder: destination, dataFolder: folders.engine())
+        let tree = try await opened.tree()
+        guard generation == self.generation else { return }
+        pages.update(opened)
+        setTree(tree)
+        folder = opened
+        let now = await document()
+        guard generation == self.generation, now != before else { return }
+        saveScroll()
+        if let place = history.current {
+            pages.reload(place)
         }
     }
 
     private func fail(_ error: Error, generation: Int) {
         guard generation == self.generation else { return }
         self.error = error.localizedDescription
-        state = .unreachable(copyFrom: nil)
+        picturesLeft = 0
+        state = .unreachable(copyFrom: folder == nil ? nil : entry?.syncedAt)
     }
 
     /// The folder itself: the one just picked, or the bookmark's.
@@ -331,27 +389,47 @@ final class Library: ObservableObject {
         }
     }
 
-    private func mirror(from source: URL, to destination: URL, generation: Int) async throws -> FolderMirror.Report {
-        let sync = self.sync
-        let progress: @Sendable (FolderMirror.Report) -> Void = { [weak self] soFar in
-            let done = soFar.copied + soFar.unchanged
-            guard done % 10 == 0 else { return }
-            Task { @MainActor [weak self] in
-                self?.progress(done, generation: generation)
-            }
-        }
-        let result = await Library.away { () -> Result<FolderMirror.Report, Error> in
-            Result { try sync(source, destination, progress) }
-        }
-        return try result.get()
+    private enum SyncEvent: Sendable {
+        case progress(FolderMirror.Report)
+        case done(Result<FolderMirror.Report, Error>)
     }
 
-    private func progress(_ files: Int, generation: Int) {
+    /// Copies a folder off the main thread. The reports are taken here one by one, in their order, and
+    /// given to each; the copying goes on meanwhile.
+    private func mirror(from source: URL, to destination: URL, generation: Int,
+                        each: ((FolderMirror.Report) async throws -> Void)? = nil) async throws -> FolderMirror.Report {
+        let sync = self.sync
+        let (events, continuation) = AsyncStream.makeStream(of: SyncEvent.self)
+        DispatchQueue.global(qos: .userInitiated).async {
+            let result = Result { try sync(source, destination) { continuation.yield(.progress($0)) } }
+            continuation.yield(.done(result))
+            continuation.finish()
+        }
+        for await event in events {
+            switch event {
+            case .progress(let report):
+                progress(report, generation: generation)
+                try await each?(report)
+            case .done(let result):
+                return try result.get()
+            }
+        }
+        throw CancellationError()
+    }
+
+    private func progress(_ report: FolderMirror.Report, generation: Int) {
         guard generation == self.generation else { return }
-        if case .updating = state {
-            state = .updating(files: files)
-        } else if state == .opening {
-            copied = files
+        picturesLeft = report.picturesLeft
+        if let path = report.arrived {
+            pages.arrived(path)
+        }
+        if state == .opening {
+            copied = report.pages
+        } else if case .updating = state {
+            let done = report.copied + report.unchanged
+            if done % 10 == 0 && syncingCopy {
+                state = .updating(files: done)
+            }
         }
     }
 
@@ -383,6 +461,7 @@ final class Library: ObservableObject {
     }
 
     private func update(_ entry: RecentFolder, source: URL?, copy destination: URL, generation: Int) {
+        syncingCopy = true
         state = .updating(files: 0)
         background = Task { @MainActor [weak self] in
             guard let self = self else { return }
@@ -406,6 +485,8 @@ final class Library: ObservableObject {
                 self.finish(report, restored: source == nil, generation: generation)
             } catch {
                 guard generation == self.generation else { return }
+                self.picturesLeft = 0
+                self.syncingCopy = false
                 self.state = .unreachable(copyFrom: self.entry?.syncedAt)
             }
         }
@@ -414,14 +495,21 @@ final class Library: ObservableObject {
     private func finish(_ report: FolderMirror.Report, restored: Bool, generation: Int) {
         guard generation == self.generation else { return }
         state = .ready
+        picturesLeft = 0
+        syncingCopy = false
+        synced()
+        services.results.setFolder(report, restored: restored)
+        error = report.failed.isEmpty ? nil
+            : "\(report.failed.count) files were not copied, first: \(report.failed[0])"
+    }
+
+    /// The copy is one to show at the next start.
+    private func synced() {
         change { folders in
             if let index = folders.firstIndex(where: { $0.id == open }) {
                 folders[index].syncedAt = Date()
             }
         }
-        services.results.setFolder(report, restored: restored)
-        error = report.failed.isEmpty ? nil
-            : "\(report.failed.count) files were not copied, first: \(report.failed[0])"
     }
 
     // MARK: Moving around

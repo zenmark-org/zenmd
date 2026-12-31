@@ -12,11 +12,10 @@ import (
 )
 
 // readerFiles is the call "readerFiles" (specs/app/reader-copy): what the open copy of a folder still needs from its
-// source. The request is {} or {"paths": [the files of the source]}. The answer is
-//
-//	{"referenced": [files the copy's pages refer to], "excluded": [those of paths that export.exclude leaves out]}
-//
-// Only the copy is read, never the source. A referenced file need not exist, in the copy or anywhere.
+// source. The answer is {"referenced": [...], "excluded": [...]}. The request {} asks what the pages of the copy refer
+// to; such a file need not exist, in the copy or anywhere. The request {"paths": [the files of the source]} asks only
+// which of them export.exclude leaves out, before the pages are copied: no page is read for it. Only the copy is
+// read, never the source.
 func (b *Bridge) readerFiles(id int64, params string) []byte {
 	var r struct {
 		Paths []string `json:"paths"`
@@ -37,6 +36,16 @@ func (b *Bridge) readerFiles(id int64, params string) []byte {
 			exclude = build.Exclude
 		}
 		fsys := os.DirFS(ws.Root)
+		if len(r.Paths) > 0 {
+			excluded := []string{}
+			for _, p := range r.Paths {
+				if readerfiles.Excluded(exclude, p) {
+					excluded = append(excluded, p)
+				}
+			}
+			out = readerAnswer([]string{}, excluded)
+			return
+		}
 		var pages []string
 		err := fs.WalkDir(fsys, ".", func(p string, d fs.DirEntry, err error) error {
 			switch {
@@ -71,16 +80,15 @@ func (b *Bridge) readerFiles(id int64, params string) []byte {
 			out = errorJSON("the copy cannot be read")
 			return
 		}
-		excluded := []string{}
-		for _, p := range r.Paths {
-			if readerfiles.Excluded(exclude, p) {
-				excluded = append(excluded, p)
-			}
-		}
-		j, err := json.Marshal(map[string][]string{"referenced": refs, "excluded": excluded})
-		if err == nil {
-			out = j
-		}
+		out = readerAnswer(refs, []string{})
 	})
 	return out
+}
+
+func readerAnswer(referenced, excluded []string) []byte {
+	b, err := json.Marshal(map[string][]string{"referenced": referenced, "excluded": excluded})
+	if err != nil {
+		return errorJSON(err.Error())
+	}
+	return b
 }

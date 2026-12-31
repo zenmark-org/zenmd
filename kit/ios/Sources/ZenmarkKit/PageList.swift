@@ -115,10 +115,12 @@ struct PageList: View {
 
     @ViewBuilder private var foot: some View {
         Group {
-            if case .updating(let files) = library.state {
+            if library.picturesLeft > 0 {
+                Text("Getting pictures… \(library.picturesLeft)")
+            } else if case .updating(let files) = library.state {
                 Text(files > 0 ? "Updating… \(files) files" : "Updating…")
             } else if library.state == .opening {
-                Text(library.copied > 0 ? "Copying… \(library.copied) files" : "Opening…")
+                Text(library.copied > 0 ? "Copying… \(library.copied) pages" : "Opening…")
             } else if let message = library.unreachableMessage {
                 if alone {
                     OutOfReach(library: library, message: message, choose: chooseFolder)

@@ -229,7 +229,7 @@ final class LibraryTests: XCTestCase {
 
         let shown = await eventually { library.folder != nil }
         XCTAssertTrue(shown, "the folder shows after the pages")
-        XCTAssertTrue(titles(library).contains("Bee"), "\(titles(library))")
+        XCTAssertTrue(library.rows.contains { $0.node.path == "b.md" }, "\(titles(library))")
         XCTAssertEqual(library.page, "README.md")
         XCTAssertNotEqual(library.state, .ready)
         let copy = try device.folders.mirror(for: source)
