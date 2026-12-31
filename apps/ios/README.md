@@ -2,8 +2,11 @@
 
 The apps of [specs/kit/ios](../../specs/kit/ios/spec.md). The engine is the desktop's, the screens
 are `kit/ios` (the Swift package ZenmarkKit), and each app is a folder here: its assembly, a
-generated Go file and one Swift file. They are still the trial of phase 0 of
-[specs/app/ios](../../specs/app/ios/spec.md).
+generated Go file and one Swift file.
+
+Zenmark is a reader ([specs/app/ipad-reader](../../specs/app/ipad-reader/spec.md)): one button
+opens a folder, the page list is beside the page, and back and forward work as on the Mac.
+Cookbook is still the trial of phase 0 of [specs/app/ios](../../specs/app/ios/spec.md).
 
 ## Build
 
@@ -47,8 +50,17 @@ pulling are free):
    **On My iPad**.
 3. In Zenmark, **Open a Folder** and pick the repository (or the linked folder). Zenmark opens it again at every start.
 
-Zenmark reads a copy of the folder, brought up to date each time it opens it. After a pull, open the page again to see the
-new text. Without a git client, a folder in iCloud Drive kept up to date from the Mac works too.
+Zenmark reads a copy of the folder. It shows the copy at once and brings it up to date behind it, at every start and each
+time you come back to the app. After a pull, tap **Updated · Show** to see the new text of the page you are on. A share on
+a server (Files, **Connect to Server**) works the same way: when it can't be reached, Zenmark shows its copy and says from
+when it is. Without a git client, a folder in iCloud Drive kept up to date from the Mac works too.
+
+## Use Zenmark without Developer Mode
+
+A development build, as `task ios:device` makes it, opens only with Developer Mode on; an ad hoc build opens without it.
+Run `task ios:release DEVICE="My iPad"` (`TEAM=` and `BUNDLE_ID=` as above), then turn Developer Mode off on the iPad.
+The certificate it needs, the device steps, the yearly renewal and what to do when it fails are in
+[Signing for iPhone and iPad](../../docs/wiki/IOS-SIGNING.md).
 
 ## Add an app
 
@@ -61,7 +73,7 @@ new text. Without a git client, a folder in iCloud Drive kept up to date from th
 
 ## The five trial points
 
-Numbers are in **Results** (bottom bar). Tap **Copy** and paste them back. **Reset** starts over.
+These are Cookbook's (`APP=cookbook`), which has Listen, Record, the demo and the results. Numbers are in **Results** (bottom bar). Tap **Copy** and paste them back. **Reset** starts over.
 
 1. [ ] **Engine.** The app builds and **Open the Demo** lists and shows its pages.
        Write down: any page that fails or looks wrong.

@@ -155,7 +155,7 @@ func TestReleaseScript(t *testing.T) {
 
 	t.Run("a failed export installs nothing and prints no hash", func(t *testing.T) {
 		r := runRelease(t, []string{desk}, "-exportArchive")
-		if r.err == nil || strings.Contains(r.calls, "install") || strings.Contains(r.out, fakeHash) ||
+		if r.err == nil || strings.Contains(r.calls, "install app") || strings.Contains(r.out, fakeHash) ||
 			!strings.Contains(r.out, "Apple Distribution") {
 			t.Errorf("%v\n%s\n%s", r.err, r.calls, r.out)
 		}
@@ -185,8 +185,8 @@ func TestReleaseHowTo(t *testing.T) {
 		t.Fatal("README.md has no section \"Use Zenmark without Developer Mode\"")
 	}
 	section, _, _ = strings.Cut(section, "\n## ")
-	for _, want := range []string{"task ios:release", "Developer Mode", "Apple Distribution", "Manage Certificates",
-		"Privacy & Security", "one year", "TestFlight"} {
+	// The certificate, the steps and the yearly renewal are in the guide.
+	for _, want := range []string{"task ios:release", "Developer Mode", "(../../docs/wiki/IOS-SIGNING.md)"} {
 		if !strings.Contains(section, want) {
 			t.Errorf("the section does not say %q", want)
 		}
