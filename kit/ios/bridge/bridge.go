@@ -197,6 +197,9 @@ func (b *Bridge) CloseSession(id int64) {
 // there only in an app with the find feature.
 func (b *Bridge) Call(id int64, method, params string) []byte {
 	return guardText(func() []byte {
+		if method == "readerFiles" {
+			return b.readerFiles(id, params)
+		}
 		var run func(*session.Session, request) (any, error)
 		switch {
 		case method == "tree":

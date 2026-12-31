@@ -97,4 +97,90 @@ final class MirrorTests: XCTestCase {
         }
         XCTAssertEqual(protection, .complete)
     }
+
+    /// A folder with a little of everything: pages, data, pictures, code and what is left out.
+    private func makeProject() throws -> URL {
+        try Fixtures.source([
+            ".zenmd.yml": "version: 1\nexport:\n  exclude: [\"private/**\"]\n",
+            "README.md": "# Home\n\n![p](img/p.png) [code](src/main.py) [n](private/linked.md)\n",
+            "data/parts.yml": "parts: []\n",
+            "img/p.png": "a picture",
+            "doc.pdf": "a document",
+            "src/main.py": "print(1)\n",
+            "src/other.c": "int x;\n",
+            "private/linked.md": "# Linked\n\n[s](tool.sh) ![q](q.png)\n",
+            "private/tool.sh": "true\n",
+            "private/q.png": "q",
+            "private/unused.md": "# Unused\n",
+            "private/unused.png": "u",
+            "node_modules/m/README.md": "# No\n",
+            "exports/html/a.md": "# No\n",
+        ])
+    }
+
+    private func files(in folder: URL) throws -> [String] {
+        try FileManager.default.subpathsOfDirectory(atPath: folder.path).filter {
+            var isDirectory: ObjCBool = false
+            FileManager.default.fileExists(atPath: folder.appendingPathComponent($0).path, isDirectory: &isDirectory)
+            return !isDirectory.boolValue
+        }.sorted()
+    }
+
+    private func size(_ path: String, in folder: URL) -> Int? {
+        let attributes = try? FileManager.default.attributesOfItem(atPath: folder.appendingPathComponent(path).path)
+        return (attributes?[.size] as? NSNumber)?.intValue
+    }
+
+    func testStepsInOrder() throws {
+        let source = try makeProject()
+        let copy = try Fixtures.temporaryFolder("copy")
+        let before = try snapshot(source)
+        var phases: [FolderMirror.Phase] = []
+        var atPages: [String] = []
+        var emptyAtPages: Int?
+        var atPictures: [String] = []
+
+        let report = try FolderMirror.sync(from: source, to: copy) { report in
+            guard phases.last != report.phase else { return }
+            phases.append(report.phase)
+            if report.phase == .referenced {
+                atPages = (try? self.files(in: copy)) ?? []
+                emptyAtPages = self.size("img/p.png", in: copy)
+            }
+            if report.phase == .pictures {
+                atPictures = (try? self.files(in: copy)) ?? []
+            }
+        }
+
+        XCTAssertTrue(report.failed.isEmpty, "\(report.failed)")
+        XCTAssertEqual(phases, [.pages, .referenced, .pictures])
+        // The pages, their data and the settings; the pictures only as empty places for them.
+        XCTAssertEqual(atPages, [".zenmd.yml", "README.md", "data/parts.yml", "doc.pdf", "img/p.png"])
+        XCTAssertEqual(emptyAtPages, 0)
+        XCTAssertTrue(atPictures.contains("src/main.py"), "\(atPictures)")
+        XCTAssertTrue(atPictures.contains("private/tool.sh"), "a referred page is read too: \(atPictures)")
+        XCTAssertEqual(try files(in: copy), [".zenmd.yml", "README.md", "data/parts.yml", "doc.pdf", "img/p.png",
+                                              "private/linked.md", "private/q.png", "private/tool.sh", "src/main.py"])
+        XCTAssertEqual(size("img/p.png", in: copy), 9)
+        XCTAssertEqual(size("private/q.png", in: copy), 1)
+        XCTAssertEqual(try snapshot(source), before, "the picked folder must never change")
+    }
+
+    func testUpdateRemovesUnneeded() throws {
+        let source = try makeProject()
+        let copy = try Fixtures.temporaryFolder("copy")
+        _ = try FolderMirror.sync(from: source, to: copy)
+        XCTAssertEqual(try FolderMirror.sync(from: source, to: copy).copied, 0, "nothing changed")
+
+        try Fixtures.write("# Home\n\n![p](img/p.png)\n", to: "README.md", in: source)
+        try FileManager.default.removeItem(at: source.appendingPathComponent("data"))
+        try Fixtures.write("version: 1\nexport:\n  exclude: [\"private/**\", \"doc.pdf\"]\n", to: ".zenmd.yml", in: source)
+        let report = try FolderMirror.sync(from: source, to: copy)
+
+        XCTAssertEqual(try files(in: copy), [".zenmd.yml", "README.md", "img/p.png"])
+        XCTAssertFalse(exists("src", in: copy))
+        XCTAssertFalse(exists("private", in: copy))
+        XCTAssertGreaterThan(report.removed, 0)
+        XCTAssertEqual(report.copied, 2, "only what changed")
+    }
 }

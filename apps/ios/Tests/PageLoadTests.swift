@@ -174,6 +174,56 @@ final class PageLoadTests: XCTestCase {
         XCTAssertEqual(library.page, "README.md")
     }
 
+    private func value(_ script: String, in library: Library) async -> Int {
+        (try? await library.pages.webView.evaluateJavaScript(script) as? Int) ?? -1
+    }
+
+    func testPictureArrivesWithoutReload() async throws {
+        let device = Device()
+        let source = try Fixtures.source(["README.md": "# Home\n\n![A blue box](p%20q.png)\n\nAfter it.\n"])
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        let png = UIGraphicsImageRenderer(size: CGSize(width: 40, height: 30), format: format).pngData { context in
+            UIColor.blue.setFill()
+            context.fill(CGRect(x: 0, y: 0, width: 40, height: 30))
+        }
+        try png.write(to: source.appendingPathComponent("p q.png"))
+        let held = DispatchSemaphore(value: 0)
+        device.gate.hold = { phase in
+            if phase == .pictures { held.wait() }
+        }
+        let library = device.library()
+        let screen = Screen(library.pages.host)
+        defer { screen.close() }
+        let picking = Task { await library.pick(source) }
+
+        _ = await eventually { library.folder != nil }
+        await library.pages.settle()
+        XCTAssertEqual(library.picturesLeft, 1)
+        var boxed = 0
+        for _ in 0..<100 where boxed != 1 {
+            boxed = await value("document.querySelectorAll('img[data-zen-coming]').length", in: library)
+            try await Task.sleep(nanoseconds: 20_000_000)
+        }
+        XCTAssertEqual(boxed, 1, "a picture on its way is a box with its alt text")
+        _ = try await library.pages.webView.evaluateJavaScript("window.stillHere = 1")
+        let loads = library.pages.loads
+
+        held.signal()
+        await picking.value
+        var width = 0
+        for _ in 0..<250 where width != 40 {
+            width = await value("document.querySelector('img').naturalWidth", in: library)
+            try await Task.sleep(nanoseconds: 20_000_000)
+        }
+        XCTAssertEqual(width, 40, "the picture is in the page")
+        boxed = await value("document.querySelectorAll('img[data-zen-coming]').length", in: library)
+        XCTAssertEqual(boxed, 0)
+        let same = await value("window.stillHere", in: library)
+        XCTAssertEqual(same, 1, "the page was not loaded again")
+        XCTAssertEqual(library.pages.loads, loads)
+    }
+
     /// The simulator's limits are twice the iPad's targets.
     func testPageUnder300ms() async throws {
         let (_, library, screen) = try await window(["README.md": "# Home\n", "long.md": PageLoadTests.mixedPage()])

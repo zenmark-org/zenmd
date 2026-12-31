@@ -73,6 +73,12 @@ struct SearchMatch: Decodable, Sendable {
     let text: String
 }
 
+/// The answer of "readerFiles" (kit/ios/bridge/readerfiles.go).
+struct ReaderFiles: Decodable, Sendable {
+    let referenced: [String]
+    let excluded: [String]
+}
+
 /// The Go engine behind the C bridge. Every call that reads a folder runs off the
 /// main thread, and every pointer the bridge returns is freed with ZMFree.
 enum Engine {
@@ -99,17 +105,21 @@ enum Engine {
 
     /// Opens a folder in a session of its own.
     static func open(folder: URL, dataFolder: URL) async throws -> Folder {
-        let folderPath = folder.path
-        let dataPath = dataFolder.path
-        let data = await run { () -> Data in
-            let dir = strdup(folderPath)
-            let dataDir = strdup(dataPath)
-            defer {
-                free(dir)
-                free(dataDir)
-            }
-            return Engine.take(ZMOpen(dir, dataDir))
+        let answer = await run { () -> Result<Folder, Error> in
+            Result { try openNow(folder: folder, dataFolder: dataFolder) }
         }
+        return try answer.get()
+    }
+
+    /// The same on the calling thread, which must not be the main one.
+    static func openNow(folder: URL, dataFolder: URL) throws -> Folder {
+        let dir = strdup(folder.path)
+        let dataDir = strdup(dataFolder.path)
+        defer {
+            free(dir)
+            free(dataDir)
+        }
+        let data = Engine.take(ZMOpen(dir, dataDir))
         try check(data)
         struct Answer: Decodable {
             let session: Int64
@@ -170,18 +180,30 @@ final class Folder: @unchecked Sendable {
     // Each closure below holds self, so the folder stays open until the call ends.
 
     func call(_ method: String, _ arguments: [String: String] = [:]) async throws -> Data {
-        let json = String(decoding: try JSONEncoder().encode(arguments), as: UTF8.self)
-        let data = await Engine.run { () -> Data in
-            let name = strdup(method)
-            let body = strdup(json)
-            defer {
-                free(name)
-                free(body)
-            }
-            return Engine.take(ZMCall(self.session, name, body))
+        let json = try JSONEncoder().encode(arguments)
+        let answer = await Engine.run { () -> Result<Data, Error> in
+            Result { try self.callNow(method, json) }
         }
+        return try answer.get()
+    }
+
+    private func callNow(_ method: String, _ arguments: Data) throws -> Data {
+        let name = strdup(method)
+        let body = strdup(String(decoding: arguments, as: UTF8.self))
+        defer {
+            free(name)
+            free(body)
+        }
+        let data = Engine.take(ZMCall(session, name, body))
         try Engine.check(data)
         return data
+    }
+
+    /// With no paths: what the pages of the copy this folder is refer to. With the source's paths:
+    /// only which of them export.exclude leaves out. It blocks: not for the main thread.
+    func readerFilesNow(paths: [String]) throws -> ReaderFiles {
+        let data = try callNow("readerFiles", JSONEncoder().encode(["paths": paths]))
+        return try JSONDecoder().decode(ReaderFiles.self, from: data)
     }
 
     func tree() async throws -> [TreeNode] {

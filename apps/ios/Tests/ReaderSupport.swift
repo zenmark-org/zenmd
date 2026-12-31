@@ -14,9 +14,24 @@ final class Gate: @unchecked Sendable {
     var sync: Library.Sync {
         { [self] source, destination, progress in
             pass()
-            return try FolderMirror.sync(from: source, to: destination, progress: progress)
+            var last = FolderMirror.Phase.pages
+            return try FolderMirror.sync(from: source, to: destination) { report in
+                progress?(report)
+                // Held after the window was told, before any file of the step is copied.
+                if report.phase != last {
+                    last = report.phase
+                    hold?(report.phase)
+                }
+            }
         }
     }
+
+    /// Runs on the copying thread as each step begins.
+    var hold: (@Sendable (FolderMirror.Phase) -> Void)? {
+        get { lock.lock(); defer { lock.unlock() }; return held }
+        set { lock.lock(); held = newValue; lock.unlock() }
+    }
+    private var held: (@Sendable (FolderMirror.Phase) -> Void)?
 }
 
 /// What the app keeps between runs, in places of this test only.

@@ -41,6 +41,9 @@ final class PageController: NSObject, ObservableObject {
     private var wanted: Double?
     private var observations: [NSKeyValueObservation] = []
     private var settling: Task<Void, Never>?
+    /// Pictures of the open folder that came since it was opened, and those not yet given to the page.
+    private var arrivedPaths: Set<String> = []
+    private var justArrived: [String] = []
 
     init(pool: WebViewPool = .shared) {
         self.pool = pool
@@ -62,6 +65,9 @@ final class PageController: NSObject, ObservableObject {
         webView.navigationDelegate = self
         webView.uiDelegate = self
         webView.allowsBackForwardNavigationGestures = false
+        webView.configuration.userContentController.addUserScript(
+            WKUserScript(source: PageController.comingScript, injectionTime: .atDocumentStart,
+                         forMainFrameOnly: true, in: .defaultClient))
         webView.frame = host.bounds
         webView.autoresizingMask = [.flexibleWidth, .flexibleHeight]
         host.addSubview(webView)
@@ -105,6 +111,8 @@ final class PageController: NSObject, ObservableObject {
         navigation = nil
         asked = []
         wanted = nil
+        arrivedPaths = []
+        justArrived = []
         isLoading = false
         outsideLink = nil
     }
@@ -143,6 +151,77 @@ final class PageController: NSObject, ObservableObject {
         let fragment = place.scroll > 0 ? nil : place.fragment
         asked.insert(place.path)
         navigation = webView.load(URLRequest(url: PageScheme.url(page: place.path, anchor: fragment)))
+    }
+
+    // MARK: Pictures on their way
+
+    /// A picture that is not here yet is an empty file in the copy: it fails to load, and shows as a
+    /// light box of its size, when the page gives one, with its alternative text.
+    private static let comingScript = """
+    function ours(img) { return img && img.tagName === 'IMG' && img.src.indexOf('zenmark://app/_ws/') === 0; }
+    document.addEventListener('error', function (e) {
+      var img = e.target;
+      if (!ours(img) || img.dataset.zenComing !== undefined) { return; }
+      img.dataset.zenComing = img.style.cssText;
+      var s = img.style;
+      s.display = 'inline-block';
+      s.boxSizing = 'border-box';
+      s.background = 'var(--bg-subtle)';
+      s.border = '1px solid var(--rule)';
+      s.borderRadius = 'var(--radius)';
+      s.color = 'var(--fg-muted)';
+      s.font = '13px var(--font-ui)';
+      s.padding = '8px';
+      if (!img.hasAttribute('width')) { s.minWidth = 'min(12em, 100%)'; }
+      if (!img.hasAttribute('height')) { s.minHeight = '6em'; }
+    }, true);
+    document.addEventListener('load', function (e) {
+      var img = e.target;
+      if (!ours(img) || img.dataset.zenComing === undefined) { return; }
+      img.style.cssText = img.dataset.zenComing;
+      delete img.dataset.zenComing;
+    }, true);
+    """
+
+    /// Loads again the pictures of the page that are among paths, without moving what is read.
+    private static let swapScript = """
+    var here = new Set(paths.map(function (p) { return p.normalize('NFC'); }));
+    Array.from(document.images).forEach(function (img) {
+      if (img.src.indexOf('zenmark://app/_ws/') !== 0) { return; }
+      if (boxesOnly && img.dataset.zenComing === undefined) { return; }
+      var url = new URL(img.src);
+      var path = url.pathname.slice('/_ws/'.length);
+      try { path = decodeURIComponent(path); } catch (e) {}
+      if (!here.has(path.normalize('NFC'))) { return; }
+      var before = img.getBoundingClientRect();
+      img.addEventListener('load', function () {
+        var grew = img.getBoundingClientRect().height - before.height;
+        if (grew && before.bottom <= 0) { scrollBy(0, grew); }
+      }, { once: true });
+      url.searchParams.set('arrived', String(Date.now()));
+      img.src = url.href;
+    });
+    """
+
+    /// A picture of the folder has been copied.
+    func arrived(_ path: String) {
+        arrivedPaths.insert(path)
+        justArrived.append(path)
+        guard justArrived.count == 1 else { return }
+        // Those that come close together go to the page at once.
+        Task { @MainActor [weak self] in
+            try? await Task.sleep(nanoseconds: 100_000_000)
+            guard let self = self else { return }
+            let paths = self.justArrived
+            self.justArrived = []
+            self.swap(paths, boxesOnly: false)
+        }
+    }
+
+    private func swap(_ paths: [String], boxesOnly: Bool) {
+        guard !paths.isEmpty, let webView = ready?.webView else { return }
+        webView.callAsyncJavaScript(PageController.swapScript, arguments: ["paths": paths, "boxesOnly": boxesOnly],
+                                    in: nil, in: .defaultClient, completionHandler: nil)
     }
 
     private func jump(to fragment: String) {
@@ -236,6 +315,8 @@ final class PageController: NSObject, ObservableObject {
             onLoad?(lastMilliseconds, path)
         }
         restoreScroll()
+        // Those that came while the page was loading.
+        swap(Array(arrivedPaths), boxesOnly: true)
         // So that the arrows and the space bar of a keyboard scroll the page.
         if ready?.webView.window != nil {
             ready?.webView.becomeFirstResponder()
