@@ -49,4 +49,16 @@ final class FeatureTests: XCTestCase {
         XCTAssertNil(AppServices(features: Features(["reader", "nav", "find", "listen"])).recorder)
         XCTAssertNotNil(AppServices(features: Features(everything)).recorder)
     }
+
+    func testReaderHasNoListenRecordDemoResults() throws {
+        let reader = Features(["reader", "nav", "find"])
+        XCTAssertFalse(reader.listen || reader.capture || reader.trial)
+        XCTAssertEqual(StartView.actions(features: reader), [.open])
+        let services = AppServices(features: reader)
+        XCTAssertNil(services.reader)
+        XCTAssertNil(services.recorder)
+        XCTAssertTrue(Features(["reader", "trial"]).trial)
+        try XCTSkipUnless(Engine.info.app == "zenmark", "Cookbook is the trial")
+        XCTAssertEqual(Features(Engine.info.features), reader)
+    }
 }

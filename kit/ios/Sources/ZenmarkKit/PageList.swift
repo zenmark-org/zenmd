@@ -1,61 +1,137 @@
 import SwiftUI
 
-/// The folder buttons, then the pages, or the matches while searching.
+/// The folder's pages, or the matches while searching; the folder's menu heads it.
 struct PageList: View {
     @ObservedObject var library: Library
+    @ObservedObject var model: PageListModel
     let features: Features
-    @Binding var picking: Bool
+    /// The list is a screen of its own: what the page would say is said here.
+    let alone: Bool
+    @Binding var searching: Bool
+    let chooseFolder: () -> Void
+    let choose: (String) -> Void
     @State private var query = ""
     @State private var found: SearchResult?
     @State private var searchError: String?
 
-    init(library: Library, features: Features, picking: Binding<Bool>) {
-        self.library = library
-        self.features = features
-        _picking = picking
-    }
-
     var body: some View {
-        List {
-            Section {
-                Button("Open a Folder") { picking = true }
-                Button("Open the Demo") { Task { await library.openDemo() } }
-                if let busy = library.busy {
-                    Text(busy)
-                }
-                if let error = library.error {
-                    Text(error)
+        ScrollViewReader { proxy in
+            List {
+                if library.folder == nil {
+                    placeholders
+                } else if features.find && !query.isEmpty {
+                    matches
+                } else if features.nav {
+                    pages
+                } else if let home = library.folder?.home, !home.isEmpty {
+                    Button("Home") { choose(home) }
                 }
             }
-            if let folder = library.folder {
-                if features.find && !query.isEmpty {
-                    matches
-                } else {
-                    Section(folder.name) {
-                        if features.nav {
-                            pages
-                        } else if !folder.home.isEmpty {
-                            Button("Home") { library.page = folder.home }
-                        }
+            .listStyle(.sidebar)
+            .onChange(of: library.page, initial: true) { _, _ in reveal(proxy) }
+            .onChange(of: library.folder?.session) { _, _ in reveal(proxy) }
+        }
+        .safeAreaInset(edge: .bottom, spacing: 0) { foot }
+        .navigationTitle(library.name)
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbarTitleMenu { folderMenu }
+        .modifier(SearchField(shown: features.find, query: $query, searching: $searching))
+        .task(id: "\(library.folder?.session ?? 0)/\(query)") { await search() }
+    }
+
+    /// Marks the page read, also after a link led to it.
+    private func reveal(_ proxy: ScrollViewProxy) {
+        guard let path = library.page else { return }
+        model.reveal(path, in: library.nodes)
+        if let row = model.row(of: path, in: library.nodes) {
+            Task { @MainActor in proxy.scrollTo(row) }
+        }
+    }
+
+    @ViewBuilder private var folderMenu: some View {
+        Button("Open Another Folder…", systemImage: "folder", action: chooseFolder)
+        let others = library.others
+        if !others.isEmpty {
+            Section("Recent") {
+                ForEach(others) { entry in
+                    Button(entry.name) { Task { await library.openRecent(entry) } }
+                }
+                Menu("Remove from Recent") {
+                    ForEach(others) { entry in
+                        Button(entry.name, role: .destructive) { library.remove(entry) }
                     }
                 }
             }
         }
-        .modifier(SearchField(shown: features.find, query: $query))
-        .task(id: "\(library.folder?.session ?? 0)/\(query)") { await search() }
+        Button("Close Folder", systemImage: "xmark", action: library.close)
+    }
+
+    private var placeholders: some View {
+        ForEach(0..<8, id: \.self) { _ in
+            Text("A page of the folder")
+                .redacted(reason: .placeholder)
+                .accessibilityHidden(true)
+        }
     }
 
     private var pages: some View {
-        ForEach(library.rows) { row in
-            Group {
-                if row.node.isPage {
-                    Button(row.node.title) { library.page = row.node.path }
+        ForEach(model.visible(library.nodes)) { item in
+            let marked = item.node.isPage && item.node.path == library.page
+            HStack(spacing: 4) {
+                if item.hasChildren {
+                    Button {
+                        model.toggle(item)
+                    } label: {
+                        Image(systemName: model.folded.contains(item.id) ? "chevron.right" : "chevron.down")
+                            .font(.caption)
+                            .frame(width: 44, height: 44)
+                            .contentShape(Rectangle())
+                    }
+                    .accessibilityLabel((model.folded.contains(item.id) ? "Unfold " : "Fold ") + item.node.title)
                 } else {
-                    Text(row.node.title).font(.headline)
+                    Spacer().frame(width: 44)
                 }
+                Button {
+                    if item.node.isPage {
+                        choose(item.node.path)
+                    } else {
+                        model.toggle(item)
+                    }
+                } label: {
+                    Text(item.node.title)
+                        .font(item.node.isPage ? .body : .headline)
+                        .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                        .contentShape(Rectangle())
+                }
+                .accessibilityAddTraits(marked ? .isSelected : [])
             }
-            .padding(.leading, CGFloat(row.depth) * 16)
+            // Two buttons in one row: each takes its own taps.
+            .buttonStyle(.borderless)
+            .foregroundStyle(.primary)
+            .padding(.leading, CGFloat(item.depth) * 16)
+            .listRowBackground(marked ? RoundedRectangle(cornerRadius: 10).fill(Color.primary.opacity(0.1)) : nil)
         }
+    }
+
+    @ViewBuilder private var foot: some View {
+        Group {
+            if case .updating(let files) = library.state {
+                Text(files > 0 ? "Updating… \(files) files" : "Updating…")
+            } else if library.state == .opening {
+                Text(library.copied > 0 ? "Copying… \(library.copied) files" : "Opening…")
+            } else if let message = library.unreachableMessage {
+                if alone {
+                    OutOfReach(library: library, message: message, choose: chooseFolder)
+                }
+            } else if let error = library.error {
+                Text(error)
+            }
+        }
+        .font(.footnote)
+        .foregroundStyle(.secondary)
+        .padding(.horizontal)
+        .padding(.vertical, 6)
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     @ViewBuilder private var matches: some View {
@@ -67,7 +143,7 @@ struct PageList: View {
             }
             ForEach(found.pages, id: \.path) { page in
                 Button {
-                    library.page = page.path
+                    choose(page.path)
                 } label: {
                     VStack(alignment: .leading) {
                         Text(page.title)
@@ -111,10 +187,11 @@ struct PageList: View {
 private struct SearchField: ViewModifier {
     let shown: Bool
     @Binding var query: String
+    @Binding var searching: Bool
 
     func body(content: Content) -> some View {
         if shown {
-            content.searchable(text: $query, prompt: "Search")
+            content.searchable(text: $query, isPresented: $searching, prompt: "Search")
         } else {
             content
         }

@@ -92,4 +92,140 @@ final class PageLoadTests: XCTestCase {
         try XCTSkipUnless(Engine.info.plugins.contains("diagram"), "this app has no diagram plugin")
         try await assertFigure(block: "graph LR; Page --> Layout --> Reader", selector: ".zen-diagram .zen-diagram-svg svg", name: "mermaid")
     }
+
+    // The window's own web view (app/ipad-reader).
+
+    private func window(_ files: [String: String]) async throws -> (Device, Library, Screen) {
+        let device = Device()
+        let library = device.library()
+        let screen = Screen(library.pages.host)
+        await library.pick(try Fixtures.source(files))
+        await library.settle()
+        await library.pages.settle()
+        return (device, library, screen)
+    }
+
+    private func click(_ selector: String, in library: Library) async throws {
+        _ = try await library.pages.webView.evaluateJavaScript("document.querySelector('\(selector)').click()")
+    }
+
+    func testOneWebViewPerWindow() async throws {
+        let (_, library, screen) = try await window(["README.md": "# Home\n", "b.md": "# Bee\n"])
+        defer { screen.close() }
+        let webView = library.pages.webView
+        library.open("b.md")
+        await library.pages.settle()
+        library.back()
+        await library.pages.settle()
+        XCTAssertTrue(library.pages.webView === webView)
+        XCTAssertEqual(webView.url?.path, "/page/README.md")
+        XCTAssertTrue(Device().library().pages.webView !== webView)
+    }
+
+    func testLinkAddsToHistory() async throws {
+        let (_, library, screen) = try await window([
+            "README.md": "# Home\n\n[Bee](b.md)\n\n[Down](#down)\n\n" + Fixtures.long("Filler") + "## Down\n",
+            "b.md": "# Bee\n",
+        ])
+        defer { screen.close() }
+        try await click("a[href$=\"#down\"]", in: library)
+        var ok = await eventually { library.history.current?.fragment == "down" }
+        XCTAssertTrue(ok, "a jump within the page is history: \(String(describing: library.history.current))")
+        ok = await eventually { library.pages.scroll > 100 }
+        XCTAssertTrue(ok, "it scrolled: \(library.pages.scroll)")
+        library.back()
+        ok = await eventually { library.pages.scroll < 2 }
+        XCTAssertTrue(ok, "back returns to the place left: \(library.pages.scroll)")
+        try await click("a[href*=\"b.md\"]", in: library)
+        ok = await eventually { library.page == "b.md" }
+        XCTAssertTrue(ok)
+        await library.pages.settle()
+        XCTAssertEqual(library.pages.webView.url?.path, "/page/b.md")
+        XCTAssertEqual(library.title, "Bee")
+        XCTAssertTrue(library.history.canGoBack)
+        XCTAssertFalse(library.history.canGoForward)
+    }
+
+    func testOutsideLinkAsks() async throws {
+        let (_, library, screen) = try await window(["README.md": "# Home\n\n[Out](https://example.com/x)\n"])
+        defer { screen.close() }
+        try await click("a[href^=\"https:\"]", in: library)
+        let asked = await eventually { library.pages.outsideLink != nil }
+        XCTAssertTrue(asked)
+        XCTAssertEqual(library.pages.outsideLink?.absoluteString, "https://example.com/x")
+        XCTAssertEqual(library.pages.webView.url?.path, "/page/README.md")
+        XCTAssertFalse(library.history.canGoBack)
+        library.pages.outsideLink = nil
+        _ = try await library.pages.webView.evaluateJavaScript("location.href = 'tel:123'")
+        try await Task.sleep(nanoseconds: 300_000_000)
+        XCTAssertNil(library.pages.outsideLink, "other schemes are dropped")
+    }
+
+    func testLinkToAFileOfTheFolder() async throws {
+        let (_, library, screen) = try await window(["README.md": "# Home\n\n[Notes](notes.txt)\n",
+                                                     "notes.txt": "plain words\n"])
+        defer { screen.close() }
+        try await click("article a", in: library)
+        let went = await eventually { library.history.canGoBack }
+        XCTAssertTrue(went, "the file shows, with a way back: \(String(describing: library.page))")
+        await library.pages.settle()
+        library.back()
+        await library.pages.settle()
+        XCTAssertEqual(library.page, "README.md")
+    }
+
+    /// The simulator's limits are twice the iPad's targets.
+    func testPageUnder300ms() async throws {
+        let (_, library, screen) = try await window(["README.md": "# Home\n", "long.md": PageLoadTests.mixedPage()])
+        defer { screen.close() }
+        var times: [Int] = []
+        for _ in 0..<5 {
+            library.open("long.md")
+            await library.pages.settle()
+            times.append(library.pages.lastMilliseconds)
+            library.open("README.md")
+            await library.pages.settle()
+        }
+        let median = times.sorted()[times.count / 2]
+        trial("reader_page_ms_median", median)
+        XCTAssertLessThan(median, 600, "\(times)")
+    }
+
+    func testBackUnder150ms() async throws {
+        let (_, library, screen) = try await window(["README.md": PageLoadTests.mixedPage(), "b.md": "# Bee\n"])
+        defer { screen.close() }
+        var times: [Int] = []
+        for _ in 0..<5 {
+            library.open("b.md")
+            await library.pages.settle()
+            library.back()
+            await library.pages.settle()
+            times.append(library.pages.lastMilliseconds)
+        }
+        let median = times.sorted()[times.count / 2]
+        trial("reader_back_ms_median", median)
+        XCTAssertLessThan(median, 300, "\(times)")
+    }
+
+    /// From a new window with a copy to the last page shown.
+    func testColdStartUnder1500ms() async throws {
+        let (device, first, screen) = try await window(["README.md": PageLoadTests.mixedPage()])
+        screen.close()
+        first.saveScroll()
+        var times: [Int] = []
+        for _ in 0..<5 {
+            let start = CFAbsoluteTimeGetCurrent()
+            let library = device.library()
+            let next = Screen(library.pages.host)
+            await library.restore()
+            await library.pages.settle()
+            times.append(milliseconds(since: start))
+            await library.settle()
+            next.close()
+        }
+        let median = times.sorted()[times.count / 2]
+        trial("reader_start_with_copy_ms_median", median)
+        trial("reader_start_each", times)
+        XCTAssertLessThan(median, 3000, "\(times)")
+    }
 }

@@ -1,6 +1,6 @@
 ---
 layout: spec
-status: specified
+status: done
 wave: 113
 depends-on: [kit/ios, app/ios]
 owns: ["kit/ios/Sources/ZenmarkKit/**", "apps/ios/Tests/**", "apps/ios/zenmark/**", "apps/ios/README.md", "apps/ios/release.sh", "apps/ios/release_test.go", "apps/ios/ExportOptions.plist"]
