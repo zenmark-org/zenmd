@@ -31,7 +31,7 @@ func TestPackageLayout(t *testing.T) {
 		"engine",
 		"engine/agents", "engine/catalog", "engine/config", "engine/dialects", "engine/extplugins", "engine/index", "engine/layouts", "engine/lint", "engine/mcp", "engine/pageimport", "engine/pagesetup", "engine/parts", "engine/measure", "engine/breadboard",
 		"engine/plugins", "engine/recipes", "engine/releases", "engine/render", "engine/scriptplugins", "engine/search", "engine/session",
-		"engine/session/sessiontest", "engine/site", "engine/sitetemplates", "engine/spelling", "engine/structure", "engine/watch", "engine/workspace",
+		"engine/readerfiles", "engine/session/sessiontest", "engine/site", "engine/sitetemplates", "engine/spelling", "engine/structure", "engine/watch", "engine/workspace",
 		"builtins", "builtins/themes", "builtins/dialects/myst", "builtins/dialects/comment", "builtins/layouts", "builtins/blueprints", "builtins/pagetemplates",
 		"builtins/plugins/check", "builtins/plugins/codeblock", "builtins/plugins/diagram", "builtins/plugins/ingredients", "builtins/plugins/lini", "builtins/plugins/steps",
 		"builtins/plugins/quiz", "builtins/plugins/rating", "builtins/plugins/sandbox", "builtins/plugins/specs", "builtins/plugins/todo", "builtins/plugins/timer", "builtins/plugins/menuplanner", "builtins/plugins/measure", "builtins/plugins/pinout", "builtins/plugins/bom", "builtins/plugins/breadboard",

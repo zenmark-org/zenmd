@@ -50,7 +50,7 @@ pulling are free):
    **On My iPad**.
 3. In Zenmark, **Open a Folder** and pick the repository (or the linked folder). Zenmark opens it again at every start.
 
-Zenmark reads a copy of the folder. It shows the copy at once and brings it up to date behind it, at every start and each
+Only pages, the files they use and pictures are copied, never code, CAD files or node_modules (unless a page refers to one); `zenmd files <folder>` on the Mac lists them. Zenmark reads a copy of the folder. It shows the copy at once and brings it up to date behind it, at every start and each
 time you come back to the app. After a pull, tap **Updated · Show** to see the new text of the page you are on. A share on
 a server (Files, **Connect to Server**) works the same way: when it can't be reached, Zenmark shows its copy and says from
 when it is. Without a git client, a folder in iCloud Drive kept up to date from the Mac works too.

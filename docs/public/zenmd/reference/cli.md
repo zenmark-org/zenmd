@@ -50,6 +50,7 @@ Every `zenmd` command and what it does. `zenmd help` prints the same, and `zenmd
 | `zenmd breadboard check <file>...` | List the problems of breadboard layouts; exits 1 on errors. |
 | `zenmd search <text> [folder] [--case] [--word] [--hidden] [--json]` | Find text in every page of the folder, one line per match, <page>:<line>:<col>: <line>; exits 1 when nothing is found. |
 | `zenmd tree [folder] [--files] [--json] [--nav-folders auto\|off]` | Print the Pages tree (titles, paths in parentheses), or with --files the folder as it is on disk, with (other) or (hidden) after pages; --json for either. |
+| `zenmd files [folder] [--step 1\|2\|3] [--json]` | List the files a reader needs, in the order the iPad copies them: pages and their data, the files pages refer to, then pictures and documents; --step for one of the three; --json for all with the number skipped. |
 | `zenmd plugins [folder] [--json]` | List the plugins a folder renders with, grouped by category, with whether each is on and where it comes from. |
 | `zenmd layouts [folder] [--json]` | List the layouts a folder can use, grouped by category, with whether each is on and where it comes from. |
 | `zenmd plugins guide [folder] [--page <file.md>]` | Print the syntax guide an agent gets for a folder (or for the page): each enabled plugin's blocks, inlines and examples, at most 12,000 characters. |

@@ -292,6 +292,8 @@ func Run(args []string, cwd string, stdout, stderr io.Writer, launch Launcher, b
 			return runPlugins(args[i+1:], cwd, stdout, stderr)
 		case flags && first && arg == "layouts":
 			return runLayouts(args[i+1:], cwd, stdout, stderr)
+		case flags && first && arg == "files":
+			return runFiles(args[i+1:], cwd, stdout, stderr)
 		case flags && first && arg == "tree":
 			return runTree(args[i+1:], cwd, stdout, stderr)
 		case flags && first && arg == "release":
