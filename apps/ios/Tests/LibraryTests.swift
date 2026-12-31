@@ -183,4 +183,36 @@ final class LibraryTests: XCTestCase {
         XCTAssertEqual(library.state, .unreachable(copyFrom: nil))
         XCTAssertEqual(library.unreachableMessage, "The folder can't be reached.")
     }
+
+    func testReopenAfterCloseKeepsCopy() async throws {
+        let device = Device()
+        let library = device.library()
+        let source = try Fixtures.source(["README.md": "# Home\n"])
+        await library.pick(source)
+        await library.settle()
+        library.close()
+        await library.pick(source)
+        await library.settle()
+        try await Task.sleep(nanoseconds: 500_000_000)
+        let copy = try device.folders.mirror(for: source)
+        XCTAssertTrue(FileManager.default.fileExists(atPath: copy.appendingPathComponent("README.md").path),
+                      "the deletion asked for by Close must not take the new copy")
+    }
+
+    func testTryAgainKeepsHistory() async throws {
+        let device = Device()
+        let source = try Fixtures.source(["README.md": "# Home\n\n[Bee](b.md)\n", "b.md": "# Bee\n"])
+        let library = device.library()
+        await library.pick(source)
+        await library.settle()
+        library.open("b.md")
+        try FileManager.default.removeItem(at: source)
+        await library.refresh()
+        await library.settle()
+        guard case .unreachable = library.state else { return XCTFail("state \(library.state)") }
+        await library.tryAgain()
+        await library.settle()
+        XCTAssertEqual(library.page, "b.md")
+        XCTAssertTrue(library.history.canGoBack)
+    }
 }

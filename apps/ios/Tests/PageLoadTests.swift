@@ -161,6 +161,19 @@ final class PageLoadTests: XCTestCase {
         XCTAssertNil(library.pages.outsideLink, "other schemes are dropped")
     }
 
+    func testLinkToAFileOfTheFolder() async throws {
+        let (_, library, screen) = try await window(["README.md": "# Home\n\n[Notes](notes.txt)\n",
+                                                     "notes.txt": "plain words\n"])
+        defer { screen.close() }
+        try await click("article a", in: library)
+        let went = await eventually { library.history.canGoBack }
+        XCTAssertTrue(went, "the file shows, with a way back: \(String(describing: library.page))")
+        await library.pages.settle()
+        library.back()
+        await library.pages.settle()
+        XCTAssertEqual(library.page, "README.md")
+    }
+
     /// The simulator's limits are twice the iPad's targets.
     func testPageUnder300ms() async throws {
         let (_, library, screen) = try await window(["README.md": "# Home\n", "long.md": PageLoadTests.mixedPage()])
@@ -212,6 +225,7 @@ final class PageLoadTests: XCTestCase {
         }
         let median = times.sorted()[times.count / 2]
         trial("reader_start_with_copy_ms_median", median)
+        trial("reader_start_each", times)
         XCTAssertLessThan(median, 3000, "\(times)")
     }
 }

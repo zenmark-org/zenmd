@@ -278,9 +278,12 @@ final class PageController: NSObject, ObservableObject {
     })();
     """
 
-    /// The page's path in a URL of the app, nil for another of the app's files.
+    /// The path in the history of an address of the app: a page's, or a file's of the folder
+    /// with its leading slash. Nil for anything else.
     private static func page(of url: URL) -> String? {
-        guard url.host == "app", url.path.hasPrefix("/page/") else { return nil }
+        guard url.host == "app" else { return nil }
+        if url.path.hasPrefix("/_ws/") { return url.path }
+        guard url.path.hasPrefix("/page/") else { return nil }
         return String(url.path.dropFirst("/page/".count))
     }
 
@@ -310,7 +313,7 @@ extension PageController: WKNavigationDelegate, WKUIDelegate {
                     return
                 }
             } else if mainFrame {
-                // A file of the folder is not a page: it would take the page's place outside the history.
+                // Nothing else of the app may take the page's place.
                 decisionHandler(.cancel)
                 return
             }
@@ -372,8 +375,7 @@ extension PageController: UIGestureRecognizerDelegate {
     /// The system's swipe that shows the page list waits for ours.
     func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer,
                            shouldBeRequiredToFailBy other: UIGestureRecognizer) -> Bool {
-        other is UIPanGestureRecognizer && other.view !== gestureRecognizer.view?.superview
-            && !(other.view is UIScrollView)
+        other is UIPanGestureRecognizer && !(other.view is UIScrollView)
     }
 }
 

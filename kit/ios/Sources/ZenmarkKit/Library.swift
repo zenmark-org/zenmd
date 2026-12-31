@@ -46,7 +46,6 @@ final class Library: ObservableObject {
     /// The open folder's entry in recent, nil for the demo and with nothing open.
     private var open: UUID?
     private var copy: URL?
-    private var demo = false
     /// Counts the folders opened, so that a late answer for an old one is dropped.
     private var generation = 0
     private var background: Task<Void, Never>?
@@ -170,7 +169,11 @@ final class Library: ObservableObject {
 
     /// Reads the folder again, after it could not be reached.
     func tryAgain() async {
-        if let entry = entry {
+        guard let entry = entry else { return }
+        if folder != nil {
+            // The copy is on screen: only the reading is tried again, and the history stays.
+            await refresh()
+        } else {
             await show(entry)
         }
     }
@@ -194,7 +197,6 @@ final class Library: ObservableObject {
             return
         }
         leave()
-        demo = true
         name = "demo"
         state = .opening
         let generation = self.generation
@@ -248,7 +250,6 @@ final class Library: ObservableObject {
         saveScroll()
         generation += 1
         background = nil
-        demo = false
         folder = nil
         copy = nil
         nodes = []
@@ -455,7 +456,7 @@ final class Library: ObservableObject {
     }
 
     private func exists(_ place: Place) -> Bool {
-        guard let copy = copy else { return true }
+        guard let copy = copy, !place.path.hasPrefix("/") else { return true }
         return FileManager.default.fileExists(atPath: copy.appendingPathComponent(place.path).path)
     }
 

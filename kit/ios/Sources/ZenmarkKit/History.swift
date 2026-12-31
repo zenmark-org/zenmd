@@ -14,6 +14,9 @@ final class History: ObservableObject {
     private var behind: [Place] = []
     private var ahead: [Place] = []
 
+    /// Where back and forward lead.
+    var previous: Place? { behind.last }
+    var next: Place? { ahead.last }
     var canGoBack: Bool { !behind.isEmpty }
     var canGoForward: Bool { !ahead.isEmpty }
 

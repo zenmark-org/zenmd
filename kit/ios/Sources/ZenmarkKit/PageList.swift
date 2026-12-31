@@ -5,6 +5,8 @@ struct PageList: View {
     @ObservedObject var library: Library
     @ObservedObject var model: PageListModel
     let features: Features
+    /// The list is a screen of its own: what the page would say is said here.
+    let alone: Bool
     @Binding var searching: Bool
     let chooseFolder: () -> Void
     let choose: (String) -> Void
@@ -82,12 +84,12 @@ struct PageList: View {
                     } label: {
                         Image(systemName: model.folded.contains(item.id) ? "chevron.right" : "chevron.down")
                             .font(.caption)
-                            .frame(width: 28, height: 32)
+                            .frame(width: 44, height: 44)
                             .contentShape(Rectangle())
                     }
                     .accessibilityLabel((model.folded.contains(item.id) ? "Unfold " : "Fold ") + item.node.title)
                 } else {
-                    Spacer().frame(width: 28)
+                    Spacer().frame(width: 44)
                 }
                 Button {
                     if item.node.isPage {
@@ -98,7 +100,7 @@ struct PageList: View {
                 } label: {
                     Text(item.node.title)
                         .font(item.node.isPage ? .body : .headline)
-                        .frame(maxWidth: .infinity, minHeight: 32, alignment: .leading)
+                        .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
                         .contentShape(Rectangle())
                 }
                 .accessibilityAddTraits(marked ? .isSelected : [])
@@ -118,7 +120,9 @@ struct PageList: View {
             } else if library.state == .opening {
                 Text(library.copied > 0 ? "Copying… \(library.copied) files" : "Opening…")
             } else if let message = library.unreachableMessage {
-                Text(message)
+                if alone {
+                    OutOfReach(library: library, message: message, choose: chooseFolder)
+                }
             } else if let error = library.error {
                 Text(error)
             }

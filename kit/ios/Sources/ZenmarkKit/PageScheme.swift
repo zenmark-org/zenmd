@@ -8,11 +8,12 @@ import WebKit
 final class PageScheme: NSObject, WKURLSchemeHandler {
     nonisolated static let scheme = "zenmark"
 
+    /// The address of a page, or with a leading slash of another of the app's files.
     static func url(page path: String, anchor: String? = nil) -> URL {
         var components = URLComponents()
         components.scheme = scheme
         components.host = "app"
-        components.path = "/page/" + path
+        components.path = path.hasPrefix("/") ? path : "/page/" + path
         if let anchor = anchor, !anchor.isEmpty {
             components.fragment = anchor
         }

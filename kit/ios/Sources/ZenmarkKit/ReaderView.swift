@@ -1,8 +1,9 @@
 import SwiftUI
 import UIKit
 
-/// The button that shows or hides the page list, where the list is a column.
+/// The button that shows or hides the page list, or in a stack goes back to it.
 struct ListButton {
+    var stacked = false
     let shown: Bool
     let toggle: () -> Void
 }
@@ -32,13 +33,16 @@ struct ReaderView: View {
         .toolbar {
             ToolbarItemGroup(placement: .topBarLeading) {
                 if let list = listButton {
-                    Button(list.shown ? "Hide page list" : "Show page list", systemImage: "sidebar.leading",
-                           action: list.toggle)
+                    // In a stack, not a chevron: that is the history's, beside it.
+                    Button(list.shown ? "Hide page list" : "Show page list",
+                           systemImage: list.stacked ? "list.bullet" : "sidebar.leading", action: list.toggle)
                 }
                 Button("Back", systemImage: "chevron.backward") { library.back() }
+                    .accessibilityLabel(label("Back", library.history.previous))
                     .keyboardShortcut("[")
                     .disabled(!library.history.canGoBack)
                 Button("Forward", systemImage: "chevron.forward") { library.forward() }
+                    .accessibilityLabel(label("Forward", library.history.next))
                     .keyboardShortcut("]")
                     .disabled(!library.history.canGoForward)
             }
@@ -72,6 +76,10 @@ struct ReaderView: View {
         }
     }
 
+    private func label(_ direction: String, _ place: Place?) -> String {
+        place.map { "\(direction) to \(library.title(of: $0.path))" } ?? direction
+    }
+
     @ViewBuilder private var listen: some View {
         if let reader = services.reader {
             if reader.isLoaded {
@@ -94,23 +102,14 @@ struct ReaderView: View {
     private var messages: some View {
         VStack(spacing: 8) {
             if let message = library.unreachableMessage {
-                VStack(spacing: 4) {
-                    Text(message)
-                        .multilineTextAlignment(.center)
-                    HStack(spacing: 24) {
-                        Button("Try Again") { Task { await library.tryAgain() } }
-                        Button("Choose Again", action: chooseFolder)
-                    }
-                    .frame(minHeight: 44)
-                }
-                .font(.footnote)
-                .padding(.top, 8)
-                .frame(maxWidth: .infinity)
-                .background(.bar)
+                OutOfReach(library: library, message: message, choose: chooseFolder)
+                    .frame(maxWidth: .infinity)
+                    .background(.bar)
             }
             if library.pageChanged {
                 Button("Updated · Show") { library.showChanged() }
                     .buttonStyle(.bordered)
+                    .controlSize(.large)
                     .buttonBorderShape(.capsule)
                     .background(.background, in: Capsule())
                     .accessibilityLabel("The page was updated. Show the new one")
@@ -130,5 +129,29 @@ struct ReaderView: View {
     private var askingToLeave: Binding<Bool> {
         Binding(get: { pages.outsideLink != nil },
                 set: { if !$0 { pages.outsideLink = nil } })
+    }
+}
+
+/// The folder can't be read, and its copy is on screen.
+struct OutOfReach: View {
+    let library: Library
+    let message: String
+    let choose: () -> Void
+
+    var body: some View {
+        VStack(spacing: 0) {
+            Text(message)
+                .multilineTextAlignment(.center)
+                .padding(.top, 8)
+            HStack(spacing: 24) {
+                Button("Try Again") { Task { await library.tryAgain() } }
+                    .frame(minHeight: 44)
+                Button("Choose Again", action: choose)
+                    .frame(minHeight: 44)
+            }
+            .buttonStyle(.borderless)
+        }
+        .font(.footnote)
+        .padding(.horizontal)
     }
 }

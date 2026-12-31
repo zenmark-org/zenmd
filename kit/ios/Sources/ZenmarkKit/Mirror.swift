@@ -18,6 +18,25 @@ enum FolderMirror {
     /// own lock, so that a server that hangs holds up no other folder.
     private static let locks = NSLock()
     private static var copying: [String: NSLock] = [:]
+    /// Copies to be deleted; a sync asked for after that keeps its copy.
+    private static var doomed: Set<String> = []
+
+    private static func mark(_ destination: URL, doomed: Bool) {
+        locks.lock()
+        defer { locks.unlock() }
+        let key = destination.standardizedFileURL.path
+        if doomed {
+            self.doomed.insert(key)
+        } else {
+            self.doomed.remove(key)
+        }
+    }
+
+    private static func isDoomed(_ destination: URL) -> Bool {
+        locks.lock()
+        defer { locks.unlock() }
+        return doomed.contains(destination.standardizedFileURL.path)
+    }
 
     private static func lock(for destination: URL) -> NSLock {
         locks.lock()
@@ -31,10 +50,13 @@ enum FolderMirror {
 
     /// Deletes a copy, after any sync of it has ended.
     static func remove(_ destination: URL) {
+        mark(destination, doomed: true)
         DispatchQueue.global(qos: .utility).async {
             let lock = lock(for: destination)
             lock.lock()
             defer { lock.unlock() }
+            guard isDoomed(destination) else { return }
+            mark(destination, doomed: false)
             try? FileManager.default.removeItem(at: destination.deletingLastPathComponent())
         }
     }
@@ -43,6 +65,7 @@ enum FolderMirror {
     /// so it must not run on the main thread.
     static func sync(from source: URL, to destination: URL,
                      progress: ((Report) -> Void)? = nil) throws -> Report {
+        mark(destination, doomed: false)
         let lock = lock(for: destination)
         lock.lock()
         defer { lock.unlock() }

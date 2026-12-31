@@ -100,7 +100,8 @@ struct RootView: View {
             NavigationStack {
                 pageList(columns)
                     .navigationDestination(isPresented: $reading) {
-                        reader(nil)
+                        reader(ListButton(stacked: true, shown: false) { reading = false })
+                            .navigationBarBackButtonHidden()
                     }
             }
         } else if columns == .beside {
@@ -123,8 +124,8 @@ struct RootView: View {
     }
 
     private func pageList(_ columns: Columns) -> some View {
-        PageList(library: library, model: list, features: services.features, searching: $searching,
-                 chooseFolder: { picking = true }) { path in
+        PageList(library: library, model: list, features: services.features, alone: columns == .stack,
+                 searching: $searching, chooseFolder: { picking = true }) { path in
             library.open(path)
             if columns == .stack {
                 reading = true
